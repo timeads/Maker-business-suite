@@ -79,17 +79,27 @@ export function RevenueFigureForm({
   );
 }
 
-/** Where a month that has ended takes its revenue from: the shop's sales or the books' income. */
+/**
+ * Where a month that has ended takes its revenue from: the shop's sales or
+ * the books' income; and, with the books, where their income above the
+ * shop's sales goes (`books_extra`).
+ */
 export function ClosedMonthsForm({
   slug,
-  closed,
+  settings,
 }: {
   slug: string;
-  closed: RevenueSettings["closed_months"];
+  settings: Pick<RevenueSettings, "closed_months" | "books_extra" | "books_extra_line" | "lines">;
 }) {
   const [state, action] = useActionState<RevenueState, FormData>(
     saveClosedMonths.bind(null, slug),
     {},
+  );
+  const [closed, setClosed] = useState(settings.closed_months);
+  const [extra, setExtra] = useState(settings.books_extra);
+  const lineKept = settings.lines.some((l) => l.id === settings.books_extra_line);
+  const [extraLine, setExtraLine] = useState(
+    lineKept ? (settings.books_extra_line ?? "") : (settings.lines[0]?.id ?? ""),
   );
   const choices = [
     {
@@ -103,6 +113,24 @@ export function ClosedMonthsForm({
       hint: "Each month your books have closed takes its revenue from their income: the final number. This month stays on your shop's sales until then, and your shop's sales still decide how each month splits into your lines.",
     },
   ] as const;
+  const extraChoices = [
+    {
+      value: "share",
+      label: "Share it among my lines, as my shop's sales were",
+      hint: "As Money has counted it so far. Every line grows by the same share.",
+    },
+    {
+      value: "line",
+      label: "Put it all in one line",
+      hint: "Each line keeps your shop's own sales; the extra goes to the line you pick.",
+    },
+    {
+      value: "beside",
+      label: "Show it on its own, beside my lines",
+      hint: "Each line keeps your shop's own sales; the extra shows as “from your books, not through your shop”.",
+    },
+  ] as const;
+  const hasLines = settings.lines.length > 0;
   return (
     <form action={action} className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2">
@@ -113,7 +141,8 @@ export function ClosedMonthsForm({
               type="radio"
               name="closed_months"
               value={choice.value}
-              defaultChecked={closed === choice.value}
+              checked={closed === choice.value}
+              onChange={() => setClosed(choice.value)}
               className="mt-1"
             />
             <span>
@@ -123,6 +152,52 @@ export function ClosedMonthsForm({
           </label>
         ))}
       </fieldset>
+      {hasLines && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-semibold">
+            When your books took in more than your shop sold
+          </legend>
+          <p className="text-muted-foreground text-xs">
+            {closed === "books"
+              ? "Sales through other places, payment services or invoices in no line can make a month's books bigger than your shop's sales. Choose where that extra goes."
+              : "This only matters once your books are the final number for months that have ended."}
+          </p>
+          {extraChoices.map((choice) => (
+            <label key={choice.value} className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="books_extra"
+                value={choice.value}
+                checked={extra === choice.value}
+                onChange={() => setExtra(choice.value)}
+                className="mt-1"
+              />
+              <span>
+                {choice.label}
+                <span className="text-muted-foreground block text-xs">{choice.hint}</span>
+              </span>
+            </label>
+          ))}
+          {extra === "line" && (
+            <div className="flex flex-col gap-1 pl-6">
+              <Label htmlFor="books_extra_line">Which line</Label>
+              <Select
+                id="books_extra_line"
+                name="books_extra_line"
+                value={extraLine}
+                onChange={(e) => setExtraLine(e.target.value)}
+                className="sm:w-64"
+              >
+                {settings.lines.map((line) => (
+                  <option key={line.id} value={line.id}>
+                    {line.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+        </fieldset>
+      )}
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
       <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">

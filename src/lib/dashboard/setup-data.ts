@@ -22,7 +22,8 @@ export async function loadInvoicesWaiting(
   const row = ((data as Record<string, unknown>[] | null) ?? [])[0];
   return row ? { invoices: Number(row.waiting ?? 0), cents: Number(row.waiting_cents ?? 0) } : null;
 }
-import { loadCutterSettings, loadProfitSettings } from "./data";
+import { addMonths } from "./budget";
+import { loadCutterSettings, loadDashboardData, loadProfitSettings } from "./data";
 import { loadBooksState, loadDebtBook, loadDebtSettings } from "./debt/data";
 import { foldPayments } from "./debt/plans";
 import { DEBT_KEY, DEBT_MODULE } from "./debt/settings";
@@ -31,7 +32,8 @@ import { accountsSummary, mergeAccounts, readAccountRows, yearBefore } from "./e
 import { EXPENSES_KEY, EXPENSES_MODULE, parseExpenseSorting } from "./expenses";
 import { DEFAULT_PROFIT_SETTINGS } from "./profit";
 import { defaultLineCount, hasLines, type RecentLine, type RevenueSettings } from "./lines";
-import { localDate, startOfLocalDay } from "./range";
+import { currentMonth, localDate, startOfLocalDay } from "./range";
+import { dashboardSchema } from "./schema";
 import { cutterSince, findRecurring, type SpendRow } from "./recurring";
 import {
   passThroughAccounts,
@@ -57,44 +59,62 @@ export async function loadMoneySetupFacts(
   const local = localDate(now, tenant.timezone);
   const today = `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
 
-  const [connections, profit, expenses, accounts, budget, debts, share, cutter, invoicesWaiting] =
-    await Promise.all([
-      supabase
-        .from("connections")
-        .select("provider, status, last_synced_at, last_error")
-        .eq("tenant_id", tenant.id)
-        .in("provider", ["quickbooks", "shopify"]),
-      loadProfitSettings(supabase, tenant.id).catch(() => null),
-      supabase
-        .from("configs")
-        .select("body")
-        .eq("tenant_id", tenant.id)
-        .eq("module", EXPENSES_MODULE)
-        .eq("key", EXPENSES_KEY)
-        .maybeSingle(),
-      supabase.rpc("money_expense_accounts", {
-        p_tenant_id: tenant.id,
-        p_since: yearBefore(today),
-      }),
-      supabase
-        .from("money_budgets")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenant.id),
-      opts.manager ? loadDebtFacts(supabase, tenant.id).catch(() => null) : Promise.resolve(null),
-      opts.deep && hasLines(opts.revenue)
-        ? loadDefaultShare(supabase, tenant, opts.revenue, now).catch(() => null)
-        : Promise.resolve(null),
-      opts.deep
-        ? loadCutterWaiting(supabase, tenant.id, today).catch(() => null)
-        : Promise.resolve(null),
-      // Only when paid invoices count: how many invoices aren't in a line yet.
-      opts.revenue.books.invoices && hasLines(opts.revenue)
-        ? loadInvoicesWaiting(supabase, tenant.id, opts.revenue, `${local.year - 3}-01-01`).then(
-            (waiting) => waiting?.invoices ?? null,
-            () => null,
-          )
-        : Promise.resolve(null),
-    ]);
+  const [
+    connections,
+    profit,
+    expenses,
+    accounts,
+    budget,
+    debts,
+    share,
+    cutter,
+    invoicesWaiting,
+    booksExtra,
+  ] = await Promise.all([
+    supabase
+      .from("connections")
+      .select("provider, status, last_synced_at, last_error")
+      .eq("tenant_id", tenant.id)
+      .in("provider", ["quickbooks", "shopify"]),
+    loadProfitSettings(supabase, tenant.id).catch(() => null),
+    supabase
+      .from("configs")
+      .select("body")
+      .eq("tenant_id", tenant.id)
+      .eq("module", EXPENSES_MODULE)
+      .eq("key", EXPENSES_KEY)
+      .maybeSingle(),
+    supabase.rpc("money_expense_accounts", {
+      p_tenant_id: tenant.id,
+      p_since: yearBefore(today),
+    }),
+    supabase
+      .from("money_budgets")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", tenant.id),
+    opts.manager ? loadDebtFacts(supabase, tenant.id).catch(() => null) : Promise.resolve(null),
+    opts.deep && hasLines(opts.revenue)
+      ? loadDefaultShare(supabase, tenant, opts.revenue, now).catch(() => null)
+      : Promise.resolve(null),
+    opts.deep
+      ? loadCutterWaiting(supabase, tenant.id, today).catch(() => null)
+      : Promise.resolve(null),
+    // Only when paid invoices count: how many invoices aren't in a line yet.
+    opts.revenue.books.invoices && hasLines(opts.revenue)
+      ? loadInvoicesWaiting(supabase, tenant.id, opts.revenue, `${local.year - 3}-01-01`).then(
+          (waiting) => waiting?.invoices ?? null,
+          () => null,
+        )
+      : Promise.resolve(null),
+    // Only on Set up, for owners and admins, while the books' extra is still shared.
+    opts.deep &&
+    opts.manager &&
+    opts.revenue.closed_months === "books" &&
+    opts.revenue.books_extra === "share" &&
+    hasLines(opts.revenue)
+      ? loadBooksExtra(supabase, tenant, opts.revenue, now).catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   const byProvider = new Map(
     ((connections.data ?? []) as Record<string, unknown>[]).map((row) => [
@@ -127,8 +147,44 @@ export async function loadMoneySetupFacts(
     defaultShare: share,
     cutterWaiting: cutter,
     invoicesWaiting,
+    booksExtra,
     debts,
   };
+}
+
+/** How many complete months the books' extra is looked at over. */
+export const EXTRA_MONTHS = 3;
+
+/**
+ * The last few complete months' books income, and how much of it was more
+ * than the shop's sales and the line-pointed invoices, from the key figures'
+ * own month table (`closed-months.ts`), so it is the figure Money shows.
+ */
+async function loadBooksExtra(
+  supabase: SupabaseClient,
+  tenant: { id: string; timezone: string },
+  revenue: RevenueSettings,
+  now: Date,
+): Promise<{ extra: number; books: number } | null> {
+  const current = currentMonth(now, tenant.timezone);
+  const startOf = (month: string) => {
+    const [year, m] = month.split("-").map(Number);
+    return startOfLocalDay({ year, month: m, day: 1 }, tenant.timezone);
+  };
+  const data = await loadDashboardData(
+    supabase,
+    tenant,
+    dashboardSchema.parse({
+      version: 1,
+      name: "Set up",
+      widgets: [{ id: "k", type: "key_figures" }],
+    }),
+    { from: startOf(addMonths(current, -EXTRA_MONTHS)), to: startOf(current), grouping: "month" },
+    revenue,
+    now,
+  );
+  const k = data.k;
+  return k?.type === "key_figures" ? (k.booksExtra ?? null) : null;
 }
 
 /** The debts' gaps, as owners and admins see them (everyone else is handed nothing). */

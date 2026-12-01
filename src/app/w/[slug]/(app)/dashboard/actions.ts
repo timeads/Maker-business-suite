@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { loadRevenueSettings } from "@/lib/dashboard/data";
 import {
+  BOOKS_EXTRA,
   CLOSED_MONTHS,
   REVENUE_FIGURES,
   bookAccountChoiceSchema,
@@ -74,7 +75,7 @@ async function revenueContext(slug: string) {
 async function saveRevenue(
   slug: string,
   change: (current: RevenueSettings) => unknown,
-  done: string,
+  done: string | ((current: RevenueSettings) => string),
 ): Promise<RevenueState> {
   const ctx = await revenueContext(slug);
   if ("error" in ctx) return { error: ctx.error };
@@ -93,7 +94,7 @@ async function saveRevenue(
   if (error) return { error: "We couldn't save that. Try again in a moment." };
   revalidatePath(`/w/${slug}/dashboard`);
   revalidatePath(`/w/${slug}/settings`, "layout");
-  return { message: done };
+  return { message: typeof done === "string" ? done : done(current) };
 }
 
 /** Which figure counts as revenue, and whether classes count when they run. */
@@ -127,9 +128,24 @@ export async function saveClosedMonths(
   if (!(CLOSED_MONTHS as readonly unknown[]).includes(closed)) {
     return { error: "Choose where a closed month's revenue comes from." };
   }
+  // Where the books' income above the shop's goes; a form without it keeps what's saved.
+  const extra = formData.get("books_extra");
+  if (extra !== null && !(BOOKS_EXTRA as readonly unknown[]).includes(extra)) {
+    return { error: "Choose where the extra from your books goes." };
+  }
+  const extraLine = String(formData.get("books_extra_line") ?? "") || null;
   return saveRevenue(
     slug,
-    (current) => ({ ...current, closed_months: closed }),
+    (current) => ({
+      ...current,
+      closed_months: closed,
+      ...(extra === null
+        ? {}
+        : {
+            books_extra: extra,
+            books_extra_line: extra === "line" ? extraLine : current.books_extra_line,
+          }),
+    }),
     closed === "books"
       ? "Saved. Months that have ended now take their revenue from your books."
       : "Saved. Every month is your shop's sales again.",
@@ -157,11 +173,15 @@ export async function saveBusinessLines(
           ? body.lines.map((line) => (line as { id?: unknown })?.id).filter(Boolean)
           : [],
       );
+      // The line that took the books' extra is gone: the extra goes beside the lines.
+      const extraGone = current.books_extra_line !== null && !kept.has(current.books_extra_line);
       return {
         ...current,
         lines: body.lines,
         default_line: body.default_line ?? null,
         rules: body.rules,
+        books_extra: extraGone && current.books_extra === "line" ? "beside" : current.books_extra,
+        books_extra_line: extraGone ? null : current.books_extra_line,
         books: {
           ...current.books,
           other_income_line:
@@ -177,7 +197,19 @@ export async function saveBusinessLines(
         },
       };
     },
-    "Saved. Every chart of your lines uses these from now on, for past sales too.",
+    (current) => {
+      const saved = "Saved. Every chart of your lines uses these from now on, for past sales too.";
+      const ids = new Set(
+        Array.isArray(body.lines)
+          ? body.lines.map((line) => (line as { id?: unknown })?.id).filter(Boolean)
+          : [],
+      );
+      return current.books_extra === "line" &&
+        current.books_extra_line !== null &&
+        !ids.has(current.books_extra_line)
+        ? `${saved} The line that took the extra from your books is gone, so that extra now shows beside your lines. You can choose another line under "Months that have ended".`
+        : saved;
+    },
   );
 }
 

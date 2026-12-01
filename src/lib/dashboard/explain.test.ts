@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   booksRevenueExplained,
+  closedMonthsExplained,
   invoicesExplained,
   expenseSortExplained,
   liabilityExplained,
@@ -47,6 +48,29 @@ describe("revenueExplained", () => {
     expect(words).toContain("Sales are sorted into 2 lines: Shop and Classes.");
     expect(words).toContain("If the order has a tag “class” and “workshop”, it goes to Classes.");
     expect(words.at(-1)).toMatch(/Anything no rule matches goes to Shop\.$/);
+  });
+});
+
+describe("closedMonthsExplained", () => {
+  const books = { ...LINES, closed_months: "books" as const };
+  const words = (settings: RevenueSettings) => closedMonthsExplained(settings).join(" ");
+
+  it("says where the books' extra goes under each choice, and what happens when they hold less", () => {
+    expect(words(books)).toMatch(/the extra is shared in your shop's proportions/);
+    expect(words({ ...books, books_extra: "line", books_extra_line: "classes" })).toMatch(
+      /the extra all goes to Classes/,
+    );
+    expect(words({ ...books, books_extra: "line", books_extra_line: "gone" })).toMatch(
+      /is gone, so the extra is shown beside your lines/,
+    );
+    expect(words({ ...books, books_extra: "beside" })).toMatch(
+      /from your books, not through your shop/,
+    );
+    for (const books_extra of ["share", "beside"] as const) {
+      expect(words({ ...books, books_extra })).toMatch(/less than your shop's sales/);
+    }
+    // Only meaningful with the books as the final number.
+    expect(words({ ...LINES, books_extra: "beside" })).not.toMatch(/extra/);
   });
 });
 

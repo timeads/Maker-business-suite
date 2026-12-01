@@ -78,6 +78,30 @@ describe("moneySetupItems", () => {
     ).not.toContain("revenue.closed-months");
   });
 
+  it("suggests choosing where the books' extra goes, optionally, when it's more than a little", () => {
+    const extra = (cents: number) => ({ extra: cents, books: 1_000_000 });
+    // 3% of the books' income: fine as it is.
+    expect(idsOf(base({ booksExtra: extra(30_000) }))).toEqual([]);
+    const [item] = moneySetupItems(base({ booksExtra: extra(250_000) }));
+    expect(item).toMatchObject({
+      id: "revenue.books-extra",
+      to: "settings/money/lines#closed-months",
+      step: "lines",
+      optional: true,
+      managersOnly: true,
+    });
+    expect(item.why).toMatch(/about 25% of your books' income/);
+    // Not once a choice is made, nor without the books as the final number or lines.
+    expect(
+      idsOf(base({ revenue: { ...LINES, books_extra: "beside" }, booksExtra: extra(250_000) })),
+    ).toEqual([]);
+    expect(
+      idsOf(base({ revenue: { ...LINES, closed_months: "shop" }, booksExtra: extra(250_000) })),
+    ).not.toContain("revenue.books-extra");
+    expect(idsOf(base({ booksExtra: null }))).toEqual([]);
+    expect(idsOf(base({ booksExtra: { extra: 0, books: 0 } }))).toEqual([]);
+  });
+
   it("asks for the connections first, and only what's missing", () => {
     expect(idsOf(base({ books: null }))).toEqual(["books.connect"]);
     expect(

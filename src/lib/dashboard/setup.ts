@@ -68,9 +68,18 @@ export type MoneySetupFacts = {
   budgetRows?: number | null;
   /** Recurring charges nobody has decided on; only where counted. */
   cutterWaiting?: number | null;
+  /**
+   * The last few complete months the books closed: their income and how much
+   * of it was more than the shop's sales (`books_extra`); only on Set up, for
+   * owners and admins, while that extra is still shared.
+   */
+  booksExtra?: { extra: number; books: number } | null;
   /** Owners and admins only. */
   debts?: MoneyDebtFacts | null;
 };
+
+/** The share of the books' income above which an extra shared by the shop's split is worth a look. */
+export const EXTRA_WORTH_A_LOOK = 0.05;
 
 /** Hours after which a connection's last read counts as old. */
 export const OLD_AFTER_HOURS = 72;
@@ -320,6 +329,27 @@ export function moneySetupItems(facts: MoneySetupFacts): SetupItem[] {
       to: "settings/money/lines#closed-months",
       action: "Have a look",
       facts: "shop",
+      step: "lines",
+      optional: true,
+      managersOnly: true,
+    });
+  }
+  const extra = facts.booksExtra;
+  if (
+    lines &&
+    facts.revenue.closed_months === "books" &&
+    facts.revenue.books_extra === "share" &&
+    extra &&
+    extra.books > 0 &&
+    extra.extra > extra.books * EXTRA_WORTH_A_LOOK
+  ) {
+    items.push({
+      id: "revenue.books-extra",
+      title: "Choose where the extra in your books goes",
+      why: `In the last few months that have ended, about ${Math.round((extra.extra / extra.books) * 100)}% of your books' income was more than your shop's sales explain. Right now that extra is shared among your lines as your shop's sales were, so every line grows with it. If it came from somewhere else, put it in one line or show it beside them.`,
+      to: "settings/money/lines#closed-months",
+      action: "Choose",
+      facts: "share",
       step: "lines",
       optional: true,
       managersOnly: true,

@@ -165,11 +165,20 @@ export default async function RevenueLinesSettings({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {canEdit ? (
-            <ClosedMonthsForm slug={tenant.slug} closed={settings.closed_months} />
+            <ClosedMonthsForm slug={tenant.slug} settings={settings} />
           ) : (
             <p className="text-sm">
               {settings.closed_months === "books"
-                ? "Months that have ended take their revenue from your books."
+                ? `Months that have ended take their revenue from your books. ${
+                    settings.books_extra === "line"
+                      ? `What your books took in beyond your shop's sales goes to ${
+                          settings.lines.find((l) => l.id === settings.books_extra_line)?.name ??
+                          "a line that's gone, so it's shown beside your lines"
+                        }.`
+                      : settings.books_extra === "beside"
+                        ? "What your books took in beyond your shop's sales is shown beside your lines."
+                        : "What your books took in beyond your shop's sales is shared among your lines."
+                  }`
                 : "Every month's revenue is your shop's sales."}{" "}
               <span className="text-muted-foreground">An owner or admin can change this.</span>
             </p>

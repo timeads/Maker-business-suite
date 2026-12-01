@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { bookRevenue, bookRevenueTotal, type BookRevenue, type InvoiceGroup } from "./book-revenue";
 import {
   booksMonths,
+  EXTRA_BESIDE_NAME,
+  extraNote,
   mixNote,
   rangeRevenue,
   type MonthFigure,
@@ -100,6 +102,11 @@ export type WidgetData =
       closedNote?: string | null;
       /** Orders and the average order are the shop's own, beside a revenue figure from the books. */
       ordersFromShop?: boolean;
+      /**
+       * The range's books months: their income and how much of it was more
+       * than the shop's sales and the line-pointed invoices (`books_extra`).
+       */
+      booksExtra?: { extra: number; books: number } | null;
     }
   | {
       type: "sales_over_time";
@@ -1115,21 +1122,35 @@ export async function loadDashboardData(
               books: fromBooks.has(m) ? (income.get(m) ?? 0) : null,
             })),
             lineIds,
+            { to: revenue.books_extra, line: revenue.books_extra_line },
           );
         })()
       : null;
   /** A month's revenue as the key figures count it (invoices beside a shop month are said apart). */
   const shownCents = (m: MonthFigure) => (m.source === "books" ? m.total : m.shop);
   const closedNote = closed
-    ? (mixNote(
-        closed.fromBooks,
-        closed.fromShop,
-        (m) => periodLabel(`${m}-01`, "month", true),
-        thisMonth,
-      ) ??
-      (closed.fromShop.length === 0
-        ? "Every month here is from your books, shared among your lines as your shop's sales were."
-        : null))
+    ? [
+        mixNote(
+          closed.fromBooks,
+          closed.fromShop,
+          (m) => periodLabel(`${m}-01`, "month", true),
+          thisMonth,
+        ) ??
+          (closed.fromShop.length === 0
+            ? closed.extraTo.to === "share" || lineIds.length === 0
+              ? "Every month here is from your books, shared among your lines as your shop's sales were."
+              : "Every month here is from your books; each line keeps your shop's own sales."
+            : null),
+        // Where the books' income above the shop's went (`books_extra`).
+        extraNote(
+          closed,
+          (id) => revenue.lines.find((l) => l.id === id)?.name ?? null,
+          (cents) => formatMoney(cents / 100, tenant.currency ?? "USD"),
+          lineIds.length > 0,
+        ),
+      ]
+        .filter(Boolean)
+        .join(" ") || null
     : null;
   /**
    * The range's revenue in whole cents as the key figures state it: a books
@@ -1256,6 +1277,14 @@ export async function loadDashboardData(
           })(),
           closedNote,
           ordersFromShop: closed !== null,
+          booksExtra: closed
+            ? {
+                extra: closed.extra,
+                books: closed.months
+                  .filter((m) => m.source === "books")
+                  .reduce((sum, m) => sum + m.total, 0),
+              }
+            : null,
           pace: monthSoFar
             ? breakEvenPace({
                 revenue: Math.round(total * 100),
@@ -1415,8 +1444,10 @@ export async function loadDashboardData(
               ...line,
               cents: line.cents + (b?.byLine.get(line.id) ?? 0),
             }));
-        const other = (b?.otherUnplaced ?? 0) + (closed?.unplaced ?? 0);
-        const sum = totals.reduce((acc, line) => acc + line.cents, 0) + other;
+        // The books' extra set beside the lines has its own row (`books_extra` beside).
+        const extraBeside = closed?.extraBeside ?? 0;
+        const other = (b?.otherUnplaced ?? 0) + (closed?.unplaced ?? 0) - extraBeside;
+        const sum = totals.reduce((acc, line) => acc + line.cents, 0) + other + extraBeside;
         out[widget.id] = {
           type: "revenue_by_line",
           figure,
@@ -1441,6 +1472,20 @@ export async function loadDashboardData(
                     name: "Other revenue",
                     value: other / 100,
                     detail: [sum > 0 ? formatPercent(other / sum) : null, "from your books"]
+                      .filter(Boolean)
+                      .join(" "),
+                  },
+                ]
+              : []),
+            ...(extraBeside !== 0
+              ? [
+                  {
+                    name: EXTRA_BESIDE_NAME,
+                    value: extraBeside / 100,
+                    detail: [
+                      sum > 0 ? formatPercent(extraBeside / sum) : null,
+                      "more than your shop's sales",
+                    ]
                       .filter(Boolean)
                       .join(" "),
                   },
@@ -1521,9 +1566,11 @@ export async function loadDashboardData(
             ),
             // A books month with no shop sales to share it by: beside the lines,
             // so the charts still add up to the key figure.
-            ...(closed && closed.unplaced !== 0
+            ...(closed && closed.unplaced - closed.extraBeside !== 0
               ? (() => {
-                  const unplaced = new Map(closed.months.map((m) => [`${m.month}-01`, m.unplaced]));
+                  const unplaced = new Map(
+                    closed.months.map((m) => [`${m.month}-01`, m.unplaced - m.extraBeside]),
+                  );
                   return [
                     {
                       id: "other-from-books",
@@ -1532,7 +1579,25 @@ export async function loadDashboardData(
                       points: markShopMonths(
                         pointsFor("month", (key) => (unplaced.get(key) ?? 0) / 100),
                       ),
-                      total: closed.unplaced / 100,
+                      total: (closed.unplaced - closed.extraBeside) / 100,
+                      marker: shopMarker,
+                    },
+                  ];
+                })()
+              : []),
+            // The books' income above the shop's, set beside the lines (`books_extra`).
+            ...(closed && closed.extraBeside !== 0
+              ? (() => {
+                  const extra = new Map(closed.months.map((m) => [`${m.month}-01`, m.extraBeside]));
+                  return [
+                    {
+                      id: "extra-from-books",
+                      name: EXTRA_BESIDE_NAME,
+                      beside: true,
+                      points: markShopMonths(
+                        pointsFor("month", (key) => (extra.get(key) ?? 0) / 100),
+                      ),
+                      total: closed.extraBeside / 100,
                       marker: shopMarker,
                     },
                   ];

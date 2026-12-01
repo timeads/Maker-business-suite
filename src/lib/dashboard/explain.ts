@@ -104,6 +104,37 @@ export function booksRevenueExplained(settings: RevenueSettings): string[] {
 }
 
 /**
+ * Where a books month's income goes when it is more than the shop's sales
+ * (the `books_extra` setting; `closed-months.ts` applies it).
+ */
+export function extraExplained(settings: RevenueSettings): string[] {
+  const line = settings.books_extra_line
+    ? settings.lines.find((l) => l.id === settings.books_extra_line)?.name
+    : undefined;
+  switch (settings.books_extra) {
+    case "line":
+      return line
+        ? [
+            `Where your books took in more than your shop's sales${settings.books.invoices ? " and the invoices in your lines" : ""}, each line keeps your shop's own sales and the extra all goes to ${line}.`,
+            "A month with no shop sales puts all of its income there too.",
+          ]
+        : [
+            "The line you chose for the extra from your books is gone, so the extra is shown beside your lines until you choose again.",
+          ];
+    case "beside":
+      return [
+        `Where your books took in more than your shop's sales${settings.books.invoices ? " and the invoices in your lines" : ""}, each line keeps your shop's own sales and the extra is shown on its own beside your lines, as "from your books, not through your shop".`,
+        "A month with no shop sales shows all of its income there too.",
+      ];
+    default:
+      return [
+        "Where your books took in more than your shop's sales, the extra is shared in your shop's proportions too, so every line grows by the same share. If the extra came from somewhere that isn't one of those lines (another place you sell, a payment service, invoices in no line), you can send it to one line or show it beside your lines instead.",
+        "A books month with no shop sales to share by shows as other revenue from your books, beside your lines.",
+      ];
+  }
+}
+
+/**
  * Where a complete month's revenue comes from (the `closed_months` setting),
  * and how a books month is shared among the lines without counting twice.
  */
@@ -123,7 +154,8 @@ export function closedMonthsExplained(settings: RevenueSettings): string[] {
       settings.books.invoices
         ? "A books month is shared among your lines like this: paid invoices in a line (by your choice for the invoice, its customer or its account) go to that line first (they're already inside the books' income, so they're never added on top); the rest is shared in the same proportions as your shop's own sales that month."
         : "A books month is shared among your lines in the same proportions as your shop's own sales that month, so your shop still decides what's product and what's classes.",
-      "A books month with no shop sales to share by shows as other revenue from your books, beside your lines.",
+      ...extraExplained(settings),
+      "Where your books' income is less than your shop's sales for a month (a refund booked the month after, a deposit your books hold back), every line is scaled down together by your shop's split, so the month still adds up to the books' income. Whatever you chose for the extra makes no difference then.",
     );
   }
   out.push(

@@ -47,6 +47,21 @@ export const FIGURE_WORDS: Record<
 export const CLOSED_MONTHS = ["shop", "books"] as const;
 export type ClosedMonths = (typeof CLOSED_MONTHS)[number];
 
+/**
+ * With closed months from the books: where a books month's income goes when
+ * it is MORE than the shop's sales and the invoices pointed at a line
+ * explain (other sales channels, payment processors, invoices in no line).
+ * - `share` (the default, as before): every line scales up by the shop's own
+ *   split, so the extra lands in the lines in the shop's proportions;
+ * - `line`: each line keeps the shop's own sales and the extra goes to one
+ *   chosen line (`books_extra_line`);
+ * - `beside`: each line keeps the shop's own sales and the extra is shown on
+ *   its own beside the lines, from the books and not through the shop.
+ * `closed-months.ts` is the one place that applies it.
+ */
+export const BOOKS_EXTRA = ["share", "line", "beside"] as const;
+export type BooksExtra = (typeof BOOKS_EXTRA)[number];
+
 export const MATCH_KINDS = ["order_tag", "product_tag", "product_type", "workshop"] as const;
 export type MatchKind = (typeof MATCH_KINDS)[number];
 
@@ -180,6 +195,10 @@ export const revenueSettingsSchema = z
     figure: z.enum(REVENUE_FIGURES).default("net_sales"),
     /** Closed months from the books (the master number) or the shop. */
     closed_months: z.enum(CLOSED_MONTHS).default("shop"),
+    /** With `closed_months` books: where the books' income above the shop's goes. */
+    books_extra: z.enum(BOOKS_EXTRA).default("share"),
+    /** The line that takes it, with `books_extra` line. */
+    books_extra_line: id.nullable().default(null),
     /** A class sale counts in the month the class runs, not the month it was bought. */
     by_class_date: z.boolean().default(false),
     lines: z.array(businessLineSchema).max(12).default([]),
@@ -221,6 +240,16 @@ export const revenueSettingsSchema = z
         });
       }
     });
+    if (
+      value.books_extra === "line" &&
+      (!value.books_extra_line || !ids.has(value.books_extra_line))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["books_extra_line"],
+        message: "Choose which line takes the extra from your books",
+      });
+    }
     const books = value.books;
     if (books.other_income_line !== null && !ids.has(books.other_income_line)) {
       ctx.addIssue({
@@ -274,6 +303,8 @@ export const DEFAULT_REVENUE_SETTINGS: RevenueSettings = {
   version: 1,
   figure: "net_sales",
   closed_months: "shop",
+  books_extra: "share",
+  books_extra_line: null,
   by_class_date: false,
   lines: [],
   default_line: null,

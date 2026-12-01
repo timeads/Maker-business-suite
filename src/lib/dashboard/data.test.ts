@@ -1143,6 +1143,140 @@ describe("closed months from the books", () => {
     expect(data.l).toMatchObject({ books: { invoices: 700 } });
   });
 
+  describe("where the books' extra goes", () => {
+    // The books' income above the shop's sales and October's class invoice:
+    // June 899, July 50 and August 60 (no shop sales), September 30.01,
+    // October 50.
+    const EXTRA = 89900 + 5000 + 6000 + 3001 + 5000;
+    const cents = (dollars: number) => Math.round(dollars * 100);
+    const choose = (books_extra: string, books_extra_line: string | null = null) =>
+      revenueSettingsSchema.parse({ ...settings, books_extra, books_extra_line });
+    const handSorted = [
+      { period: "2026-10-01", account_ref: "79", account: "Class income", cents: "5000" },
+      {
+        period: "2026-10-01",
+        account_ref: "81",
+        account: "Rentals",
+        sort: "line",
+        line_id: "shop",
+        cents: "2000",
+      },
+      {
+        period: "2026-10-01",
+        account_ref: "81",
+        account: "Rentals",
+        sort: "split",
+        split: { shop: 25, classes: 75 },
+        invoice_id: "inv-split",
+        cents: "1001",
+      },
+      { period: "2026-11-01", account_ref: "79", account: "Class income", cents: "700" },
+      {
+        period: "2026-11-01",
+        account_ref: "81",
+        account: "Rentals",
+        sort: "line",
+        line_id: "classes",
+        cents: "300",
+      },
+    ];
+    const loadWith = async (revenue: RevenueSettings, invoices?: unknown[]) => {
+      const { supabase } = fakeSupabase(
+        {
+          dashboard_sales_by_period: () => salesRows,
+          money_line_revenue: () => lineRows,
+          money_invoice_sorted_revenue: () =>
+            invoices ?? [
+              { period: "2026-10-01", account_ref: "79", account: "Class income", cents: "5000" },
+              { period: "2026-11-01", account_ref: "79", account: "Class income", cents: "700" },
+            ],
+        },
+        {
+          configs: { profit: { version: 1 } },
+          snapshots: [
+            pnl("2026-06", 999, 0),
+            pnl("2026-07", 50, 0),
+            pnl("2026-08", 60, 0),
+            pnl("2026-09", 330.01, 100),
+            pnl("2026-10", 500, 0),
+          ],
+        },
+      );
+      return loadDashboardData(supabase, TENANT, config(ALL), RANGE, revenue, NOW);
+    };
+    /** Every figure adds up the same way whatever the choice. */
+    const checkSums = (data: Record<string, WidgetData>) => {
+      const k = data.k as Extract<WidgetData, { type: "key_figures" }>;
+      const s = data.s as Extract<WidgetData, { type: "sales_over_time" }>;
+      const l = data.l as Extract<WidgetData, { type: "revenue_by_line" }>;
+      const t = data.t as Extract<WidgetData, { type: "revenue_by_line_over_time" }>;
+      const p = data.p as Extract<WidgetData, { type: "profit_by_line" }>;
+      expect(cents(s.total)).toBe(cents(k.sales));
+      expect(s.points.reduce((a, x) => a + cents(x.value ?? 0), 0)).toBe(cents(k.sales));
+      expect(cents(l.total)).toBe(cents(k.sales) + (k.fromBooks ?? 0));
+      expect(l.rows.reduce((a, r) => a + cents(r.value), 0)).toBe(cents(l.total));
+      // Only September's other income, in no line, is off the chart by line.
+      expect(t.series.reduce((a, x) => a + cents(x.total), 0)).toBe(cents(l.total) - 100);
+      for (const line of t.series) {
+        expect(line.points.reduce((a, x) => a + cents(x.value ?? 0), 0)).toBe(cents(line.total));
+      }
+      for (const source of p.sources) {
+        const row = p.rows.find((r) => r.id === source.id);
+        expect(source.shop + source.books + source.typed).toBe(row?.revenue);
+        expect(row?.revenue).toBe(cents(l.rows.find((r) => r.name === row?.name)?.value ?? 0));
+      }
+      return { k, l, t };
+    };
+    const row = (l: Extract<WidgetData, { type: "revenue_by_line" }>, name: string) =>
+      cents(l.rows.find((r) => r.name === name)?.value ?? 0);
+
+    it("shares it by default, as before, and says so", async () => {
+      const { k, l } = checkSums(await loadWith(settings));
+      expect(settings.books_extra).toBe("share");
+      expect(k.booksExtra).toEqual({ extra: EXTRA, books: cents(999 + 50 + 60 + 330.01 + 500) });
+      expect(k.closedNote).toMatch(
+        /more than your shop's sales in those months; it's shared among your lines/,
+      );
+      expect(l.rows.map((r) => r.name)).toEqual(["Shop", "Classes", "Other revenue"]);
+    });
+
+    it("puts it in the chosen line, each line keeping the shop's own sales", async () => {
+      const { k, l } = checkSums(await loadWith(choose("line", "classes")));
+      // The shop's own: 600 + 250 in Shop; 200 + October's 50 invoice + November's 7 in Classes.
+      expect(row(l, "Shop")).toBe(85000);
+      expect(row(l, "Classes")).toBe(25700 + EXTRA);
+      expect(row(l, "Other revenue")).toBe(100);
+      expect(k.closedNote).toMatch(/\$1,089 more than your shop's sales.*went to Classes\./);
+    });
+
+    it("sets it beside the lines, on a row and a series of its own", async () => {
+      const { k, l, t } = checkSums(await loadWith(choose("beside")));
+      expect(row(l, "Shop")).toBe(85000);
+      expect(row(l, "Classes")).toBe(25700);
+      expect(row(l, "From your books, not through your shop")).toBe(EXTRA);
+      expect(row(l, "Other revenue")).toBe(100);
+      expect(t.series.map((x) => x.name)).toEqual([
+        "Shop",
+        "Classes",
+        "From your books, not through your shop",
+      ]);
+      expect(t.series.at(-1)).toMatchObject({ beside: true });
+      expect(k.closedNote).toMatch(/shown beside your lines, from your books/);
+    });
+
+    it("keeps every choice adding up with invoices sorted by hand", async () => {
+      const totals = new Set<number>();
+      for (const revenue of [settings, choose("line", "shop"), choose("beside")]) {
+        const { k, l } = checkSums(await loadWith(revenue, handSorted));
+        totals.add(cents(l.total));
+        // October's invoices in a line (5,000 + 2,000 + 1,001) are carved out
+        // first; its extra is 50,000 − 8,001 − 40,000.
+        expect(k.booksExtra?.extra).toBe(89900 + 5000 + 6000 + 3001 + 1999);
+      }
+      expect(totals.size).toBe(1);
+    });
+  });
+
   it("changes nothing while the setting is the shop's", async () => {
     const shopOnly = revenueSettingsSchema.parse({ ...settings, closed_months: "shop" });
     const data = await load(ALL, shopOnly);

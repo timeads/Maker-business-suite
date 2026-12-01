@@ -142,7 +142,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   (`closed-months.ts`, `rangeRevenue`): paid invoices pointed at a line go
   to it first (inside that income, never on top), the rest is shared by the
   shop's own split that month (`splitCents`), with no shop sales it is other
-  revenue beside the lines; other income still follows its own switch; the
+  revenue beside the lines; what the books took in ABOVE the shop's sales
+  and those invoices goes by `books_extra` (`share`, the default, scales
+  every line up; `line` keeps each line at the shop's own sales and gives
+  the extra to `books_extra_line`; `beside` shows it apart as "From your
+  books, not through your shop"; a line gone falls back to `beside`), and
+  LESS than the shop scales every line down whatever the choice, all in
+  `monthFigure` only; other income still follows its own switch; the
   month in progress and a month the books lack stay the shop's, and a range
   that mixes says so (`mixNote`). Every revenue figure in
   `loadDashboardData` (key figures, sales over time, revenue by line and
