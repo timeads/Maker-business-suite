@@ -55,8 +55,8 @@ const nextConfig: NextConfig = {
     "/*": ["src/lib/stock/po/fonts/*"],
   },
   experimental: {
-    // Social posts carry a photo of up to 5 MB.
-    serverActions: { bodySizeLimit: "6mb" },
+    // Social posts carry a photo of up to 5 MB; a brand guide can be 20 MB.
+    serverActions: { bodySizeLimit: "21mb" },
   },
   turbopack: {
     rules: {

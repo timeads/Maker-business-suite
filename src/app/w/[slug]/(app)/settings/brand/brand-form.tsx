@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 import type { Appearance } from "@/lib/brand/appearance";
 import { saveAppearance, saveKit, suggestKit, type BrandState } from "./actions";
 
+/** Twin of MAX_GUIDE_BYTES in actions.ts: checked here so a big file never reaches the server. */
+const GUIDE_MAX_BYTES = 20 * 1024 * 1024;
+
 const textarea =
   "border-input bg-card focus-visible:ring-ring w-full rounded-sm border px-3 py-2 text-sm outline-none focus-visible:ring-2";
 
@@ -55,6 +58,7 @@ export function BrandKit({
     suggestKit.bind(null, slug),
     {},
   );
+  const [tooBig, setTooBig] = useState("");
   const showEditor = Boolean(kit) || way === "hand" || Boolean(suggested.draft);
 
   return (
@@ -129,15 +133,33 @@ export function BrandKit({
               <input type="hidden" name="from" value="guide" />
               <Field
                 label="Your brand guide"
-                hint="A PDF, or a PNG or JPEG of it, up to 5 MB. A one-page style sheet works well."
+                hint="A PDF up to 20 MB, or a PNG or JPEG of it up to 5 MB. A one-page style sheet works well."
               >
                 <input
                   type="file"
                   name="guide_file"
                   accept="application/pdf,image/png,image/jpeg"
                   className="text-sm"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (file && file.type !== "application/pdf" && file.size > 5 * 1024 * 1024) {
+                      setTooBig(
+                        "A picture of your guide can be up to 5 MB. A PDF can be up to 20 MB.",
+                      );
+                      event.currentTarget.value = "";
+                    } else if (file && file.size > GUIDE_MAX_BYTES) {
+                      const mb = Math.ceil(file.size / (1024 * 1024));
+                      setTooBig(
+                        `That file is ${mb} MB and guides can be up to 20 MB. Try saving just the colour and voice pages, or paste what it says.`,
+                      );
+                      event.currentTarget.value = "";
+                    } else {
+                      setTooBig("");
+                    }
+                  }}
                 />
               </Field>
+              {tooBig && <FormMessage>{tooBig}</FormMessage>}
               <Field label="Or paste what it says">
                 <textarea name="guide_text" rows={5} maxLength={20000} className={textarea} />
               </Field>

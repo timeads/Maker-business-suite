@@ -28,7 +28,9 @@ export type BrandState = {
   draftId?: number;
 };
 
-const MAX_GUIDE_BYTES = 5 * 1024 * 1024;
+/** Twin of GUIDE_MAX_BYTES in the form; next.config's bodySizeLimit sits just above it. */
+const MAX_GUIDE_BYTES = 20 * 1024 * 1024;
+const MAX_GUIDE_IMAGE_BYTES = 5 * 1024 * 1024;
 
 async function context(slug: string) {
   const user = await requireUser(`/w/${slug}/settings/brand`);
@@ -61,7 +63,10 @@ const tidySite = (value: string) =>
 async function readGuide(formData: FormData): Promise<BrandGuide | { error: string }> {
   const file = formData.get("guide_file");
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_GUIDE_BYTES) return { error: "Brand guides can be up to 5 MB." };
+    if (file.size > MAX_GUIDE_BYTES)
+      return {
+        error: "Brand guides can be up to 20 MB. Try saving just the colour and voice pages.",
+      };
     const kind =
       file.type === "application/pdf"
         ? "pdf"
@@ -69,6 +74,10 @@ async function readGuide(formData: FormData): Promise<BrandGuide | { error: stri
           ? "image"
           : null;
     if (!kind) return { error: "Upload a PDF, PNG or JPEG, or paste the words instead." };
+    // Claude reads a picture of up to 5 MB; a PDF can be bigger.
+    if (kind === "image" && file.size > MAX_GUIDE_IMAGE_BYTES) {
+      return { error: "A picture of your guide can be up to 5 MB. A PDF can be up to 20 MB." };
+    }
     const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
     return kind === "pdf"
       ? { kind, base64 }
@@ -151,6 +160,13 @@ export async function suggestKit(
     return { draft: draft.kit, draftId: Date.now() };
   } catch (err) {
     console.error(`Brand kit draft failed: ${err instanceof Error ? err.message : "unknown"}`);
+    const status = (err as { status?: number } | null)?.status;
+    if (input.from === "guide" && (status === 400 || status === 413)) {
+      return {
+        error:
+          "That guide is too long for Claude to read in one go (it reads up to 100 pages). Try saving just the colour and voice pages, or paste what it says.",
+      };
+    }
     return {
       error: "Claude isn't answering right now. Try again in a minute, or fill it in by hand.",
     };
