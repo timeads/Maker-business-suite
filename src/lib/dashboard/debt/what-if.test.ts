@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectPlan, type PlanDebt, type PlanInput, type Strategy } from "./engine";
+import { runPlan, type PlanDebt, type PlanInput, type Strategy } from "./engine";
 import {
   applyWhatIf,
   askWhatIf,
@@ -160,22 +160,44 @@ describe("working a what-if out", () => {
     expect(BASE.debts[1].balance).toBe(400_000);
   });
 
-  it("an extra each month reaches the debts even when the pool doesn't cover the minimums", () => {
-    const plan = projectPlan({ ...BASE, months: 1, extraEachMonth: 10_000 });
-    expect(plan[0]).toMatchObject({ pool: 30_000, extraIn: 10_000, poolBudget: 40_000 });
+  it("an extra each month goes on top of the minimums and the freed payments", () => {
+    const plan = runPlan(
+      { ...BASE, months: 1, extraEachMonth: 10_000 },
+      { strategy: "avalanche" },
+    ).months;
+    // Minimums 120.00 + 250.00; extra = 300.00 freed + 100.00 of the what-if.
+    expect(plan[0]).toMatchObject({
+      pool: 30_000,
+      extraIn: 10_000,
+      minimums: 37_000,
+      extra: 40_000,
+      forDebts: 77_000,
+    });
     const figures = whatIfFigures(BASE, { extraEachMonth: 10_000, debts: [] });
     expect(figures.whatIf.months!).toBeLessThan(figures.now.months!);
     expect(figures.whatIf.interest).toBeLessThan(figures.now.interest);
   });
 
   it("an extra is set aside once no debt is left for it", () => {
-    const plan = projectPlan({
-      ...BASE,
-      months: 1,
-      debts: [BASE.debts[0]],
-      extraEachMonth: 10_000,
-    });
+    const plan = runPlan(
+      {
+        ...BASE,
+        months: 1,
+        debts: [BASE.debts[0]],
+        extraEachMonth: 10_000,
+      },
+      { strategy: "avalanche" },
+    ).months;
     expect(plan[0]).toMatchObject({ extraIn: 0, emergencyIn: 40_000 });
+  });
+
+  it("starts from the plan as the page shows it: the same schedule, the same months", () => {
+    const run = runPlan(BASE, { strategy: "avalanche" });
+    const { now } = whatIfFigures(BASE, { debts: [] });
+    expect(now.payoffMonth).toBe(run.payoffMonth);
+    expect(now.allClearMonth).toBe(run.payoffMonth);
+    expect(now.interest).toBe(run.totalInterest);
+    expect(now.months).toBe(run.monthsToFreedom);
   });
 
   it("gives the engine's figures for both, every time the same", () => {

@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatMoney } from "@/lib/dashboard/format";
-import { loadDebts } from "@/lib/dashboard/debt/data";
+import { loadDebtView } from "@/lib/dashboard/debt/data";
+import { periodLabel } from "@/lib/dashboard/range";
 import { debtHomeLine } from "@/lib/dashboard/debt/figures";
 import { requireUser } from "@/lib/auth";
 import { bookingsHomeLines, loadBookingsHomeFacts } from "@/lib/bookings/home-summary";
@@ -277,9 +278,14 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     let debtLine: string | null = null;
     if (canManage(role)) {
       try {
-        debtLine = debtHomeLine(await loadDebts(supabase, tenant.id), (cents) =>
-          formatMoney(cents / 100, tenant.currency),
-        );
+        // The plan's one schedule: the next debt it clears and its
+        // debt-free month, as the payoff plan shows them.
+        const view = await loadDebtView(supabase, tenant);
+        const plan = view.result.chosen;
+        debtLine = debtHomeLine(view.debts, (cents) => formatMoney(cents / 100, tenant.currency), {
+          next: view.milestones[0]?.name ?? null,
+          debtFree: plan.payoffMonth ? periodLabel(`${plan.payoffMonth}-01`, "month", true) : null,
+        });
       } catch {
         debtLine = null;
       }

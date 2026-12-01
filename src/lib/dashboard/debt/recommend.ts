@@ -4,13 +4,16 @@ import {
   debtPlan,
   type DebtPlan,
   type PlanInput,
-  type SimulationResult,
+  type PlanRun,
   type Strategy,
 } from "./engine";
 
 /**
  * Which of the four orders the plan recommends: the one that makes the most
- * financial sense. Pure, on the engine's own results (whole cents).
+ * financial sense. Pure, on the engine's own results (whole cents): each
+ * order is the plan's one schedule (`runPlan`) run in that order, with the
+ * same amounts set by hand, emergency fund and other debts, so what is
+ * compared is exactly what the plan would show in that order.
  *
  * The earlier dashboard ran the same four orders side by side, marked the
  * cheapest ("Cheapest") and the fastest ("Fastest"), and started a workspace
@@ -25,16 +28,17 @@ import {
  * 4. on both equal, the dashboard's own order of preference: avalanche,
  *    snowball, hybrid, then your own order (`STRATEGIES`).
  *
- * Debts on a fixed plan, on hold, or paid from sales are not in the
- * comparison: the engine keeps their own rules, as it always has.
+ * Debts on a fixed plan or paid from sales keep their own payments in every
+ * order (only the order of the extra changes); their interest is the same
+ * in each, so it never decides between them.
  */
 
 export const PREFERENCE: readonly Strategy[] = STRATEGIES;
 
-export function rankStrategies(sims: Record<Strategy, SimulationResult>): Strategy[] {
+export function rankStrategies(runs: Record<Strategy, PlanRun>): Strategy[] {
   return [...PREFERENCE].sort((a, b) => {
-    const x = sims[a];
-    const y = sims[b];
+    const x = runs[a];
+    const y = runs[b];
     return (
       Number(x.capped) - Number(y.capped) ||
       x.totalInterest - y.totalInterest ||
@@ -56,13 +60,13 @@ export type Recommendation = {
 };
 
 export function recommendStrategy(
-  sims: Record<Strategy, SimulationResult>,
-  minimumsOnly: SimulationResult,
+  runs: Record<Strategy, PlanRun>,
+  minimumsOnly: PlanRun,
 ): Recommendation {
-  const ranked = rankStrategies(sims);
-  const best = sims[ranked[0]];
+  const ranked = rankStrategies(runs);
+  const best = runs[ranked[0]];
   const nextKey = ranked.find((s) => s !== ranked[0]) ?? null;
-  const next = nextKey ? sims[nextKey] : null;
+  const next = nextKey ? runs[nextKey] : null;
   const vsMinimums = !minimumsOnly.capped && !best.capped;
   return {
     strategy: ranked[0],
@@ -118,12 +122,12 @@ export function recommendationWords(rec: Recommendation, money: (cents: number) 
 export function choiceNote(
   chosen: Strategy,
   rec: Recommendation,
-  sims: Record<Strategy, SimulationResult>,
+  runs: Record<Strategy, PlanRun>,
   money: (cents: number) => string,
 ): string | null {
   if (chosen === rec.strategy) return null;
-  const more = sims[chosen].totalInterest - sims[rec.strategy].totalInterest;
-  if (more <= 0 || sims[rec.strategy].capped) return null;
+  const more = runs[chosen].totalInterest - runs[rec.strategy].totalInterest;
+  if (more <= 0 || runs[rec.strategy].capped) return null;
   return `${STRATEGY_META[rec.strategy].label} would now save about ${money(more)} more in interest than the order you chose.`;
 }
 
@@ -136,15 +140,25 @@ export function followOrder(
   input: PlanInput & { hybridThreshold?: number },
   chosen: { from: "recommended" | "person"; strategy: Strategy },
 ): { strategy: Strategy; result: DebtPlan; recommendation: Recommendation | null } {
-  const first = debtPlan({ ...input, strategy: chosen.strategy });
+  const all = debtPlan({ ...input, strategy: chosen.strategy });
   const recommendation =
-    first.poolDebts.length > 0 ? recommendStrategy(first.sims, first.minimumsOnly) : null;
+    all.poolDebts.length > 0 ? recommendStrategy(all.runs, all.minimumsOnly) : null;
   if (chosen.from === "person" || !recommendation || recommendation.strategy === chosen.strategy) {
-    return { strategy: chosen.strategy, result: first, recommendation };
+    return { strategy: chosen.strategy, result: all, recommendation };
   }
+  // Every order is already worked out: following another is picking its run.
+  const strategy = recommendation.strategy;
+  const chosenRun = all.runs[strategy];
   return {
-    strategy: recommendation.strategy,
-    result: debtPlan({ ...input, strategy: recommendation.strategy }),
+    strategy,
+    result: {
+      ...all,
+      chosen: chosenRun,
+      interestSaved:
+        all.minimumsOnly.capped || chosenRun.capped
+          ? null
+          : all.minimumsOnly.totalInterest - chosenRun.totalInterest,
+    },
     recommendation,
   };
 }

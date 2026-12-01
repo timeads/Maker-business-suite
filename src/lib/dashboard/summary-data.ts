@@ -157,9 +157,10 @@ export async function loadSummaryInput(
         ? {
             owed: debts.totals.owed,
             monthly: debts.totals.monthly,
-            debtFree: debts.result.chosen.capped
-              ? null
-              : periodLabel(`${debts.result.chosen.payoffMonth}-01`, "month", true),
+            // The plan's one schedule: the same month the payoff plan's headline shows.
+            debtFree: debts.result.chosen.payoffMonth
+              ? periodLabel(`${debts.result.chosen.payoffMonth}-01`, "month", true)
+              : null,
           }
         : null,
   };

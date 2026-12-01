@@ -271,10 +271,23 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   debt's account (`money_debt_payments`), by the books' account id
   (`book_expenses.account_ref`) where both sides have one, else by name. The
   engine (`lib/dashboard/debt/engine.ts`, ported from the earlier
-  dashboard with its quirks, tests in `engine.test.ts`) is pure on whole
+  dashboard, tests in `engine.test.ts`) is pure on whole
   cents: interest = balance × rate bp ÷ 120,000 and every share rounded to
   the nearest cent, half up, in exact integers (`shareOf`); change a rule
-  only with its test. The plan marks one order "Recommended"
+  only with its test. The plan is ONE schedule, `runPlan` (every pool debt
+  pays its minimum, the extra goes in the chosen order; the emergency
+  fund's share, fixed and share-of-sales debts, plans, revolving minimums
+  and months set by hand are all in it), read as `view.result.chosen`:
+  the headline, this month, milestones, cards, the chart and both tables,
+  after the debt, budget rows (`plannedPayments`), the home line, the
+  summary, the what-if's baseline and the spreadsheet all come from it;
+  never add a second calculation of the plan. The four order cards are
+  `runPlan` in each order (`result.runs`), so "Your plan" is the headline;
+  `debt/consistency.test.ts` holds every place to the same
+  months and cents. A month set by hand (`money_debt_plan_months.pool_cents`)
+  is the TOTAL for the pool debts, minimums included; the form takes the
+  extra or the total and says both (`debt/hand-set.ts`). Every payoff month
+  is shown with its year. The plan marks one order "Recommended"
   (`debt/recommend.ts`, pure: clears the debts, then least interest, then
   sooner, then avalanche, snowball, hybrid, custom) and follows it while
   the setting's `strategy_from` is `recommended`; "Use this order" sets
@@ -303,8 +316,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   in inside `loadDebtBook`, so NOTHING counts a covered debt on its own
   (totals, plan, tiles, budget, home card, what-if, recommended order); never
   sum or change a covered debt elsewhere, and a sync never writes any of it.
-  The projection is small multiples (`debt/projection.ts`). Keep
-  `tests/db/money-debts.test.ts` passing.
+  The projection is one line chart, a colour per debt (`debt/projection.ts`
+  then `payoff-chart.ts`, `MultiLineChart`; see the Money view's palette
+  note), from the same schedule, to a little past the debt-free month and
+  at most fifteen years. Keep `tests/db/money-debts.test.ts` passing.
   Finish setting up (docs/setup-pattern.md): `moneySetupItems`
   (`lib/dashboard/setup.ts`, pure) works the open items out from what
   `loadMoneySetupFacts` reads (debts only for owners and admins; `deep`

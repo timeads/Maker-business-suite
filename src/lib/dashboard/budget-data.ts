@@ -18,8 +18,8 @@ import { loadBudgetSettings, loadProfitSettings, loadRevenueSettings } from "./d
 import { averageCents, bookMonthOf, completeMonths, type BookMonth } from "./health";
 import { profitByLine, type ExpenseGroup } from "./profit";
 import { currentMonth } from "./range";
-import { loadDebtBook, loadDebtPayments } from "./debt/data";
-import { debtBudgetRows } from "./debt/figures";
+import { loadDebtPayments, loadDebtView } from "./debt/data";
+import { debtBudgetRows, plannedPayments } from "./debt/figures";
 
 /** Supabase hands back 1,000 rows at most; these are paged. */
 const PAGE = 1000;
@@ -204,14 +204,22 @@ export async function loadBudgetView(
   // Allowed to fail: the budget stands without them.
   if (subject === "account") {
     try {
-      const book = await loadDebtBook(supabase, tenant.id);
-      const debts = book.debts;
+      const view = await loadDebtView(supabase, tenant, now);
+      const debts = view.debts;
       if (debts.length > 0) {
         // A covered debt's payments are its plan's (one row for the plan).
-        const paid = await loadDebtPayments(supabase, tenant.id, `${months[0]}-01`, to, book);
+        const paid = await loadDebtPayments(supabase, tenant.id, `${months[0]}-01`, to, view.fold);
         rows = [
           ...rows,
-          ...debtBudgetRows({ debts, paid, months, current, warnPct: settings.warn_pct }),
+          ...debtBudgetRows({
+            debts,
+            paid,
+            months,
+            current,
+            warnPct: settings.warn_pct,
+            // The payoff plan's own schedule: the budget asks what the plan pays.
+            planned: plannedPayments(view.result.chosen.months),
+          }),
         ];
       }
     } catch (err) {

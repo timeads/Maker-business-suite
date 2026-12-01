@@ -201,12 +201,14 @@ describe("the budget page's figures", () => {
     const view = await loadBudgetView(owner.supabase, TENANT, ask, NOW);
     expect(view.rows.find((row) => row.key === "debt:d1")).toMatchObject({
       group: "Debt payments",
-      budget: 12000,
+      // October (gone): its usual payment. November and December: what the
+      // payoff plan pays it, its 25.00 minimum (the plan has no extra here).
+      budget: 4000 + 2500 + 2500,
       // October booked, November begun with nothing booked (est.), December not yet.
       actual: 4500 + 4000,
       debt: { estimatedMonths: 1 },
     });
-    expect(view.breakEven?.fixed).toBe(12000);
+    expect(view.breakEven?.fixed).toBe(9000);
     // Everyone else: no debts handed over, so no rows and the same break-even as before.
     const member = fake({});
     const theirs = await loadBudgetView(member.supabase, TENANT, ask, NOW);

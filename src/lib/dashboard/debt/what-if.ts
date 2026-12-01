@@ -5,8 +5,8 @@ import { toCents } from "../lines";
 import {
   STRATEGIES,
   STRATEGY_META,
-  debtPlan,
   emergencyReached,
+  runPlan,
   planPayoffs,
   type PlanDebt,
   type PlanInput,
@@ -266,7 +266,11 @@ export type WhatIfOutcome = {
   months: number | null;
   payoffMonth: string | null;
   interest: number;
-  /** The plan's own 60 months: is everything gone by the end, and when. */
+  /**
+   * The month everything is gone. The same schedule as `payoffMonth` now
+   * (kept apart because what-ifs kept before the plan became one schedule
+   * hold both).
+   */
   allClearMonth: string | null;
   emergencyMonth: string | null;
   payoffs: { id: string; name: string; month: string | null }[];
@@ -274,24 +278,24 @@ export type WhatIfOutcome = {
 
 export type WhatIfFigures = { now: WhatIfOutcome; whatIf: WhatIfOutcome };
 
+/** The plan's one schedule, with or without the changes: the baseline is the plan as the page shows it. */
 function outcome(
   input: PlanInput & { strategy: Strategy; hybridThreshold?: number },
 ): WhatIfOutcome {
-  const result = debtPlan(input);
+  const run = runPlan(input, { strategy: input.strategy, hybridThreshold: input.hybridThreshold });
   const payoffs = planPayoffs(
-    result.plan,
+    run,
     input.debts.map((d) => d.id),
   );
-  const last = result.plan.findIndex((m) => m.total <= 0);
   return {
     strategy: input.strategy,
-    months: result.chosen.capped ? null : result.chosen.monthsToFreedom,
-    payoffMonth: result.chosen.capped ? null : result.chosen.payoffMonth,
-    interest: result.chosen.totalInterest,
-    allClearMonth: last >= 0 ? result.plan[last].month : null,
+    months: run.debtFreeIndex === null ? null : run.monthsToFreedom,
+    payoffMonth: run.payoffMonth,
+    interest: run.totalInterest,
+    allClearMonth: run.payoffMonth,
     emergencyMonth:
       input.emergency.target > 0
-        ? (emergencyReached(result.plan, input.emergency.target)?.month ?? null)
+        ? (emergencyReached(run.months, input.emergency.target)?.month ?? null)
         : null,
     payoffs: input.debts
       .filter((d) => d.active && d.balance > 0)

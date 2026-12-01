@@ -345,7 +345,7 @@ export default async function DebtsPage({ params }: { params: Promise<{ slug: st
                               : payoff
                                 ? periodLabel(`${payoff}-01`, "month", true)
                                 : (d.balance ?? 0) > 0
-                                  ? "Beyond five years"
+                                  ? "Not within 50 years"
                                   : "Paid off"}
                           </td>
                         </tr>,

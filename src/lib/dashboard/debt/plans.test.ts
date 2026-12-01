@@ -122,8 +122,8 @@ describe("folding covered debts into their plan", () => {
       ["own", "pool", 500000, null],
     ]);
     // Only the plan is paid at its fixed payment; the cards aren't in the plan at all.
-    expect(Object.keys(result.plan[0].balances).sort()).toEqual(["own", "plan"]);
-    expect(result.plan[0].balances.plan).toBe(200001 - 40000);
+    expect(Object.keys(result.chosen.months[0].balances).sort()).toEqual(["own", "plan"]);
+    expect(result.chosen.months[0].balances.plan).toBe(200001 - 40000);
     expect(result.poolDebts.map((d) => d.id)).toEqual(["own"]);
     // Totals, the budget and the home card see the plan, once.
     expect(debtTotals(fold.debts)).toEqual({ owed: 700001, paidOff: 0, monthly: 55000 });

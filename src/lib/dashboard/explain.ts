@@ -319,6 +319,33 @@ export function orderExplained(input: {
   ];
 }
 
+/**
+ * How the payoff plan is worked out: one schedule, month by month, that
+ * every figure on the page comes from (`runPlan`). In the workspace's own
+ * settings.
+ */
+export function payoffPlanExplained(input: {
+  strategy: Strategy;
+  from: "recommended" | "person";
+  splitPct: number;
+  monthlyToFund: number;
+  /** Months set by hand in the plan. */
+  handSet: number;
+  money: (cents: number) => string;
+}): string[] {
+  const order = STRATEGY_META[input.strategy].label.toLowerCase();
+  return [
+    "Everything on this page comes from one plan worked out a month at a time: the debt-free month, the interest, this month, the milestones, each debt's card, the chart and the table. Nothing is estimated a second way.",
+    "Each month every debt is charged a month's interest (its yearly rate ÷ 12, to the cent) and pays its own payment: a debt the plan pays down its minimum (a line of credit the larger of its minimum and its share of what's owed), a fixed-payment debt its payment, and a debt paid from sales its share.",
+    `The extra goes to the debts the plan pays down in the ${order} order${input.from === "recommended" ? ", the one that pays the least interest" : ", the one you chose"}: all of it to the first still owing, anything left over on to the next.`,
+    `The extra is the payments already freed by debts that are paid off. ${input.monthlyToFund > 0 ? `${input.money(input.monthlyToFund)} a month of it` : `${input.splitPct}% of it`} goes into the emergency fund first until the fund reaches its target; once no debt is left for the extra, all of it goes into the fund. A fixed-payment debt's payment joins the extra when it's done; money paid from sales stays in the business.`,
+    input.handSet > 0
+      ? `${input.handSet} ${input.handSet === 1 ? "month is" : "months are"} set by hand. A month set by hand sends the total you set to these debts: their minimums first, the rest as extra. A total below the minimums still pays the minimums.`
+      : "You can set any month's total by hand: the minimums are paid first and the rest goes as extra.",
+    "Each of the four order cards is this same plan run in that order, so the card marked as your plan shows exactly the figures above.",
+  ];
+}
+
 /** How the 3-year projection is put together, in the workspace's own rates. */
 export function projectionExplained(
   settings: ProjectionSettings,

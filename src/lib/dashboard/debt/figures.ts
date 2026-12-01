@@ -1,6 +1,6 @@
 import { sameAccount, varianceStanding, type BudgetRow } from "../budget";
 import { averageCents, type BookMonth, type Standing } from "../health";
-import { STRATEGY_META, shareOf, type PlanDebt } from "./engine";
+import { STRATEGY_META, shareOf, type PlanDebt, type PlanMonth, type PlanRun } from "./engine";
 import type { DebtSettings, DebtStatus } from "./settings";
 
 /**
@@ -355,9 +355,11 @@ export function debtHealth(input: {
 }
 
 export type AfterDebt = {
-  /** Months until the plan's debts are gone; null when it never gets there. */
+  /** Months until every debt in the plan is gone; null when it never gets there (or nothing owed). */
   months: number | null;
-  /** The pool debts' minimums, freed once they're gone. */
+  /** The month it's done, `YYYY-MM`; null as above. */
+  month: string | null;
+  /** The debts' own payments a month now (minimums, fixed and share-of-sales payments), freed once they're gone. */
   freed: number;
   /** Average operating profit over the recent months. */
   profitNow: number;
@@ -366,22 +368,26 @@ export type AfterDebt = {
   shareOfRevenue: number | null;
 };
 
-/** What monthly profit looks like once the payments are freed (the advisor's "post-debt"). */
+/**
+ * What monthly profit looks like once the payments are freed (the
+ * advisor's "post-debt"), from the plan's own schedule: when it is
+ * debt-free, and what the debts' own payments come to in its first month.
+ */
 export function afterDebt(input: {
   debts: readonly Debt[];
   complete: readonly BookMonth[];
   compareMonths: number;
-  monthsToFreedom: number | null;
+  run: Pick<PlanRun, "debtFreeIndex" | "payoffMonth" | "months">;
 }): AfterDebt {
   const recent = input.complete.slice(-input.compareMonths);
   const profitNow = averageCents(recent.map((m) => m.income - m.cogs - m.expenses));
   const revenue = averageCents(recent.map((m) => m.income));
-  const freed = input.debts
-    .filter((d) => d.status === "active" && d.plan === "pool" && (d.balance ?? 0) > 0)
-    .reduce((s, d) => s + d.minimum, 0);
+  const first = input.run.months[0];
+  const freed = first ? first.minimums + first.others : 0;
   const monthly = debtTotals(input.debts).monthly;
   return {
-    months: input.monthsToFreedom,
+    months: input.run.debtFreeIndex === null ? null : input.run.debtFreeIndex + 1,
+    month: input.run.payoffMonth,
     freed,
     profitNow,
     profitAfter: profitNow + freed,
@@ -401,10 +407,13 @@ export const DEBT_ROW_PREFIX = "debt:";
  * each month, what the books show was paid into the debt's own account (its
  * card or loan account in the books, the moves the sync keeps aside), or,
  * where nothing was booked yet for a debt still owing, its usual payment
- * for any month already begun, marked as an estimate. The budget is the
- * usual payment for each month of the period while the debt is owed. A row
- * with nothing paid and nothing budgeted is left out. They count as fixed
- * costs in break-even, as in the dashboard.
+ * for any month already begun, marked as an estimate. The budget is what
+ * the payoff plan pays the debt that month (`planned`, from the plan's one
+ * schedule: its own payment plus any extra, nothing once the plan has paid
+ * it off) for the month in progress and after; for months already gone,
+ * and without a plan, the usual payment while the debt is owed. A row with
+ * nothing paid and nothing budgeted is left out. They count as fixed costs
+ * in break-even, as in the dashboard.
  */
 export function debtBudgetRows(input: {
   debts: readonly Debt[];
@@ -414,6 +423,8 @@ export function debtBudgetRows(input: {
   /** The month in progress. */
   current: string;
   warnPct: number;
+  /** What the plan pays each debt, per month from the month in progress (`plannedPayments`). */
+  planned?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }): BudgetRow[] {
   const rows: BudgetRow[] = [];
   for (const d of input.debts) {
@@ -434,7 +445,17 @@ export function debtBudgetRows(input: {
         estimated++;
       }
     }
-    const budget = active ? pay * input.months.length : 0;
+    const plan = active ? input.planned?.get(d.id) : undefined;
+    let budget = 0;
+    let budgeted = 0;
+    if (active) {
+      for (const month of input.months) {
+        const fromPlan = plan && month >= input.current ? (plan.get(month) ?? 0) : null;
+        const cents = fromPlan ?? pay;
+        budget += cents;
+        if (cents > 0) budgeted++;
+      }
+    }
     if (actual <= 0 && budget <= 0) continue;
     rows.push({
       key: `${DEBT_ROW_PREFIX}${d.id}`,
@@ -442,7 +463,7 @@ export function debtBudgetRows(input: {
       name: d.name,
       average: pay,
       budget,
-      budgeted: active ? input.months.length : 0,
+      budgeted,
       actual,
       variance: actual - budget,
       share: budget > 0 ? (actual - budget) / budget : null,
@@ -453,6 +474,19 @@ export function debtBudgetRows(input: {
     });
   }
   return rows;
+}
+
+/** What the plan's schedule pays each debt, per month: for the budget's debt rows. */
+export function plannedPayments(months: readonly PlanMonth[]): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  for (const m of months) {
+    for (const row of m.rows) {
+      const per = out.get(row.id) ?? new Map<string, number>();
+      per.set(m.month, row.totalPaid);
+      out.set(row.id, per);
+    }
+  }
+  return out;
 }
 
 /** Each payment the books show into a debt's own account, matched by that account's name. */
@@ -478,24 +512,32 @@ export function scheduleLength(plan: readonly { total: number }[], all: boolean)
 
 /**
  * The home card's debt line (the dashboard's "Debt Snowball Progress" on its
- * home page): what's owed, what's been paid off, and the next debt in line,
- * which is the first active one by its place, as the dashboard names it.
- * Null with nothing owed. Only ever worked out for owners and admins.
+ * home page): what's owed, what's been paid off, the next debt in line and
+ * the debt-free month. The next debt and the month come from the plan's one
+ * schedule (`plan`: its first payoff and its debt-free month), so the card
+ * says what the payoff plan says; without it, the first active debt by its
+ * place, as the dashboard names it. Null with nothing owed. Only ever
+ * worked out for owners and admins.
  */
 export function debtHomeLine(
   debts: readonly Debt[],
   money: (cents: number) => string,
+  plan?: { next: string | null; debtFree: string | null },
 ): string | null {
   const totals = debtTotals(debts);
   if (totals.owed <= 0) return null;
-  const next = debts
-    .filter((d) => d.status === "active" && (d.balance ?? 0) > 0)
-    .map((d, at) => ({ d, at }))
-    .sort((a, b) => (a.d.priority ?? 99) - (b.d.priority ?? 99) || a.at - b.at)[0]?.d;
+  const next = plan
+    ? plan.next
+    : (debts
+        .filter((d) => d.status === "active" && (d.balance ?? 0) > 0)
+        .map((d, at) => ({ d, at }))
+        .sort((a, b) => (a.d.priority ?? 99) - (b.d.priority ?? 99) || a.at - b.at)[0]?.d.name ??
+      null);
   return [
     `${money(totals.owed)} of debt to go`,
     totals.paidOff > 0 ? `${money(totals.paidOff)} paid off so far` : "",
-    next ? `next to clear: ${next.name}` : "",
+    next ? `next to clear: ${next}` : "",
+    plan?.debtFree ? `debt-free ${plan.debtFree}` : "",
   ]
     .filter(Boolean)
     .join(" · ");

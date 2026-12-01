@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runPlan } from "./engine";
 import { breakEven, blanksFromAverage } from "../budget";
 import type { BookMonth } from "../health";
 import {
@@ -291,12 +292,27 @@ describe("the cash health tiles and notes", () => {
     expect(none.notes).toEqual([]);
   });
 
-  it("says what profit looks like once the plan's minimums are freed", () => {
-    expect(afterDebt({ debts, complete: books, compareMonths: 3, monthsToFreedom: 31 })).toEqual({
-      months: 31,
-      freed: 50_000,
+  it("says what profit looks like once the debts' own payments are freed, from the plan", () => {
+    const run = runPlan(
+      {
+        debts: debts.map(toPlanDebt),
+        start: "2026-11",
+        averageRevenue: 0,
+        revenueSharePct: 0,
+        emergency: { target: 0, current: 0, splitPct: 0, monthly: 0 },
+        overrides: new Map(),
+      },
+      { strategy: "avalanche" },
+    );
+    // Now: the card's 500.00 minimum and the fixed debt's 1,000.00 payment. Once the
+    // fixed debt is done its payment goes to the card as extra.
+    expect(run.payoffMonth).not.toBeNull();
+    expect(afterDebt({ debts, complete: books, compareMonths: 3, run })).toEqual({
+      months: run.monthsToFreedom,
+      month: run.payoffMonth,
+      freed: 50_000 + 100_000,
       profitNow: 200_000,
-      profitAfter: 250_000,
+      profitAfter: 350_000,
       shareOfRevenue: 0.2,
     });
   });
@@ -337,6 +353,30 @@ describe("debt rows in the budget", () => {
 
   it("leave out closed debts and ones with nothing paid and nothing budgeted", () => {
     expect(rows.map((r) => r.key)).toEqual(["debt:a", "debt:b"]);
+  });
+
+  it("budget what the payoff plan pays from the month in progress, the usual payment before", () => {
+    const planned = debtBudgetRows({
+      debts,
+      paid: [],
+      months: ["2026-10", "2026-11", "2026-12"],
+      current: "2026-11",
+      warnPct: 15,
+      // The plan pays the card 25.00 in November and 85.00 in December (an extra).
+      planned: new Map([
+        [
+          "a",
+          new Map([
+            ["2026-11", 2_500],
+            ["2026-12", 8_500],
+          ]),
+        ],
+      ]),
+    });
+    expect(planned.find((r) => r.key === "debt:a")).toMatchObject({
+      budget: 4_000 + 2_500 + 8_500,
+      budgeted: 3,
+    });
   });
 
   it("count as fixed costs in break-even and are never filled from the average", () => {

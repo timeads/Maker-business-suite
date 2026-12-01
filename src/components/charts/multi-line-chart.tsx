@@ -106,7 +106,8 @@ export function MultiLineChart({
   const y = (cents: number) => TOP + PLOT_HEIGHT - (Math.max(0, cents) / max) * PLOT_HEIGHT;
   const step = plotWidth / Math.max(1, months.length - 1);
   const x = (index: number) => LEFT + (months.length === 1 ? plotWidth / 2 : step * index);
-  const labelEvery = Math.max(1, Math.ceil((months.length * 52) / plotWidth));
+  // Each month label carries its year ("Jun 2027"): room for about 64px each.
+  const labelEvery = Math.max(1, Math.ceil((months.length * 64) / plotWidth));
   const shown = lines.filter((l) => !hidden.has(l.id));
   const labels = endLabels(shown, { x, y, right: LEFT + plotWidth });
   const rows = active === null ? [] : tooltipRows(chart, active, hidden);

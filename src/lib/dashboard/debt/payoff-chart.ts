@@ -34,8 +34,12 @@ export type ChartLine = {
   values: number[];
   /** Each figure in words. */
   texts: string[];
-  /** "Paid off Nov 2027". */
+  /** "Paid off Nov 2027" (always with its year), or "Not paid off by Nov 2041". */
   words: string;
+  /** What the tooltip says once it's gone: "Paid off Nov 2027". */
+  paidText: string;
+  /** The name drawn at the line's end, with its payoff month where it has one. */
+  label: string;
   /** For "Other debts": the debts in it. */
   members: string[];
 };
@@ -84,6 +88,7 @@ export function payoffChart(
   const own = debts.slice(0, SLOTS);
   const rest = debts.slice(SLOTS);
 
+  const lastShown = months.at(-1)?.longLabel ?? "";
   const lines: ChartLine[] = own.map((s, i) => ({
     id: s.id,
     kind: "debt",
@@ -94,6 +99,8 @@ export function payoffChart(
     values: s.values,
     texts: texts(s.values),
     words: s.words,
+    paidText: s.payoff ? `Paid off ${words.monthLong(s.payoff)}` : "Paid off",
+    label: s.payoff ? `${s.name}, ${words.monthLong(s.payoff)}` : s.name,
     members: [],
   }));
   if (rest.length > 0) {
@@ -112,7 +119,9 @@ export function payoffChart(
       texts: texts(values),
       words: lastPaid
         ? `All paid off ${words.monthLong(lastPaid)}`
-        : "Not all paid off within five years",
+        : `Not all paid off by ${lastShown}`,
+      paidText: lastPaid ? `All paid off ${words.monthLong(lastPaid)}` : "Paid off",
+      label: "Other debts",
       members: rest.map((s) => s.name),
     });
   }
@@ -128,6 +137,8 @@ export function payoffChart(
       values: fund.values,
       texts: texts(fund.values),
       words: fund.words,
+      paidText: "",
+      label: fund.name,
       members: [],
     });
   }
@@ -148,6 +159,12 @@ export function payoffChart(
     rest.length > 0
       ? `The ${SLOTS} largest have a line each; the other ${rest.length} (${rest.map((s) => s.name).join(", ")}) are added together as “Other debts”.`
       : "",
+    months.length > 0 ? `It runs from ${months[0].longLabel} to ${lastShown}.` : "",
+    projection.neverClear && counted > 0
+      ? "At these payments the plan doesn't clear every debt within 50 years."
+      : projection.cutShort
+        ? `The plan runs on past that: debt-free ${words.monthLong(projection.cutShort)}.`
+        : "",
     "A plan that pays other debts is one line.",
   ]
     .filter(Boolean)
@@ -184,7 +201,7 @@ export function tooltipRows(
   const row = (l: ChartLine): TooltipRow => ({
     id: l.id,
     name: l.name,
-    text: l.values[index] <= 0 && l.kind !== "fund" ? "Paid off" : l.texts[index],
+    text: l.values[index] <= 0 && l.kind !== "fund" ? l.paidText || "Paid off" : l.texts[index],
     slot: l.slot,
     kind: l.kind,
   });
@@ -204,12 +221,13 @@ export function tooltipRows(
 
 /**
  * Direct labels at the end of each line (its last month still owing, or the
- * last month for the fund), kept only where they don't collide: a legend
+ * last month for the fund), with its payoff month and year where it has
+ * one, kept only where they don't collide: a legend
  * always names every line as well. `y` maps cents to pixels; `x` a month's
  * index to pixels. Returns the label for each line that fits.
  */
 export function endLabels(
-  lines: readonly Pick<ChartLine, "id" | "name" | "values">[],
+  lines: readonly (Pick<ChartLine, "id" | "name" | "values"> & { label?: string })[],
   place: { x: (index: number) => number; y: (cents: number) => number; right: number },
   charWidth = 6.4,
   lineHeight = 14,
@@ -224,7 +242,8 @@ export function endLabels(
     .filter((c) => c.last >= 0)
     .sort((a, b) => b.l.values[b.last] - a.l.values[a.last]);
   for (const { l, last } of candidates) {
-    const width = l.name.length * charWidth;
+    const name = l.label ?? l.name;
+    const width = name.length * charWidth;
     let x = place.x(last) + 6;
     if (x + width > place.right) x = place.x(last) - 6 - width;
     const y = place.y(l.values[last]);
@@ -234,7 +253,7 @@ export function endLabels(
     );
     if (clash || x < 0) continue;
     boxes.push(box);
-    out.push({ id: l.id, x, y, name: l.name });
+    out.push({ id: l.id, x, y, name });
   }
   return out;
 }

@@ -8,8 +8,8 @@ import type { Debt } from "./figures";
  * so they never get a place of their own). Pure.
  *
  * Only the snowball pool's active debts are put in an order by the engine
- * (`attackOrder` for "your own order", and the pool's target in
- * `projectPlan`); a fixed payment, a share of sales, a plan that pays other
+ * (`attackOrder` for "your own order", which `runPlan` follows for the
+ * extra); a fixed payment, a share of sales, a plan that pays other
  * debts, a paused or closed debt each pay what they pay whatever the order.
  */
 

@@ -317,6 +317,11 @@ export type DebtView = {
   strategyFrom: "recommended" | "person";
   /** The order that pays the least interest; null with no debts for the plan to pay down. */
   recommendation: Recommendation | null;
+  /**
+   * The plan: `result.chosen` is THE schedule every figure on every page
+   * comes from (`runPlan` in the order followed); `result.runs` the same
+   * schedule in each order, for the cards that compare them.
+   */
   result: DebtPlan;
   payoffs: Map<string, string | null>;
   milestones: Milestone[];
@@ -434,22 +439,22 @@ export async function loadDebtView(
     noRate: debts.filter((d) => d.needsRate && d.status === "active" && (d.balance ?? 0) > 0),
     result,
     payoffs: planPayoffs(
-      result.plan,
+      result.chosen,
       debts.map((d) => d.id),
     ),
-    milestones: milestones(result.chosen, result.poolDebts, result.schedule),
-    cards: debtCards(result.chosen, result.poolDebts),
+    milestones: milestones(result.chosen),
+    cards: debtCards(result.chosen),
     emergency,
     banks: bankAccounts ?? [],
     emergencyAt:
       emergency.target > 0
-        ? (emergencyReached(result.plan, emergency.target)?.month ?? null)
+        ? (emergencyReached(result.chosen.months, emergency.target)?.month ?? null)
         : null,
     after: afterDebt({
       debts,
       complete,
       compareMonths: 3,
-      monthsToFreedom: result.chosen.capped ? null : result.chosen.monthsToFreedom,
+      run: result.chosen,
     }),
     overrides,
     payments: foldPayments(

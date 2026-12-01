@@ -544,9 +544,9 @@ export default async function MoneySetupPage({ params }: { params: Promise<{ slu
             <li>
               {debtView.debts.length === 0
                 ? "No debts to pay down."
-                : debtView.result.chosen.capped
-                  ? "At these payments the debts take more than five years to clear."
-                  : `On the plan, the debts are cleared in ${debtView.result.chosen.monthsToFreedom} months.`}
+                : debtView.result.chosen.payoffMonth === null
+                  ? "At these payments the debts aren't all cleared within 50 years."
+                  : `On the plan, the debts are cleared by ${periodLabel(`${debtView.result.chosen.payoffMonth}-01`, "month", true)}, in ${debtView.result.chosen.monthsToFreedom} months.`}
             </li>
           )}
         </ul>

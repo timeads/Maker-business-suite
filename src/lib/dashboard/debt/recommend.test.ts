@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simulate, type DebtInput, type SimulationResult, type Strategy } from "./engine";
+import { runPlan, type PlanDebt, type PlanInput, type PlanRun, type Strategy } from "./engine";
 import {
   choiceNote,
   followOrder,
@@ -15,20 +15,25 @@ const sim = (
   totalInterest: number,
   monthsToFreedom: number,
   capped = false,
-): SimulationResult => ({
+): PlanRun => ({
   strategy,
+  start: "2026-12",
+  debts: [],
+  order: [],
   months: [],
-  monthsToFreedom,
-  payoffMonth: "2027-01",
+  payoffs: {},
+  interestByDebt: {},
   totalInterest,
   totalPaid: 0,
-  payoffByDebt: {},
+  debtFreeIndex: capped ? null : monthsToFreedom - 1,
+  payoffMonth: capped ? null : "2027-01",
+  monthsToFreedom,
   capped,
 });
 
 const sims = (
   over: Partial<Record<Strategy, [number, number, boolean?]>>,
-): Record<Strategy, SimulationResult> => {
+): Record<Strategy, PlanRun> => {
   const base: Record<Strategy, [number, number, boolean?]> = {
     avalanche: [10_000, 24],
     snowball: [10_000, 24],
@@ -38,7 +43,7 @@ const sims = (
   };
   return Object.fromEntries(
     Object.entries(base).map(([s, [i, m, c]]) => [s, sim(s as Strategy, i, m, c)]),
-  ) as Record<Strategy, SimulationResult>;
+  ) as Record<Strategy, PlanRun>;
 };
 
 describe("the recommended order", () => {
@@ -105,32 +110,46 @@ describe("the recommended order", () => {
   });
 
   it("agrees with the engine on real debts: the costly one first saves the most", () => {
-    const debts: DebtInput[] = [
-      { id: "a", name: "Small Card", balance: 50_000, rateBp: 900, minimum: 2_500 },
-      { id: "b", name: "Big Card", balance: 400_000, rateBp: 2_499, minimum: 12_000 },
-      {
-        id: "c",
-        name: "Middle Loan",
-        balance: 150_000,
-        rateBp: 1_200,
-        minimum: 5_000,
-        priority: 1,
-      },
-    ];
-    const run = (strategy: Strategy) =>
-      simulate(debts, { strategy, start: "2026-12", extraMonthly: 20_000 });
+    const pool = (over: Partial<PlanDebt> & Pick<PlanDebt, "id" | "name">): PlanDebt => ({
+      balance: 0,
+      rateBp: 0,
+      minimum: 0,
+      payment: null,
+      plan: "pool",
+      revolvingBp: null,
+      priority: null,
+      active: true,
+      ...over,
+    });
+    const input: PlanInput = {
+      debts: [
+        pool({ id: "a", name: "Small Card", balance: 50_000, rateBp: 900, minimum: 2_500 }),
+        pool({ id: "b", name: "Big Card", balance: 400_000, rateBp: 2_499, minimum: 12_000 }),
+        pool({
+          id: "c",
+          name: "Middle Loan",
+          balance: 150_000,
+          rateBp: 1_200,
+          minimum: 5_000,
+          priority: 1,
+        }),
+        // Paid off already: its 200.00 is the extra each month.
+        pool({ id: "d", name: "Old Loan", balance: 0, payment: 20_000 }),
+      ],
+      start: "2026-12",
+      averageRevenue: 0,
+      revenueSharePct: 0,
+      emergency: { target: 0, current: 0, splitPct: 0, monthly: 0 },
+      overrides: new Map(),
+    };
+    const run = (strategy: Strategy) => runPlan(input, { strategy });
     const all = {
       avalanche: run("avalanche"),
       snowball: run("snowball"),
       hybrid: run("hybrid"),
       custom: run("custom"),
     };
-    const minimums = simulate(debts, {
-      strategy: "avalanche",
-      start: "2026-12",
-      extraMonthly: 0,
-      rollover: false,
-    });
+    const minimums = runPlan(input, { strategy: "avalanche", minimumsOnly: true });
     const rec = recommendStrategy(all, minimums);
     expect(rec.strategy).toBe("avalanche");
     for (const s of rec.ranked) {
@@ -193,6 +212,8 @@ describe("following the recommended order", () => {
     expect(followed.recommendation?.strategy).toBe("avalanche");
     expect(followed.strategy).toBe("avalanche");
     expect(followed.result.chosen.strategy).toBe("avalanche");
+    // Following it is picking its run: the very schedule the avalanche card shows.
+    expect(followed.result.chosen).toBe(followed.result.runs.avalanche);
   });
 
   it("keeps a person's choice, whatever would save more", () => {

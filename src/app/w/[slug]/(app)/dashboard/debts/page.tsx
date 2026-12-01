@@ -7,11 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { HowWorkedOut } from "@/components/setup/how-worked-out";
 import { requireUser } from "@/lib/auth";
 import { loadDebtView } from "@/lib/dashboard/debt/data";
 import { STRATEGIES, STRATEGY_META, strategiesConverge } from "@/lib/dashboard/debt/engine";
 import { bankKey, scheduleLength } from "@/lib/dashboard/debt/figures";
 import { bpWords } from "@/lib/dashboard/debt/settings";
+import { payoffPlanExplained } from "@/lib/dashboard/explain";
 import { formatMoney, formatPercent } from "@/lib/dashboard/format";
 import { payoffChart } from "@/lib/dashboard/debt/payoff-chart";
 import { payoffProjection } from "@/lib/dashboard/debt/projection";
@@ -29,7 +31,8 @@ import { choiceNote, recommendationWords } from "@/lib/dashboard/debt/recommend"
 
 export const metadata: Metadata = { title: "Payoff plan" };
 
-const monthWords = (month: string, long = true) => periodLabel(`${month}-01`, "month", long);
+/** A month with its year, always: "Jun 2027". */
+const monthWords = (month: string) => periodLabel(`${month}-01`, "month", true);
 const span = (months: number) => {
   const years = Math.floor(months / 12);
   const rest = months % 12;
@@ -112,31 +115,48 @@ export default async function PayoffPlanPage({
     );
   }
 
-  const thisMonth = result.schedule[0];
-  const atYear = result.plan[11]?.emergencyBalance ?? null;
-  const shown = result.plan.slice(0, scheduleLength(result.plan, all));
+  // THE plan: one schedule (`runPlan`, in the order followed) that every
+  // figure below comes from. The order cards run the same schedule in
+  // each order, so the one marked "Your plan" is this one exactly.
+  const plan = result.chosen;
+  const thisMonth = plan.months[0];
+  const atYear = plan.months[11]?.emergencyBalance ?? null;
+  const shown = plan.months.slice(0, scheduleLength(plan.months, all));
+  const withOthers = plan.months.some((m) => m.others > 0);
+  const handSetCount = [...view.overrides.values()].filter(
+    (o) => o.pool !== null || o.emergency !== null,
+  ).length;
   // The projection: one chart, a line per debt in its own colour (the owner's
   // choice; the one exception to the house's single series colour), its words
-  // worked out here on the server.
+  // worked out here on the server, every month with its year.
   const chart = payoffChart(
     payoffProjection({
-      plan: result.plan,
-      debts: view.input.debts,
+      run: plan,
       fundTarget: emergency.target,
-      monthWords: (month) => monthWords(month, false),
+      monthWords: (month) => monthWords(month),
       money,
     }),
     {
       money,
       axisMoney: (cents) => formatMoney(cents / 100, tenant.currency, true),
-      monthLabel: (month) => periodLabel(`${month}-01`, "month"),
-      monthLong: (month) => periodLabel(`${month}-01`, "month", true),
+      monthLabel: (month) => monthWords(month),
+      monthLong: (month) => monthWords(month),
     },
   );
-  const converge = result.poolDebts.length > 0 && strategiesConverge(result.sims);
-  const fastest = Math.min(...STRATEGIES.map((s) => result.sims[s].monthsToFreedom));
-  const cheapest = Math.min(...STRATEGIES.map((s) => result.sims[s].totalInterest));
+  const runs = result.runs;
+  const converge = result.poolDebts.length > 0 && strategiesConverge(runs);
+  const cleared = STRATEGIES.filter((s) => !runs[s].capped);
+  const fastest = Math.min(...cleared.map((s) => runs[s].monthsToFreedom));
+  const cheapest = Math.min(...cleared.map((s) => runs[s].totalInterest));
   const names = new Map(view.debts.map((d) => [d.id, d.name]));
+  const lastMilestone = view.milestones.at(-1)?.id ?? null;
+  const notCleared = plan.debts.filter((d) => plan.payoffs[d.id] === undefined);
+  const freedomWords = (run: typeof plan) =>
+    run.debtFreeIndex === null
+      ? run.debts.length === 0
+        ? "Nothing owed"
+        : "Not within 50 years"
+      : monthWords(run.payoffMonth!);
 
   return (
     <>
@@ -174,22 +194,51 @@ export default async function PayoffPlanPage({
       )}
 
       <Card>
-        <CardContent className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-          <StatTile label="Owed now" value={money(totals.owed)} />
-          <StatTile
-            label="Paid off so far"
-            value={money(totals.paidOff)}
-            note="Against what each debt started at, where you gave it"
-          />
-          <StatTile label="Payments a month" value={money(totals.monthly)} />
-          <StatTile
-            label="Emergency fund in a year"
-            value={atYear === null ? "—" : money(atYear)}
-            note={
-              emergency.target > 0
-                ? `Aiming for ${money(emergency.target)}`
-                : "Set a target in plan settings"
-            }
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-3">
+            <StatTile
+              label="Debt-free"
+              value={freedomWords(plan)}
+              note={
+                plan.debtFreeIndex === null
+                  ? plan.debts.length > 0
+                    ? "At these payments the debts aren't all cleared"
+                    : undefined
+                  : `In ${span(plan.monthsToFreedom)}, in the ${STRATEGY_META[view.strategy].label.toLowerCase()} order`
+              }
+            />
+            <StatTile
+              label="Interest to come"
+              value={money(plan.totalInterest)}
+              note={`${money(plan.totalPaid)} paid in all from now`}
+            />
+            <StatTile label="Owed now" value={money(totals.owed)} />
+            <StatTile label="Payments a month" value={money(totals.monthly)} />
+            <StatTile
+              label="Paid off so far"
+              value={money(totals.paidOff)}
+              note="Against what each debt started at, where you gave it"
+            />
+            <StatTile
+              label="Emergency fund in a year"
+              value={atYear === null ? "—" : money(atYear)}
+              note={
+                emergency.target > 0
+                  ? `Aiming for ${money(emergency.target)}`
+                  : "Set a target in plan settings"
+              }
+            />
+          </div>
+          <HowWorkedOut
+            lines={payoffPlanExplained({
+              strategy: view.strategy,
+              from: view.strategyFrom,
+              splitPct: settings.emergency_split_pct,
+              monthlyToFund: settings.emergency_monthly_cents,
+              handSet: handSetCount,
+              money,
+            })}
+            change={{ href: `${base}/settings/money/debts`, label: "Plan settings" }}
           />
         </CardContent>
       </Card>
@@ -202,40 +251,47 @@ export default async function PayoffPlanPage({
               The {STRATEGY_META[view.strategy].label.toLowerCase()} order
               {view.strategyFrom === "recommended" ? " (recommended)" : ""}, for the debts the plan
               pays down.
+              {thisMonth.setTotal !== null ? " This month is set by hand." : ""}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <StatTile
               label="Pay the minimums"
-              value={money(thisMonth.totals.minPaid)}
-              note={`Across ${thisMonth.rows.length} ${thisMonth.rows.length === 1 ? "debt" : "debts"}`}
+              value={money(thisMonth.minimums)}
+              note={`Across ${thisMonth.rows.filter((r) => r.plan === "pool").length} ${thisMonth.rows.filter((r) => r.plan === "pool").length === 1 ? "debt" : "debts"}`}
             />
             <StatTile
               label={
                 thisMonth.targetName ? `Send extra to ${thisMonth.targetName}` : "Send extra to"
               }
-              value={money(thisMonth.totals.extraPaid)}
+              value={money(thisMonth.extra)}
               note={
-                thisMonth.totals.extraPaid === 0
-                  ? "Nothing extra this month yet: it grows as debts are paid off"
+                thisMonth.extra === 0
+                  ? thisMonth.short
+                    ? "The total set by hand is below the minimums"
+                    : "Nothing extra this month yet: it grows as debts are paid off"
                   : undefined
               }
             />
             <StatTile
               label="All together"
-              value={money(thisMonth.totals.totalPaid)}
-              note={`${money(thisMonth.totals.interest)} of it is interest`}
+              value={money(thisMonth.forDebts)}
+              note={
+                thisMonth.others > 0
+                  ? `Plus ${money(thisMonth.others)} on debts paid their own way. ${money(thisMonth.interest)} of everything is interest.`
+                  : `${money(thisMonth.interest)} of it is interest`
+              }
             />
           </CardContent>
         </Card>
       )}
 
-      {view.milestones.length > 0 && (
+      {(view.milestones.length > 0 || notCleared.length > 0) && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Payoff milestones</CardTitle>
             <CardDescription>
-              When each debt is cleared, and where its freed minimum goes next.
+              When each debt is cleared, and where what it frees goes next.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -249,12 +305,27 @@ export default async function PayoffPlanPage({
                     <span className="text-muted-foreground mr-2 tabular-nums">{i + 1}.</span>
                     <span className="font-medium">{m.name}</span>
                     <span className="text-muted-foreground">
-                      {m.rollsInto
-                        ? ` frees ${money(m.freed)} a month for ${m.rollsInto}`
-                        : " is the last one"}
+                      {m.id === lastMilestone && notCleared.length === 0
+                        ? " is the last one"
+                        : m.plan === "revenue_share"
+                          ? " stops taking a share of sales: that stays in the business"
+                          : m.rollsInto
+                            ? ` frees ${money(m.freed)} a month for ${m.rollsInto}`
+                            : m.freed > 0
+                              ? ` frees ${money(m.freed)} a month`
+                              : ""}
                     </span>
                   </span>
-                  <Badge tone="good">Paid off {monthWords(m.month, false)}</Badge>
+                  <Badge tone="good">Paid off {monthWords(m.month)}</Badge>
+                </li>
+              ))}
+              {notCleared.map((d) => (
+                <li
+                  key={d.id}
+                  className="border-border flex flex-wrap items-baseline justify-between gap-2 rounded-lg border p-3"
+                >
+                  <span className="font-medium">{d.name}</span>
+                  <Badge tone="bad">Not paid off within 50 years</Badge>
                 </li>
               ))}
             </ol>
@@ -279,9 +350,9 @@ export default async function PayoffPlanPage({
         <CardHeader>
           <CardTitle className="text-base">Month by month</CardTitle>
           <CardDescription>
-            The pool is only the payments freed as debts are paid off; your profit stays in the
-            business. Part goes to the emergency fund until it&apos;s reached, the rest to the
-            debts. Months you set by hand are marked.{" "}
+            Every debt the plan pays down gets its minimum; the extra on top is the payments freed
+            as debts are paid off (your profit stays in the business), less the emergency
+            fund&apos;s share until it&apos;s reached. Months you set by hand are marked.{" "}
             <Link
               href={`${base}/dashboard/debts${all ? "" : "?months=all"}`}
               className="underline underline-offset-4"
@@ -297,24 +368,26 @@ export default async function PayoffPlanPage({
               currency={tenant.currency}
               rows={shown.map((m) => ({
                 month: m.month,
-                label: monthWords(m.month, false),
-                pool: "",
-                emergency: "",
+                label: monthWords(m.month),
+                minimums: m.minimums,
+                setTotal: m.setTotal,
                 overridden: m.overridden,
               }))}
             />
           )}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[44rem] text-left text-sm">
+            <table className="w-full min-w-[52rem] text-left text-sm">
               <caption className="sr-only">The payoff plan month by month</caption>
               <thead className="text-muted-foreground text-xs">
                 <tr className="border-border border-b">
                   {[
                     "Month",
-                    "Pool",
-                    "Emergency fund",
+                    "Minimums",
+                    "Extra",
                     "For debts",
-                    "Not used",
+                    ...(withOthers ? ["Paid their own way"] : []),
+                    "Emergency fund",
+                    "Interest",
                     "Fund after",
                     "Owed after",
                   ].map((h, i) => (
@@ -332,15 +405,17 @@ export default async function PayoffPlanPage({
                 {shown.map((m) => (
                   <tr key={m.month} className="border-border border-b last:border-0">
                     <th scope="row" className="py-2 pr-3 font-normal whitespace-nowrap">
-                      {monthWords(m.month, false)}{" "}
-                      {m.overridden && <Badge tone="open">Set by hand</Badge>}
+                      {monthWords(m.month)} {m.overridden && <Badge tone="open">Set by hand</Badge>}{" "}
+                      {m.short && <Badge tone="waiting">Below the minimums</Badge>}
                     </th>
-                    <td className="px-2 py-2 text-right tabular-nums">{money(m.pool)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{money(m.minimums)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{money(m.extra)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{money(m.forDebts)}</td>
+                    {withOthers && (
+                      <td className="px-2 py-2 text-right tabular-nums">{money(m.others)}</td>
+                    )}
                     <td className="px-2 py-2 text-right tabular-nums">{money(m.emergencyIn)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{money(m.poolBudget)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">
-                      {money(Math.max(0, m.pool - m.emergencyIn - m.poolBudget))}
-                    </td>
+                    <td className="px-2 py-2 text-right tabular-nums">{money(m.interest)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">
                       {money(m.emergencyBalance)}
                     </td>
@@ -358,7 +433,8 @@ export default async function PayoffPlanPage({
           <CardHeader>
             <CardTitle className="text-base">Four ways to send the extra</CardTitle>
             <CardDescription>
-              Every debt gets its minimum either way; only the order of the extra changes.
+              Each card is the whole plan above, worked out again in that order: the same minimums,
+              months set by hand and emergency fund. Only the order of the extra changes.
               {converge
                 ? " Here they come out nearly the same: the same debt comes first whichever way you look at it."
                 : ""}
@@ -377,7 +453,7 @@ export default async function PayoffPlanPage({
                   ? "You haven't chosen an order, so the plan follows the recommended one by itself, and keeps following it as your balances change."
                   : `You chose ${STRATEGY_META[view.strategy].label.toLowerCase()}, so the plan keeps to it.`}{" "}
                 {view.strategyFrom === "person" &&
-                  choiceNote(view.strategy, view.recommendation, result.sims, money)}
+                  choiceNote(view.strategy, view.recommendation, runs, money)}
               </p>
               {view.strategyFrom === "person" && canEdit && (
                 <FollowRecommended slug={tenant.slug} />
@@ -394,7 +470,7 @@ export default async function PayoffPlanPage({
           )}
           <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {STRATEGIES.map((s) => {
-              const sim = result.sims[s];
+              const run = runs[s];
               const meta = STRATEGY_META[s];
               return (
                 <div
@@ -412,26 +488,32 @@ export default async function PayoffPlanPage({
                   </div>
                   <span className="text-muted-foreground text-xs">{meta.tagline}</span>
                   <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
-                    <dt className="text-muted-foreground">Debt-free in</dt>
+                    <dt className="text-muted-foreground">Debt-free</dt>
                     <dd className="text-right tabular-nums">
-                      {sim.capped ? "Not within 50 years" : span(sim.monthsToFreedom)}
-                      {!sim.capped && sim.monthsToFreedom === fastest && (
+                      {freedomWords(run)}
+                      {!run.capped && run.monthsToFreedom === fastest && (
                         <Badge tone="good" className="ml-1">
                           Fastest
                         </Badge>
                       )}
                     </dd>
+                    {!run.capped && run.debtFreeIndex !== null && (
+                      <>
+                        <dt className="text-muted-foreground">Takes</dt>
+                        <dd className="text-right tabular-nums">{span(run.monthsToFreedom)}</dd>
+                      </>
+                    )}
                     <dt className="text-muted-foreground">Interest</dt>
                     <dd className="text-right tabular-nums">
-                      {money(sim.totalInterest)}
-                      {sim.totalInterest === cheapest && (
+                      {money(run.totalInterest)}
+                      {!run.capped && run.totalInterest === cheapest && (
                         <Badge tone="good" className="ml-1">
                           Least
                         </Badge>
                       )}
                     </dd>
                     <dt className="text-muted-foreground">Paid in all</dt>
-                    <dd className="text-right tabular-nums">{money(sim.totalPaid)}</dd>
+                    <dd className="text-right tabular-nums">{money(run.totalPaid)}</dd>
                   </dl>
                   <ul className="text-muted-foreground flex flex-col gap-0.5 text-xs">
                     {[...meta.pros.map((p) => `+ ${p}`), ...meta.cons.map((c) => `– ${c}`)].map(
@@ -491,8 +573,16 @@ export default async function PayoffPlanPage({
                   <dd className="text-right tabular-nums">{money(card.interest)}</dd>
                   <dt className="text-muted-foreground">Paid off</dt>
                   <dd className="text-right">
-                    {card.payoffMonth ? monthWords(card.payoffMonth) : "—"}
+                    {card.payoffMonth ? monthWords(card.payoffMonth) : "Not within 50 years"}
                   </dd>
+                  {card.plan !== "pool" && (
+                    <>
+                      <dt className="text-muted-foreground">Paid</dt>
+                      <dd className="text-right">
+                        {card.plan === "fixed" ? "Its own fixed payment" : "From sales"}
+                      </dd>
+                    </>
+                  )}
                 </dl>
               </div>
             ))}
@@ -581,11 +671,13 @@ export default async function PayoffPlanPage({
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Debt-free in</dt>
+              <dt className="text-muted-foreground">Debt-free</dt>
               <dd className="text-right">
-                {view.after.months === null ? "Not within 50 years" : span(view.after.months)}
+                {view.after.month === null
+                  ? "Not within 50 years"
+                  : `${monthWords(view.after.month)}, in ${span(view.after.months ?? 0)}`}
               </dd>
-              <dt className="text-muted-foreground">Freed each month</dt>
+              <dt className="text-muted-foreground">The debts&apos; own payments, freed</dt>
               <dd className="text-right tabular-nums">{money(view.after.freed)}</dd>
               <dt className="text-muted-foreground">Operating profit a month now</dt>
               <dd className="text-right tabular-nums">{money(view.after.profitNow)}</dd>

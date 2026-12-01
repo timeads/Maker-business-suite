@@ -3,30 +3,25 @@
  * `useDebtProjection.ts`, `useDebtStrategySim.ts`) onto whole cents. Pure:
  * no database, no clock (the first month is handed in), no network.
  *
- * Two models, as in the dashboard, each used where the dashboard uses it:
- *
- * 1. The plan (`projectPlan`, the dashboard's `generatePayoffProjection`):
- *    60 months of the snowball POOL. The pool is only the payments freed as
- *    debts are paid off; it never includes operating profit. Each month the
- *    emergency fund takes its share first (a fixed amount a month, else a
- *    share of the pool, until the target is reached; everything once no
- *    pool debt is left), the rest goes to the first pool debt in priority
- *    order. Fixed-payment debts keep paying their payment; share-of-revenue
- *    debts pay their payment (or a share of average revenue) and never feed
- *    the pool. A pool debt that isn't the target pays only its share-of-
- *    balance minimum (a revolving line), else nothing. Any month's pool or
- *    emergency amount can be set by hand. This drives the chart, the
- *    schedule, the emergency fund's date and each debt's payoff month in the
- *    table.
- *
- * 2. The strategies (`simulate`, the dashboard's `debt-engine.ts`): the pool
- *    debts only, every one paying its minimum, the extra (the plan's pool
- *    budget less those minimums) going to debts in the strategy's order, and
- *    minimums freed by a paid-off debt rolling on from the next month.
- *    Avalanche (highest rate first), snowball (smallest balance first),
- *    hybrid (balances at or under a threshold smallest first, then highest
- *    rate) and custom (the debts' own priority). This drives "this month",
- *    the milestones, the cards per debt and the side-by-side comparison.
+ * ONE schedule (`runPlan`). The earlier dashboard had two calculations that
+ * disagreed: its month-by-month projection (`generatePayoffProjection`,
+ * where a pool debt that wasn't the target paid nothing and the order was
+ * always the priority) and its strategy simulation (`debt-engine.ts`, pool
+ * debts only, with the projection's budget less the minimums as the
+ * extra). Different parts of its page read different ones, so its headline
+ * and its schedule named different months. Here every figure a person
+ * reads as "the plan" (the debt-free month, interest, this month, the
+ * milestones, the cards per debt, the chart and its table, the month by
+ * month table, after the debt, the what-if's baseline, the summary and the
+ * spreadsheet) comes from `runPlan` in the order the plan follows; the four
+ * order cards are `runPlan` run in each order, so the one marked as your
+ * plan is the headline exactly. What it keeps from the dashboard: the pool
+ * of freed payments, the emergency fund's share, fixed and share-of-revenue
+ * debts paid from the business, revolving minimums, amounts set by hand;
+ * from the strategy simulation: every pool debt pays its minimum and the
+ * extra goes to them in the chosen order (avalanche, highest rate first;
+ * snowball, smallest balance first; hybrid, balances at or under a cut-off
+ * smallest first, then highest rate; custom, the debts' own place).
  *
  * ROUNDING RULE (one rule, everywhere): every amount is whole cents; a
  * month's interest is balance × annual rate (basis points) ÷ 120,000, and
@@ -39,7 +34,10 @@
  * it happens): a debt is "paid off" at zero cents rather than under half a
  * cent; a month's cash paid is what was really paid (the dashboard adds
  * interest to principal paid, which overstates the month when a minimum is
- * below that month's interest); and the hybrid threshold compares cents.
+ * below that month's interest); the hybrid threshold compares cents; and
+ * one schedule instead of two (above), so a pool debt that isn't the target
+ * still pays its minimum, and a total set by hand for a month is that
+ * month's minimums plus the extra.
  */
 
 export const STRATEGIES = ["avalanche", "snowball", "hybrid", "custom"] as const;
@@ -79,7 +77,7 @@ export const STRATEGY_META: Record<
 export const DEFAULT_HYBRID_THRESHOLD = 100_000;
 /** 50 years, as the dashboard caps a simulation. */
 export const DEFAULT_MAX_MONTHS = 600;
-/** The plan's length, as the dashboard projects it. */
+/** At least this many months are worked out: the fund keeps growing once the debts are gone. */
 export const PLAN_MONTHS = 60;
 
 // ---------------------------------------------------------------------------
@@ -115,9 +113,10 @@ export function addMonth(month: string, delta: number): string {
 const clean = (cents: number) => (Number.isFinite(cents) ? Math.max(0, Math.round(cents)) : 0);
 
 // ---------------------------------------------------------------------------
-// The strategies (debt-engine.ts)
+// The four orders (debt-engine.ts)
 // ---------------------------------------------------------------------------
 
+/** What an order is decided on. */
 export type DebtInput = {
   id: string;
   name: string;
@@ -129,52 +128,6 @@ export type DebtInput = {
   minimum: number;
   /** Lower goes first; only for the custom order. */
   priority?: number | null;
-};
-
-export type SimulationConfig = {
-  strategy: Strategy;
-  /** The month the simulation starts in, `YYYY-MM`. */
-  start: string;
-  /** Extra each month, whole cents; ignored where `extraSchedule` has a value. */
-  extraMonthly: number;
-  /** Extra per month from the start; months past its end take its last value. */
-  extraSchedule?: readonly number[];
-  hybridThreshold?: number;
-  maxMonths?: number;
-  /**
-   * Whether a paid-off debt's minimum rolls on to the others (the snowball).
-   * Off only for the "minimums only" comparison.
-   */
-  rollover?: boolean;
-};
-
-export type SimMonth = {
-  index: number;
-  month: string;
-  /** Owed at the end of the month. */
-  balances: Record<string, number>;
-  interest: Record<string, number>;
-  minPaid: Record<string, number>;
-  extraPaid: Record<string, number>;
-  totalBalance: number;
-  totalInterest: number;
-  /** Cash paid this month, minimums and extra together. */
-  totalPaid: number;
-};
-
-export type SimulationResult = {
-  strategy: Strategy;
-  months: SimMonth[];
-  /** Months until the last debt is gone (0 with nothing owed). */
-  monthsToFreedom: number;
-  /** The month the last debt is paid off, `YYYY-MM`. */
-  payoffMonth: string;
-  totalInterest: number;
-  totalPaid: number;
-  /** The month index each debt was paid off in. */
-  payoffByDebt: Record<string, number>;
-  /** Stopped at the limit with money still owed. */
-  capped: boolean;
 };
 
 /**
@@ -204,283 +157,19 @@ export function attackOrder<T extends DebtInput>(
     .map((one) => one.debt);
 }
 
-export function simulate(debts: readonly DebtInput[], config: SimulationConfig): SimulationResult {
-  const maxMonths = config.maxMonths ?? DEFAULT_MAX_MONTHS;
-  const rollover = config.rollover ?? true;
-  const working = debts.map((d) => ({
-    id: d.id,
-    balance: clean(d.balance),
-    rateBp: clean(d.rateBp),
-    minimum: clean(d.minimum),
-  }));
-  const byId = new Map(working.map((w) => [w.id, w]));
-  const ordered = attackOrder(
-    debts.map((d) => ({ ...d, balance: clean(d.balance), rateBp: clean(d.rateBp) })),
-    config.strategy,
-    config.hybridThreshold,
-  );
-
-  const payoffByDebt: Record<string, number> = {};
-  const months: SimMonth[] = [];
-  let totalInterest = 0;
-  let totalPaid = 0;
-  let m = 0;
-
-  while (m < maxMonths) {
-    const interest: Record<string, number> = {};
-    const minPaid: Record<string, number> = {};
-    const extraPaid: Record<string, number> = {};
-    let allZero = true;
-
-    for (const d of working) {
-      interest[d.id] = 0;
-      minPaid[d.id] = 0;
-      extraPaid[d.id] = 0;
-      if (d.balance <= 0) continue;
-      allZero = false;
-      const charge = monthlyInterest(d.balance, d.rateBp);
-      d.balance += charge;
-      interest[d.id] = charge;
-    }
-    if (allZero) break;
-
-    const extra = config.extraSchedule?.length
-      ? clean(config.extraSchedule[Math.min(m, config.extraSchedule.length - 1)])
-      : clean(config.extraMonthly);
-    let pool = extra;
-    for (const d of working) {
-      if (d.balance <= 0) {
-        if (rollover) pool += d.minimum;
-        continue;
-      }
-      const pay = Math.min(d.minimum, d.balance);
-      d.balance -= pay;
-      minPaid[d.id] = pay;
-      totalPaid += pay;
-    }
-    for (const target of ordered) {
-      if (pool <= 0) break;
-      const w = byId.get(target.id);
-      if (!w || w.balance <= 0) continue;
-      const pay = Math.min(pool, w.balance);
-      w.balance -= pay;
-      pool -= pay;
-      extraPaid[w.id] += pay;
-      totalPaid += pay;
-    }
-    for (const d of working) {
-      if (d.balance <= 0 && payoffByDebt[d.id] === undefined) payoffByDebt[d.id] = m;
-    }
-
-    const totalBalance = working.reduce((s, d) => s + d.balance, 0);
-    const monthInterest = Object.values(interest).reduce((s, v) => s + v, 0);
-    const monthPaid =
-      Object.values(minPaid).reduce((s, v) => s + v, 0) +
-      Object.values(extraPaid).reduce((s, v) => s + v, 0);
-    totalInterest += monthInterest;
-    months.push({
-      index: m,
-      month: addMonth(config.start, m),
-      balances: Object.fromEntries(working.map((d) => [d.id, d.balance])),
-      interest,
-      minPaid,
-      extraPaid,
-      totalBalance,
-      totalInterest: monthInterest,
-      totalPaid: monthPaid,
-    });
-    m++;
-    if (totalBalance <= 0) break;
-  }
-
-  const monthsToFreedom = months.length;
-  const lastBalance = months.at(-1)?.totalBalance ?? 0;
-  return {
-    strategy: config.strategy,
-    months,
-    monthsToFreedom,
-    payoffMonth: addMonth(config.start, Math.max(0, monthsToFreedom - 1)),
-    totalInterest,
-    totalPaid,
-    payoffByDebt,
-    capped: m >= maxMonths && lastBalance > 0,
-  };
-}
-
-export type ScheduleRow = {
-  id: string;
-  name: string;
-  startBalance: number;
-  interest: number;
-  minPaid: number;
-  extraPaid: number;
-  totalPaid: number;
-  endBalance: number;
-  isTarget: boolean;
-  paidOff: boolean;
-};
-
-export type ScheduleMonth = {
-  index: number;
-  month: string;
-  targetId: string | null;
-  targetName: string | null;
-  rows: ScheduleRow[];
-  totals: {
-    minPaid: number;
-    extraPaid: number;
-    interest: number;
-    totalPaid: number;
-    endBalance: number;
-  };
-};
-
-/**
- * Month by month, what each debt was paid and which one the extra went to
- * (the dashboard's `buildPaymentSchedule`): the target is the first debt in
- * the strategy's order still owing at the start of the month.
- */
-export function paymentSchedule(
-  sim: SimulationResult,
-  debts: readonly DebtInput[],
-  hybridThreshold = DEFAULT_HYBRID_THRESHOLD,
-): ScheduleMonth[] {
-  const ordered = attackOrder(debts, sim.strategy, hybridThreshold);
-  const start: Record<string, number> = Object.fromEntries(
-    debts.map((d) => [d.id, clean(d.balance)]),
-  );
-  return sim.months.map((m) => {
-    const target = ordered.find((d) => (start[d.id] ?? 0) > 0) ?? null;
-    const rows = debts
-      .map((d): ScheduleRow => {
-        const minPaid = m.minPaid[d.id] ?? 0;
-        const extraPaid = m.extraPaid[d.id] ?? 0;
-        const startBalance = start[d.id] ?? 0;
-        const endBalance = m.balances[d.id] ?? 0;
-        return {
-          id: d.id,
-          name: d.name,
-          startBalance,
-          interest: m.interest[d.id] ?? 0,
-          minPaid,
-          extraPaid,
-          totalPaid: minPaid + extraPaid,
-          endBalance,
-          isTarget: d.id === target?.id && extraPaid > 0,
-          paidOff: startBalance > 0 && endBalance <= 0,
-        };
-      })
-      .filter((r) => r.startBalance > 0 || r.totalPaid > 0);
-    for (const d of debts) start[d.id] = m.balances[d.id] ?? 0;
-    const sum = (pick: (r: ScheduleRow) => number) => rows.reduce((s, r) => s + pick(r), 0);
-    return {
-      index: m.index,
-      month: m.month,
-      targetId: target?.id ?? null,
-      targetName: target?.name ?? null,
-      rows,
-      totals: {
-        minPaid: sum((r) => r.minPaid),
-        extraPaid: sum((r) => r.extraPaid),
-        interest: sum((r) => r.interest),
-        totalPaid: sum((r) => r.totalPaid),
-        endBalance: sum((r) => r.endBalance),
-      },
-    };
-  });
-}
-
-export type Milestone = {
-  id: string;
-  name: string;
-  index: number;
-  month: string;
-  /** The minimum it frees each month. */
-  freed: number;
-  /** Where that minimum goes next; null for the last one. */
-  rollsInto: string | null;
-};
-
-/** Each pool debt's payoff month and where its freed minimum rolls on to (`PayoffMilestones`). */
-export function milestones(
-  sim: SimulationResult,
-  debts: readonly DebtInput[],
-  schedule: readonly ScheduleMonth[],
-): Milestone[] {
-  return debts
-    .flatMap((d) => {
-      const index = sim.payoffByDebt[d.id];
-      if (index === undefined) return [];
-      const next = schedule[index + 1]?.targetName ?? null;
-      return [
-        {
-          id: d.id,
-          name: d.name,
-          index,
-          month: schedule[index]?.month ?? addMonth(sim.months[0]?.month ?? "", index),
-          freed: clean(d.minimum),
-          rollsInto: next && next !== d.name ? next : null,
-        },
-      ];
-    })
-    .sort((a, b) => a.index - b.index);
-}
-
-export type DebtCard = {
-  id: string;
-  name: string;
-  startBalance: number;
-  rateBp: number;
-  payoffIndex: number;
-  payoffMonth: string;
-  interest: number;
-  /** How far along the plan this debt's payoff falls, 0–1. */
-  progress: number;
-};
-
-/** One card per pool debt, in payoff order (`ByDebtCards`). */
-export function debtCards(sim: SimulationResult, debts: readonly DebtInput[]): DebtCard[] {
-  return debts
-    .map((d) => {
-      const payoffIndex = sim.payoffByDebt[d.id] ?? Math.max(0, sim.monthsToFreedom - 1);
-      const interest = sim.months.reduce((s, m) => s + (m.interest[d.id] ?? 0), 0);
-      return {
-        id: d.id,
-        name: d.name,
-        startBalance: clean(d.balance),
-        rateBp: clean(d.rateBp),
-        payoffIndex,
-        payoffMonth: sim.months[payoffIndex]?.month ?? "",
-        interest,
-        progress: Math.min(1, (payoffIndex + 1) / Math.max(1, sim.monthsToFreedom)),
-      };
-    })
-    .sort((a, b) => a.payoffIndex - b.payoffIndex);
-}
-
-/** The dashboard calls strategies "nearly identical" within $50 of interest and a month. */
-export function strategiesConverge(sims: Record<Strategy, SimulationResult>): boolean {
-  const interest = STRATEGIES.map((s) => sims[s].totalInterest);
-  const months = STRATEGIES.map((s) => sims[s].monthsToFreedom);
-  return (
-    Math.max(...interest) - Math.min(...interest) < 5_000 &&
-    Math.max(...months) - Math.min(...months) <= 1
-  );
-}
-
 // ---------------------------------------------------------------------------
-// The plan (useDebtProjection.ts)
+// The debts the plan counts
 // ---------------------------------------------------------------------------
 
 /**
  * How a debt is paid in the plan (the dashboard decided this from words in
  * the debt's name; here it is the debt's own field):
- * - pool: paid from the snowball pool, and its payment joins the pool once
- *   it is gone;
+ * - pool: paid down by the plan: its minimum every month, and the extra in
+ *   the chosen order; its minimum joins the extra once it is gone;
  * - fixed: keeps paying its fixed payment from the business until done,
- *   then that payment joins the pool;
+ *   then that payment joins the extra;
  * - revenue_share: paid from the business as a share of sales; when done,
- *   that money stays in the business and never joins the pool.
+ *   that money stays in the business and never joins the extra.
  */
 export const PLAN_KINDS = ["pool", "fixed", "revenue_share"] as const;
 export type PlanKind = (typeof PLAN_KINDS)[number];
@@ -496,8 +185,9 @@ export type PlanDebt = {
   plan: PlanKind;
   /**
    * A revolving line's least payment as a share of its balance (basis
-   * points), paid from the business whether or not it is the target. Null
-   * for none. (The dashboard used 1.8% for a name with "loc" in it.)
+   * points): its minimum each month is the larger of this and its own
+   * minimum. Null for none. (The dashboard used 1.8% for a name with "loc"
+   * in it.)
    */
   revolvingBp: number | null;
   priority: number | null;
@@ -505,12 +195,19 @@ export type PlanDebt = {
   active: boolean;
 };
 
+/**
+ * Amounts set by hand for a month. `pool` is the TOTAL for the debts the
+ * plan pays down that month, their minimums included (what
+ * `money_debt_plan_months.pool_cents` has always held): the extra is that
+ * total less the month's minimums. `emergency` is what goes into the fund.
+ */
 export type PlanOverride = { pool: number | null; emergency: number | null };
 
 export type PlanInput = {
   debts: readonly PlanDebt[];
   /** The first month, `YYYY-MM` (the month in progress). */
   start: string;
+  /** At least this many months are worked out (the fund keeps growing after the debts). */
   months?: number;
   /** Average monthly revenue, whole cents, for share-of-revenue debts with no payment. */
   averageRevenue: number;
@@ -520,36 +217,19 @@ export type PlanInput = {
     target: number;
     /** What's in the fund now. */
     current: number;
-    /** Whole percent of the pool, used when `monthly` is 0. */
+    /** Whole percent of the freed payments, used when `monthly` is 0. */
     splitPct: number;
     /** A fixed amount a month; 0 uses the split. */
     monthly: number;
   };
-  /** Pool and emergency amounts set by hand, by `YYYY-MM`. */
+  /** Amounts set by hand, by `YYYY-MM`. */
   overrides: ReadonlyMap<string, PlanOverride>;
   /**
-   * A what-if's extra a month for the debts, on top of the pool (never part
-   * of the saved plan). Once no pool debt is left it is set aside instead.
+   * A what-if's extra a month for the debts, on top of everything else
+   * (never part of the saved plan). Once no pool debt is left it is set
+   * aside in the fund instead.
    */
   extraEachMonth?: number;
-};
-
-export type PlanMonth = {
-  index: number;
-  month: string;
-  /** Owed at the end of the month, per debt. */
-  balances: Record<string, number>;
-  total: number;
-  emergencyBalance: number;
-  emergencyIn: number;
-  /** The pool this month: freed payments only. */
-  pool: number;
-  /** What the pool has for debts after the emergency share (or the amount set by hand). */
-  poolBudget: number;
-  poolSpent: number;
-  /** A what-if's extra in this month's pool budget (0 in the plan itself). */
-  extraIn: number;
-  overridden: boolean;
 };
 
 const basePayment = (d: PlanDebt) => clean(d.payment ?? d.minimum);
@@ -564,39 +244,206 @@ export function planOrder<T extends { priority: number | null; name: string }>(
     .map((one) => one.debt);
 }
 
-export function projectPlan(input: PlanInput): PlanMonth[] {
-  const months = input.months ?? PLAN_MONTHS;
-  const debts = planOrder(input.debts.filter((d) => d.active && clean(d.balance) > 0)).map((d) => ({
-    ...d,
+/** The debts the plan counts: active and owing something. */
+export const countedDebts = (debts: readonly PlanDebt[]) =>
+  debts.filter((d) => d.active && clean(d.balance) > 0);
+
+// ---------------------------------------------------------------------------
+// The one schedule
+// ---------------------------------------------------------------------------
+
+export type ScheduleRow = {
+  id: string;
+  name: string;
+  plan: PlanKind;
+  /** Owed at the start of the month. */
+  startBalance: number;
+  interest: number;
+  /** Its own payment: a pool debt's minimum, a fixed or share-of-revenue debt's payment. */
+  minPaid: number;
+  /** The extra it got (pool debts only). */
+  extraPaid: number;
+  totalPaid: number;
+  endBalance: number;
+  /** The first debt in the order still owing: where the extra goes. */
+  isTarget: boolean;
+  paidOff: boolean;
+};
+
+export type PlanMonth = {
+  index: number;
+  month: string;
+  /** Owed at the end of the month, per debt the plan counts. */
+  balances: Record<string, number>;
+  /** Every counted debt together at the end of the month. */
+  total: number;
+  /** Each debt owing at the start of the month (or paid this month). */
+  rows: ScheduleRow[];
+  targetId: string | null;
+  targetName: string | null;
+  /** The pool debts' own minimums paid this month. */
+  minimums: number;
+  /** The extra paid on pool debts this month, beyond their minimums. */
+  extra: number;
+  /** Minimums and extra together: everything toward the pool debts. */
+  forDebts: number;
+  /** Fixed and share-of-revenue debts' own payments this month. */
+  others: number;
+  /** Interest charged on every counted debt this month. */
+  interest: number;
+  /** Cash paid to every counted debt this month. */
+  paid: number;
+  /** The freed payments this month (debts already paid off). */
+  pool: number;
+  emergencyIn: number;
+  emergencyBalance: number;
+  /** Extra that had no debt left to go to. */
+  notUsed: number;
+  /** A what-if's extra in this month (0 in the plan itself). */
+  extraIn: number;
+  /** The total set by hand for the pool debts this month; null when worked out. */
+  setTotal: number | null;
+  /** A total set by hand that is below the month's minimums (the minimums are still paid). */
+  short: boolean;
+  overridden: boolean;
+};
+
+export type PlanDebtSummary = {
+  id: string;
+  name: string;
+  plan: PlanKind;
+  startBalance: number;
+  rateBp: number;
+  minimum: number;
+  /** What its payoff frees each month for the extra (0 for a share of revenue). */
+  freed: number;
+};
+
+export type PlanRun = {
+  strategy: Strategy;
+  start: string;
+  /** Every debt the plan counts, in priority order. */
+  debts: PlanDebtSummary[];
+  /** The pool debts, in the order the extra goes to them. */
+  order: string[];
+  months: PlanMonth[];
+  /** The month index each counted debt is paid off in. */
+  payoffs: Record<string, number>;
+  interestByDebt: Record<string, number>;
+  /** Interest on every counted debt until the plan ends (or the cap). */
+  totalInterest: number;
+  /** Cash paid to every counted debt until the plan ends (or the cap). */
+  totalPaid: number;
+  /** The month index the last counted debt is paid off in; null with none, or when capped. */
+  debtFreeIndex: number | null;
+  /** The month the last counted debt is paid off, `YYYY-MM`; null with none, or when capped. */
+  payoffMonth: string | null;
+  /** Months to debt-free (0 with nothing owed; every month worked out when capped). */
+  monthsToFreedom: number;
+  /** Stopped at the limit with money still owed. */
+  capped: boolean;
+};
+
+export type RunOptions = {
+  strategy: Strategy;
+  hybridThreshold?: number;
+  /** Most months worked out (50 years). */
+  maxMonths?: number;
+  /**
+   * The comparison "paying only the minimums": no extra at all (nothing
+   * freed rolls on, no amounts set by hand, no what-if), each debt only its
+   * own payment.
+   */
+  minimumsOnly?: boolean;
+};
+
+/**
+ * THE plan, month by month: the one schedule every figure a person reads
+ * as "the plan" comes from. Pure.
+ *
+ * Each month, in this order:
+ * 1. The pool is the payments freed by debts already paid off (a debt paid
+ *    off before the plan starts frees its usual payment; one cleared during
+ *    the plan frees what the plan was paying it: a pool debt's minimum, a
+ *    fixed debt's payment; a share of revenue never frees anything).
+ * 2. The emergency fund takes its share of the pool first: a fixed amount
+ *    a month, else a share of it, until the target is reached; all of it
+ *    once no pool debt is left; or the amount set by hand (never more than
+ *    the pool).
+ * 3. Interest is charged on every debt (balance × rate ÷ 120,000).
+ * 4. Every debt pays its own payment: a pool debt its minimum (a revolving
+ *    line the larger of its minimum and its share of the balance), a fixed
+ *    debt its payment, a share-of-revenue debt its payment or its share of
+ *    average revenue.
+ * 5. The extra goes to the pool debts in the chosen order, the first still
+ *    owing first, anything left over on to the next. The extra is the pool
+ *    less the fund's share, or, in a month set by hand, the total set less
+ *    that month's minimums (never below nothing), plus a what-if's extra.
+ *
+ * The order is the strategy's (`attackOrder`), sorted once on the starting
+ * balances. It runs at least `input.months` months and on until every
+ * counted debt is paid off, up to `maxMonths`.
+ */
+export function runPlan(input: PlanInput, options: RunOptions): PlanRun {
+  const maxMonths = options.maxMonths ?? DEFAULT_MAX_MONTHS;
+  const minMonths = Math.min(maxMonths, input.months ?? PLAN_MONTHS);
+  const onlyMinimums = options.minimumsOnly === true;
+  const debts = planOrder(countedDebts(input.debts)).map((d) => ({
+    id: d.id,
+    name: d.name,
+    plan: d.plan,
     balance: clean(d.balance),
+    startBalance: clean(d.balance),
     rateBp: clean(d.rateBp),
     minimum: clean(d.minimum),
-    paidOff: false,
+    base: basePayment(d),
+    revolvingBp: d.revolvingBp ? clean(d.revolvingBp) : 0,
+    priority: d.priority,
   }));
-  // Debts already paid off when the plan starts free their payments at once;
-  // a share-of-revenue debt's never joins the pool.
-  let freed = input.debts
-    .filter((d) => d.active && clean(d.balance) <= 0 && d.plan !== "revenue_share")
-    .reduce((s, d) => s + basePayment(d), 0);
+  const byId = new Map(debts.map((d) => [d.id, d]));
+  const order = attackOrder(
+    debts.filter((d) => d.plan === "pool"),
+    options.strategy,
+    options.hybridThreshold,
+  ).map((d) => d.id);
+  const freedBy = (d: (typeof debts)[number]) =>
+    d.plan === "pool" ? d.minimum : d.plan === "fixed" ? d.base : 0;
+  const revenueShare = shareOf(clean(input.averageRevenue), clean(input.revenueSharePct), 100);
+
+  // Debts already paid off when the plan starts free their usual payments
+  // at once; a share-of-revenue debt's never joins the extra.
+  let freed = onlyMinimums
+    ? 0
+    : input.debts
+        .filter((d) => d.active && clean(d.balance) <= 0 && d.plan !== "revenue_share")
+        .reduce((s, d) => s + basePayment(d), 0);
   let emergencyBalance = clean(input.emergency.current);
   const target = clean(input.emergency.target);
-  const out: PlanMonth[] = [];
+  const whatIf = onlyMinimums ? 0 : clean(input.extraEachMonth ?? 0);
+  const payoffs: Record<string, number> = {};
+  const interestByDebt: Record<string, number> = Object.fromEntries(debts.map((d) => [d.id, 0]));
+  const months: PlanMonth[] = [];
+  let totalInterest = 0;
+  let totalPaid = 0;
 
-  for (let index = 0; index < months; index++) {
+  for (let index = 0; index < maxMonths; index++) {
+    const owing = debts.some((d) => d.balance > 0);
+    if (index >= minMonths && !owing) break;
     const month = addMonth(input.start, index);
-    const override = input.overrides.get(month);
+    const override = onlyMinimums ? undefined : input.overrides.get(month);
     const pool = freed;
-    const setPool = override?.pool ?? null;
+    const setTotal = override?.pool ?? null;
     const setEmergency = override?.emergency ?? null;
-    const hasPoolDebt = debts.some((d) => !d.paidOff && d.plan === "pool");
+    const hasPoolDebt = debts.some((d) => d.balance > 0 && d.plan === "pool");
 
+    // 2. The fund's share of the pool.
     const needed = Math.max(0, target - emergencyBalance);
     let emergencyIn: number;
     if (setEmergency !== null) {
       // Set by hand: may go past the target, never past the pool.
       emergencyIn = Math.min(clean(setEmergency), pool);
     } else if (!hasPoolDebt) {
-      // Nothing left for the pool to pay: all of it is set aside.
+      // Nothing left for the extra to pay: all of it is set aside.
       emergencyIn = pool;
     } else if (needed > 0) {
       emergencyIn =
@@ -606,147 +453,275 @@ export function projectPlan(input: PlanInput): PlanMonth[] {
     } else {
       emergencyIn = 0;
     }
-    const extra = clean(input.extraEachMonth ?? 0);
-    const extraIn = hasPoolDebt ? extra : 0;
-    const poolBudget =
-      (setPool !== null ? clean(setPool) : Math.max(0, pool - emergencyIn)) + extraIn;
-    if (!hasPoolDebt) emergencyIn += extra;
+    const extraIn = hasPoolDebt ? whatIf : 0;
+    if (!hasPoolDebt) emergencyIn += whatIf;
     emergencyBalance += emergencyIn;
 
-    const targetAt = debts.findIndex((d) => !d.paidOff && d.plan === "pool");
-    let spent = 0;
-    const balances: Record<string, number> = {};
-    debts.forEach((d, i) => {
-      if (d.paidOff) {
-        balances[d.id] = 0;
-        return;
-      }
-      const interest = monthlyInterest(d.balance, d.rateBp);
-      const owed = d.balance + interest;
-      const revolving = d.revolvingBp
-        ? Math.max(d.minimum, shareOf(d.balance, d.revolvingBp, 10_000))
-        : 0;
-      let payment: number;
-      if (d.plan === "fixed") {
-        payment = Math.min(owed, basePayment(d));
-      } else if (d.plan === "revenue_share") {
-        const ops =
-          basePayment(d) > 0
-            ? basePayment(d)
-            : shareOf(clean(input.averageRevenue), clean(input.revenueSharePct), 100);
-        payment = Math.min(owed, ops);
-      } else if (i === targetAt) {
-        const fromPool = Math.max(0, poolBudget - spent);
-        payment = Math.min(owed, fromPool + revolving);
-        spent += Math.min(fromPool, Math.max(0, payment - revolving));
-      } else {
-        payment = Math.min(owed, revolving);
-      }
-      const after = owed - payment;
-      if (after <= 0) {
-        d.balance = 0;
-        d.paidOff = true;
-        if (d.plan !== "revenue_share") freed += basePayment(d);
-      } else {
-        d.balance = after;
-      }
-      balances[d.id] = d.balance;
-    });
+    // 3 and 4. Interest, then each debt's own payment.
+    const targetId = order.find((id) => (byId.get(id)?.balance ?? 0) > 0) ?? null;
+    const rows = new Map<string, ScheduleRow>();
+    let minimums = 0;
+    let others = 0;
+    let interest = 0;
+    for (const d of debts) {
+      if (d.balance <= 0) continue;
+      const startBalance = d.balance;
+      const charge = monthlyInterest(startBalance, d.rateBp);
+      const owed = startBalance + charge;
+      let own: number;
+      if (d.plan === "fixed") own = d.base;
+      else if (d.plan === "revenue_share") own = d.base > 0 ? d.base : revenueShare;
+      else
+        own = d.revolvingBp
+          ? Math.max(d.minimum, shareOf(startBalance, d.revolvingBp, 10_000))
+          : d.minimum;
+      const pay = Math.min(owed, own);
+      d.balance = owed - pay;
+      interest += charge;
+      interestByDebt[d.id] += charge;
+      if (d.plan === "pool") minimums += pay;
+      else others += pay;
+      rows.set(d.id, {
+        id: d.id,
+        name: d.name,
+        plan: d.plan,
+        startBalance,
+        interest: charge,
+        minPaid: pay,
+        extraPaid: 0,
+        totalPaid: pay,
+        endBalance: d.balance,
+        isTarget: false,
+        paidOff: false,
+      });
+    }
 
-    out.push({
+    // 5. The extra, in the chosen order.
+    const fromPool =
+      setTotal !== null
+        ? hasPoolDebt
+          ? Math.max(0, clean(setTotal) - minimums)
+          : 0
+        : hasPoolDebt
+          ? Math.max(0, pool - emergencyIn)
+          : 0;
+    let left = fromPool + extraIn;
+    for (const id of order) {
+      if (left <= 0) break;
+      const d = byId.get(id);
+      if (!d || d.balance <= 0) continue;
+      const pay = Math.min(left, d.balance);
+      d.balance -= pay;
+      left -= pay;
+      const row = rows.get(id)!;
+      row.extraPaid += pay;
+      row.totalPaid += pay;
+      row.endBalance = d.balance;
+    }
+    const extra = fromPool + extraIn - left;
+
+    for (const row of rows.values()) {
+      row.isTarget = row.id === targetId && row.extraPaid > 0;
+      if (row.endBalance <= 0) {
+        row.paidOff = true;
+        payoffs[row.id] = index;
+        if (!onlyMinimums) freed += freedBy(byId.get(row.id)!);
+      }
+    }
+    const paid = minimums + extra + others;
+    totalInterest += interest;
+    totalPaid += paid;
+    months.push({
       index,
       month,
-      balances,
+      balances: Object.fromEntries(debts.map((d) => [d.id, d.balance])),
       total: debts.reduce((s, d) => s + d.balance, 0),
-      emergencyBalance,
-      emergencyIn,
+      rows: [...rows.values()],
+      targetId,
+      targetName: targetId ? (byId.get(targetId)?.name ?? null) : null,
+      minimums,
+      extra,
+      forDebts: minimums + extra,
+      others,
+      interest,
+      paid,
       pool,
-      poolBudget,
-      poolSpent: spent,
+      emergencyIn,
+      emergencyBalance,
+      notUsed: left,
       extraIn,
-      overridden: setPool !== null || setEmergency !== null,
+      setTotal: setTotal === null ? null : clean(setTotal),
+      short: setTotal !== null && hasPoolDebt && clean(setTotal) < minimums,
+      overridden: setTotal !== null || setEmergency !== null,
     });
   }
-  return out;
+
+  const free = months.findIndex((m) => m.total <= 0);
+  const capped = debts.length > 0 && free < 0;
+  const debtFreeIndex = debts.length > 0 && free >= 0 ? free : null;
+  return {
+    strategy: options.strategy,
+    start: input.start,
+    debts: debts.map((d) => ({
+      id: d.id,
+      name: d.name,
+      plan: d.plan,
+      startBalance: d.startBalance,
+      rateBp: d.rateBp,
+      minimum: d.minimum,
+      freed: freedBy(d),
+    })),
+    order,
+    months,
+    payoffs,
+    interestByDebt,
+    totalInterest,
+    totalPaid,
+    debtFreeIndex,
+    payoffMonth: debtFreeIndex === null ? null : months[debtFreeIndex].month,
+    monthsToFreedom: debtFreeIndex !== null ? debtFreeIndex + 1 : capped ? months.length : 0,
+    capped,
+  };
 }
 
-/** The first month the fund reaches its target; null within the plan's months. */
-export function emergencyReached(plan: readonly PlanMonth[], target: number): PlanMonth | null {
-  return plan.find((m) => m.emergencyBalance >= target) ?? null;
+/** The first month the fund reaches its target; null when it doesn't within the months worked out. */
+export function emergencyReached(months: readonly PlanMonth[], target: number): PlanMonth | null {
+  return months.find((m) => m.emergencyBalance >= target) ?? null;
 }
 
 /** Each debt's payoff month in the plan; null when it is still owed at the plan's end. */
-export function planPayoffs(plan: readonly PlanMonth[], ids: readonly string[]) {
+export function planPayoffs(run: PlanRun, ids: readonly string[]) {
   return new Map(
-    ids.map((id) => [id, plan.find((m) => (m.balances[id] ?? Infinity) <= 0)?.month ?? null]),
+    ids.map((id) => [
+      id,
+      run.payoffs[id] === undefined ? null : (run.months[run.payoffs[id]]?.month ?? null),
+    ]),
+  );
+}
+
+export type Milestone = {
+  id: string;
+  name: string;
+  plan: PlanKind;
+  index: number;
+  month: string;
+  /** What it frees each month for the extra (0 for a share of revenue: that stays in the business). */
+  freed: number;
+  /** The debt the extra goes to next; null for the last one, or when nothing is freed. */
+  rollsInto: string | null;
+};
+
+/** Each counted debt's payoff month in the plan, in order, and where what it frees goes next. */
+export function milestones(run: PlanRun): Milestone[] {
+  return run.debts
+    .flatMap((d) => {
+      const index = run.payoffs[d.id];
+      if (index === undefined) return [];
+      const next = run.months[index + 1]?.targetName ?? null;
+      return [
+        {
+          id: d.id,
+          name: d.name,
+          plan: d.plan,
+          index,
+          month: run.months[index].month,
+          freed: d.freed,
+          rollsInto: d.freed > 0 && next && next !== d.name ? next : null,
+        },
+      ];
+    })
+    .sort((a, b) => a.index - b.index);
+}
+
+export type DebtCard = {
+  id: string;
+  name: string;
+  plan: PlanKind;
+  startBalance: number;
+  rateBp: number;
+  /** Null when it isn't paid off within the months worked out. */
+  payoffIndex: number | null;
+  payoffMonth: string | null;
+  /** Interest still to come on it, in the plan. */
+  interest: number;
+  /** How far along the plan this debt's payoff falls, 0–1. */
+  progress: number;
+};
+
+/** One card per counted debt, in payoff order. */
+export function debtCards(run: PlanRun): DebtCard[] {
+  const length = Math.max(1, run.monthsToFreedom);
+  return run.debts
+    .map((d, at) => {
+      const payoffIndex = run.payoffs[d.id] ?? null;
+      return {
+        card: {
+          id: d.id,
+          name: d.name,
+          plan: d.plan,
+          startBalance: d.startBalance,
+          rateBp: d.rateBp,
+          payoffIndex,
+          payoffMonth: payoffIndex === null ? null : run.months[payoffIndex].month,
+          interest: run.interestByDebt[d.id] ?? 0,
+          progress: payoffIndex === null ? 1 : Math.min(1, (payoffIndex + 1) / length),
+        },
+        at,
+      };
+    })
+    .sort(
+      (a, b) => (a.card.payoffIndex ?? Infinity) - (b.card.payoffIndex ?? Infinity) || a.at - b.at,
+    )
+    .map((one) => one.card);
+}
+
+/** The dashboard calls strategies "nearly identical" within $50 of interest and a month. */
+export function strategiesConverge(runs: Record<Strategy, PlanRun>): boolean {
+  const interest = STRATEGIES.map((s) => runs[s].totalInterest);
+  const months = STRATEGIES.map((s) => runs[s].monthsToFreedom);
+  return (
+    Math.max(...interest) - Math.min(...interest) < 5_000 &&
+    Math.max(...months) - Math.min(...months) <= 1
   );
 }
 
 // ---------------------------------------------------------------------------
-// Both together (useDebtStrategySim.ts)
+// The plan in every order
 // ---------------------------------------------------------------------------
 
 export type DebtPlan = {
-  plan: PlanMonth[];
-  /** The pool debts the strategies decide between. */
-  poolDebts: DebtInput[];
-  totalMinimums: number;
-  extraSchedule: number[];
-  sims: Record<Strategy, SimulationResult>;
-  chosen: SimulationResult;
-  schedule: ScheduleMonth[];
-  /** Every pool debt paying only its own minimum, nothing rolling on. */
-  minimumsOnly: SimulationResult;
-  /** Interest the chosen plan saves against minimums only; null when minimums never clear the debts. */
+  /** The plan in the order it follows: what every page and figure reads. */
+  chosen: PlanRun;
+  /** The same schedule in each of the four orders, for the cards. */
+  runs: Record<Strategy, PlanRun>;
+  /** The pool debts the orders decide between. */
+  poolDebts: PlanDebtSummary[];
+  /** Every debt paying only its own payment, nothing extra. */
+  minimumsOnly: PlanRun;
+  /** Interest the plan saves against minimums only; null when either never clears the debts. */
   interestSaved: number | null;
 };
 
+/** The one schedule in all four orders; `chosen` is the one in `input.strategy`. */
 export function debtPlan(
   input: PlanInput & { strategy: Strategy; hybridThreshold?: number },
 ): DebtPlan {
-  const plan = projectPlan(input);
-  const poolDebts: DebtInput[] = planOrder(
-    input.debts.filter((d) => d.active && clean(d.balance) > 0 && d.plan === "pool"),
-  ).map((d) => ({
-    id: d.id,
-    name: d.name,
-    balance: clean(d.balance),
-    rateBp: clean(d.rateBp),
-    minimum: clean(d.minimum),
-    priority: d.priority ?? 99,
-  }));
-  const totalMinimums = poolDebts.reduce((s, d) => s + d.minimum, 0);
-  // The extra each month: the plan's pool budget (which honours amounts set
-  // by hand) less the pool debts' own minimums.
-  // A what-if's extra always reaches the debts, even in a month whose pool
-  // doesn't yet cover the minimums.
-  const extraSchedule = plan.map(
-    (m) => Math.max(0, m.poolBudget - m.extraIn - totalMinimums) + m.extraIn,
-  );
-  const config = {
-    start: input.start,
-    extraMonthly: 0,
-    extraSchedule,
-    hybridThreshold: input.hybridThreshold,
-  };
-  const sims = Object.fromEntries(
-    STRATEGIES.map((strategy) => [strategy, simulate(poolDebts, { ...config, strategy })]),
-  ) as Record<Strategy, SimulationResult>;
-  const chosen = sims[input.strategy];
-  const minimumsOnly = simulate(poolDebts, {
+  const runs = Object.fromEntries(
+    STRATEGIES.map((strategy) => [
+      strategy,
+      runPlan(input, { strategy, hybridThreshold: input.hybridThreshold }),
+    ]),
+  ) as Record<Strategy, PlanRun>;
+  const chosen = runs[input.strategy];
+  const minimumsOnly = runPlan(input, {
     strategy: input.strategy,
-    start: input.start,
-    extraMonthly: 0,
-    rollover: false,
+    hybridThreshold: input.hybridThreshold,
+    minimumsOnly: true,
   });
   return {
-    plan,
-    poolDebts,
-    totalMinimums,
-    extraSchedule,
-    sims,
     chosen,
-    schedule: paymentSchedule(chosen, poolDebts, input.hybridThreshold),
+    runs,
+    poolDebts: chosen.debts.filter((d) => d.plan === "pool"),
     minimumsOnly,
     interestSaved:
       minimumsOnly.capped || chosen.capped

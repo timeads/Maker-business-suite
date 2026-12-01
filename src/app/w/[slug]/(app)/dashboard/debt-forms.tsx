@@ -13,6 +13,8 @@ import {
   PLAN_KIND_WORDS,
 } from "@/lib/dashboard/debt/settings";
 import { PLAN_BALANCE_FROM, PLAN_BALANCE_WORDS } from "@/lib/dashboard/debt/plans";
+import { centsText, handSet, type HandSetMode } from "@/lib/dashboard/debt/hand-set";
+import { formatMoney } from "@/lib/dashboard/format";
 import { syncNow, type ConnectionState } from "../connections/actions";
 import {
   chooseBookLiability,
@@ -545,15 +547,21 @@ export function RowButton({
 
 export type ScheduleRowValues = {
   month: string;
+  /** "Mar 2027". */
   label: string;
-  pool: string;
-  emergency: string;
+  /** The minimums of the debts the plan pays down that month, whole cents. */
+  minimums: number;
+  /** The total set by hand for that month, whole cents; null when worked out. */
+  setTotal: number | null;
   overridden: boolean;
 };
 
 /**
- * The schedule's amounts set by hand: any month's pool or emergency amount,
- * or one amount for every month from one onward. Blank goes back to worked out.
+ * The schedule's amounts set by hand: any month's amount for the debts and
+ * for the emergency fund, or one amount for every month from one onward.
+ * Blank goes back to worked out. A person types either the extra on top of
+ * the minimums or the total; what is saved is always the total (minimums
+ * included), and the line under the boxes says both, live.
  */
 export function ScheduleEditor({
   slug,
@@ -565,93 +573,145 @@ export function ScheduleEditor({
   currency: string;
 }) {
   const [from, setFrom] = useState(rows[0]?.month ?? "");
-  const [pool, setPool] = useState("");
+  const [mode, setMode] = useState<HandSetMode>("extra");
+  const [amount, setAmount] = useState("");
   const [emergency, setEmergency] = useState("");
   const [said, setSaid] = useState<DebtActionState>({});
   const [pending, start] = useTransition();
   const run = (list: { month: string; pool: string; emergency: string }[]) =>
     start(async () => setSaid(await setPlanMonths(slug, list)));
+  const money = (cents: number) => formatMoney(cents / 100, currency);
+  const row = rows.find((r) => r.month === from) ?? rows[0];
+  const worked = handSet({
+    mode,
+    typed: amount,
+    minimums: row?.minimums ?? 0,
+    money,
+    when: row ? `in ${row.label}` : "",
+  });
+  const totalText = "error" in worked || worked.total === null ? "" : centsText(worked.total);
+  const bad = "error" in worked;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="bg-muted flex flex-wrap items-end gap-3 rounded-lg p-3">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="sched-from">From</Label>
-          <Select
-            id="sched-from"
-            className="h-8 w-36"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
+      <div className="bg-muted flex flex-col gap-3 rounded-lg p-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="sched-from">From</Label>
+            <Select
+              id="sched-from"
+              className="h-8 w-36"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            >
+              {rows.map((r) => (
+                <option key={r.month} value={r.month}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-sm font-medium">What you&apos;re typing</legend>
+            <div className="flex flex-wrap gap-3 text-sm">
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  name="sched-mode"
+                  checked={mode === "extra"}
+                  onChange={() => setMode("extra")}
+                />
+                Extra on top of the minimums
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  name="sched-mode"
+                  checked={mode === "total"}
+                  onChange={() => setMode("total")}
+                />
+                Total for these debts, minimums included
+              </label>
+            </div>
+          </fieldset>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="sched-pool">
+              {mode === "extra" ? "Extra" : "Total"} ({currency})
+            </Label>
+            <Input
+              id="sched-pool"
+              className="h-8 w-32"
+              inputMode="decimal"
+              placeholder="Worked out"
+              value={amount}
+              aria-describedby="sched-pool-words"
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="sched-emergency">Into the emergency fund ({currency})</Label>
+            <Input
+              id="sched-emergency"
+              className="h-8 w-32"
+              inputMode="decimal"
+              placeholder="Worked out"
+              value={emergency}
+              onChange={(e) => setEmergency(e.target.value)}
+            />
+          </div>
+        </div>
+        <p
+          id="sched-pool-words"
+          className={`text-sm ${bad || (!("error" in worked) && worked.below) ? "text-ochre-text" : ""}`}
+          aria-live="polite"
+        >
+          {"error" in worked ? worked.error : worked.words}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending || bad}
+            onClick={() => run([{ month: from, pool: totalText, emergency }])}
           >
-            {rows.map((row) => (
-              <option key={row.month} value={row.month}>
-                {row.label}
-              </option>
-            ))}
-          </Select>
+            Just that month
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending || bad}
+            onClick={() =>
+              run(
+                rows
+                  .filter((r) => r.month >= from)
+                  .map((r) => ({ month: r.month, pool: totalText, emergency })),
+              )
+            }
+          >
+            Use for every month from then on
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={pending || !rows.some((r) => r.overridden)}
+            onClick={() =>
+              run(
+                rows
+                  .filter((r) => r.overridden)
+                  .map((r) => ({ month: r.month, pool: "", emergency: "" })),
+              )
+            }
+          >
+            Put every month back to worked out
+          </Button>
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="sched-pool">Pool for debts ({currency})</Label>
-          <Input
-            id="sched-pool"
-            className="h-8 w-32"
-            inputMode="decimal"
-            placeholder="Worked out"
-            value={pool}
-            onChange={(e) => setPool(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="sched-emergency">Emergency fund ({currency})</Label>
-          <Input
-            id="sched-emergency"
-            className="h-8 w-32"
-            inputMode="decimal"
-            placeholder="Worked out"
-            value={emergency}
-            onChange={(e) => setEmergency(e.target.value)}
-          />
-        </div>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() => run([{ month: from, pool, emergency }])}
-        >
-          Just that month
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() =>
-            run(
-              rows
-                .filter((row) => row.month >= from)
-                .map((row) => ({ month: row.month, pool, emergency })),
-            )
-          }
-        >
-          Use for every month from then on
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={pending || !rows.some((row) => row.overridden)}
-          onClick={() =>
-            run(
-              rows
-                .filter((row) => row.overridden)
-                .map((row) => ({ month: row.month, pool: "", emergency: "" })),
-            )
-          }
-        >
-          Put every month back to worked out
-        </Button>
       </div>
       {say(said)}
       <p className="text-muted-foreground text-xs">
-        Leave both boxes blank and press the first button to put those months back to worked out.
+        Every debt the plan pays down gets its minimum either way; the extra goes to them in the
+        plan&apos;s order. “Every month from then on” keeps the same total each month, so when a
+        debt is paid off its minimum moves on to the next one as extra. Leave both boxes blank and
+        press “Just that month” to put a month back to worked out.
       </p>
     </div>
   );

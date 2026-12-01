@@ -13,12 +13,14 @@ const debt = (id: string, values: number[], payoff: string | null = null): Proje
   name: id,
   values,
   payoff,
-  words: payoff ? `Paid off ${payoff}` : "Not paid off within five years",
+  words: payoff ? `Paid off ${payoff}` : "Not paid off by 2027-03",
 });
 const projectionOf = (debts: ProjectionSeries[]): Projection => {
   const totals = months.map((_, i) => debts.reduce((s, d) => s + d.values[i], 0));
   return {
     months,
+    cutShort: null,
+    neverClear: false,
     series: [
       {
         id: "total",
@@ -102,7 +104,8 @@ describe("the payoff chart's lines", () => {
     );
     expect(tooltipRows(chart, 1).map((r) => [r.name, r.text])).toEqual([
       ["Big", "$80.00"],
-      ["Small", "Paid off"],
+      // Gone: the tooltip says when, with its year.
+      ["Small", "Paid off month 2027-02"],
       ["All your debts", "$80.00"],
       ["Emergency fund", "$2.00"],
     ]);
@@ -113,6 +116,26 @@ describe("the payoff chart's lines", () => {
       ["Emergency fund", "$1.00"],
     ]);
     expect(tooltipRows(chart, 7)).toEqual([]);
+  });
+
+  it("names each payoff with its year at the line's end, and says how far the chart runs", () => {
+    const chart = payoffChart(
+      projectionOf([debt("Big", [9000, 8000, 7000]), debt("Small", [500, 0, 0], "2027-02")]),
+      words,
+    );
+    expect(chart.lines.find((l) => l.id === "Small")?.label).toBe("Small, month 2027-02");
+    expect(chart.lines.find((l) => l.id === "Big")?.label).toBe("Big");
+    expect(chart.caption).toContain("It runs from month 2027-01 to month 2027-03.");
+    const cut = payoffChart(
+      { ...projectionOf([debt("Big", [9000, 8000, 7000])]), cutShort: "2031-04" },
+      words,
+    );
+    expect(cut.caption).toContain("The plan runs on past that: debt-free month 2031-04.");
+    const never = payoffChart(
+      { ...projectionOf([debt("Big", [9000, 8000, 7000])]), neverClear: true },
+      words,
+    );
+    expect(never.caption).toContain("doesn't clear every debt within 50 years");
   });
 
   it("says when there is nothing to pay down", () => {
