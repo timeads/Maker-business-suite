@@ -1351,7 +1351,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   kit and the app's own fonts) and uploaded as ordinary assets with their
   design kept beside them (`social_assets.design`) so they can be reopened.
   Photos are matched to drafts by asset tags (`lib/social/photo-match.ts`);
-  `logo` and `logo-light` tags are the email logo. The one thing the server fetches is a
+  `logo` and `logo-light` tags are the logo, unless a brand's kit names its own
+  (`logo_on_light` / `logo_on_dark`, picked under Settings → Brand kit from
+  pictures tagged with a logo word): drafts, the monthly run and emails take
+  a brand's logos through `brandLogoAssets`, never the tagged one once its kit
+  names one. The one thing the server fetches is a
   product's main photo, whose address the shop sync gave us, and only from
   the shop platform's image servers (`shopPhotoAddress()` in
   `lib/social/product-photos.ts`); a person copies those into Assets from

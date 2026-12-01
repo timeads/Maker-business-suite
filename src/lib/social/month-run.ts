@@ -22,7 +22,7 @@ import {
   type ProjectPhoto,
 } from "./month";
 import type { MonthWriter } from "./month-writer";
-import { matchPhotos, pickLogoAsset, pickPhoto } from "./photo-match";
+import { brandLogoAssets, matchPhotos, pickPhoto, type KitLogos } from "./photo-match";
 import { PLAN_KEY, SOCIAL_MODULE, parsePlan } from "./plan";
 import type { SlidesWriter } from "./slide-writer";
 import { earlierReadings, writeDraft, writesSlides, type Drafted } from "./write-draft";
@@ -96,6 +96,8 @@ type Loaded = {
   brief: string;
   /** The brand's kit as the slides draw it; null until a kit is set up. */
   kit: BrandKit | null;
+  /** The logos the brand's kit names, if any (else the tagged ones are used). */
+  kitLogos: KitLogos | null;
   learned: string;
   lessons: ReturnType<typeof editLessons>;
   recent: string[];
@@ -197,6 +199,7 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
         plan: parsePlan(config(SOCIAL_MODULE, PLAN_KEY)),
         brief: brandBrief(kitConfig),
         kit: kitConfig ? toDesignKit(kitConfig) : null,
+        kitLogos: kitConfig,
         learned: parseStyleNotes(config(SOCIAL_MODULE, styleNotesKey(brand))).notes,
         lessons: editLessons(rows<{ before: string; after: string }>(edits.data)),
         recent: allPosts
@@ -307,7 +310,8 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
     const home = assetUrl(`${run.tenant_id}/`);
     const readings = earlierReadings(loaded.posts);
     const logo = (onDark: boolean) => {
-      const found = pickLogoAsset(tagged, onDark);
+      const logos = brandLogoAssets(tagged, loaded.kitLogos, (asset) => asset.storage_path);
+      const found = onDark ? logos.onDark : logos.onLight;
       return found ? assetUrl(found.storage_path) : null;
     };
     const projectSlots = slots.filter((slot) => slot.kind === "project");

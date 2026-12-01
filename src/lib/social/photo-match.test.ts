@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  brandLogoAssets,
   hasLogo,
   matchPhotos,
   matchWords,
@@ -98,5 +99,59 @@ describe("hasLogo", () => {
     expect(hasLogo([row(["logo"], "video/mp4")])).toBe(false);
     expect(hasLogo([row(["logos"]), row(["logo-light"])])).toBe(false);
     expect(hasLogo([])).toBe(false);
+  });
+});
+
+describe("brandLogoAssets", () => {
+  const byId = (a: TaggedAsset) => `ws/${a.id}`;
+  const shelf = [
+    ...library,
+    asset("second", "Second brand mark", ["logo-second"]),
+    asset("second-light", "Second brand mark, white", ["logo-second-light"]),
+    asset("second-clip", "", ["logo-second"], "video/mp4"),
+  ];
+
+  it("uses the tagged logos when the kit names none", () => {
+    for (const kit of [null, undefined, { logo_on_light: null, logo_on_dark: null }]) {
+      const logos = brandLogoAssets(shelf, kit, byId);
+      expect(logos.onLight?.id).toBe("logo");
+      expect(logos.onDark?.id).toBe("logo-light");
+    }
+  });
+
+  it("uses the kit's own logos, by storage path", () => {
+    const logos = brandLogoAssets(
+      shelf,
+      { logo_on_light: "ws/second", logo_on_dark: "ws/second-light" },
+      byId,
+    );
+    expect(logos.onLight?.id).toBe("second");
+    expect(logos.onDark?.id).toBe("second-light");
+  });
+
+  it("puts the light-background logo on dark too when that's all the kit names", () => {
+    const logos = brandLogoAssets(shelf, { logo_on_light: "ws/second", logo_on_dark: null }, byId);
+    expect(logos.onDark?.id).toBe("second");
+  });
+
+  it("never falls back to the tagged logo once the kit names one", () => {
+    const gone = brandLogoAssets(shelf, { logo_on_light: "ws/deleted", logo_on_dark: null }, byId);
+    expect(gone).toEqual({ onLight: null, onDark: null });
+    const darkOnly = brandLogoAssets(
+      shelf,
+      { logo_on_light: null, logo_on_dark: "ws/second-light" },
+      byId,
+    );
+    expect(darkOnly.onLight).toBeNull();
+    expect(darkOnly.onDark?.id).toBe("second-light");
+  });
+
+  it("never picks a video", () => {
+    const logos = brandLogoAssets(
+      shelf,
+      { logo_on_light: "ws/second-clip", logo_on_dark: null },
+      byId,
+    );
+    expect(logos.onLight).toBeNull();
   });
 });

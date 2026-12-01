@@ -6,7 +6,7 @@ import { getAdminClient } from "../supabase/admin";
 import { loadLearning } from "./learning";
 import { writeMonthPost, type MonthPostInput } from "./month-writer";
 import { picturedOnSlides, usedPhotos, type PhotoRole, type ProjectPhoto } from "./month";
-import { pickLogoAsset } from "./photo-match";
+import { brandLogoAssets, type KitLogos } from "./photo-match";
 import { PLAN_KEY, SOCIAL_MODULE, parsePlan, type SocialPlan } from "./plan";
 import { writeSlides } from "./slide-writer";
 import { publicAssetUrl } from "./worker";
@@ -126,6 +126,8 @@ export async function photosInUse(
 export type WritingContext = {
   brand: Brand | null;
   kit: BrandKit | null;
+  /** The logos the brand's kit names, if any, for `draftDeps`. */
+  logos: KitLogos | null;
   plan: SocialPlan;
   /** Who the business is and how it sounds, for `MonthPostInput`. */
   voice: Omit<MonthPostInput, "photos" | "topic" | "project">;
@@ -162,6 +164,7 @@ export async function writingContext(
   return {
     brand: picked.brand,
     kit: picked.kit ? toDesignKit(picked.kit) : null,
+    logos: picked.kit,
     plan,
     voice: {
       business:
@@ -186,7 +189,7 @@ async function loadPhoto(path: string): Promise<Uint8Array | null> {
   return new Uint8Array(await data.arrayBuffer());
 }
 
-/** The writers and file access every press uses. */
+/** The writers and file access every press uses, with the brand's own logos where its kit names them. */
 export function draftDeps(
   tenantId: string,
   library: {
@@ -196,6 +199,7 @@ export function draftDeps(
     title: string | null;
     tags: string[] | null;
   }[],
+  kitLogos: KitLogos | null = null,
 ): WriteDraftDeps {
   const tagged = library.map((asset) => ({
     ...asset,
@@ -203,8 +207,9 @@ export function draftDeps(
     tags: asset.tags ?? [],
     mimeType: asset.mime_type,
   }));
+  const logos = brandLogoAssets(tagged, kitLogos, (asset) => asset.storage_path);
   const logo = (onDark: boolean) => {
-    const found = pickLogoAsset(tagged, onDark);
+    const found = onDark ? logos.onDark : logos.onLight;
     return found ? publicAssetUrl(found.storage_path) : null;
   };
   return {

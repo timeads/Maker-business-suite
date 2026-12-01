@@ -195,7 +195,7 @@ export async function draftFromProject(
         kit: writing.kit,
         assets,
       },
-      draftDeps(ctx.tenant.id, library),
+      draftDeps(ctx.tenant.id, library, writing.logos),
     );
     await meter(ctx.tenant.id, written.tokens);
     drafted = written.draft;
@@ -346,7 +346,7 @@ export async function redraftPost(
         assets,
         slideCount: makes === "slides" ? (post.slides as SlideDesign).slides?.length : undefined,
       },
-      draftDeps(ctx.tenant.id, library),
+      draftDeps(ctx.tenant.id, library, writing.logos),
     );
     await meter(ctx.tenant.id, written.tokens);
     drafted = written.draft;
@@ -470,7 +470,7 @@ export async function draftPostSlides(
         assets,
         brief,
       },
-      draftDeps(ctx.tenant.id, library),
+      draftDeps(ctx.tenant.id, library, writing.logos),
     );
     await meter(ctx.tenant.id, written.tokens);
     if (!written.draft?.slides) return { error: COULDNT };

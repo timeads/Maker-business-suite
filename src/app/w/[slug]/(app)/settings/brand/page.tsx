@@ -6,7 +6,8 @@ import { brandKitSchema } from "@/lib/brand/kit";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
-import { BrandKit } from "./brand-form";
+import { publicAssetUrl } from "@/lib/social/worker";
+import { BrandKit, type LogoChoice } from "./brand-form";
 import { BrandList } from "./brand-list";
 
 export const metadata: Metadata = { title: "Brand kit" };
@@ -24,7 +25,7 @@ export default async function BrandKitPage({
   const ctx = await getTenantContext(slug, user.id);
   if (!ctx) notFound();
   const supabase = await createClient();
-  const [brands, entitlements, { data: accountRows }] = await Promise.all([
+  const [brands, entitlements, { data: accountRows }, { data: logoRows }] = await Promise.all([
     loadBrands(supabase, ctx.tenant.id),
     getEntitlements(ctx.tenant.id),
     supabase
@@ -32,7 +33,29 @@ export default async function BrandKitPage({
       .select("brand_id")
       .eq("tenant_id", ctx.tenant.id)
       .eq("active", true),
+    // Pictures tagged with any word holding "logo" (logo, logo-light, logo-second, ...).
+    supabase
+      .from("social_assets")
+      .select("storage_path, title, tags")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("hidden", false)
+      .like("mime_type", "image/%")
+      .order("created_at", { ascending: false })
+      .limit(500),
   ]);
+  const logoChoices: LogoChoice[] = (
+    (logoRows ?? []) as { storage_path: string; title: string | null; tags: string[] | null }[]
+  )
+    .filter((row) => (row.tags ?? []).some((tag) => tag.toLowerCase().includes("logo")))
+    .map((row) => {
+      const tags = (row.tags ?? []).filter((tag) => tag.toLowerCase().includes("logo"));
+      const title = row.title?.trim() || "Untitled picture";
+      return {
+        path: row.storage_path,
+        title: `${title} (${tags.join(", ")})`.slice(0, 120),
+        url: publicAssetUrl(row.storage_path),
+      };
+    });
   const brand = pickBrand(brands, wanted);
   const { kit } = await loadBrandKit(supabase, ctx.tenant.id, brand?.id);
   const accounts: Record<string, number> = {};
@@ -74,6 +97,7 @@ export default async function BrandKitPage({
         starter={starter}
         canEdit={canManage(ctx.role)}
         welcome={Boolean(welcome)}
+        logoChoices={logoChoices}
       />
       <BrandList
         slug={slug}

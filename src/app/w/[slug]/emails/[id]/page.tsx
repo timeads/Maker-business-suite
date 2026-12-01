@@ -30,7 +30,7 @@ export default async function EmailBuilderPage({
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
-  const [{ data: row }, brands, logos] = await Promise.all([
+  const [{ data: row }, brands] = await Promise.all([
     supabase
       .from("emails")
       .select("id, doc, brand_id")
@@ -38,7 +38,6 @@ export default async function EmailBuilderPage({
       .eq("id", id)
       .maybeSingle(),
     loadBrands(supabase, ctx.tenant.id),
-    loadLogos(slug),
   ]);
   if (!row) {
     return (
@@ -51,11 +50,11 @@ export default async function EmailBuilderPage({
     );
   }
   // Drawn in the email's own brand (the main brand's, for one from before brands).
-  const { kit } = await loadBrandKit(
-    supabase,
-    ctx.tenant.id,
-    pickBrand(brands, (row.brand_id as string | null) ?? null)?.id,
-  );
+  const brandId = pickBrand(brands, (row.brand_id as string | null) ?? null)?.id;
+  const [{ kit }, logos] = await Promise.all([
+    loadBrandKit(supabase, ctx.tenant.id, brandId),
+    loadLogos(slug, brandId),
+  ]);
   return (
     <BuilderMount
       key={row.id as string}

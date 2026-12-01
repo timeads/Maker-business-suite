@@ -208,6 +208,25 @@ export async function saveKit(
     return { error: "Give each colour its own name." };
   }
 
+  // A kit's own logo must be a picture in this workspace's Assets; anything else is left off.
+  const wantedLogos = ["logo_on_light", "logo_on_dark"].map((field) =>
+    String(formData.get(field) ?? "").slice(0, 200),
+  );
+  const asked = wantedLogos.filter(Boolean);
+  const known = new Set<string>();
+  if (asked.length) {
+    const { data: found } = await ctx.supabase
+      .from("social_assets")
+      .select("storage_path")
+      .eq("tenant_id", ctx.tenant.id)
+      .like("mime_type", "image/%")
+      .in("storage_path", asked);
+    for (const row of (found ?? []) as { storage_path: string }[]) known.add(row.storage_path);
+  }
+  const [logoOnLight, logoOnDark] = wantedLogos.map((path) =>
+    known.has(path) && brandKitSchema.shape.logo_on_light.safeParse(path).success ? path : null,
+  );
+
   const parsed = brandKitSchema.safeParse({
     version: 1,
     name: text(formData, "name", 80),
@@ -220,6 +239,8 @@ export async function saveKit(
     words_to_avoid: list(text(formData, "words_to_avoid", 800)),
     feel: text(formData, "feel", 20),
     colors,
+    logo_on_light: logoOnLight,
+    logo_on_dark: logoOnDark,
   });
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? "");

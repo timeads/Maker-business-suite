@@ -16,7 +16,12 @@ import {
   type SavedSection,
 } from "@/lib/design";
 import { getEntitlements } from "@/lib/entitlements";
-import { pickLogoAsset, pickPhoto, type TaggedAsset } from "@/lib/social/photo-match";
+import {
+  brandLogoAssets,
+  pickPhoto,
+  type KitLogos,
+  type TaggedAsset,
+} from "@/lib/social/photo-match";
 import { publicAssetUrl } from "@/lib/social/worker";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -69,7 +74,7 @@ async function loadKit(ctx: Ctx, brandId?: string | null): Promise<BrandKitConfi
   return (await loadBrandKit(ctx.supabase, ctx.tenant.id, brandId)).kit;
 }
 
-type Picture = TaggedAsset & { url: string };
+type Picture = TaggedAsset & { url: string; path: string };
 
 /** The workspace's pictures with their names and tags, newest first. Videos and put-away files are left out. */
 async function loadPictures(ctx: Ctx): Promise<Picture[]> {
@@ -84,16 +89,18 @@ async function loadPictures(ctx: Ctx): Promise<Picture[]> {
   return (data ?? []).map((row) => ({
     id: row.id as string,
     url: publicAssetUrl(row.storage_path as string),
+    path: row.storage_path as string,
     title: (row.title as string) ?? "",
     tags: (row.tags as string[] | null) ?? [],
     mimeType: row.mime_type as string,
   }));
 }
 
-/** The workspace's logos: the assets tagged `logo` and `logo-light`. */
-const logosFrom = (pictures: Picture[]) => {
-  const onLight = pickLogoAsset(pictures)?.url ?? null;
-  const light = pickLogoAsset(pictures, true)?.url ?? null;
+/** A brand's logos: the ones its kit names, else the assets tagged `logo` and `logo-light`. */
+const logosFrom = (pictures: Picture[], kit: KitLogos | null) => {
+  const found = brandLogoAssets(pictures, kit, (picture) => picture.path);
+  const onLight = found.onLight?.url ?? null;
+  const light = found.onDark?.url ?? null;
   return { onLight, onDark: light === onLight ? null : light };
 };
 
@@ -111,7 +118,7 @@ export async function createEmail(
     return { error: "Set up your brand kit first, so the email comes out in your colours." };
   const templateId = String(formData.get("template") ?? "") || null;
   const template = workspaceTemplates(kit).find((t) => t.id === templateId);
-  const logos = logosFrom(await loadPictures(ctx));
+  const logos = logosFrom(await loadPictures(ctx), kit);
   const plain = newWorkspaceEmail(kit, template?.id ?? null);
   // The workspace's own logo, when one is tagged in its assets, in the copy that reads on the header.
   const logo = logoForHeader(plain, logos);
@@ -214,7 +221,7 @@ export async function writeEmailWithClaude(
       p_email_id: null,
       p_doc: emailFromWriting(kit, draft.written, {
         photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
-        logos: logosFrom(pictures),
+        logos: logosFrom(pictures, kit),
       }),
       p_prompt: ask,
     });
@@ -328,11 +335,13 @@ export async function listPhotos(
   return (await loadPictures(ctx)).map(({ id, url, title, tags }) => ({ id, url, title, tags }));
 }
 
-/** The workspace's logos, for the builder's logo block: for light backgrounds and for dark ones. */
+/** A brand's logos (the main brand's unless one is named), for the builder's logo block: for light backgrounds and for dark ones. */
 export async function loadLogos(
   slug: string,
+  brandId?: string | null,
 ): Promise<{ onLight: string | null; onDark: string | null }> {
   const ctx = await context(slug);
   if ("error" in ctx) return { onLight: null, onDark: null };
-  return logosFrom(await loadPictures(ctx));
+  const [pictures, kit] = await Promise.all([loadPictures(ctx), loadKit(ctx, brandId)]);
+  return logosFrom(pictures, kit);
 }

@@ -1052,7 +1052,7 @@ export async function draftTheMonth(
             kit,
             assets: library.filter((asset) => offered.includes(asset.id)),
           },
-          draftDeps(ctx.tenant.id, library),
+          draftDeps(ctx.tenant.id, library, picked.kit),
         );
         used += written.tokens;
         await meter(ctx.tenant.id, written.tokens);

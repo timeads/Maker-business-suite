@@ -17,6 +17,9 @@ const textarea =
   "border-input bg-card focus-visible:ring-ring w-full rounded-sm border px-3 py-2 text-sm outline-none focus-visible:ring-2";
 
 type Way = "ask" | "guide" | "hand";
+
+/** A library picture that could be a logo: its storage path, a name and where to see it. */
+export type LogoChoice = { path: string; title: string; url: string };
 const WAYS: { id: Way; title: string; about: string }[] = [
   {
     id: "ask",
@@ -42,8 +45,11 @@ export function BrandKit({
   starter,
   canEdit,
   welcome,
+  logoChoices,
 }: {
   slug: string;
+  /** Library pictures tagged as a logo, for the kit's own logos. */
+  logoChoices: LogoChoice[];
   /** Which brand's kit this is; null for the workspace's default. */
   brandId: string | null;
   /** The saved kit, if there is one. */
@@ -180,9 +186,19 @@ export function BrandKit({
           brandId={brandId}
           key={suggested.draftId ?? "saved"}
           slug={slug}
-          initial={suggested.draft ?? kit ?? starter}
+          initial={
+            suggested.draft
+              ? // A suggestion never names logos: keep the ones already chosen.
+                {
+                  ...suggested.draft,
+                  logo_on_light: kit?.logo_on_light ?? null,
+                  logo_on_dark: kit?.logo_on_dark ?? null,
+                }
+              : (kit ?? starter)
+          }
           suggestion={Boolean(suggested.draft)}
           canEdit={canEdit}
+          logoChoices={logoChoices}
         />
       ) : (
         !canEdit && (
@@ -221,12 +237,14 @@ function Editor({
   initial,
   suggestion,
   canEdit,
+  logoChoices,
 }: {
   slug: string;
   brandId: string | null;
   initial: BrandKitConfig;
   suggestion: boolean;
   canEdit: boolean;
+  logoChoices: LogoChoice[];
 }) {
   const [state, save] = useActionState<BrandState, FormData>(saveKit.bind(null, slug), {});
   const [name, setName] = useState(initial.name);
@@ -401,6 +419,23 @@ function Editor({
           </Field>
         </div>
 
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LogoPick
+            name="logo_on_light"
+            label="Logo for light backgrounds"
+            initial={initial.logo_on_light}
+            choices={logoChoices}
+            dark={false}
+          />
+          <LogoPick
+            name="logo_on_dark"
+            label="Logo for dark backgrounds"
+            initial={initial.logo_on_dark}
+            choices={logoChoices}
+            dark
+          />
+        </div>
+
         <FormMessage>{state.error}</FormMessage>
         {state.saved && (
           <FormMessage kind="success">
@@ -472,6 +507,57 @@ const MODES: { id: Appearance["mode"]; name: string; about: string }[] = [
 ];
 
 /** Light or dark, and whether the menu and buttons wear the brand's colours. */
+/** One of the kit's logos, picked from the library's pictures tagged as a logo. */
+function LogoPick({
+  name,
+  label,
+  initial,
+  choices,
+  dark,
+}: {
+  name: string;
+  label: string;
+  initial: string | null;
+  choices: LogoChoice[];
+  dark: boolean;
+}) {
+  // A logo chosen earlier and since untagged stays on the list, so saving never drops it unseen.
+  const listed =
+    initial && !choices.some((c) => c.path === initial)
+      ? [...choices, { path: initial, title: "The logo chosen before", url: "" }]
+      : choices;
+  const [value, setValue] = useState(initial ?? "");
+  const picked = listed.find((c) => c.path === value);
+  return (
+    <Field
+      label={label}
+      hint="Pick from your Assets (pictures tagged with a word like logo). Leave it on the tagged logo to use the same one everywhere."
+    >
+      <div className="flex items-center gap-3">
+        <Select name={name} value={value} onChange={(e) => setValue(e.target.value)}>
+          <option value="">Use the pictures tagged logo and logo-light</option>
+          {listed.map((choice) => (
+            <option key={choice.path} value={choice.path}>
+              {choice.title}
+            </option>
+          ))}
+        </Select>
+        {picked?.url && (
+          // eslint-disable-next-line @next/next/no-img-element -- a picture from the workspace's own Assets
+          <img
+            src={picked.url}
+            alt=""
+            className={cn(
+              "h-9 w-16 shrink-0 rounded-sm border object-contain p-1",
+              dark ? "bg-teal" : "bg-card",
+            )}
+          />
+        )}
+      </div>
+    </Field>
+  );
+}
+
 export function AppearanceForm({
   slug,
   look,

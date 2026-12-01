@@ -126,6 +126,29 @@ export function pickLogoAsset<T extends TaggedAsset>(assets: T[], onDark = false
   return (onDark ? tagged(LOGO_LIGHT_TAG) : null) ?? tagged(LOGO_TAG);
 }
 
+/** The logos a brand's kit can name: storage paths in the workspace's own folder, or null. */
+export type KitLogos = { logo_on_light: string | null; logo_on_dark: string | null };
+
+/**
+ * A brand's logos for light and dark backgrounds. When its kit names a logo, that is the brand's
+ * own and the tagged logo is never used in its place (a second brand must not carry the main
+ * brand's mark): on dark it is the kit's dark-background logo, else its light one. When the kit
+ * names neither, the tagged `logo` / `logo-light` pictures, exactly as `pickLogoAsset` finds them.
+ */
+export function brandLogoAssets<T extends TaggedAsset>(
+  assets: T[],
+  kit: KitLogos | null | undefined,
+  pathOf: (asset: T) => string,
+): { onLight: T | null; onDark: T | null } {
+  if (!kit || (!kit.logo_on_light && !kit.logo_on_dark)) {
+    return { onLight: pickLogoAsset(assets), onDark: pickLogoAsset(assets, true) };
+  }
+  const at = (path: string | null) =>
+    path ? (assets.find((asset) => isPicture(asset) && pathOf(asset) === path) ?? null) : null;
+  const onLight = at(kit.logo_on_light);
+  return { onLight, onDark: at(kit.logo_on_dark) ?? onLight };
+}
+
 /**
  * Whether these asset rows hold a logo, found exactly as `pickLogoAsset`
  * finds one for an email header or a packing slip (any capitalisation of
