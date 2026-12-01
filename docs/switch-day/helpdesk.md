@@ -80,7 +80,6 @@ What can't be undone: a reply that has gone (the undo wait on Inbox & replies on
 
 ## Still needs a decision or isn't ready
 
-- **The live site update** ([the shared list](README.md), item 1). The whole of today's help desk (files, shelves, the outbox, the manual, Facebook and Instagram, the automatic reply) is in it. Needs your go-ahead.
 - **Mail in and out on the live site:** `INBOUND_EMAIL_DOMAIN` must be a domain Postmark receives for and also a verified sending domain, with the inbound webhook set ([the shared list](README.md), item 3).
 - **Facebook and Instagram** need the live site's Meta keys and webhook, and Meta's review of the messaging permissions for accounts outside the app's own team.
 - **Claude drafts and the manual** need `ANTHROPIC_API_KEY` on the live site.

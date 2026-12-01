@@ -88,7 +88,6 @@ What can't be undone: an order emailed to a supplier, and units added to your sh
 
 ## Still needs a decision or isn't ready
 
-- **The live site update** ([the shared list](README.md), item 1). Every import, the safety checks and the Michaels watch need it. Needs your go-ahead.
 - **Adding deliveries to the shop's count** needs the shop's permission to change stock, which watch only rules out. Until you decide, the count is updated by hand.
 - **Emailing orders from Gmail** needs the Google keys on the live site, and Google's approval if anyone outside your own Google organisation will connect ([gmail-orders.md](../gmail-orders.md)).
 - **Michaels sending** isn't built. Your earlier stock app stays on for it.

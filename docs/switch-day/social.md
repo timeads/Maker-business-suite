@@ -73,7 +73,6 @@ What can't be undone: a post that has gone out. Delete it on the network itself 
 
 ## Still needs a decision or isn't ready
 
-- **The live site update** ([the shared list](README.md), item 1): accounts per brand, review, sizes, Stories and the monthly run all need it. Needs your go-ahead.
 - **The live site's Meta keys**, and Meta's review of the app's posting permissions for anyone outside the app's own team. **To confirm:** whether your accounts can connect before that review (they can if you have a role on the app).
 - **TikTok and LinkedIn keys** on the live site, and TikTok's review before videos can be public.
 - **An import of the library and the scheduled posts** isn't built. If the library is large, that is worth deciding before the day rather than uploading by hand.

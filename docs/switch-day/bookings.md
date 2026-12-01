@@ -93,7 +93,6 @@ What can't be undone: emails and texts that went, a confirmation link sent (send
 
 - **Connecting your shop again after the import** reads its whole order history. Nothing is emailed or texted for it: an order for a class already over, or one placed before the workshop was linked to its product here (or before its date came across), is written down quietly, and a booking that was moved, here or in your earlier app, is recognised by the order's lines and never booked again. What can still happen: an order your earlier app had deleted, or a past class whose seats had no bookings behind them, shows up on that date's roster as a quiet booking (it never gets a message). Check past rosters if you reconnect.
 - **A new line added to a shop order for the date its moved booking already sits on** isn't booked by itself (one booking per order and date): the team is told in Messages and the order is tagged, and someone adds the places on that roster.
-- **The live site update** ([the shared list](README.md), item 1): every part of this list, from the imports to the new picker, needs it. Needs your go-ahead.
 - **Order tags in your shop** need the shop's permission to change orders, which watch only rules out.
 - **Google Calendar** isn't built.
 - **To confirm:** on the live site, that Postmark sends from `EMAIL_FROM` and that the reply-to you set reaches your inbox ("Send me a test" on Settings → Bookings → Email words).

@@ -87,7 +87,6 @@ What can't be undone: a label that's been paid for and used, a carrier's time li
 
 ## Still needs a decision or isn't ready
 
-- **The live site update** ([the shared list](README.md), item 1). Rules, packing memory, bulk buying, shop steps, slips per box and more are in it. Needs your go-ahead.
 - **Marking orders sent in your shop** needs the shop's permission to fulfil orders, which watch only rules out. Without it, every order is marked by hand. That is the main reason this tool goes last.
 - **Labels abroad and customs** aren't built.
 - **Your own UPS account and Redo** were built from your earlier app's request shapes and haven't been tried for real from the suite. Buy one real label from each, and void it, before relying on either.

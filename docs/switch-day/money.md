@@ -26,20 +26,22 @@ Money only reads: your shop's orders and your QuickBooks books. It sends nothing
 | Keep / cancel decisions on regular charges           | Money → Cost cutter, decided again; what to leave out is Settings → Money → Cost cutter                                                                                                |
 | How you sorted each expense                          | Not brought across. Here you sort **by account**: one choice per books account sorts every expense in it (Money → Expenses to sort). It is usually a handful of choices, not hundreds. |
 
+Your business lines, the "months that have ended" choice, the debt plan settings, each debt's rate, minimum, payment and place, and the plan that pays several cards were copied to the live site from the test site on 1 December 2026; check them rather than typing them again.
+
 Then finish **Money → Set up** until it has nothing left but "Not now" items.
 
 ## What will be different
 
-- **No AI summary of the month, no "things to review" scan, no "where to cut" list, no overhead review.** Ask the assistant about the month's figures instead.
+- **The month's summary is written when you press for it** ("Write this month's summary" on Money, owners and admins): how the month went, things to review and where you could cut, worded by Claude around figures the app works out. Nothing is written by itself, and there is no separate overhead review.
 - **No industry benchmark bands.** They were fixed figures in the earlier app, not your own data.
 - **No "financial outlook" PDF.** Each part of it is a page here (Statements, the projection, the payoff plan); use the spreadsheet download on each.
 - **No time tracker.** Keep using the earlier app for it, or a spreadsheet, until there's a decision on where it belongs.
 - **No Redo shipping history.** Shipping margin counts only labels bought in the suite, so it starts on the day Shipping moves.
 - **Sales won't match the earlier app to the cent.** Refunds always come out here; choose net sales or order totals in Settings → Money → Revenue and business lines.
-- **The month still open never swaps in shop sales for the books.** What the books hold is added beside the shop, the same way every month.
+- **Months that have ended can take their total from your books** (Settings → Money → Revenue and business lines → "Months that have ended"), with your shop's own split deciding each line's share. The month still open stays on your shop's sales.
 - **History is shorter.** Reports go back three Januaries, balance sheets only from the day the books were first read here, and no single "all time" range.
 - **Cost cutter decides per payee**, not per single charge, and doesn't read the real merchant out of bank memos.
-- **Words, not bars** on the home card's debt line; **bars, not a donut** for revenue by line.
+- **Words, not bars** on the home card's debt line; **bars, not a donut** for revenue by line. The payoff projection is one chart with a line per debt, as before.
 - **Debts and the emergency fund are for owners and admins only.** Anyone else sees no debt anywhere.
 - **Your team hub page's money cards** stop updating once the earlier dashboard is off.
 
@@ -71,7 +73,7 @@ Go back to your earlier dashboard; it was never switched off. Nothing here chang
 
 ## Still needs a decision or isn't ready
 
-- **The live site update** and **`QUICKBOOKS_ENVIRONMENT=production`** ([the shared list](README.md), items 1 and 5). Both need your go-ahead.
+- **Rules that sort sales into your lines** aren't set yet: with none, every sale lands in the line that takes what no rule matches. Add them at Settings → Money → Revenue and business lines.
 - **Order history beyond 60 days** needs the shop app to have `read_all_orders`. **To confirm** on the live app.
 - **How each expense was sorted** in the earlier app has no import. The account-by-account sorting usually makes it unnecessary; if you want the old choices kept exactly, that import would have to be built.
 - **Where the time tracker belongs**, if anywhere.

@@ -17,10 +17,12 @@ Each list has the same six parts: what to get ready, what will be different, the
 
 ## Before you switch any tool
 
-None of these is something you do in the suite's own screens. Each one changes the live site, so **each needs your go-ahead before anyone does it**. Nothing here has been done yet.
+None of these is something you do in the suite's own screens. Each one changes the live site, so **each needs your go-ahead before anyone does it**.
+
+**Where the live site stands (1 December 2026):** items 1, 2 and 5 are done, and so are the Google and Meta keys in item 6. The live site has every database change and the matching code, the shop (watch only, plus the permission to tag orders), QuickBooks (your real books) and Facebook (posting only) are connected, and your settings and debt details were copied across from the test site. Still open: item 3's incoming mail (Postmark hands incoming mail to one site at a time, and it still points at the test site), item 4's shop permissions, and the postage, Gmail, Stripe and Twilio connections, each made on the live site's Connections page when its tool moves.
 
 1. **The live site is brought up to date.** The live database has had no changes since `20261223000100` (the shipping order plans). There are 86 changes after that one in `supabase/migrations`, and every tool's list leans on them: the imports, the help desk's inbox, the bookings emails, Social's accounts, Money's expenses and debts, Shipping's rules and shop steps. They go on in order, together with the matching web and worker code. The worker must be running: it sends every email and text, reads your shop and your books, and sends your posts.
-   **To confirm:** which version of the code the live web and worker are running today.
+   Done on 27 November 2026: all 129 changes are on, with the matching web and worker.
 2. **The site's own address is the real one.** `NEXT_PUBLIC_SITE_URL` is the live `https://` address. Your shop's order messages, the date picker snippet, Eventbrite's order updates, Twilio's STOP replies, Meta's messages and the help centre all point at it.
 3. **Email can go out and come in.**
    - Out: `POSTMARK_SERVER_TOKEN` and `EMAIL_FROM` are set. Every booking email and every help desk reply goes through them; without them nothing is sent.
@@ -36,7 +38,7 @@ None of these is something you do in the suite's own screens. Each one changes t
    Changing it means three things, each with your go-ahead: the shop app's released version lists those permissions ([shopify-permissions.md](../shopify-permissions.md)), you approve the update in your shop, and you connect the shop again from Connections choosing the option that isn't watch only. **Connecting the shop again starts a read of its whole order history**; on the Bookings list that matters (see there), so do it before the Bookings switch or not until that list's blocker is fixed.
    Also check whether the app has `read_all_orders`. Without it the shop hands over only the last 60 days of orders, so Stock's sales history and Money's figures start thin. **To confirm:** whether the live shop app has `read_all_orders`, and whether it is allowed to read delivery addresses (Shipping needs them).
 
-5. **QuickBooks points at your real books.** `QUICKBOOKS_ENVIRONMENT=production` (the default is the practice "sandbox").
+5. **QuickBooks points at your real books.** `QUICKBOOKS_ENVIRONMENT=production` (the default is the practice "sandbox"). Done.
 6. **The keys for what you'll use are set** (on both the web and worker services where `.env.example` says so). Each is optional; the matching screen simply isn't offered without it:
 
    | For                                               | Keys                                                                                         |
