@@ -16,6 +16,7 @@ const done = (more: Partial<SocialSetupFacts> = {}): SocialSetupFacts => ({
   review: { saved: true },
   links: { published: true },
   logo: true,
+  libraryFiles: 250,
   ...more,
 });
 const ids = (facts: SocialSetupFacts) => socialSetupItems(facts).map((item) => item.id);
@@ -87,6 +88,19 @@ describe("socialSetupItems", () => {
     expect(requiredItems(socialSetupItems(facts))).toEqual([]);
     // Not looked for: never asked.
     expect(ids(done({ logo: null }))).toEqual([]);
+  });
+
+  it("offers bringing the library across while it is nearly empty, as optional", () => {
+    const item = socialSetupItems(done({ libraryFiles: 3 }))[0];
+    expect(item).toMatchObject({
+      id: "library",
+      to: "settings/social/library",
+      optional: true,
+      managersOnly: true,
+    });
+    expect(requiredItems(socialSetupItems(done({ libraryFiles: 0 })))).toEqual([]);
+    expect(ids(done({ libraryFiles: 20 }))).toEqual([]);
+    expect(ids(done({ libraryFiles: null }))).toEqual([]);
   });
 
   it("puts every item in a step that exists", () => {

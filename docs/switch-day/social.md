@@ -13,18 +13,24 @@ The risk here is simple to state: **a post must go out from one place only.** Yo
 
 **Brands.** Your other sites are brands in this one workspace. Add them at Settings → Brand kit (colours and voice for each) before giving them accounts.
 
-**Nothing comes across by file.** There is no import for the library, projects, posts, emails or the link page. Set these up by hand:
+**Your photos and videos come across by file; the rest is set up by hand.** Settings → Social & emails → **Bring your library across** brings the library with its tags, folders and projects ([social-import.md](../social-import.md)):
 
-| From your earlier content app        | Here                                                                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Photos and videos                    | Social → Assets. JPEG and PNG up to 8 MB, MP4 and MOV up to 50 MB; WebP photos need saving as JPEG first. Tag as you go. |
-| Projects you're still posting from   | Social → Projects                                                                                                        |
-| Topics, posting times, review day    | Social → Plan                                                                                                            |
-| Brand voice and Claude's style notes | Settings → Brand kit (voice) and Settings → Social & emails → Style notes, one set per brand                             |
-| Who approves posts                   | Settings → Social & emails → Post review                                                                                 |
-| Link page links                      | Social → Link page (https links only)                                                                                    |
-| Marketing emails you reuse           | Rebuilt in Social → Emails, or keep copying them from the earlier app                                                    |
-| Posts still to go out                | See "On the day"                                                                                                         |
+1. In the Content Hub's database, run the "count first" query, then the list query, and download the list as CSV.
+2. Pick it on that page and look at the preview: untick the tags that mark the old app's own working copies, and read the rows left out (WebP, GIF or HEIC pictures, anything over 8 MB for a photo or 50 MB for a video).
+3. Press **Bring these in** and keep the page open. It can be paused and run again; whatever is already here is skipped. Files your browser couldn't fetch can be picked from your computer.
+4. Open a few projects in Social → Projects and check their photos and order by eye.
+
+Bringing it in again nearer the day (for photos added since) is safe. Nothing is posted, scheduled or drafted by it. Posts, emails and the link page don't come across:
+
+| From your earlier content app        | Here                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Photos, videos, folders, projects    | Settings → Social & emails → Bring your library across (above)                               |
+| Topics, posting times, review day    | Social → Plan                                                                                |
+| Brand voice and Claude's style notes | Settings → Brand kit (voice) and Settings → Social & emails → Style notes, one set per brand |
+| Who approves posts                   | Settings → Social & emails → Post review                                                     |
+| Link page links                      | Social → Link page (https links only)                                                        |
+| Marketing emails you reuse           | Rebuilt in Social → Emails, or keep copying them from the earlier app                        |
+| Posts still to go out                | See "On the day"                                                                             |
 
 Then finish **Social → Set up**.
 
@@ -75,5 +81,6 @@ What can't be undone: a post that has gone out. Delete it on the network itself 
 
 - **The live site's Meta keys**, and Meta's review of the app's posting permissions for anyone outside the app's own team. **To confirm:** whether your accounts can connect before that review (they can if you have a role on the app).
 - **TikTok and LinkedIn keys** on the live site, and TikTok's review before videos can be public.
-- **An import of the library and the scheduled posts** isn't built. If the library is large, that is worth deciding before the day rather than uploading by hand.
+- **Scheduled posts** don't come across by file: they are moved by hand on the day (see "On the day").
+- **Bringing the library across** hasn't been run against the live Content Hub yet. **To confirm:** that its storage lets a browser on another site read the files ([social-import.md](../social-import.md), "To confirm"); if not, the files are downloaded and picked from your computer instead.
 - Videos, results, Pinterest and the outside tools for Claude are not built.

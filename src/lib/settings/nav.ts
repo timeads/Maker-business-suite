@@ -471,6 +471,22 @@ const TOOLS: Def[] = [
         ],
       },
       {
+        id: "social.library",
+        name: "Bring your library across",
+        path: "social/library",
+        show: managers,
+        keywords: [
+          "import",
+          "csv",
+          "photos",
+          "videos",
+          "assets",
+          "content hub",
+          "migrate",
+          "move my library",
+        ],
+      },
+      {
         id: "social.accounts",
         name: "Social accounts",
         path: "social/accounts",

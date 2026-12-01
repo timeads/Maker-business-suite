@@ -844,7 +844,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   sends a file straight to storage with a one-time link from `startUpload`;
   `finishUpload` then checks what really arrived (type, size, path) before
   it is registered, so nothing is trusted from the browser. Folders are one
-  level (`social_folders`). A post carries photos or one video on
+  level (`social_folders`). A library from another app comes across from a
+  CSV list (Settings → Social & emails → Bring your library across, owners
+  and admins; docs/social-import.md; `lib/social/import`, pure and tested):
+  the BROWSER fetches each file from the list's address (the server never
+  does) and sends it through the same upload and `checkArrived` checks; the
+  asset is kept as `source_ref` `library:<old id>` (apart from shop photos'
+  `shopify:…`, so never twice) by `register_imported_social_asset`, then
+  filed once (`import_pending`) by `file_social_library` under a request key
+  per batch (`social_library_imports`): tags, folder by name, project by old
+  id (`social_projects.source_ref`) else name, role. Never a tag or folder
+  word in code: working copies are left out by the person's ticks. A post carries photos or one video on
   its own (`social_posts_photos_only` trigger); the video goes to the Page's
   videos and to Instagram as a Reel, and a Reel still being prepared is
   retried rather than failed. Caption drafts land
@@ -905,7 +915,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   structured output, no tools, photos offered only as `P1`… and checked by
   `tidySlides` against the kit; never an id or address from the model). A
   project's photos are ordered by `taken_at` (read by the server from EXIF,
-  `taken-at.ts`, never from the browser), else when added; `role` (finished,
+  `taken-at.ts`, never from the browser, except that the library import
+  fills in the owner's list's time where the photo's own bytes say nothing),
+  else when added; `role` (finished,
   process, artwork) is a person's mark; photos on slides count as used.
   "Draft from this project" files through `file_social_project_draft`
   (photos re-checked under the project's lock). "Write it again"

@@ -33,7 +33,7 @@ export async function loadSocialSetupFacts(
   tenant: { id: string },
   opts: { deep?: boolean } = {},
 ): Promise<SocialSetupFacts> {
-  const [brands, kits, connections, accounts, configs, assets] = await Promise.all([
+  const [brands, kits, connections, accounts, configs, assets, library] = await Promise.all([
     loadBrands(supabase, tenant.id),
     supabase.from("configs").select("key").eq("tenant_id", tenant.id).eq("module", BRAND_MODULE),
     // Named columns only: members can't read the whole row.
@@ -64,6 +64,12 @@ export async function loadSocialSetupFacts(
           .order("created_at", { ascending: false })
           .limit(500)
       : Promise.resolve({ data: null, error: null }),
+    opts.deep
+      ? supabase
+          .from("social_assets")
+          .select("id", { count: "exact", head: true })
+          .eq("tenant_id", tenant.id)
+      : Promise.resolve({ count: null, error: null }),
   ]);
   const main = pickBrand(brands);
   const kitKey = main?.kit_key ?? KIT_KEY;
@@ -125,5 +131,6 @@ export async function loadSocialSetupFacts(
       opts.deep && !assets.error
         ? hasLogo((assets.data ?? []) as Parameters<typeof hasLogo>[0])
         : null,
+    libraryFiles: opts.deep && !library.error ? (library.count ?? null) : null,
   };
 }

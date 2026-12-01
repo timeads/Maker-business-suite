@@ -74,6 +74,7 @@ describe("settingsNav", () => {
       "social.where",
       "social.review",
       "social.style",
+      "social.library",
       "social.accounts",
     ]);
     expect(kids(nav, "bookings")).toEqual([
@@ -244,7 +245,14 @@ describe("filterSettings", () => {
   });
   it("finds a screen by a keyword and keeps it under its tool", () => {
     expect(found("zebra")).toEqual(["shipping", "shipping.printing"]);
-    expect(found("csv")).toEqual(["stock", "stock.import", "bookings", "bookings.import"]);
+    expect(found("csv")).toEqual([
+      "stock",
+      "stock.import",
+      "bookings",
+      "bookings.import",
+      "social",
+      "social.library",
+    ]);
   });
   it("opens the tool on the screen that matched", () => {
     const [group] = filterSettings(nav, "zebra");

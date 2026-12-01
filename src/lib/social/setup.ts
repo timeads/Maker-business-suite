@@ -1,4 +1,5 @@
 import type { SetupItem, SetupStep } from "../setup/items";
+import { NEARLY_EMPTY_LIBRARY } from "./import/plan";
 
 /**
  * "Finish setting up Social": what still stands between the workspace and
@@ -50,6 +51,8 @@ export type SocialSetupFacts = {
   links: { published: boolean };
   /** A picture tagged as the logo, the way emails and slips find it. Null when not known. */
   logo: boolean | null;
+  /** How many files the library holds. Null when not known. */
+  libraryFiles: number | null;
 };
 
 /** The open items, in the order the guided setup takes them. */
@@ -203,6 +206,19 @@ export function socialSetupItems(facts: SocialSetupFacts): SetupItem[] {
       to: "social/links",
       action: "Make it",
       facts: "off",
+      step: "extras",
+      optional: true,
+      managersOnly: true,
+    });
+  }
+  if (facts.libraryFiles !== null && facts.libraryFiles < NEARLY_EMPTY_LIBRARY) {
+    items.push({
+      id: "library",
+      title: "Bring your library across",
+      why: "Photos and videos from the app you used before, with their tags, folders and projects, so drafts have pictures to pick from.",
+      to: "settings/social/library",
+      action: "Bring them in",
+      facts: "few",
       step: "extras",
       optional: true,
       managersOnly: true,

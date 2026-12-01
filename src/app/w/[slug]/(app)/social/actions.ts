@@ -35,6 +35,8 @@ import {
 import { FIT_PLACES, needsCopy, type FitPlace } from "@/lib/social/fit";
 import { imageSize, type ImageSize } from "@/lib/social/image-size";
 import { takenAtFrom } from "@/lib/social/taken-at";
+import { ASSET_TYPES, MAX_FILES_PER_UPLOAD } from "@/lib/social/asset-limits";
+import type { LibraryFiling } from "@/lib/social/import/plan";
 import { REVIEW_KEY, reviewError, reviewSettingsSchema } from "@/lib/social/review";
 import { placeRuleError } from "@/lib/social/networks";
 import { tiktokOptionsSchema, type TikTokOptions } from "@/lib/social/tiktok-options";
@@ -166,15 +168,16 @@ async function keepTakenAt(
   tenant: { id: string; timezone: string },
   assetId: string,
   bytes: Uint8Array,
-): Promise<void> {
+): Promise<boolean> {
   const taken = takenAtFrom(bytes, tenant.timezone);
-  if (!taken) return;
+  if (!taken) return false;
   const { error } = await getAdminClient().rpc("set_social_asset_taken_at", {
     p_tenant_id: tenant.id,
     p_asset_id: assetId,
     p_taken_at: taken.toISOString(),
   });
   if (error) console.error(`When a photo was taken wasn't kept: ${error.message}`);
+  return !error;
 }
 
 /** Reads a stored file back. Null when it can't be read. */
@@ -1162,13 +1165,6 @@ export async function draftTheMonth(
 // Assets: photos and videos, in folders
 // ---------------------------------------------------------------------------
 
-const ASSET_TYPES: Record<string, { ext: string; max: number }> = {
-  "image/jpeg": { ext: "jpg", max: 8 * 1024 * 1024 },
-  "image/png": { ext: "png", max: 8 * 1024 * 1024 },
-  "video/mp4": { ext: "mp4", max: 50 * 1024 * 1024 },
-  "video/quicktime": { ext: "mov", max: 50 * 1024 * 1024 },
-};
-
 export type UploadTicket = { path: string; token: string };
 
 /**
@@ -1186,7 +1182,9 @@ export async function startUpload(
     return { error: "Uploads aren't switched on for this environment yet." };
   }
   if (files.length === 0) return { error: "Choose some files first." };
-  if (files.length > 30) return { error: "Add up to 30 files at a time." };
+  if (files.length > MAX_FILES_PER_UPLOAD) {
+    return { error: `Add up to ${MAX_FILES_PER_UPLOAD} files at a time.` };
+  }
   for (const file of files) {
     const kind = ASSET_TYPES[file.type];
     if (!kind) return { error: "Photos need to be JPEG or PNG, and videos MP4 or MOV." };
@@ -1217,6 +1215,45 @@ export async function startUpload(
  * really be the type and size allowed) and registers the ones that pass. Nothing from the
  * browser is trusted: the type and size are read back from storage.
  */
+/**
+ * Reads back what the browser says it uploaded: it must really be one of the kinds the library
+ * takes, under that kind's size, with the path's ending matching, and a picture must say it is
+ * one in its own first bytes (measured while we look). A file that fails is removed. Nothing
+ * the browser says about the file is used.
+ */
+async function checkArrived(
+  path: string,
+  only: "any" | "pictures" = "any",
+): Promise<{
+  type: string;
+  size: number;
+  stored: Uint8Array | null;
+  measured: ImageSize | null;
+} | null> {
+  const bucket = getAdminClient().storage.from("social");
+  const { data: info } = await bucket.info(path);
+  const type = info?.contentType ?? "";
+  const size = info?.size ?? 0;
+  const kind = ASSET_TYPES[type];
+  if (
+    !kind ||
+    !(size > 0) ||
+    size > kind.max ||
+    !path.endsWith(`.${kind.ext}`) ||
+    (only === "pictures" && !type.startsWith("image/"))
+  ) {
+    if (info) await bucket.remove([path]);
+    return null;
+  }
+  const stored = type.startsWith("image/") ? await readStored(path) : null;
+  const measured = stored ? imageSize(stored) : null;
+  if (type.startsWith("image/") && measured?.type !== type) {
+    await bucket.remove([path]);
+    return null;
+  }
+  return { type, size, stored, measured };
+}
+
 async function registerUploads(
   ctx: Ctx,
   items: { path: string; title: string }[],
@@ -1224,32 +1261,13 @@ async function registerUploads(
   only: "any" | "pictures" = "any",
 ): Promise<{ id: string; path: string; width?: number; height?: number }[]> {
   const admin = getAdminClient();
-  const bucket = admin.storage.from("social");
   const mine = new RegExp(`^${ctx.tenant.id}/[0-9a-f-]{36}\\.(jpg|png|mp4|mov)$`);
   const filed: { id: string; path: string; width?: number; height?: number }[] = [];
-  for (const item of items.slice(0, 30)) {
+  for (const item of items.slice(0, MAX_FILES_PER_UPLOAD)) {
     if (typeof item?.path !== "string" || !mine.test(item.path)) continue;
-    const { data: info } = await bucket.info(item.path);
-    const type = info?.contentType ?? "";
-    const size = info?.size ?? 0;
-    const kind = ASSET_TYPES[type];
-    if (
-      !kind ||
-      !(size > 0) ||
-      size > kind.max ||
-      !item.path.endsWith(`.${kind.ext}`) ||
-      (only === "pictures" && !type.startsWith("image/"))
-    ) {
-      if (info) await bucket.remove([item.path]);
-      continue;
-    }
-    // A picture must say it is one in its own first bytes, and is measured while we look.
-    const stored = type.startsWith("image/") ? await readStored(item.path) : null;
-    const measured = stored ? imageSize(stored) : null;
-    if (type.startsWith("image/") && measured?.type !== type) {
-      await bucket.remove([item.path]);
-      continue;
-    }
+    const arrived = await checkArrived(item.path, only);
+    if (!arrived) continue;
+    const { type, size, stored, measured } = arrived;
     const { data, error } = await admin.rpc("register_social_asset", {
       p_tenant_id: ctx.tenant.id,
       p_storage_path: item.path,
@@ -1300,6 +1318,144 @@ export async function finishUpload(
   }
   done(slug);
   return { added: ids.length };
+}
+
+// ---------------------------------------------------------------------------
+// Bringing a library across from another app (Settings → Social & emails)
+// ---------------------------------------------------------------------------
+
+export type LibraryUploadItem = {
+  /** The file's id in the app it came from. */
+  sourceId: string;
+  /** Where the browser uploaded it (from `startUpload`); null for a file that already arrived. */
+  path: string | null;
+  title: string;
+  filing: LibraryFiling;
+};
+export type LibraryUploadResult = {
+  sourceId: string;
+  outcome: "added" | "already" | "refused" | "not_filed";
+  taken?: "photo" | "list" | "none";
+};
+
+const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ROLES = new Set(["process", "finished", "artwork"]);
+
+/**
+ * One batch of a library import, after the browser fetched each file from its address and sent
+ * it to storage with a link from `startUpload`. Owners and admins only. Each file is checked as
+ * any upload is (`checkArrived`), kept under its old id so it is never brought twice, and only
+ * then filed (tags, folder, project, role, and the list's taken time where the photo's own
+ * bytes didn't say) by `file_social_library` under the batch's request key, so a repeated
+ * press files nothing twice. The server fetches nothing.
+ */
+export async function finishLibraryUpload(
+  slug: string,
+  requestKey: string,
+  items: LibraryUploadItem[],
+): Promise<{ results: LibraryUploadResult[]; repeated: boolean } | { error: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role)) return { error: "Only owners and admins can bring a library in." };
+  if (!process.env.SUPABASE_SECRET_KEY) {
+    return { error: "Uploads aren't switched on for this environment yet." };
+  }
+  if (!KEY.test(requestKey) || !Array.isArray(items) || items.length === 0) {
+    return { error: "That didn't work. Please try again." };
+  }
+  const admin = getAdminClient();
+  const mine = new RegExp(`^${ctx.tenant.id}/[0-9a-f-]{36}\\.(jpg|png|mp4|mov)$`);
+  const results = new Map<string, LibraryUploadResult>();
+  const toFile: Record<string, unknown>[] = [];
+  const already = new Set<string>();
+  for (const item of items.slice(0, MAX_FILES_PER_UPLOAD)) {
+    const sourceId = String(item?.sourceId ?? "").trim();
+    if (!sourceId || sourceId.length > 100 || results.has(sourceId)) continue;
+    if (item.path !== null) {
+      if (typeof item.path !== "string" || !mine.test(item.path)) {
+        results.set(sourceId, { sourceId, outcome: "refused" });
+        continue;
+      }
+      const arrived = await checkArrived(item.path);
+      if (!arrived) {
+        results.set(sourceId, { sourceId, outcome: "refused" });
+        continue;
+      }
+      const { data, error } = await admin.rpc("register_imported_social_asset", {
+        p_tenant_id: ctx.tenant.id,
+        p_storage_path: item.path,
+        p_mime_type: arrived.type,
+        p_bytes: arrived.size,
+        p_created_by: ctx.user.id,
+        p_title: String(item.title ?? "").slice(0, 120),
+        p_source_id: sourceId,
+      });
+      if (error) {
+        await admin.storage.from("social").remove([item.path]);
+        results.set(sourceId, { sourceId, outcome: "refused" });
+        continue;
+      }
+      if (!data) {
+        // Already in the library from an earlier run: this copy isn't needed. It may still be
+        // waiting to be filed (that run stopped between the steps), so it's offered for filing.
+        await admin.storage.from("social").remove([item.path]);
+        already.add(sourceId);
+      } else {
+        if (arrived.measured) await keepSize(ctx.tenant.id, data as string, arrived.measured);
+        if (arrived.stored) await keepTakenAt(ctx.tenant, data as string, arrived.stored);
+      }
+    }
+    const filing = item.filing ?? ({} as LibraryFiling);
+    const project = filing.project;
+    toFile.push({
+      source_id: sourceId,
+      tags: Array.isArray(filing.tags) ? filing.tags.map(String).slice(0, 30) : [],
+      folder: typeof filing.folder === "string" ? filing.folder.slice(0, 60) : null,
+      role: typeof filing.role === "string" && ROLES.has(filing.role) ? filing.role : null,
+      taken_at: typeof filing.takenAt === "string" ? filing.takenAt.slice(0, 40) : null,
+      project:
+        project && typeof project.name === "string"
+          ? {
+              source_id: typeof project.sourceId === "string" ? project.sourceId : null,
+              name: project.name.slice(0, 80),
+              note: String(project.note ?? "").slice(0, 2000),
+              topic: String(project.topic ?? "").slice(0, 40),
+              archived: project.archived === true,
+            }
+          : null,
+    });
+    results.set(sourceId, { sourceId, outcome: already.has(sourceId) ? "already" : "not_filed" });
+  }
+  let repeated = false;
+  if (toFile.length > 0) {
+    const { data, error } = await ctx.supabase.rpc("file_social_library", {
+      p_tenant_id: ctx.tenant.id,
+      p_request_key: requestKey,
+      p_files: toFile,
+    });
+    if (error) {
+      console.error(`Library filing failed: ${error.message}`);
+    } else {
+      const counts = data as {
+        repeated?: boolean;
+        results?: { source_id: string; taken: "photo" | "list" | "none" }[];
+      };
+      repeated = counts.repeated === true;
+      for (const row of counts.results ?? []) {
+        const outcome = results.get(row.source_id)?.outcome;
+        if (outcome === "not_filed" || outcome === "already") {
+          results.set(row.source_id, {
+            sourceId: row.source_id,
+            outcome: "added",
+            taken: row.taken,
+          });
+        }
+      }
+    }
+  }
+  done(slug);
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return { results: [...results.values()], repeated };
 }
 
 // ---------------------------------------------------------------------------
