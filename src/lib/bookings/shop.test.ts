@@ -30,6 +30,14 @@ const line = (sessionId: string | null, qty: number, unit = "90.00", key = "Sess
 });
 
 describe("finding workshop dates on shop orders", () => {
+  it("gives a refunded seat back, though the shop leaves currentQuantity as it was", () => {
+    const refunded = { ...line(DATE_A, 2), refundableQuantity: 1 };
+    const [found] = shopBookingsFrom([order([refunded])]);
+    expect(found.lines).toEqual([expect.objectContaining({ session_id: DATE_A, seats: 1 })]);
+    const all = { ...line(DATE_A, 1), refundableQuantity: 0 };
+    expect(shopBookingsFrom([order([all])])[0].lines[0].seats).toBe(0);
+  });
+
   it("reads the date from the cart line and adds lines for the same date together", () => {
     const found = shopBookingsFrom([
       order([

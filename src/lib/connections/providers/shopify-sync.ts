@@ -67,6 +67,8 @@ export type ShopifyOrder = {
       variantTitle: string | null;
       sku: string | null;
       currentQuantity: number;
+      /** Units not refunded. currentQuantity drops for order edits only, not refunds. */
+      refundableQuantity?: number;
       customAttributes?: { key: string; value: string | null }[] | null;
       discountedUnitPriceAfterAllDiscountsSet: Money;
       product: {
@@ -96,7 +98,7 @@ const ORDER_FIELDS = `
   customer { legacyResourceId firstName lastName createdAt updatedAt }
   lineItems(first: 100) {
     nodes {
-      id title variantTitle sku currentQuantity
+      id title variantTitle sku currentQuantity refundableQuantity
       customAttributes { key value }
       discountedUnitPriceAfterAllDiscountsSet { shopMoney { amount } }
       product { legacyResourceId title vendor productType status updatedAt tags }
@@ -724,6 +726,20 @@ export function textConsentOf(
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * The places a line still holds: what an edit left (currentQuantity) less
+ * what was refunded (refundableQuantity). A refund in the shop leaves
+ * currentQuantity as it was, so it alone would keep a refunded seat booked.
+ */
+export function heldQuantity(line: { currentQuantity: number; refundableQuantity?: number }) {
+  const current = Math.max(0, Math.trunc(line.currentQuantity));
+  const refundable =
+    typeof line.refundableQuantity === "number"
+      ? Math.max(0, Math.trunc(line.refundableQuantity))
+      : current;
+  return Math.min(current, refundable);
+}
+
+/**
  * The orders that carry workshop dates. The product page's date picker puts
  * the date's id on the cart line as "Session ID"; lines for the same date
  * are added together. The seats are what the order holds now, so a refunded
@@ -740,7 +756,7 @@ export function shopBookingsFrom(orders: ShopifyOrder[]): ShopBookingOrder[] {
       const id = line.customAttributes?.find((a) => a.key === SESSION_KEY)?.value?.trim() ?? "";
       if (!UUID.test(id)) continue;
       const key = id.toLowerCase();
-      const seats = Math.max(0, Math.trunc(line.currentQuantity));
+      const seats = heldQuantity(line);
       const soFar = byDate.get(key) ?? { seats: 0, amount_cents: 0 };
       // Lines for one date are one booking: a ticked box on any of them counts.
       const consent = textConsentOf(line.customAttributes);
@@ -787,7 +803,7 @@ export function shopOrderLinesFrom(orders: ShopifyOrder[]): ShopOrderLines[] {
         return {
           line_id: line.id.split("/").pop() ?? line.id,
           product_id: line.product?.legacyResourceId ?? null,
-          seats: Math.max(0, Math.trunc(line.currentQuantity)),
+          seats: heldQuantity(line),
           session_id: UUID.test(id) ? id.toLowerCase() : null,
         };
       }),
