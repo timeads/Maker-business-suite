@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
-import { Input, Label, Select } from "@/components/ui/input";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { disconnectConnection, startConnection, syncNow, type ConnectionState } from "./actions";
 
@@ -12,6 +12,7 @@ type Field = {
   placeholder: string;
   help?: string;
   secret?: boolean;
+  multiline?: boolean;
   options?: { value: string; label: string }[];
 };
 
@@ -52,6 +53,17 @@ export function ConnectForm({
                 </option>
               ))}
             </Select>
+          ) : field.multiline ? (
+            <Textarea
+              id={`${provider}-${field.name}`}
+              name={field.name}
+              placeholder={field.placeholder}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              rows={6}
+              required
+            />
           ) : (
             <Input
               id={`${provider}-${field.name}`}

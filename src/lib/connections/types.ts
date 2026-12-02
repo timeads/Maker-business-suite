@@ -13,7 +13,8 @@ export type ProviderKey =
   | "twilio"
   | "eventbrite"
   | "tiktok"
-  | "linkedin";
+  | "linkedin"
+  | "google_calendar";
 
 export type ConnectionStatus = "active" | "needs_reconnect" | "disconnected";
 
@@ -443,6 +444,8 @@ export interface ProviderAdapter {
     help?: string;
     /** Typed into a password box: an API key, never shown again. */
     secret?: boolean;
+    /** A box of several lines, for a pasted key file. */
+    multiline?: boolean;
     /** A short list to pick from instead of a box to type in; the first is the usual choice. */
     options?: { value: string; label: string }[];
     /** Never drawn on the Connections page: set by the screen that starts the connection. */

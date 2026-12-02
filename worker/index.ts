@@ -101,6 +101,7 @@ import { getAdminClient, withTenant } from "../src/lib/supabase/admin";
 import { drainTextOptOuts } from "../src/lib/texts/opt-out";
 import { drainBookingTexts } from "../src/lib/texts/sends";
 import { drainEventbriteOrders, drainEventbritePushes } from "../src/lib/eventbrite/worker";
+import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
 
 const POLL_MS = 5_000;
 const SCHEDULE_EVERY_MS = 5 * 60 * 1000;
@@ -576,6 +577,17 @@ const bookEventbriteOrders = () =>
  */
 const pushEventbriteSeats = () =>
   drainEventbritePushes(getAdminClient(), { tokenDeps: eventbriteTokenDeps() });
+
+/**
+ * Each workspace's own Google Calendar, kept in step with its dates about
+ * every fifteen minutes (sooner on "Sync now"). Only events we made are
+ * touched; a problem is written down for Settings → Bookings → Google Calendar.
+ */
+const syncBookingCalendars = () =>
+  drainCalendarSyncs(getAdminClient(), {
+    tokenDeps: eventbriteTokenDeps(),
+    site: process.env.NEXT_PUBLIC_SITE_URL ?? "",
+  });
 
 /**
  * Adds deliveries that were checked in to the shop's own count, for
@@ -1275,7 +1287,8 @@ async function main() {
       (await attempt(takeTextOptOuts, 0)) +
       // Orders first, so the places pushed next already count them.
       (await attempt(bookEventbriteOrders, 0)) +
-      (await attempt(pushEventbriteSeats, 0));
+      (await attempt(pushEventbriteSeats, 0)) +
+      (await attempt(syncBookingCalendars, 0));
 
     // Opt-outs above go first, so a STOP is always taken off before a text is sent.
     if (Date.now() - lastTexts > TEXTS_EVERY_MS) {

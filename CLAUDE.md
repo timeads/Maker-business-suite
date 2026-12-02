@@ -793,6 +793,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `book_from_eventbrite` (lock through `private.lock_seats`, once per order,
   full dates booked and flagged, refunds and fewer tickets follow). Keep
   `tests/db/booking-eventbrite.test.ts` passing.
+  Google Calendar (docs/google-calendar.md; Settings → Bookings → Google
+  Calendar): provider `google_calendar`, the business's own service-account
+  key pasted on Connections and read only through
+  `getGoogleCalendarAccess()`, ALL its HTTP through
+  `lib/google-calendar/client.ts`. The worker keeps one event per date (id =
+  the date's id, so never twice) from a day back to six months ahead
+  (`claim_calendar_syncs`, `calendar_sessions`, `finish_calendar_sync`;
+  `booking_calendar_events` keeps each event's fingerprint), takes off events
+  of cancelled or removed dates, touches no other event and invites nobody.
+  "Sync now" is a manager's `request_calendar_sync`. Keep
+  `tests/db/booking-google-calendar.test.ts` passing.
   The imports' fourth file is the earlier app's message wording
   (`lib/bookings/import/wording.ts`: its messages and fill-ins mapped to
   ours, pure and tested), saved through `save_config` after a preview;

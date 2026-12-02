@@ -12,8 +12,17 @@ function Select({ className, ...props }: React.ComponentProps<"select">) {
   return <select className={cn(fieldClasses, "pr-8", className)} {...props} />;
 }
 
+function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+  return (
+    <textarea
+      className={cn(fieldClasses, "h-auto min-h-24 py-2 font-mono text-xs", className)}
+      {...props}
+    />
+  );
+}
+
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return <label className={cn("text-xs leading-tight font-semibold", className)} {...props} />;
 }
 
-export { Input, Label, Select };
+export { Input, Label, Select, Textarea };

@@ -1,5 +1,6 @@
 import { createEasyPostAdapter } from "./providers/easypost";
 import { createEventbriteAdapter } from "./providers/eventbrite";
+import { createGoogleCalendarAdapter } from "./providers/google-calendar";
 import { createGoogleMailAdapter } from "./providers/google-mail";
 import { createLinkedInAdapter } from "./providers/linkedin";
 import { createMetaAdapter } from "./providers/meta";
@@ -27,6 +28,7 @@ const adapters: Record<ProviderKey, ProviderAdapter> = {
   eventbrite: createEventbriteAdapter(),
   tiktok: createTikTokAdapter(),
   linkedin: createLinkedInAdapter(),
+  google_calendar: createGoogleCalendarAdapter(),
 };
 
 export const PROVIDER_ORDER: readonly ProviderKey[] = [
@@ -43,6 +45,7 @@ export const PROVIDER_ORDER: readonly ProviderKey[] = [
   "michaels",
   "twilio",
   "eventbrite",
+  "google_calendar",
 ];
 
 export function isProviderKey(value: unknown): value is ProviderKey {

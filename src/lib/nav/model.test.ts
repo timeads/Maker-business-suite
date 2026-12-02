@@ -552,6 +552,7 @@ describe("filterMenu", () => {
       "› Emails & questions",
       "› Email words",
       "› Text reminders",
+      "› Google Calendar",
       "› Shop product page",
       "› Order tags",
       "› Budget",

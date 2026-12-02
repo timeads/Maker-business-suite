@@ -81,6 +81,7 @@ describe("settingsNav", () => {
       "bookings.emails",
       "bookings.words",
       "bookings.texts",
+      "bookings.google-calendar",
       "bookings.shop-page",
       "bookings.shop-tags",
       "bookings.budget",
@@ -140,6 +141,7 @@ describe("settingsNav", () => {
       "bookings.emails",
       "bookings.words",
       "bookings.texts",
+      "bookings.google-calendar",
       "bookings.shop-page",
       "bookings.shop-tags",
     ]);

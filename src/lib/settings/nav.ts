@@ -280,6 +280,20 @@ const TOOLS: Def[] = [
         ],
       },
       {
+        id: "bookings.google-calendar",
+        name: "Google Calendar",
+        path: "bookings/google-calendar",
+        keywords: [
+          "google calendar",
+          "calendar",
+          "gcal",
+          "service account",
+          "sync",
+          "schedule",
+          "events",
+        ],
+      },
+      {
         id: "bookings.shop-page",
         name: "Shop product page",
         path: "bookings/shop-page",
