@@ -74,7 +74,9 @@ export const replyTemplatesSchema = z.object({
         actions: templateActionsSchema.optional(),
       }),
     )
-    .max(50),
+    // A shop moving from another help desk can bring a long list across; the
+    // reply box finds one by name.
+    .max(100),
 });
 export type ReplyTemplates = z.infer<typeof replyTemplatesSchema>;
 
