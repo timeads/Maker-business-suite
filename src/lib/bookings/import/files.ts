@@ -157,7 +157,9 @@ function open(
     has,
     get: (column: string) => {
       const from = source(column);
-      return from ? (row.cells[from] ?? "") : "";
+      const cell = from ? (row.cells[from] ?? "") : "";
+      // A database's CSV download writes an empty cell as the word "null".
+      return /^\s*null\s*$/i.test(cell) ? "" : cell;
     },
   }));
   return { ok: true, rows, has };

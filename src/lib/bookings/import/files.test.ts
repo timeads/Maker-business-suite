@@ -96,6 +96,19 @@ describe("the workshops file", () => {
 });
 
 describe("the dates file", () => {
+  it("reads a database download's 'null' as an empty cell", () => {
+    const r = read(
+      "dates",
+      [
+        "id,workshop_id,starts_at,capacity,status,bookings_closed,private,notes,shared_group,shared_capacity",
+        `x1,w1,2027-03-06 15:00:00+00,8,scheduled,false,false,null,null,NULL`,
+      ].join("\n"),
+    );
+    expect(r.problems).toEqual([]);
+    expect(r.payload[0]).toMatchObject({ notes: "" });
+    expect(r.payload[0]).not.toHaveProperty("shared_group");
+  });
+
   it("keeps a date's id, reads its times and its shared room", () => {
     const id = "11111111-1111-4111-8111-111111111111";
     const r = read(
