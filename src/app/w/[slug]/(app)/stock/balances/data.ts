@@ -33,6 +33,7 @@ type SupplierRow = {
   id: string;
   name: string;
   payment_terms_days: number;
+  books_name: string | null;
   archived_at: string | null;
 };
 
@@ -98,6 +99,8 @@ export type SupplierAccount = {
   supplierId: string;
   name: string;
   termsDays: number;
+  /** The name the books use for this supplier, when it differs. */
+  booksName: string | null;
   archived: boolean;
   balance: VendorBalanceResult;
   aging: AgingResult;
@@ -192,6 +195,7 @@ function toAccount(
     supplierId: supplier.id,
     name: supplier.name,
     termsDays: supplier.payment_terms_days,
+    booksName: supplier.books_name ?? null,
     archived: Boolean(supplier.archived_at),
     balance,
     aging,
@@ -251,7 +255,7 @@ export async function loadBalances(
     all<SupplierRow>("suppliers", (from, to) => {
       const query = supabase
         .from("suppliers")
-        .select("id, name, payment_terms_days, archived_at")
+        .select("id, name, payment_terms_days, books_name, archived_at")
         .eq("tenant_id", tenant.id);
       return (supplierId ? query.eq("id", supplierId) : query)
         .order("name")

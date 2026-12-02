@@ -13,6 +13,7 @@ import {
   correctLedgerEntry,
   markBillPaid,
   removeLedgerEntry,
+  setSupplierBooksName,
   setSupplierTerms,
 } from "./actions";
 
@@ -186,6 +187,41 @@ export function TermsForm({
           defaultValue={days}
           className="w-28"
           required
+        />
+      </div>
+      <SubmitButton variant="outline" pendingText="Saving…">
+        Save
+      </SubmitButton>
+      <div className="basis-full">
+        <FormMessage>{state.error}</FormMessage>
+        <FormMessage kind="success">{state.message}</FormMessage>
+      </div>
+    </form>
+  );
+}
+
+/** The name the books use for this supplier, for payments read from the books. */
+export function BooksNameForm({
+  slug,
+  supplierId,
+  booksName,
+}: {
+  slug: string;
+  supplierId: string;
+  booksName: string | null;
+}) {
+  const [state, action] = useActionState(setSupplierBooksName.bind(null, slug, supplierId), {});
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="books-name">Their name in your books</Label>
+        <Input
+          id="books-name"
+          name="books_name"
+          defaultValue={booksName ?? ""}
+          maxLength={120}
+          placeholder="Same as here"
+          className="w-72"
         />
       </div>
       <SubmitButton variant="outline" pendingText="Saving…">

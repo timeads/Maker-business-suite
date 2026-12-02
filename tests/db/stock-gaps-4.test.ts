@@ -639,6 +639,28 @@ describe("payments read from the books", () => {
     expect(skips).toEqual([{ external_key: "qbo:BillPayment:10", skipped_by: alice.id }]);
   });
 
+  it("files a payment under the name the books use for the supplier", async () => {
+    const formal = payment("20", "2026-11-20", 40, "Hill Mill Co., Ltd");
+    expect(await file(tenantA, [formal])).toMatchObject({ no_supplier: 1, added: 0 });
+    // Only an owner or admin of this workspace says what the books call it.
+    const setName = (user: User, tenant: string, name: string) =>
+      as(user, "select public.set_supplier_books_name($1, $2, $3)", [tenant, mill, name]);
+    await expect(setName(carol, tenantA, "Hill Mill Co., Ltd")).rejects.toThrow();
+    await expect(setName(bob, tenantB, "Hill Mill Co., Ltd")).rejects.toThrow();
+    await setName(alice, tenantA, "  hill mill   co., ltd ");
+    expect(await file(tenantA, [formal])).toMatchObject({ added: 1 });
+    expect((await ledger(mill)).map((row) => row.key)).toContain("qbo:BillPayment:20");
+    // The supplier's own name still matches too; blank takes the books' name off.
+    expect(await file(tenantA, [payment("21", "2026-11-21", 41)])).toMatchObject({ added: 1 });
+    await setName(alice, tenantA, " ");
+    expect(
+      await one<{ books_name: string | null }>(
+        "select books_name from public.suppliers where id = $1",
+        [mill],
+      ),
+    ).toEqual({ books_name: null });
+  });
+
   it("is for the sync only, and never crosses workspaces", async () => {
     const call = "select public.import_book_payments($1, 'quickbooks', '[]'::jsonb)";
     await expect(as(alice, call, [tenantA])).rejects.toThrow(/permission denied/);

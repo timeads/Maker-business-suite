@@ -14,7 +14,7 @@ import { canManage } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { stockAccess } from "../../gate";
 import { loadBalances } from "../data";
-import { EntryForm, TermsForm } from "../forms";
+import { BooksNameForm, EntryForm, TermsForm } from "../forms";
 import { loadMailFacts } from "../mail-data";
 import { UploadBillForm } from "../mail-forms";
 import { MailNotices, ToCheckList, mailNoticesFor } from "../mail-parts";
@@ -462,6 +462,18 @@ export default async function SupplierBalancePage({
                   slug={tenant.slug}
                   supplierId={account.supplierId}
                   days={account.termsDays}
+                />
+              </div>
+              <div className="border-border border-t pt-4">
+                <p className="text-muted-foreground mb-2 text-xs">
+                  Payments read from your books are filed on {name} when the books&apos; vendor name
+                  matches. If your books call them something else (“{name}, Inc”, say), put that
+                  name here, exactly as the books spell it.
+                </p>
+                <BooksNameForm
+                  slug={tenant.slug}
+                  supplierId={account.supplierId}
+                  booksName={account.booksName}
                 />
               </div>
             </CardContent>

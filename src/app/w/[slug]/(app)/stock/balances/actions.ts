@@ -278,6 +278,35 @@ export async function setSupplierTerms(
 }
 
 /**
+ * The name the books (QuickBooks) use for a supplier, so payments read from
+ * the books land on the right account. Blank goes back to matching by the
+ * supplier's own name.
+ */
+export async function setSupplierBooksName(
+  slug: string,
+  supplierId: string,
+  _prev: StockState,
+  formData: FormData,
+): Promise<StockState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!UUID.test(supplierId)) return { error: OOPS };
+  const name = text(formData, "books_name").replace(/\s+/g, " ");
+  if (name.length > 120)
+    return { error: "That name is longer than the books allow (120 letters)." };
+  const { error } = await ctx.supabase.rpc("set_supplier_books_name", {
+    p_tenant_id: ctx.tenant.id,
+    p_supplier_id: supplierId,
+    p_books_name: name,
+  });
+  if (error) return { error: OOPS };
+  done(slug);
+  return {
+    message: name ? "Saved. Payments under that name are filed here from the next sync." : "Saved.",
+  };
+}
+
+/**
  * Hides one notice on the Balances tab, or (with no key) shows them all
  * again. Kept with the workspace, so it holds on every device; a notice comes
  * back by itself when its facts change, because its key changes with them.
