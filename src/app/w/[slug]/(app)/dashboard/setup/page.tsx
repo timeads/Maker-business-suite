@@ -223,6 +223,7 @@ export default async function MoneySetupPage({ params }: { params: Promise<{ slu
     balance_from: accountId ? ("account" as const) : ("covered" as const),
     plan_account_id: accountId,
     covers,
+    takes_extra: false,
   });
 
   return (

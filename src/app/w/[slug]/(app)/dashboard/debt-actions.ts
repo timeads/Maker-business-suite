@@ -174,6 +174,7 @@ export async function saveDebtPlan(
     balance_from: text(formData, "balance_from") || "covered",
     plan_account_id: text(formData, "plan_account_id") || null,
     covers: formData.getAll("covers").map(String),
+    takes_extra: formData.get("takes_extra") === "on",
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Something in there doesn't look right." };

@@ -86,6 +86,7 @@ const planValues = (
   balance_from: d?.planBalanceFrom ?? "covered",
   plan_account_id: d?.planAccountId ?? "",
   covers: d?.group?.covers.map((c) => c.id) ?? [],
+  takes_extra: d?.plan === "pool",
   ...start,
 });
 

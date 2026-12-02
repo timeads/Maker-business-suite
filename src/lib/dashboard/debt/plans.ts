@@ -10,7 +10,8 @@ import { DEBT_STATUSES } from "./settings";
  * totals, the payoff plan, cash health, the budget, the home card, the
  * what-if and the recommended order all see one debt and never the cards on
  * their own. The engine needs no rule of its own for it: a plan is a debt on
- * the `fixed` plan with its one payment. Pure; the database only stores who
+ * the `fixed` plan with its one payment, or, for a plan that takes extra
+ * payments, on the `pool` plan with that payment as its minimum. Pure; the database only stores who
  * covers what (`money_debts.covered_by`) and where a plan's balance comes
  * from, never a sum.
  */
@@ -135,7 +136,8 @@ function foldPlan(
   };
   return {
     ...plan,
-    plan: "fixed",
+    // A plan that takes extra payments is paid down like any pool debt.
+    plan: plan.plan === "pool" ? "pool" : "fixed",
     balance,
     balanceAsOf,
     balanceFrom,
@@ -218,6 +220,8 @@ export const debtPlanFieldsSchema = z
     balance_from: z.enum(PLAN_BALANCE_FROM),
     plan_account_id: z.string().uuid().nullable(),
     covers: z.array(z.string().uuid()).max(50),
+    /** The plan lets you pay more than its one payment, to finish sooner. */
+    takes_extra: z.boolean().default(false),
   })
   .refine((f) => f.balance_from !== "account" || f.plan_account_id !== null, {
     message: "Pick the account in your books its balance comes from.",

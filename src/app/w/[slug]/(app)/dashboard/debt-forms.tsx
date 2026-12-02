@@ -227,6 +227,8 @@ export type DebtPlanFormValues = {
   balance_from: "covered" | "account" | "typed";
   plan_account_id: string;
   covers: string[];
+  /** The plan lets you pay more than its one payment. */
+  takes_extra: boolean;
 };
 
 /** A debt the plan could pay, with what the page knows about it. */
@@ -242,7 +244,8 @@ export type PlanCandidate = {
 /**
  * Make a plan that pays other debts, or change one: a business pays one
  * amount a month to a company that pays several of its debts. It counts as
- * ONE debt on a fixed payment; the debts it pays are kept, folded under it.
+ * ONE debt on its one payment (and takes extra money too, where the plan
+ * allows it); the debts it pays are kept, folded under it.
  */
 export function DebtPlanForm({
   slug,
@@ -303,8 +306,25 @@ export function DebtPlanForm({
         {field("payment", "The one payment a month", {
           suffix: currency,
           inputMode: "decimal",
-          help: "What you pay the plan each month. The plan counts it as a fixed payment.",
+          help: "What you pay the plan each month. The payoff plan always pays at least this.",
         })}
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              name="takes_extra"
+              className="size-4"
+              defaultChecked={values.takes_extra}
+              aria-describedby={id("takes_extra-help")}
+            />
+            You can pay it off early
+          </label>
+          <p id={id("takes_extra-help")} className="text-muted-foreground text-xs">
+            Tick this if the plan lets you pay more than the one payment. Your payoff plan then
+            sends extra money to it, in the order you follow, as it does for a card. Left unticked,
+            it gets its one payment each month and nothing more.
+          </p>
+        </div>
         {field("rate", "Its yearly rate", {
           suffix: "%",
           inputMode: "decimal",

@@ -1271,6 +1271,44 @@ describe("debts paid through a plan", () => {
     ).toBeNull();
   });
 
+  it("keeps a plan that takes extra payments as a pool debt, its payment its minimum", async () => {
+    const id = await savePlan(alice, tenantP, {
+      ...PLAN,
+      name: "Early plan",
+      covers: [],
+      takes_extra: true,
+    });
+    const shape = async () =>
+      (
+        await as<{ plan: string; minimum_cents: number; priority: number | null }>(
+          alice,
+          "select plan, minimum_cents::int, priority from public.money_debts where id = $1",
+          [id],
+        )
+      )[0];
+    // A plan takes no place in the person's own order, either way.
+    expect(await shape()).toEqual({ plan: "pool", minimum_cents: 40000, priority: null });
+    // Saved again without saying: it stays as it was, with the new payment.
+    await savePlan(alice, tenantP, { ...PLAN, name: "Early plan", payment_cents: 50000 }, id);
+    expect(await shape()).toEqual({ plan: "pool", minimum_cents: 50000, priority: null });
+    await savePlan(alice, tenantP, { ...PLAN, name: "Early plan", takes_extra: false }, id);
+    expect(await shape()).toEqual({ plan: "fixed", minimum_cents: 0, priority: null });
+    // A plan is never a share-of-sales debt, nor a pool debt off its one payment.
+    await expect(
+      db.query("update public.money_debts set plan = 'revenue_share' where id = $1", [id]),
+    ).rejects.toThrow(/money_debts_plan_shape/);
+    await expect(
+      db.query("update public.money_debts set plan = 'pool', minimum_cents = 1 where id = $1", [
+        id,
+      ]),
+    ).rejects.toThrow(/money_debts_plan_shape/);
+    await as(alice, "select public.save_money_debt_plan($1, $2, $3::jsonb)", [
+      tenantP,
+      id,
+      JSON.stringify({ ...PLAN, name: "Early plan", status: "closed" }),
+    ]);
+  });
+
   it("another workspace reads none of it, and can't cover or un-cover across", async () => {
     const plan = await idOf(tenantP, "Card plan");
     expect(

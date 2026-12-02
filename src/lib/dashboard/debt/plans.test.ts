@@ -138,6 +138,33 @@ describe("folding covered debts into their plan", () => {
     expect(debtHomeLine(fold.debts, (c) => `$${c / 100}`)).toContain("$7000.01 of debt to go");
   });
 
+  it("pays down a plan that takes extra payments like a card: its payment, then the extra", () => {
+    const fold = foldDebts([
+      plan({ plan: "pool", minimum: 40000, payment: 40000 }),
+      cardA,
+      cardB,
+      own,
+    ]);
+    expect(fold.debts[0]).toMatchObject({ id: "plan", plan: "pool", consolidated: true });
+    const input = (debts: Debt[]) => ({
+      debts: debts.map(toPlanDebt),
+      start: "2026-11",
+      averageRevenue: 0,
+      revenueSharePct: 10,
+      emergency: { target: 0, current: 0, splitPct: 0, monthly: 0 },
+      // The total for the debts paid down, minimums included: 10,000.00 extra.
+      overrides: new Map([["2026-11", { pool: 40000 + 15000 + 1_000_000, emergency: null }]]),
+      strategy: "custom" as const,
+    });
+    const extra = debtPlan(input(fold.debts));
+    expect(extra.poolDebts.map((d) => d.id).sort()).toEqual(["own", "plan"]);
+    // Neither has a place, so the order keeps the order they came in: the plan
+    // first, cleared in the first month by its payment and the extra.
+    expect(extra.chosen.months[0].balances.plan).toBe(0);
+    const fixed = debtPlan(input(foldDebts([plan(), cardA, cardB, own]).debts));
+    expect(fixed.chosen.months[0].balances.plan).toBe(200001 - 40000);
+  });
+
   it("drops a covered debt gone from the books out of the sum, and says so", () => {
     const fold = foldDebts([plan(), cardA, { ...cardB, status: "closed" }]);
     expect(fold.debts[0].balance).toBe(120000);

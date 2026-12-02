@@ -61,7 +61,10 @@ export function withPlaces<
 /** Why a debt has no place, in words, for the list. */
 export function noPlaceWords(d: Pick<Debt, "consolidated" | "plan" | "status">): string | null {
   if (takesPlace(d)) return null;
-  if (d.consolidated) return "Paid as one fixed payment, so it keeps its own pace";
+  if (d.consolidated)
+    return d.plan === "pool"
+      ? "Paid through a plan: extra money reaches it after the numbered debts"
+      : "Paid as one fixed payment, so it keeps its own pace";
   if (d.status !== "active") return d.status === "paused" ? "Paused" : "Closed";
   return d.plan === "fixed" ? "Paid a fixed amount" : "Paid as a share of sales";
 }

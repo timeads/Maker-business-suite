@@ -314,7 +314,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   answers, the reply is the engine's figures, nothing is kept unless a
   person presses "Keep this what-if", and it counts against the AI
   allowance. A debt paid through a plan (a consolidated debt:
-  `money_debts.consolidated`, one `fixed` payment, written only by
+  `money_debts.consolidated`, one `fixed` payment, or `pool` with that
+  payment as its minimum when the plan takes extra payments (`takes_extra`,
+  held by `money_debts_plan_shape`), written only by
   `save_money_debt_plan` / `cover_money_debt` / `import_money_debt_plans`)
   covers debts that point at it (`covered_by`, one plan each); its balance
   is the covered debts added up on read, its books account's, or typed in.
