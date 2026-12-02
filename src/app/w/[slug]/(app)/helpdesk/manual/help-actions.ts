@@ -15,6 +15,12 @@ import {
   parseHelpCentre,
   tidySlug,
 } from "@/lib/helpdesk/help-centre/config";
+import {
+  SHOP_BLOG_KEY,
+  shopBlogConfigSchema,
+  tidyBlogHandle,
+} from "@/lib/helpdesk/help-centre/blog";
+import { loadBlogOverview } from "@/lib/helpdesk/help-centre/blog-data";
 import { askForArticleDraft, tidyArticleDraft } from "@/lib/helpdesk/help-centre/draft";
 import { HELP_BUCKET } from "@/lib/helpdesk/help-centre/public";
 import { helpCentreTag } from "@/lib/helpdesk/help-centre-server";
@@ -419,4 +425,104 @@ export async function saveHelpCentreSettings(
   revalidatePath(`/w/${slug}`, "layout");
   updateTag(helpCentreTag(slug));
   return { message: parsed.data.on ? "Saved. Your help centre is on." : "Saved." };
+}
+
+// ---------------------------------------------------------------------------
+// The shop's blog
+// ---------------------------------------------------------------------------
+
+/**
+ * "Send to your blog": every article that needs it (`which` = "due"), or one
+ * article by id. Owners and admins; the database checks again, and refuses
+ * a shop that hasn't given permission to write blog posts. What goes is
+ * worked out here from what is stored, never from the browser.
+ */
+export async function sendToBlog(
+  slug: string,
+  which: string,
+  _prev: ManualState,
+  _formData: FormData,
+): Promise<ManualState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role)) return { error: MANAGERS };
+  const overview = await loadBlogOverview(ctx.supabase, ctx.tenant.id, ctx.tenant.name);
+  if (overview.permission.state !== "allowed") {
+    return { error: "Your shop hasn't given permission to write blog posts yet." };
+  }
+  if (!overview.config.blog) {
+    return { error: "Choose your blog first, under Settings → Help desk → Help centre." };
+  }
+  let ids: string[];
+  if (which === "due") {
+    ids = overview.due;
+  } else if (UUID.test(which)) {
+    const item = overview.items.find((each) => each.articleId === which);
+    if (!item || (!item.published && !item.address)) {
+      return { error: "Publish this article on your help centre first." };
+    }
+    ids = [which];
+  } else {
+    return { error: TRY_AGAIN };
+  }
+  if (ids.length === 0) return { message: "Your blog is already up to date." };
+  const { data, error } = await ctx.supabase.rpc("send_help_articles_to_blog", {
+    p_tenant_id: ctx.tenant.id,
+    p_article_ids: ids,
+  });
+  if (error) return { error: TRY_AGAIN };
+  revalidatePath(`/w/${slug}/helpdesk/manual`, "layout");
+  const queued = Number(data ?? 0);
+  return {
+    message:
+      queued === 0
+        ? "Those are already on their way."
+        : `${queued} ${queued === 1 ? "article is" : "articles are"} on the way to your blog. It takes a minute or two.`,
+  };
+}
+
+/** Settings → Help desk → Help centre → Your shop's blog. */
+export async function saveShopBlogSettings(
+  slug: string,
+  _prev: ManualState,
+  formData: FormData,
+): Promise<ManualState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role))
+    return { error: "Only owners and admins can change help desk settings." };
+  const typedBlog = String(formData.get("blog") ?? "");
+  const blog = tidyBlogHandle(typedBlog);
+  if (typedBlog.trim() && !blog) {
+    return {
+      error: "That doesn't look like a blog's address. It's the part after /blogs/, like news.",
+    };
+  }
+  const parsed = shopBlogConfigSchema.safeParse({
+    version: 1,
+    blog,
+    author: String(formData.get("author") ?? ""),
+    tags: String(formData.get("tags") ?? "")
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean),
+    category_tag: formData.get("category_tag") === "1",
+  });
+  if (!parsed.success) {
+    const where = String(parsed.error.issues[0]?.path[0] ?? "");
+    const words: Record<string, string> = {
+      author: "The author's name can be up to 60 characters, without < or >.",
+      tags: "Up to ten tags, each up to 40 characters, without < or >.",
+    };
+    return { error: words[where] ?? "Something there isn't in a shape we can save." };
+  }
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: HELPDESK_MODULE,
+    p_key: SHOP_BLOG_KEY,
+    p_body: parsed.data,
+  });
+  if (error) return { error: "We couldn't save that. Try again in a moment." };
+  revalidatePath(`/w/${slug}`, "layout");
+  return { message: "Saved. Nothing is sent until you press “Send to your blog”." };
 }

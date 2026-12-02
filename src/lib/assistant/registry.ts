@@ -111,6 +111,11 @@ import {
   helpCentreConfigSchema,
 } from "../helpdesk/help-centre/config";
 import {
+  DEFAULT_SHOP_BLOG,
+  SHOP_BLOG_KEY,
+  shopBlogConfigSchema,
+} from "../helpdesk/help-centre/blog";
+import {
   AUTO_REPLIES_KEY,
   DEFAULT_AUTO_REPLIES,
   autoRepliesSchema,
@@ -405,6 +410,16 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       "The public help centre customers can read: whether it is on (while off, every page answers not found), its title and the line under it, the categories articles are grouped by in order (id and label, up to twelve), the sentence beside the contact address (contact_line), the address customers write to (contact_email, empty for the workspace's own support address) and whether search engines are asked to leave it out (noindex). Which articles are published is not a setting: an owner or admin publishes each one.",
     schema: helpCentreConfigSchema,
     defaultBody: () => DEFAULT_HELP_CENTRE,
+  },
+  {
+    module: HELPDESK_MODULE,
+    key: SHOP_BLOG_KEY,
+    feature: "helpdesk",
+    name: "Help articles on the shop's blog",
+    description:
+      "Where published help articles go on the shop's own blog: the blog's handle (blog, the part after /blogs/ in its address; empty until chosen), the author a new post carries (author, empty for the workspace's name), tags every new post gets (tags, up to ten) and whether a new post is also tagged with its help-centre category (category_tag). A post already on the blog keeps its own author and tags. Nothing is sent by changing this: an owner or admin presses \"Send to your blog\".",
+    schema: shopBlogConfigSchema,
+    defaultBody: () => DEFAULT_SHOP_BLOG,
   },
   {
     module: BOOKINGS_MODULE,

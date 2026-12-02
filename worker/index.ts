@@ -44,6 +44,8 @@ import {
 } from "../src/lib/connections/providers/shopify-stock";
 import { getProviderToken, vaultTokenStore, type TokenDeps } from "../src/lib/connections/tokens";
 import { ReconnectRequiredError } from "../src/lib/connections/types";
+import { createShopifyBlogWriter } from "../src/lib/connections/providers/shopify-blog";
+import { drainHelpBlogPosts } from "../src/lib/helpdesk/help-centre/blog-worker";
 import { sendEmail } from "../src/lib/email";
 import { inboundDomain } from "../src/lib/helpdesk/addresses";
 import { autoReplyDeps, considerAutoReply } from "../src/lib/helpdesk/auto-reply/worker";
@@ -1015,6 +1017,31 @@ async function drainShopOrderTags(): Promise<number> {
 }
 
 /**
+ * Sends help articles to the shop's blog after an owner or admin pressed
+ * "Send to your blog": each tried once, what happened kept on its row.
+ */
+async function drainBlogPosts(): Promise<number> {
+  const admin = getAdminClient();
+  const tokenDeps: TokenDeps = {
+    store: vaultTokenStore(admin),
+    adapter: getAdapter,
+    now: Date.now,
+    wait: sleep,
+    onNeedsReconnect: notifyNeedsReconnect,
+  };
+  return drainHelpBlogPosts(admin, {
+    writer: createShopifyBlogWriter(),
+    shopToken: async (tenantId) => {
+      const stored = await getProviderToken(tenantId, "shopify", tokenDeps);
+      return { shop: stored.externalAccountId, token: stored.token };
+    },
+    open: (tenantId) => moduleOpen(tenantId, "helpdesk", admin),
+    pictureBase: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    alert: (tenantId, text) => postAlert(admin, tenantId, "helpdesk", text),
+  });
+}
+
+/**
  * Looks at Michaels for workspaces that connected their seller account and
  * switched the connector on: about once an hour each, or when a manager
  * presses "Look now". The database decides who is due and hands each look to
@@ -1279,6 +1306,7 @@ async function main() {
       (await attempt(drainShipments, 0)) +
       (await attempt(drainPickupSteps, 0)) +
       (await attempt(drainShopOrderTags, 0)) +
+      (await attempt(drainBlogPosts, 0)) +
       (await attempt(drainShipmentChecks, 0)) +
       (await attempt(drainMichaelsLooks, 0)) +
       (await attempt(drainEmailReads, 0)) +

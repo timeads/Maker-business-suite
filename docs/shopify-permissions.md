@@ -1,12 +1,13 @@
 # Shopify permissions: what a shop really granted
 
-Three tools write to a shop, each only with its own permission:
+Four tools write to a shop, each only with its own permission:
 
-| Tool and screen                                           | Gate (app / database)                                        | Scope(s)                                    |
-| --------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
-| Bookings → Order tags (`settings/bookings/shop-tags`)     | `canTagInShopify` / `private.shop_can_tag_orders`            | `write_orders`                              |
-| Shipping: mark sent, pickups, voids (`settings/shipping`) | `canSendInShopify` / `private.shop_can_fulfil`               | `write_merchant_managed_fulfillment_orders` |
-| Stock: add checked-in deliveries (`settings/stock`)       | `canWriteShopifyStock` (app only, when a delivery is queued) | `write_inventory` + `read_locations`        |
+| Tool and screen                                                             | Gate (app / database)                                        | Scope(s)                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
+| Bookings → Order tags (`settings/bookings/shop-tags`)                       | `canTagInShopify` / `private.shop_can_tag_orders`            | `write_orders`                              |
+| Shipping: mark sent, pickups, voids (`settings/shipping`)                   | `canSendInShopify` / `private.shop_can_fulfil`               | `write_merchant_managed_fulfillment_orders` |
+| Stock: add checked-in deliveries (`settings/stock`)                         | `canWriteShopifyStock` (app only, when a delivery is queued) | `write_inventory` + `read_locations`        |
+| Help desk: help articles on the blog (`settings/helpdesk/help-centre#blog`) | `canWriteShopContent` / `private.shop_can_write_content`     | `write_content`                             |
 
 Every gate reads the connection's `scopes`. This page is about making that
 column true.

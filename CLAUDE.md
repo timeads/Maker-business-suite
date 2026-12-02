@@ -516,8 +516,19 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   Search and “Was this helpful?” are rate-limited in the database
   (`help_centre_allow`, a salted fingerprint, no address stored, no cookie).
   “Make a help article from this topic” and Claude's draft
-  (`help-centre/draft.ts`) only ever make a DRAFT copy. Publishing to a
-  shop's blog is not built: it needs a shop write permission.
+  (`help-centre/draft.ts`) only ever make a DRAFT copy. Published articles
+  can also be posts on the shop's own blog (`help-centre/blog.ts`, config
+  `helpdesk` / `shop_blog`, permission `write_content`:
+  `private.shop_can_write_content` = `canWriteShopContent`), only on an
+  owner's or admin's "Send to your blog" (`send_help_articles_to_blog`),
+  through the once-only queue (`help_blog_posts`, `claim_help_blog_posts` /
+  `finish_help_blog_post`, `blog-worker.ts`). The worker finds the post
+  before making one (the one it made, else the article's address, else ONE
+  with its title, never a guess between two), sends title, words, excerpt
+  and search line only (a post keeps its address, author and tags), and
+  hides, never deletes, the post of an article unpublished or deleted.
+  "Changed since it went" is a fingerprint worked out on read
+  (`blog-fingerprint.ts`). Keep `tests/db/help-blog-posts.test.ts` passing.
   Instagram and Facebook messages (`lib/helpdesk/social`,
   docs/meta-messages.md) are a channel beside email (`tickets.channel`), on
   the Social tool's `meta` connection with OPTIONAL messaging permissions

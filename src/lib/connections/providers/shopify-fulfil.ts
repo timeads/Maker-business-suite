@@ -121,8 +121,18 @@ const said = (errors: { message: string }[]) =>
 
 const orderGid = (externalId: string) => `gid://shopify/Order/${externalId}`;
 
-export function createShopifySender(fetchImpl: Fetch = fetch) {
-  async function graphql<T>(shop: string, token: TokenSet, query: string, variables?: object) {
+/**
+ * One question to the shop's Admin API, with the shop's own refusals in our
+ * words: a missing permission is a `ShopPermissionError`, a token the shop no
+ * longer takes asks for a reconnect.
+ */
+export function shopGraphql(fetchImpl: Fetch = fetch) {
+  return async function graphql<T>(
+    shop: string,
+    token: TokenSet,
+    query: string,
+    variables?: object,
+  ) {
     try {
       const result = await requestJson<{ data?: T; errors?: unknown }>(
         fetchImpl,
@@ -151,7 +161,11 @@ export function createShopifySender(fetchImpl: Fetch = fetch) {
       }
       throw err;
     }
-  }
+  };
+}
+
+export function createShopifySender(fetchImpl: Fetch = fetch) {
+  const graphql = shopGraphql(fetchImpl);
 
   return {
     /**

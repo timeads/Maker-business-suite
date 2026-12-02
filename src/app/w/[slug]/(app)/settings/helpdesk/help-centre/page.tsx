@@ -12,6 +12,9 @@ import {
 import { getSiteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
+import { loadBlogOverview } from "@/lib/helpdesk/help-centre/blog-data";
+import { ShopPermissionNote } from "../../../connections/shop-permission-note";
+import { ShopBlogSettingsForm } from "../../../helpdesk/manual/blog-forms";
 import { HelpCentreSettingsForm } from "./form";
 
 export const metadata: Metadata = { title: "Help centre settings" };
@@ -28,7 +31,7 @@ export default async function HelpCentreSettingsPage({
   const { tenant, role, entitlements } = access;
   const canEdit = canManage(role) && entitlements.canWrite;
   const supabase = await createClient();
-  const [{ data: row }, { count }, site] = await Promise.all([
+  const [{ data: row }, { count }, site, blog] = await Promise.all([
     supabase
       .from("configs")
       .select("body")
@@ -42,6 +45,7 @@ export default async function HelpCentreSettingsPage({
       .eq("tenant_id", tenant.id)
       .eq("public_state", "published"),
     getSiteUrl(),
+    loadBlogOverview(supabase, tenant.id, tenant.name),
   ]);
   const config = parseHelpCentre(row?.body);
   const address = `${site}${helpCentrePath(tenant.slug)}`;
@@ -93,6 +97,39 @@ export default async function HelpCentreSettingsPage({
               {canManage(role)
                 ? "This workspace is read-only just now, so these can't be changed."
                 : "Owners and admins switch the help centre on and choose what it says."}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card id="blog">
+        <CardHeader>
+          <CardTitle>Your shop&apos;s blog</CardTitle>
+          <CardDescription>
+            Published help articles can also be posts on your shop&apos;s own blog. Nothing goes
+            until an owner or admin presses “Send to your blog” in the knowledge base. A post that
+            is already there with the same address or title is updated rather than doubled, and an
+            article you unpublish or delete is hidden on the blog, never deleted.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <ShopPermissionNote
+            slug={tenant.slug}
+            permission={blog.permission}
+            what="write blog posts"
+            canCheck={canEdit}
+            timezone={tenant.timezone}
+          />
+          {canManage(role) ? (
+            <ShopBlogSettingsForm
+              slug={tenant.slug}
+              config={blog.config}
+              workspaceName={tenant.name}
+              shopDomain={blog.shopDomain}
+              disabled={!canEdit}
+            />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Owners and admins choose the blog and send articles to it.
             </p>
           )}
         </CardContent>

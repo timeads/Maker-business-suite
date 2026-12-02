@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { loadBlogOverview } from "@/lib/helpdesk/help-centre/blog-data";
+import { BlogBadge } from "../../blog-badge";
+import { SendToBlogButton } from "../../blog-forms";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +60,9 @@ export default async function ArticlePage({
   const article = await loadArticle(supabase, tenant.id, id);
   if (!article) notFound();
   const manager = canManage(role);
+  const blog = await loadBlogOverview(supabase, tenant.id, tenant.name);
+  const blogItem = blog.items.find((item) => item.articleId === article.id) ?? null;
+  const blogReady = blog.permission.state === "allowed" && blog.config.blog !== "";
   // A published article is on a public page: from then on only owners and admins change it.
   const mayEdit = entitlements.canWrite && (article.publicState !== "published" || manager);
   const base = `/w/${tenant.slug}/helpdesk/manual/kb`;
@@ -166,6 +172,39 @@ export default async function ArticlePage({
                 · Helpful: {article.helpfulYes} yes, {article.helpfulNo} no
               </span>
             </p>
+          )}
+          {blogItem && (blogReady || blogItem.state.kind !== "not_sent") && (
+            <div className="flex flex-col gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">Your shop&apos;s blog</span>
+                {blogItem.state.kind === "not_sent" ? (
+                  <span className="text-muted-foreground">Not there yet</span>
+                ) : (
+                  <BlogBadge state={blogItem.state} />
+                )}
+                {blogItem.address && (
+                  <a
+                    href={blogItem.address}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-ochre-text underline"
+                  >
+                    See it on your shop
+                  </a>
+                )}
+              </div>
+              {blogItem.state.kind === "failed" && (
+                <p className="text-brick font-read text-xs">{blogItem.state.error}</p>
+              )}
+              {manager && entitlements.canWrite && blogReady && blogItem.due && (
+                <SendToBlogButton
+                  slug={tenant.slug}
+                  which={article.id}
+                  label={blogItem.published ? "Send to your blog" : "Hide it on your blog"}
+                  variant="outline"
+                />
+              )}
+            </div>
           )}
           {manager && entitlements.canWrite ? (
             <div className="flex flex-wrap items-center gap-2">
