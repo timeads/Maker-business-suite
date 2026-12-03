@@ -68,6 +68,8 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
               </>
             ) : blog.counts.due > 0 ? (
               `${blog.counts.due} ${blog.counts.due === 1 ? "article needs" : "articles need"} sending.`
+            ) : blog.items.length === 0 ? (
+              "Nothing to send yet: only published help articles go to your blog. To see what's on your blog now, open “See your blog beside your help centre” above."
             ) : (
               "Everything on your blog matches your help centre."
             )}

@@ -51,32 +51,34 @@ export default async function WorkspaceLayout({
         .eq("module", BRAND_MODULE),
       loadBrands(supabase, ctx.tenant.id),
     ]);
-  const attention = await loadAttention(
-    supabase,
-    ctx.tenant.id,
-    (key) => entitlements.can(`module.${key}`),
-    daysFromNow(0),
-  ).catch(() => ({}));
-  // Stock's menu has a Michaels row only once a seller account is connected.
-  // One small read, as the member, and only where the plan has Stock.
-  const { data: michaels } = entitlements.can("module.stock")
-    ? await supabase
-        .from("connections")
-        .select("status")
-        .eq("tenant_id", ctx.tenant.id)
-        .eq("provider", "michaels")
-        .maybeSingle()
-    : { data: null };
-  // The help desk's manual goes by the workspace's own name for it in the menu,
-  // and "Instagram & Facebook" is a place only where those messages are on.
-  const { data: deskRows } = entitlements.can("module.helpdesk")
-    ? await supabase
-        .from("configs")
-        .select("key, body")
-        .eq("tenant_id", ctx.tenant.id)
-        .eq("module", HELPDESK_MODULE)
-        .in("key", [MANUAL_KEY, CHANNELS_KEY])
-    : { data: null };
+  // The menu's counts, Michaels' row and the help desk's names, read together.
+  const [attention, { data: michaels }, { data: deskRows }] = await Promise.all([
+    loadAttention(
+      supabase,
+      ctx.tenant.id,
+      (key) => entitlements.can(`module.${key}`),
+      daysFromNow(0),
+    ).catch(() => ({})),
+    // Stock's menu has a Michaels row only once a seller account is connected.
+    entitlements.can("module.stock")
+      ? supabase
+          .from("connections")
+          .select("status")
+          .eq("tenant_id", ctx.tenant.id)
+          .eq("provider", "michaels")
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    // The help desk's manual goes by the workspace's own name for it in the
+    // menu, and "Instagram & Facebook" is a place only where those messages are on.
+    entitlements.can("module.helpdesk")
+      ? supabase
+          .from("configs")
+          .select("key, body")
+          .eq("tenant_id", ctx.tenant.id)
+          .eq("module", HELPDESK_MODULE)
+          .in("key", [MANUAL_KEY, CHANNELS_KEY])
+      : Promise.resolve({ data: null }),
+  ]);
   const deskSetting = (key: string) => (deskRows ?? []).find((row) => row.key === key)?.body;
   const manual = { body: deskSetting(MANUAL_KEY) };
   const channels = parseChannelSettings(deskSetting(CHANNELS_KEY));
