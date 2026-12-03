@@ -424,7 +424,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   due (`drainOutbound` → `finish_outbound`, which files it acting as its
   author); "Undo" is `cancel_outbound` on the server, never a browser timer.
   A refusal is kept as failed with its words; a send never finished is
-  "unsure" and never resent. A saved reply can also act when sent
+  "unsure" and never resent. A workspace may send from its own address
+  (`desk_settings.send_from`); `sendOutbound` uses it only while the mail
+  service accepts it (a 400/401 sender refusal sends again from the desk's
+  address, since nothing went) and records the address it really used. A saved reply can also act when sent
   (`templateActionsSchema`: tags, then, hand-off; `apply_send_actions`).
   Pictures and files, in and out (`lib/helpdesk/files.ts`,
   `keep-files.ts`): kept only when their own first bytes say they are one of

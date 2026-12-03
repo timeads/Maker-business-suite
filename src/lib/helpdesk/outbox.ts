@@ -62,6 +62,7 @@ export function outgoingFrom(
   payload: SendPayload,
   where: {
     workspaceName: string;
+    sendFrom?: string | null;
     slug: string;
     domain: string;
     replyKey: string;

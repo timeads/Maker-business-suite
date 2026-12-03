@@ -740,7 +740,8 @@ async function deliver(
     .eq("module", HELPDESK_MODULE)
     .eq("key", DESK_SETTINGS_KEY)
     .maybeSingle();
-  const undoSeconds = parseDeskSettings(deskConfig?.body).undo_seconds;
+  const desk = parseDeskSettings(deskConfig?.body);
+  const undoSeconds = desk.undo_seconds;
   if (undoSeconds > 0) {
     const payload = sendPayloadSchema.safeParse({
       kind,
@@ -786,9 +787,10 @@ async function deliver(
     });
     const info = (rows as Record<string, string | null>[] | null)?.[0];
     if (error || !info?.reply_key) throw new Error("no reply context");
-    const providerId = await sendOutbound({
+    const sent = await sendOutbound({
       kind,
       workspaceName: ctx.tenant.name,
+      sendFrom: desk.send_from,
       slug: ctx.tenant.slug,
       domain,
       replyKey: info.reply_key,
@@ -804,8 +806,8 @@ async function deliver(
     const { data: messageId, error: recordError } = await ctx.supabase.rpc("record_outbound", {
       p_ticket_id: ticketId,
       p_body: outgoingText(doc, kind === "forward" ? undefined : appendix) || "(forwarded)",
-      p_from_email: `support-${ctx.tenant.slug}@${domain}`,
-      p_provider_message_id: providerId,
+      p_from_email: sent.from,
+      p_provider_message_id: sent.id,
       p_kind: kind,
       p_to: to.ok,
       p_cc: cc.ok,
@@ -1120,16 +1122,22 @@ export async function saveDeskSettings(slug: string, _prev: HelpdeskState, formD
     const own = parseRecipients(String(formData.get("own_addresses") ?? ""));
     if (own.bad.length > 0) return { error: `“${own.bad[0]}” isn't an email address.` };
     const has = (key: string) => formData.get(key) !== null;
+    const sendFrom = String(formData.get("send_from") ?? "").trim();
     const parsed = deskSettingsSchema.safeParse({
       ...now,
       own_addresses: has("own_addresses") ? own.ok : now.own_addresses,
+      send_from: has("send_from") ? sendFrom || null : now.send_from,
       undo_seconds: has("undo_seconds") ? Number(formData.get("undo_seconds")) : now.undo_seconds,
       after_close: has("after_close") ? formData.get("after_close") : now.after_close,
       auto_open: has("auto_open_set") ? formData.get("auto_open") === "1" : now.auto_open,
     });
     return parsed.success
       ? { body: parsed.data }
-      : { error: "Up to ten addresses, and choices from the lists." };
+      : {
+          error: has("send_from")
+            ? `“${sendFrom}” isn't an email address.`
+            : "Up to ten addresses, and choices from the lists.",
+        };
   });
 }
 

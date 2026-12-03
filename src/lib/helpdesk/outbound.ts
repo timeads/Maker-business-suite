@@ -113,6 +113,8 @@ export function forwardedThread(
 export type Outgoing = {
   kind: "reply" | "forward";
   workspaceName: string;
+  /** The business's own address to send from (desk settings), if it set one. */
+  sendFrom?: string | null;
   slug: string;
   domain: string;
   replyKey: string;
@@ -142,7 +144,7 @@ export function outgoingText(doc: RichDoc, appendix?: string): string {
 
 /** The mail service's request. Separate from sending so it can be tested. */
 export function buildOutboundRequest(mail: Outgoing) {
-  const from = supportAddress(mail.slug, mail.domain);
+  const from = mail.sendFrom || supportAddress(mail.slug, mail.domain);
   const name = mail.workspaceName.replace(/["<>\r\n]/g, "").trim();
   const text = outgoingText(mail.doc, mail.appendix);
   // A plain reply stays a plain email; formatting adds an HTML part we wrote ourselves.
@@ -192,11 +194,39 @@ export function buildOutboundRequest(mail: Outgoing) {
   };
 }
 
-/** Sends through Postmark. Returns its id for the message. */
+/**
+ * Postmark's answers for a From it won't send as: no sender signature for that
+ * address or domain (400), or one not confirmed yet (401). Nothing was sent.
+ */
+const UNVERIFIED_SENDER = new Set([400, 401]);
+
+/**
+ * Sends through Postmark, from the business's own address when it set one and
+ * the mail service takes it, else from the desk's. Returns the message's id
+ * and the address it really went from.
+ */
 export async function sendOutbound(
   mail: Outgoing,
   fetchImpl: typeof fetch = fetch,
-): Promise<string> {
+): Promise<{ id: string; from: string }> {
+  const own = mail.sendFrom?.trim();
+  if (own) {
+    try {
+      return { id: await sendOnce(mail, fetchImpl), from: own };
+    } catch (err) {
+      // Not verified at the mail service yet: nothing went, so send as the desk.
+      if (!(err instanceof ReplyRefused && err.code !== null && UNVERIFIED_SENDER.has(err.code)))
+        throw err;
+      console.error("own send-from address not accepted yet; sent from the desk address");
+    }
+  }
+  return {
+    id: await sendOnce({ ...mail, sendFrom: null }, fetchImpl),
+    from: supportAddress(mail.slug, mail.domain),
+  };
+}
+
+async function sendOnce(mail: Outgoing, fetchImpl: typeof fetch): Promise<string> {
   const token = process.env.POSTMARK_SERVER_TOKEN;
   if (!token)
     throw new Error("Missing environment variable POSTMARK_SERVER_TOKEN. See .env.example.");

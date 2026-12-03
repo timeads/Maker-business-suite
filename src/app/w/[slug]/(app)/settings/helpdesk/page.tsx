@@ -35,6 +35,7 @@ import {
   DeskBehaviourForm,
   FolderForm,
   OwnAddressesForm,
+  SendFromForm,
 } from "./forms";
 
 export const metadata: Metadata = { title: "Help desk settings" };
@@ -107,7 +108,10 @@ export default async function HelpdeskSettingsPage({
                   name.
                 </p>
                 {canEdit ? (
-                  <OwnAddressesForm slug={tenant.slug} addresses={desk.own_addresses} />
+                  <>
+                    <OwnAddressesForm slug={tenant.slug} addresses={desk.own_addresses} />
+                    <SendFromForm slug={tenant.slug} sendFrom={desk.send_from} />
+                  </>
                 ) : (
                   desk.own_addresses.length > 0 && (
                     <p className="text-muted-foreground">

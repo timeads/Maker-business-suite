@@ -355,6 +355,34 @@ export function OwnAddressesForm({ slug, addresses }: { slug: string; addresses:
   );
 }
 
+/** The business's own address to send from, once the mail service has its domain verified. */
+export function SendFromForm({ slug, sendFrom }: { slug: string; sendFrom: string | null }) {
+  const [state, action] = useSettingsAction(saveDeskSettings, slug);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <Label htmlFor="send-from">Send replies from</Label>
+      <Input
+        id="send-from"
+        name="send_from"
+        type="email"
+        defaultValue={sendFrom ?? ""}
+        placeholder="support@yourstudio.com"
+        autoComplete="off"
+      />
+      <p className="text-muted-foreground text-xs">
+        Leave empty to send from the help desk address. Your own address is used once its domain is
+        verified with our mail service; until then replies still go from the help desk address, so
+        nothing is held up. Customers&apos; replies come back here either way.
+      </p>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+      <SubmitButton variant="outline" size="default" pendingText="Saving…" className="w-fit">
+        Save address
+      </SubmitButton>
+    </form>
+  );
+}
+
 /** How the desk behaves: the wait before an email goes, and what follows closing a conversation. */
 export function DeskBehaviourForm({
   slug,
