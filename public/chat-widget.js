@@ -183,8 +183,11 @@
     var lastTyped = 0;
 
     function addLine(m) {
-      if (seen[m.id]) return;
-      seen[m.id] = true;
+      // Each line is known by its number; a line without one is always shown.
+      if (m.seq != null) {
+        if (seen[m.seq]) return;
+        seen[m.seq] = true;
+      }
       if (m.from === "system") {
         log.appendChild(el("p", { class: "note", text: m.text }));
       } else {
