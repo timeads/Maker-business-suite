@@ -42,7 +42,11 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
     hours.push({ weekday, start_minute: start, end_minute: until });
   }
   const words = (name: string) => (get(name) ?? "").replace(/\r\n?/g, "\n").trim();
-  if (/[<>]/.test(`${words("title")}${words("greeting")}${words("away_message")}`)) {
+  if (
+    /[<>]/.test(
+      `${words("title")}${words("greeting")}${words("away_message")}${words("assistant_name")}`,
+    )
+  ) {
     return { ok: false, error: "Leave out < and >: the chat shows plain words only." };
   }
   const origins = (get("origins") ?? "")
@@ -63,6 +67,7 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
     ai,
     title: words("title"),
     greeting: words("greeting"),
+    assistant_name: words("assistant_name"),
     away_message: words("away_message"),
     color: (get("color") ?? "").trim(),
     position: get("position") === "left" ? "left" : "right",
@@ -76,6 +81,7 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
     const say: Record<string, string> = {
       title: "Keep the title to 60 characters.",
       greeting: "Keep the greeting to 300 characters.",
+      assistant_name: "Keep the assistant's name to 40 characters.",
       away_message: "Keep the away message to 300 characters.",
       color: "Pick a colour, or leave it to your brand kit's.",
       handoff_minutes: "The wait before email is a whole number of minutes, from 1 to 60.",

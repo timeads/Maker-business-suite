@@ -73,6 +73,21 @@ export function ChatSettingsForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
+          <Label htmlFor="chat-assistant">Name over Claude&apos;s answers</Label>
+          <input
+            id="chat-assistant"
+            name="assistant_name"
+            maxLength={40}
+            defaultValue={settings.assistant_name}
+            placeholder={CHAT_FALLBACK_WORDS.assistant_name}
+            className={AREA}
+          />
+          <p className="text-muted-foreground text-meta">
+            Shoppers always see &ldquo;automated&rdquo; beside it, so nobody mistakes it for a
+            person.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="chat-away">When nobody is in</Label>
           <textarea
             id="chat-away"

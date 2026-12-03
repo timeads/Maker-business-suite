@@ -100,6 +100,7 @@ export function publicSettings(found: ChatWorkspace, now = Date.now()) {
     open: chatOpen(config, now, found.timezone),
     title: config.title || CHAT_FALLBACK_WORDS.title(found.name),
     greeting: config.greeting || CHAT_FALLBACK_WORDS.greeting,
+    assistant_name: config.assistant_name || CHAT_FALLBACK_WORDS.assistant_name,
     away_message: config.away_message || CHAT_FALLBACK_WORDS.away_message,
     color: found.accent,
     position: config.position,

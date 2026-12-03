@@ -146,6 +146,7 @@
       accent +
       ";color:#fff;font-weight:700;font-size:15px;padding:0 16px;min-height:44px;cursor:pointer;white-space:nowrap}" +
       ".send[disabled]{opacity:.6;cursor:default}" +
+      ".panel[hidden]{display:none}" +
       ".error{color:#a3392b;font-size:13px;margin:0}" +
       ".intro{font-size:14px;line-height:1.45;margin:0 0 4px}" +
       ".signed{font-size:13px;color:#5a6a6a;margin:0}"
@@ -158,6 +159,7 @@
   function start(settings) {
     var accent = /^#[0-9a-fA-F]{6}$/.test(settings.color || "") ? settings.color : "#1f3b33";
     var side = settings.position === "left" ? "left" : "right";
+    var aiName = String(settings.assistant_name || "Assistant").slice(0, 40);
     var host = el("div", { "data-mbs-chat": "" });
     document.body.appendChild(host);
     var root = host.attachShadow({ mode: "open" });
@@ -192,7 +194,8 @@
         log.appendChild(el("p", { class: "note", text: m.text }));
       } else {
         var mine = m.from === "shopper";
-        var who = mine ? null : m.from === "ai" ? "AI assistant" : m.name || null;
+        // Claude's answers always say they are automated, whatever the name.
+        var who = mine ? null : m.from === "ai" ? aiName + " · automated" : m.name || null;
         log.appendChild(
           el("div", { class: "msg " + (mine ? "me" : "them") }, [
             who ? el("span", { class: "who", text: who }) : null,

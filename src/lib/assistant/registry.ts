@@ -394,7 +394,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "helpdesk",
     name: "Website chat",
     description:
-      "The chat bubble on the business's own site (Settings → Help desk → Website chat): on or off, who answers first (ai: off for the team only, draft for Claude's suggested reply that a person sends, auto for Claude answering shoppers by itself from the published help articles), the bubble's title, greeting and away_message, its colour (#rrggbb, or empty for the brand kit's) and corner (right or left), the chat hours (weekday 0 is Sunday, start_minute and end_minute past midnight on the workspace's clocks), handoff_minutes (1 to 60: a chat nobody answered in that time carries on by email), max_ai_replies (1 to 50) and origins (other https sites the bubble may run on). Letting Claude answer by itself is the owner's decision alone: a proposal that sets ai to auto when it isn't already is refused, as is one that changes the title, greeting or away_message, which shoppers read. You can propose the switch, draft or off, the colour, corner, hours, handoff_minutes, max_ai_replies and origins.",
+      "The chat bubble on the business's own site (Settings → Help desk → Website chat): on or off, who answers first (ai: off for the team only, draft for Claude's suggested reply that a person sends, auto for Claude answering shoppers by itself from the published help articles), the bubble's title, greeting, assistant_name (the name over Claude's answers) and away_message, its colour (#rrggbb, or empty for the brand kit's) and corner (right or left), the chat hours (weekday 0 is Sunday, start_minute and end_minute past midnight on the workspace's clocks), handoff_minutes (1 to 60: a chat nobody answered in that time carries on by email), max_ai_replies (1 to 50) and origins (other https sites the bubble may run on). Letting Claude answer by itself is the owner's decision alone: a proposal that sets ai to auto when it isn't already is refused, as is one that changes the title, greeting, assistant_name or away_message, which shoppers read. You can propose the switch, draft or off, the colour, corner, hours, handoff_minutes, max_ai_replies and origins.",
     schema: chatConfigSchema,
     defaultBody: () => DEFAULT_CHAT,
     refuse: (next, current) => {
@@ -406,6 +406,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       if (
         after.title !== before.title ||
         after.greeting !== before.greeting ||
+        after.assistant_name !== before.assistant_name ||
         after.away_message !== before.away_message
       ) {
         return "The chat's title, greeting and away message are read by shoppers, so only a person writes them: Settings → Help desk → Website chat. Propose the change again with those exactly as they are now.";

@@ -47,6 +47,11 @@ export const chatConfigSchema = z.object({
   ai: z.enum(CHAT_AI).default("draft"),
   title: words(60),
   greeting: words(300),
+  /**
+   * The name over Claude's answers in the bubble; empty: "Assistant". The
+   * bubble always adds "automated" beside it, whatever the name.
+   */
+  assistant_name: words(40),
   /** Shown when nobody is in: the shopper leaves a message and is answered by email. */
   away_message: words(300),
   /** The bubble's colour; empty: the brand kit's. */
@@ -77,6 +82,7 @@ export function parseChatConfig(body: unknown): ChatConfig {
 export const CHAT_FALLBACK_WORDS = {
   title: (business: string) => `Chat with ${business}`.slice(0, 60),
   greeting: "Hi! Ask us anything.",
+  assistant_name: "Assistant",
   away_message: "We're not here right now. Leave a message and we'll reply by email.",
 };
 

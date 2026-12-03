@@ -623,7 +623,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   that are published or shareable (`chatArticles`), structured output and no
   tools (`answer.ts`, `tidyAnswer`), counted against the AI allowance, and
   handing over to a person (`handoff`) for anything the articles don't
-  cover. Never widen it to another channel. A person answers in the chat
+  cover. Never widen it to another channel. Its answers carry the name the owner set
+  (`assistant_name`, empty: "Assistant") and the bubble always adds
+  "automated" beside it; never drop that word. A person answers in the chat
   while the shopper is on the page (`post_chat_reply`); once they've left
   the same reply goes by email (`sendChatReply`). A chat left waiting past
   `handoff_minutes`, or left with a question, moves to email once
