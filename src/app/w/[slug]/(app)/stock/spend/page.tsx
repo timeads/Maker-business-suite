@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { loadSpendLines, stockToday } from "../data";
 import { stockAccess } from "../gate";
 import { SpendItemsTable } from "./items-table";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Stock spend" };
 
@@ -38,6 +39,7 @@ export default async function StockSpendPage({
   const base = `/w/${tenant.slug}/stock`;
   const header = (
     <>
+      <WidePage />
       <PageHeader
         title="Spend"
         description="What you've spent with suppliers: the items on orders you've sent, without shipping or tax."

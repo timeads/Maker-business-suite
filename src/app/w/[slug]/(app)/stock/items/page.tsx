@@ -21,6 +21,7 @@ import { canManage } from "@/lib/tenants";
 import { loadOrderTracking, loadStock } from "../data";
 import { stockAccess } from "../gate";
 import { ItemsGrid } from "./grid";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Everything in stock" };
 
@@ -94,6 +95,7 @@ export default async function StockItemsPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Everything"
         description="Every item your shop keeps a count of, soonest to reorder first. Tick the ones you want and draft an order for them."

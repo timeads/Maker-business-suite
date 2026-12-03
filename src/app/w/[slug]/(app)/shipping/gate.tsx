@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { canManage, getTenantContext } from "@/lib/tenants";
+import { PageHeader } from "@/components/ui/page-header";
 
 /**
  * Loads what every Shipping page needs, or the "not on your plan" screen
@@ -25,7 +26,7 @@ export async function shippingAccess(slug: string, path: string) {
     ok: false as const,
     upsell: (
       <>
-        <h1 className="text-2xl font-semibold tracking-tight">Shipping</h1>
+        <PageHeader title="Shipping" />
         <Card>
           <CardHeader>
             <CardTitle>

@@ -49,7 +49,7 @@ export default async function DashboardPage({
   if (!entitlements.can("module.dashboard")) {
     return (
       <>
-        <h1 className="text-2xl font-semibold tracking-tight">Money</h1>
+        <PageHeader title="Money" />
         <Card>
           <CardHeader>
             <CardTitle>See your sales, margins and cash in one place</CardTitle>

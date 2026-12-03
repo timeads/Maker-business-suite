@@ -70,7 +70,7 @@ export const th = "py-2 pr-3 font-semibold";
 export const td = "py-2 pr-3 align-top";
 
 /** The small capital label over a panel or on a card, as on the owner's old page. */
-export const label = "text-muted-foreground text-xs font-semibold tracking-wide uppercase";
+export const label = "text-text-2 text-xs font-semibold";
 
 /** A panel: a label on the left, a line of figures on the right, then its content. */
 export function Panel({
@@ -148,9 +148,7 @@ export function SupplierCards({
             selectedId === "all" && "ring-teal ring-offset-background ring-2 ring-offset-2",
           )}
         >
-          <span className="text-xs font-semibold tracking-wide uppercase opacity-80">
-            Total due · all suppliers
-          </span>
+          <span className="text-xs font-semibold">Total due · all suppliers</span>
           <span className="text-3xl leading-tight font-bold tabular-nums">
             {money(combined.owed)}
           </span>
@@ -522,11 +520,7 @@ export function DueTable({
         {groups.map((g) => (
           <tbody key={g.key} className="divide-border divide-y">
             <tr className={g.overdue ? "bg-brick-soft text-brick" : "bg-panel"}>
-              <th
-                scope="rowgroup"
-                colSpan={4}
-                className="py-2 pr-3 pl-2 text-xs font-semibold tracking-wide uppercase"
-              >
+              <th scope="rowgroup" colSpan={4} className="py-2 pr-3 pl-2 text-sm font-bold">
                 {g.label}
               </th>
               <td className="py-2 pr-3 text-right font-bold tabular-nums">{money(g.total)}</td>
@@ -674,7 +668,7 @@ export function PaymentsConfirmed({
   if (confirmed.length === 0) return null;
   return (
     <section className="bg-mint-soft text-mint-ink rounded-xl border border-[var(--tuft-mint)] p-5">
-      <h2 className="text-xs font-semibold tracking-wide uppercase">Payments confirmed</h2>
+      <h2 className="text-base font-bold">Payments confirmed</h2>
       <ul className="mt-2 flex flex-col gap-1 text-sm">
         {confirmed.map((c) => (
           <li key={c.billId}>
@@ -776,7 +770,7 @@ export function AgingTiles({
             <dd
               className={cn(
                 "mt-1 text-lg leading-none font-bold tabular-nums",
-                some ? tone : "text-muted-foreground opacity-60",
+                some ? tone : "text-muted-foreground",
               )}
             >
               {money(bucket.amount)}

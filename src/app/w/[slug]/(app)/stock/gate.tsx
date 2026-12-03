@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { canManage, getTenantContext } from "@/lib/tenants";
+import { PageHeader } from "@/components/ui/page-header";
 
 /**
  * Loads what every Stock page needs, or the "not on your plan" screen
@@ -25,7 +26,7 @@ export async function stockAccess(slug: string, path: string) {
     ok: false as const,
     upsell: (
       <>
-        <h1 className="text-2xl font-semibold tracking-tight">Stock</h1>
+        <PageHeader title="Stock" />
         <Card>
           <CardHeader>
             <CardTitle>

@@ -56,6 +56,7 @@ import { shippingAccess } from "./gate";
 import { ListFreshness, PrintingChip, RuleHolds } from "./list-tools";
 import { QueueTable, type QueueRow } from "./queue-table";
 import { TogetherBanners, type TogetherGroup } from "./together-ui";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Shipping" };
 
@@ -271,6 +272,7 @@ export default async function ShippingPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="To ship"
         description="Orders waiting to ship, labels from every carrier, packing slips and the packing station."

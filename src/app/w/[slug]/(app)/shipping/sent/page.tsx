@@ -12,6 +12,7 @@ import { loadShippingSetup } from "../data";
 import { undoWords } from "@/lib/shipping/shop-steps";
 import { ParcelForm, VoidButton } from "../forms";
 import { shippingAccess } from "../gate";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Sent parcels" };
 
@@ -116,6 +117,7 @@ export default async function SentParcelsPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Sent"
         description={

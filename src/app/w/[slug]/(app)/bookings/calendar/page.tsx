@@ -128,9 +128,7 @@ export default async function BookingsCalendarPage({
         ) : (
           busyDays.map((day) => (
             <section key={day}>
-              <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                {formatDay(day)}
-              </h2>
+              <h2 className="text-sm font-bold">{formatDay(day)}</h2>
               <div className="mt-1 flex flex-col gap-1">{byDay.get(day)!.map(chip)}</div>
             </section>
           ))

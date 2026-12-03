@@ -324,11 +324,7 @@ export default async function ManualPage({
         <div className="flex flex-col gap-6">
           {groupNames.map((name) => (
             <section key={name} className="flex flex-col gap-2">
-              {first && (
-                <h2 className="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-                  {name}
-                </h2>
-              )}
+              {first && <h2 className="text-base font-bold">{name}</h2>}
               <ul className="bg-card border-border divide-border divide-y rounded-lg border">
                 {groups.get(name)!.map((topic) => (
                   <li key={topic.id}>

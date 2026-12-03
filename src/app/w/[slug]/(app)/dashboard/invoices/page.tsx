@@ -25,6 +25,7 @@ import { canManage, getTenantContext } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { loadInvoiceCounts, loadInvoiceList } from "./data";
 import { InvoiceTable } from "./invoice-table";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -75,6 +76,7 @@ export default async function InvoicesPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Invoices"
         description="The invoices in your books: who they're for, when they're due and what's still owed."

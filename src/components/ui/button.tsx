@@ -19,8 +19,8 @@ const buttonVariants = cva(
         link: "text-ochre-text underline-offset-2 hover:text-brick hover:underline",
       },
       size: {
-        default: "h-9 px-3.5",
-        sm: "h-[30px] px-2.5 text-xs",
+        default: "h-9 px-3.5 max-md:h-10",
+        sm: "h-[30px] px-2.5 text-xs max-md:h-9",
         lg: "h-10 px-5",
       },
     },

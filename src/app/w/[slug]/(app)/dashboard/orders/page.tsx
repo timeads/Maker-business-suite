@@ -25,6 +25,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenants";
 import { RangePicker } from "../range-picker";
 import { loadOrderList } from "./data";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -75,6 +76,7 @@ export default async function OrdersPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Orders"
         description={`Your shop's orders and the business lines they fall in, ${shown.phrase}.`}

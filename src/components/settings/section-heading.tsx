@@ -1,9 +1,9 @@
-import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 
 /**
- * The top of one screen inside workspace Settings: a way back to the tool it
- * belongs to (so someone mid-task isn't lost), its name and one line on what
- * it's for. The page's own header ("Settings") comes from the layout.
+ * The top of one screen inside workspace Settings. The screen's own name is
+ * the page's title (its h1), with "Settings" small above it, and a way back
+ * to the tool it belongs to so someone mid-task isn't lost.
  */
 export function SectionHeading({
   title,
@@ -18,23 +18,13 @@ export function SectionHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      {back && (
-        <Link href={back.href} className="text-muted-foreground w-fit text-sm hover:underline">
-          ← Back to {back.label}
-        </Link>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-bold tracking-[-0.01em]">{title}</h2>
-          {description && (
-            <p className="text-muted-foreground font-read mt-1 max-w-prose text-sm">
-              {description}
-            </p>
-          )}
-        </div>
-        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
-      </div>
-    </div>
+    <PageHeader
+      eyebrow="Settings"
+      title={title}
+      description={description}
+      back={back ? { href: back.href, label: `Back to ${back.label}` } : undefined}
+    >
+      {children}
+    </PageHeader>
   );
 }

@@ -28,6 +28,7 @@ import { canManage } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { bookingsAccess } from "../gate";
 import { ResendButton } from "../resend-button";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Messages sent" };
 
@@ -152,6 +153,7 @@ export default async function BookingEmailLogPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Messages sent"
         description="Reminders, thank-yous and the other emails and texts that go out by themselves, and how each one went."

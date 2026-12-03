@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { canManage, getTenantContext } from "@/lib/tenants";
+import { PageHeader } from "@/components/ui/page-header";
 
 /**
  * Loads what every social page needs, or the "not on your plan" screen
@@ -25,7 +26,7 @@ export async function socialAccess(slug: string, path: string) {
     ok: false as const,
     upsell: (
       <>
-        <h1 className="text-2xl font-semibold tracking-tight">Social</h1>
+        <PageHeader title="Social" />
         <Card>
           <CardHeader>
             <CardTitle>Plan your posts and have them go out on time</CardTitle>

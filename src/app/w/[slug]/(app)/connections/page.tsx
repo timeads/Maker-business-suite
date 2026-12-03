@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { ConnectForm, ConnectionActions } from "./connection-forms";
+import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -100,14 +101,10 @@ export default async function ConnectionsPage({
 
   return (
     <>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Connections</h1>
-        <p className="text-muted-foreground">
-          Link the tools you already use. You sign in with them directly — we never see your
-          password, and you can disconnect at any time. Where a tool asks for an API key instead, we
-          lock it away and never show it again.
-        </p>
-      </header>
+      <PageHeader
+        title="Connections"
+        description="Link the tools you already use. You sign in with them directly — we never see your password, and you can disconnect at any time. Where a tool asks for an API key instead, we lock it away and never show it again."
+      />
 
       {query.connected && isProviderKey(query.connected) && (
         <FormMessage kind="success">

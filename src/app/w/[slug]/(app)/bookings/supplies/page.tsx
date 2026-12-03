@@ -10,6 +10,7 @@ import { daysWords } from "@/lib/bookings/supplies";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { bookingsAccess } from "../gate";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Classroom supplies" };
 
@@ -89,6 +90,7 @@ export default async function SuppliesPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Classroom supplies"
         description="What your classes use up, how much is left after the classes booked, and when to order more."

@@ -126,7 +126,7 @@ export default async function StatementsPage({
                       <th
                         scope="rowgroup"
                         colSpan={2}
-                        className="pt-3 pb-1 text-left text-xs font-semibold tracking-wide uppercase"
+                        className="pt-4 pb-1 text-left text-sm font-bold"
                       >
                         {section.name}
                       </th>
@@ -201,7 +201,7 @@ export default async function StatementsPage({
                           <th
                             scope="rowgroup"
                             colSpan={2}
-                            className="pt-3 pb-1 text-left text-xs font-semibold tracking-wide uppercase"
+                            className="pt-4 pb-1 text-left text-sm font-bold"
                           >
                             {section.name}
                           </th>

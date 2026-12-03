@@ -14,6 +14,7 @@ import { loadListings, loadMichaels, type ListingView } from "../data";
 import { PairForm, UnpairButton } from "../forms";
 import { michaelsAccess } from "../gate";
 import { WatchingBanner } from "../watching";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Michaels listings" };
 
@@ -112,6 +113,7 @@ export default async function MichaelsListingsPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Michaels listings"
         description="Each thing you sell on Michaels, and the item in your shop it is."

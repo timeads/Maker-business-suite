@@ -244,7 +244,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
 
       <Card>
         <CardHeader>
-          <CardTitle>Coming up</CardTitle>
+          <CardTitle>Your next dates</CardTitle>
           <CardDescription>
             Open a date to see who&apos;s coming and check people in.
           </CardDescription>
@@ -258,9 +258,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
             <div className="flex flex-col gap-5">
               {[...byDay].map(([day, list]) => (
                 <section key={day}>
-                  <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                    {formatDay(day)}
-                  </h3>
+                  <h3 className="text-sm font-bold">{formatDay(day)}</h3>
                   <ul className="mt-1 flex flex-col">
                     {list.map((s) => {
                       const taken = seats(s);

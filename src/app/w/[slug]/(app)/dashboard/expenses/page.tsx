@@ -30,6 +30,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { ExpenseInbox, type InboxRow } from "./expense-inbox";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Expenses to sort" };
 
@@ -123,6 +124,7 @@ export default async function ExpensesPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Expenses to sort"
         description="Put each expense from your books on the line it belongs to, so Money can show what each part of your business really makes."

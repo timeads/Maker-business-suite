@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { loadOrderList } from "../data";
 import { NewOrderForm } from "../forms";
 import { stockAccess } from "../gate";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Stock orders" };
 
@@ -131,6 +132,7 @@ export default async function StockOrdersPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader title="Orders" description="What you've ordered, and what has arrived." />
       {flags.gone && <FormMessage kind="success">That draft is deleted.</FormMessage>}
       {drafted.length > 0 && (

@@ -63,6 +63,7 @@ export function ConnectForm({
               spellCheck={false}
               rows={6}
               required
+              className="font-mono text-xs max-md:text-base"
             />
           ) : (
             <Input

@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/settings/section-heading";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -75,20 +76,22 @@ export default async function BrandKitPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">
-          {welcome && !kit
+      <SectionHeading
+        title={
+          welcome && !kit
             ? `Welcome! Let's set up ${ctx.tenant.name}'s brand`
             : many && brand
               ? `Brand kit: ${brand.name}`
-              : "Brand kit"}
-        </h2>
-        <p className="text-muted-foreground max-w-prose text-sm">
-          Your colours and the way you sound, kept in one place. Claude reads this before it drafts
-          a post, a caption or an email for you, and your designs are drawn from it.
-          {!kit && " It takes about two minutes, and you can change it any time."}
-        </p>
-      </div>
+              : "Brand kit"
+        }
+        description={
+          <>
+            Your colours and the way you sound, kept in one place. Claude reads this before it
+            drafts a post, a caption or an email for you, and your designs are drawn from it.
+            {!kit && " It takes about two minutes, and you can change it any time."}
+          </>
+        }
+      />
       <BrandKit
         key={brand?.id ?? "main"}
         slug={slug}

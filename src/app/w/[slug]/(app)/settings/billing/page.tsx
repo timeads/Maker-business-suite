@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/settings/section-heading";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PlanCards } from "@/components/plan-cards";
@@ -72,6 +73,10 @@ export default async function BillingPage({
 
   return (
     <>
+      <SectionHeading
+        title="Plan & billing"
+        description="Your plan, the tools it includes, and where to change how you pay."
+      />
       {checkout === "success" && !hasPlan && (
         <FormMessage kind="success">
           Thanks! Your plan is being set up. This page will show it in a moment — refresh if it

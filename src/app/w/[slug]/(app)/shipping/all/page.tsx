@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { ORDER_FIELDS, type ShippingOrder } from "../data";
 import { shippingAccess } from "../gate";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "All orders" };
 
@@ -114,6 +115,7 @@ export default async function AllOrdersPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="All orders"
         description="Every order with something to send, newest first, whether it has gone or not."

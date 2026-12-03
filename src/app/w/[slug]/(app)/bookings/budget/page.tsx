@@ -34,6 +34,7 @@ import {
   setSessionCosts,
 } from "../studio-actions";
 import { StudioForm } from "../studio-form";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Budget" };
 
@@ -243,6 +244,7 @@ export default async function BudgetPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="Budget"
         description="What your classes brought in against what they cost: fixed costs, teaching and materials."

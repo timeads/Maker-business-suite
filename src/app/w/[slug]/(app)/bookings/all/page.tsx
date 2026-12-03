@@ -25,6 +25,7 @@ import { formatMoney } from "@/lib/dashboard/format";
 import { shopLinks } from "@/lib/helpdesk/customer";
 import { createClient } from "@/lib/supabase/server";
 import { bookingsAccess } from "../gate";
+import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "All bookings" };
 
@@ -139,6 +140,7 @@ export default async function AllBookingsPage({
 
   return (
     <>
+      <WidePage />
       <PageHeader
         title="All bookings"
         description="Every booking in one place. Search by name, email or order number."

@@ -31,7 +31,7 @@ const SUGGESTIONS = [
 function Lines({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{title}</p>
+      <p className="text-text-2 text-sm font-semibold">{title}</p>
       <ul className="flex flex-col gap-0.5 text-sm">
         {lines.map((line, i) => (
           <li key={i}>{line}</li>

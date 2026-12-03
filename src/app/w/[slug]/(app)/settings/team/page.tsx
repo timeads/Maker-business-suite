@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/settings/section-heading";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -84,9 +85,13 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
 
   return (
     <>
+      <SectionHeading
+        title="Team"
+        description={`Everyone who can sign in to ${tenant.name}, and what each person can open.`}
+      />
       <Card>
         <CardHeader>
-          <CardTitle>Team</CardTitle>
+          <CardTitle>People</CardTitle>
           <CardDescription>Everyone who can sign in to {tenant.name}.</CardDescription>
         </CardHeader>
         <CardContent>

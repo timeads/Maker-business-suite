@@ -1524,7 +1524,7 @@ export default async function HelpdeskPage({
                           title={`Assigned to ${nameOf(owner)}`}
                           className="text-text-2 flex items-center gap-1 text-[11px] font-semibold"
                         >
-                          {avatar(nameOf(owner), true, "size-[18px] text-[8px]")}
+                          {avatar(nameOf(owner), true, "size-5 text-[10px]")}
                           {nameOf(owner).split(/\s+/)[0]}
                         </span>
                       ) : (
