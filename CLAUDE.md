@@ -528,7 +528,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   and search line only (a post keeps its address, author and tags), and
   hides, never deletes, the post of an article unpublished or deleted.
   "Changed since it went" is a fingerprint worked out on read
-  (`blog-fingerprint.ts`). Keep `tests/db/help-blog-posts.test.ts` passing.
+  (`blog-fingerprint.ts`). "Read your blog" (a manager's press,
+  `request_help_blog_read`, read only with `read_content` or `write_content`)
+  has the worker file a copy of every post on every blog of the shop
+  (`help_blog_shop_posts`, `file_help_blog_shop_posts`; only a complete read
+  takes away what it no longer saw); Knowledge base → Your shop's blog →
+  "beside your help centre" pairs each article with a post on read
+  (`blog-compare.ts`: the post it went to, its address, its one title) and
+  says how alike the words are and what the post carries that the article
+  doesn't. The sender also looks in that copy, so a post on an older blog is
+  updated where it is, never doubled. Keep `tests/db/help-blog-posts.test.ts`
+  passing.
   Instagram and Facebook messages (`lib/helpdesk/social`,
   docs/meta-messages.md) are a channel beside email (`tickets.channel`), on
   the Social tool's `meta` connection with OPTIONAL messaging permissions
