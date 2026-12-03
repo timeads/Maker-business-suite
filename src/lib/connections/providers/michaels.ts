@@ -8,6 +8,19 @@ const KEYS_ONLY =
   "Michaels connects with an API key from your seller account. Fill in the boxes and try again.";
 
 /** What the Connections page says about the key's age. Michaels has no call for it. */
+
+/**
+ * A key as pasted, tidied: a key copied from a web page often brings a line
+ * break where it wrapped, spaces, or invisible characters, and sometimes the
+ * "Api-Key:" label in front. None of those can be part of a key, so they go.
+ */
+export function tidyMichaelsKey(pasted: string): string {
+  return pasted
+    .replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g, "")
+    .replace(/^(api-?key|key)[:=]/i, "")
+    .replace(/^["'`]+|["'`]+$/g, "");
+}
+
 export function michaelsKeyNote(
   metadata: Record<string, unknown>,
   today: string,
@@ -88,13 +101,17 @@ export function createMichaelsAdapter(fetchImpl?: Fetch): ProviderAdapter {
     },
 
     async connectWithKey(input): Promise<ConnectedAccount> {
-      const apiKey = (input.api_key ?? "").trim();
+      const apiKey = tidyMichaelsKey(input.api_key ?? "");
       const created = (input.key_created ?? "").trim();
       const env = (input.environment ?? "").trim() || "production";
       if (!apiKey) throw new ConnectError("Paste your Michaels API key first.");
       if (apiKey.length < 8 || apiKey.length > 400 || !/^[\x21-\x7e]+$/.test(apiKey)) {
         throw new ConnectError(
-          "That doesn't look like a Michaels API key. Copy it again from the Developer Account Center and paste the whole thing.",
+          apiKey.length < 8
+            ? "That's too short to be a Michaels API key. Copy it again from the Developer Account Center and paste the whole thing."
+            : apiKey.length > 400
+              ? "That's longer than a Michaels API key. Paste only the key, not the page around it."
+              : "That has a character a Michaels API key never has (such as … or a curly quote), which usually means the key was shortened on screen. Use the copy button beside the key in the Developer Account Center, then paste it here.",
         );
       }
       if (!isMichaelsEnv(env))

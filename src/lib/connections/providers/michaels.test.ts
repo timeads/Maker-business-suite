@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PROVIDER_ORDER, getAdapter, isProviderKey } from "../registry";
 import { memoryStore } from "../testing";
 import { ConnectError } from "../types";
-import { createMichaelsAdapter, michaelsKeyNote } from "./michaels";
+import { createMichaelsAdapter, michaelsKeyNote, tidyMichaelsKey } from "./michaels";
 
 const KEY = "made-up-michaels-key-0001";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -113,7 +113,8 @@ describe("Michaels adapter", () => {
     for (const bad of [
       input({ api_key: "" }),
       input({ api_key: "short" }),
-      input({ api_key: "has a space in it" }),
+      input({ api_key: "made-up-michaels…" }),
+      input({ api_key: "x".repeat(401) }),
       input({ key_created: "" }),
       input({ key_created: "24/11/2026" }),
       input({ key_created: "2026-02-31" }),
@@ -124,6 +125,26 @@ describe("Michaels adapter", () => {
       await expect(adapter.connectWithKey!(bad)).rejects.toThrow(ConnectError);
     }
     expect(calls).toHaveLength(0);
+  });
+
+  it("takes a key pasted with a line break, spaces, invisible characters or its label", async () => {
+    expect(tidyMichaelsKey(`  made-up-michaels\n-key-0001 `)).toBe(KEY);
+    expect(tidyMichaelsKey("made-up-michaels\u200b-key-0001\u00a0")).toBe(KEY);
+    expect(tidyMichaelsKey(`Api-Key: "${KEY}"`)).toBe(KEY);
+    const { impl, calls } = fakeFetch(200, ok);
+    const account = await createMichaelsAdapter(impl).connectWithKey!(
+      input({ api_key: "made-up-michaels-\r\n  key-0001" }),
+    );
+    expect(account.token.access_token).toBe(KEY);
+    expect(calls[0].headers["Api-Key"]).toBe(KEY);
+  });
+
+  it("says why a key was turned away, without repeating it", async () => {
+    const adapter = createMichaelsAdapter(fakeFetch(200, ok).impl);
+    await expect(adapter.connectWithKey!(input({ api_key: "short" }))).rejects.toThrow(/too short/);
+    await expect(adapter.connectWithKey!(input({ api_key: "made-up-michaels…" }))).rejects.toThrow(
+      /copy button/,
+    );
   });
 
   it("has no approval page, and the rest of the interface is quietly trivial", async () => {
