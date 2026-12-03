@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { FEELS, FEEL_LABELS, tidyHex, toDesignKit, type BrandKitConfig } from "@/lib/brand/kit";
 import { cn } from "@/lib/utils";
 import type { Appearance } from "@/lib/brand/appearance";
@@ -443,9 +444,9 @@ function Editor({
           </FormMessage>
         )}
         {canEdit ? (
-          <SubmitButton pendingText="Saving…" className="sm:w-fit">
+          <SaveButton pendingText="Saving…" className="sm:w-fit">
             Save brand kit
-          </SubmitButton>
+          </SaveButton>
         ) : (
           <p className="text-muted-foreground text-sm">Only owners and admins can change these.</p>
         )}

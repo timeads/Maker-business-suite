@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import {
   runMonthNow,
   saveReviewDays,
@@ -187,9 +188,9 @@ export function StyleNotesForm({
       </form>
       <Result state={suggested} />
       <div className="flex flex-wrap gap-2">
-        <SubmitButton form="style-notes" pendingText="Saving…">
+        <SaveButton form="style-notes" pendingText="Saving…">
           Save notes
-        </SubmitButton>
+        </SaveButton>
         {canSuggest && (
           <form action={suggest}>
             <input type="hidden" name="brand_id" value={brandId} />

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { joinEmails } from "@/lib/stock/suppliers/table";
 import {
   archiveOrder,
@@ -909,9 +910,9 @@ export function StockSettingsForm({
         </p>
       </div>
       <Result state={state} />
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save settings
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

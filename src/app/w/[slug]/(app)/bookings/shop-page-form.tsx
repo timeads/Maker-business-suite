@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import type { ShopPage } from "@/lib/bookings/shop-page";
 import type { Upcoming } from "@/lib/bookings/upcoming";
 import { saveShopPage, saveUpcoming } from "./actions";
@@ -117,9 +118,9 @@ export function ShopPageForm({ slug, settings }: { slug: string; settings: ShopP
       </div>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }
@@ -194,9 +195,9 @@ export function UpcomingForm({ slug, settings }: { slug: string; settings: Upcom
 export function Snippet({ code, label }: { code: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <pre
-        className="bg-sunken max-h-64 overflow-auto rounded-sm p-3 text-xs"
+        className="bg-sunken max-h-64 max-w-full min-w-0 overflow-auto rounded-sm p-3 text-xs whitespace-pre"
         tabIndex={0}
         aria-label={label}
       >

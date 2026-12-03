@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { REASON_WORDS, STANDARD_TAGS, TAG_REASONS, type ShopTags } from "@/lib/bookings/shop-tags";
 import { saveShopTags } from "./actions";
 
@@ -37,9 +38,9 @@ export function ShopTagsForm({ slug, settings }: { slug: string; settings: ShopT
       </p>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

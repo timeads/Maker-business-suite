@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import {
   deleteAutoTagRule,
   deleteFolder,
@@ -103,9 +104,9 @@ export function AddTemplateForm({
         </p>
       </fieldset>
       <FormMessage>{state.error}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save reply
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

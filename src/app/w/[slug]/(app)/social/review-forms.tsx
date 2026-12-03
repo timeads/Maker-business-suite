@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import type { BrandKit } from "@/lib/design/brands";
 import type { ReviewSettings } from "@/lib/social/review";
 import { approvePosts, saveReviewSettings, sendBackPost } from "./actions";
@@ -267,9 +268,9 @@ export function ReviewSettingsForm({ slug, settings }: { slug: string; settings:
       </fieldset>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="w-fit">
+      <SaveButton pendingText="Saving…" className="w-fit">
         Save
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

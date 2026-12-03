@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { Check, Plus, Printer, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardSubheading, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import {
@@ -962,7 +962,7 @@ export function LabelDesk({
                             : several
                               ? `Buy & print ${packed.length} labels`
                               : "Buy & print label"}
-                          <kbd className="hidden rounded-sm border border-current/30 px-1 font-sans text-[10px] opacity-80 sm:inline">
+                          <kbd className="text-tiny hidden rounded-sm border border-current/30 px-1 font-sans opacity-80 sm:inline">
                             Ctrl+P
                           </kbd>
                         </Button>
@@ -1467,7 +1467,7 @@ export function LabelDesk({
           {partPicker && parting && !off && (
             <div id="ship-part" className="border-border flex flex-col gap-3 border-t pt-4">
               <div>
-                <p className="text-sm font-semibold">Ship part of this order</p>
+                <CardSubheading>Ship part of this order</CardSubheading>
                 <p className="text-muted-foreground text-sm">
                   Say how many of each item are going now. You&apos;ll get rates and a label for
                   just those, and the rest waits until it can go.
@@ -1483,7 +1483,7 @@ export function LabelDesk({
               className="border-border flex scroll-mt-4 flex-col gap-3 border-t pt-4"
             >
               <div>
-                <p className="text-sm font-semibold">Record the parcel by hand</p>
+                <CardSubheading>Record the parcel by hand</CardSubheading>
                 <p className="text-muted-foreground text-sm">
                   {off
                     ? "Buy the postage wherever you usually do, then put the tracking number here. Lower a number to send part now."

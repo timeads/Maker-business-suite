@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
 import { TimeChart } from "@/components/charts/time-chart";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import type { WidgetData } from "@/lib/dashboard/data";
 import { formatMoney, formatPercent, prepareTimeChart } from "@/lib/dashboard/format";
 import { STANDING_WORDS, type Standing } from "@/lib/dashboard/health";
@@ -32,14 +33,12 @@ function Tile({
   standing: Standing | null;
 }) {
   return (
-    <div className="border-border flex flex-col gap-2 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-muted-foreground text-sm">{label}</span>
-        {standing && <StandingBadge standing={standing} />}
-      </div>
-      <span className="text-2xl leading-tight font-semibold tracking-tight">{value}</span>
-      {note && <span className="text-muted-foreground text-xs">{note}</span>}
-    </div>
+    <Stat
+      label={label}
+      value={value}
+      note={note}
+      badge={standing ? <StandingBadge standing={standing} /> : undefined}
+    />
   );
 }
 
@@ -57,7 +56,7 @@ export function HealthCheck({
   const group = (tone: "win" | "watch" | "action") => data.notes.filter((n) => n.tone === tone);
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGrid cols={4}>
         <Tile
           label="Cash runway"
           value={data.runway ? runwayWords(data.runway.months) : "—"}
@@ -98,10 +97,10 @@ export function HealthCheck({
                 : undefined
           }
         />
-      </div>
+      </StatGrid>
       {data.debt && (
         // Owners and admins only: nobody else is handed a debt to show.
-        <div className="grid gap-3 sm:grid-cols-2">
+        <StatGrid cols={2}>
           <Tile
             label="What you owe, against a year's revenue"
             value={data.debt.toRevenue ? formatPercent(data.debt.toRevenue.share) : "—"}
@@ -122,7 +121,7 @@ export function HealthCheck({
             standing={data.debt.coverage.standing}
             note={`${money(data.debt.monthly)} a month in payments`}
           />
-        </div>
+        </StatGrid>
       )}
       {!data.hasLines && (
         <p className="text-muted-foreground text-xs">

@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardSubheading,
+  CardTitle,
+} from "@/components/ui/card";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { GMAIL_WITH_READING } from "@/lib/connections/providers/google-mail";
 import {
@@ -150,7 +157,7 @@ export default async function BillsByEmailPage({ params }: { params: Promise<{ s
 
           {mail.bills && (
             <div className="text-sm">
-              <p className="font-semibold">Forwarding automatically from Gmail</p>
+              <CardSubheading>Forwarding automatically from Gmail</CardSubheading>
               <ol className="font-read text-text-2 mt-1 list-decimal space-y-0.5 pl-5">
                 <li>
                   In Gmail, open Settings → See all settings → Forwarding and POP/IMAP → “Add a

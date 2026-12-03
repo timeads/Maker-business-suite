@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import type { HelpdeskState } from "@/app/w/[slug]/helpdesk/actions";
 import { saveChatSettings } from "@/app/w/[slug]/helpdesk/chat-settings-actions";
 import { dayRows } from "@/lib/helpdesk/auto-reply/form";
@@ -237,9 +237,9 @@ export function ChatSettingsForm({
         <div className="flex flex-col gap-2">
           <FormMessage>{state.error}</FormMessage>
           <FormMessage kind="success">{state.message}</FormMessage>
-          <SubmitButton pendingText="Saving…" className="w-fit">
+          <SaveButton pendingText="Saving…" className="w-fit">
             Save website chat
-          </SubmitButton>
+          </SaveButton>
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">Owners and admins change website chat.</p>

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import {
   draftTheMonth,
   saveLinkPage,
@@ -370,9 +371,9 @@ export function PlanForm({
         </p>
       </div>
       <Result state={state} />
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save plan
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }
@@ -504,9 +505,9 @@ export function LinkPageForm({
       </fieldset>
       <Result state={state} />
       {canEdit ? (
-        <SubmitButton pendingText="Saving…" className="sm:w-fit">
+        <SaveButton pendingText="Saving…" className="sm:w-fit">
           Save link page
-        </SubmitButton>
+        </SaveButton>
       ) : (
         <p className="text-muted-foreground text-sm">An owner or admin can change this page.</p>
       )}

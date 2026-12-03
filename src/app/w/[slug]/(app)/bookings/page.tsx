@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { SetupCard } from "@/components/setup/setup-card";
 import { BOOKINGS_TOOL, bookingsSetupItems } from "@/lib/bookings/setup";
 import { loadBookingsSetupFacts, type ServiceRow } from "@/lib/bookings/setup-data";
@@ -197,15 +198,11 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
         </p>
       )}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatGrid cols={4}>
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-card border-border rounded-lg border px-4 py-3">
-            <dt className="text-muted-foreground text-xs font-semibold">{stat.label}</dt>
-            <dd className="mt-1 text-2xl leading-none font-bold tabular-nums">{stat.value}</dd>
-            <dd className="text-muted-foreground mt-1.5 text-xs">{stat.note}</dd>
-          </div>
+          <Stat key={stat.label} label={stat.label} value={stat.value} note={stat.note} />
         ))}
-      </dl>
+      </StatGrid>
 
       {hasPaid && payoutsOn && stripeNotReady && (
         <Card>
@@ -366,9 +363,9 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
             Share the link, or put the booking form on your own site.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3 text-sm">
+        <CardContent className="flex min-w-0 flex-col gap-3 text-sm">
           <p>
-            <a href={bookingUrl} className="text-ochre-text font-medium hover:underline">
+            <a href={bookingUrl} className="text-ochre-text font-medium break-all hover:underline">
               {bookingUrl}
             </a>
           </p>
@@ -376,7 +373,11 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
             To show it on your website or Shopify store, paste this where the form should appear (in
             Shopify: add a &quot;Custom liquid&quot; section to the page).
           </p>
-          <pre className="bg-muted overflow-x-auto rounded p-3 text-xs">
+          <pre
+            className="bg-muted max-w-full min-w-0 overflow-x-auto rounded p-3 text-xs whitespace-pre"
+            tabIndex={0}
+            aria-label="Code for your website"
+          >
             {`<div data-maker-booking="${tenant.slug}"></div>\n<script src="${site}/embed.js" async></script>`}
           </pre>
         </CardContent>

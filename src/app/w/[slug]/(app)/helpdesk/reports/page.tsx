@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { helpdeskAccess } from "@/app/w/[slug]/helpdesk/gate";
 import { daysFromNow, localDay } from "@/lib/bookings/slots";
 import { formatDuration, median } from "@/lib/helpdesk/views";
@@ -139,15 +140,11 @@ export default async function HelpdeskReportsPage({
         description={`The last ${DAYS} days of conversations.`}
       />
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatGrid cols={4}>
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-card border-border rounded-lg border px-4 py-3">
-            <dt className="text-muted-foreground text-xs font-semibold">{stat.label}</dt>
-            <dd className="mt-1 text-2xl leading-none font-bold tabular-nums">{stat.value}</dd>
-            <dd className="text-muted-foreground mt-1.5 text-xs">{stat.note}</dd>
-          </div>
+          <Stat key={stat.label} label={stat.label} value={stat.value} note={stat.note} />
         ))}
-      </dl>
+      </StatGrid>
 
       <Card>
         <CardHeader>

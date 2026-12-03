@@ -79,7 +79,7 @@ export function OrderSteps({
         href={close}
         className="border-input bg-card hover:bg-hover flex h-[30px] items-center gap-1.5 rounded-sm border px-2.5 text-xs font-semibold"
       >
-        Close <kbd className="text-muted-foreground font-sans text-[10px]">Esc</kbd>
+        Close <kbd className="text-muted-foreground text-tiny font-sans">Esc</kbd>
       </Link>
     </nav>
   );

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { CardSubheading } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { Label, Select } from "@/components/ui/input";
 import { parseCsv } from "@/lib/stock/import/csv";
@@ -161,7 +162,7 @@ export function Importer({ slug, only }: { slug: string; only?: ImportKind }) {
           ))}
           {look.problemCount > 0 && (
             <div className="flex flex-col gap-1.5">
-              <p className="text-sm font-semibold">Left out, and why</p>
+              <CardSubheading>Left out, and why</CardSubheading>
               <ul className="bg-sunken max-h-64 overflow-y-auto rounded-md p-3 text-sm">
                 {look.problems.map((problem, index) => (
                   <li key={index} className="py-0.5">

@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardSubheading,
+  CardTitle,
+} from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { removeSeason } from "../../../stock/actions";
@@ -80,7 +87,10 @@ export default async function StockSeasonsPage({ params }: { params: Promise<{ s
             </ul>
           )}
           {canManage(role) && entitlements.canWrite ? (
-            <SeasonForm key={seasons.length} slug={tenant.slug} />
+            <div className="border-border flex max-w-xl flex-col gap-3 border-t pt-4 first:border-0 first:pt-0">
+              <CardSubheading>Add a season</CardSubheading>
+              <SeasonForm key={seasons.length} slug={tenant.slug} />
+            </div>
           ) : (
             seasons.length === 0 && (
               <p className="text-muted-foreground text-sm">

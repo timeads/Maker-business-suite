@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { PAUSED_WORDS } from "@/lib/bookings/config";
 import {
   addSession,
@@ -274,29 +275,35 @@ export function AvailabilityForm({
     <form action={action} className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         {[1, 2, 3, 4, 5, 6, 0].map((weekday) => (
-          <div key={weekday} className="grid grid-cols-[7rem_1fr_auto_1fr] items-center gap-2">
-            <span className="text-sm">{WEEKDAYS[weekday]}</span>
-            <Input
-              name={`from_${weekday}`}
-              type="time"
-              aria-label={`${WEEKDAYS[weekday]} opens`}
-              defaultValue={hours[weekday]?.[0]}
-            />
-            <span className="text-muted-foreground text-sm">to</span>
-            <Input
-              name={`to_${weekday}`}
-              type="time"
-              aria-label={`${WEEKDAYS[weekday]} closes`}
-              defaultValue={hours[weekday]?.[1]}
-            />
+          <div key={weekday} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+            <span className="text-sm font-medium sm:w-28 sm:shrink-0 sm:font-normal">
+              {WEEKDAYS[weekday]}
+            </span>
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+              <Input
+                name={`from_${weekday}`}
+                type="time"
+                aria-label={`${WEEKDAYS[weekday]} opens`}
+                defaultValue={hours[weekday]?.[0]}
+                className="min-w-0"
+              />
+              <span className="text-muted-foreground text-sm">to</span>
+              <Input
+                name={`to_${weekday}`}
+                type="time"
+                aria-label={`${WEEKDAYS[weekday]} closes`}
+                defaultValue={hours[weekday]?.[1]}
+                className="min-w-0"
+              />
+            </div>
           </div>
         ))}
       </div>
       <p className="text-muted-foreground text-xs">Leave a day empty if you&apos;re closed.</p>
       <Result state={state} />
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save hours
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }
@@ -319,9 +326,9 @@ export function BookingQuestionsForm({ slug, questions }: { slug: string; questi
         asked.
       </p>
       <Result state={state} />
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save questions
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }
@@ -522,9 +529,9 @@ export function BookingEmailsForm({ slug, settings }: { slug: string; settings: 
         </p>
       </div>
       <Result state={state} />
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save emails
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

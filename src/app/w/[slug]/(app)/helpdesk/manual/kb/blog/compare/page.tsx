@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { helpdeskAccess } from "@/app/w/[slug]/helpdesk/gate";
 import { loadBlogComparison } from "@/lib/helpdesk/help-centre/blog-compare-data";
 import type { ArticleComparison, PostFacts } from "@/lib/helpdesk/help-centre/blog-compare";
@@ -97,11 +99,8 @@ export default async function BlogComparePage({ params }: { params: Promise<{ sl
       </Card>
 
       {page.copiedAt && (
-        <section aria-labelledby="summary" className="flex flex-col gap-3">
-          <h2 id="summary" className="text-lg font-semibold">
-            How they match
-          </h2>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Section title="How they match">
+          <StatGrid cols={4}>
             {[
               ["Same words", counts.same],
               ["A few changes", counts.close],
@@ -111,12 +110,9 @@ export default async function BlogComparePage({ params }: { params: Promise<{ sl
               ["Blog has pictures or tables we don't", counts.blogHasMore],
               ["Pictures served from elsewhere", counts.picturesElsewhere],
             ].map(([label, value]) => (
-              <div key={label} className="bg-card border-border rounded-lg border px-4 py-3">
-                <dt className="text-muted-foreground text-xs">{label}</dt>
-                <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
-              </div>
+              <Stat key={label} label={label} value={value} />
             ))}
-          </dl>
+          </StatGrid>
           {counts.blogHasMore > 0 && (
             <p className="bg-ochre-soft text-ochre-text rounded-lg px-4 py-3 text-sm">
               Sending an article replaces its post’s words with the article’s. Where the blog’s post
@@ -124,14 +120,11 @@ export default async function BlogComparePage({ params }: { params: Promise<{ sl
               look at those first.
             </p>
           )}
-        </section>
+        </Section>
       )}
 
       {page.copiedAt && (
-        <section aria-labelledby="articles" className="flex flex-col gap-3">
-          <h2 id="articles" className="text-lg font-semibold">
-            Your help articles
-          </h2>
+        <Section title="Your help articles">
           <ul className="bg-card border-border divide-border divide-y rounded-lg border">
             {page.comparison.articles.map((row) => {
               const url = row.post ? postUrl(row.post.blog_handle, row.post.handle) : null;
@@ -187,14 +180,11 @@ export default async function BlogComparePage({ params }: { params: Promise<{ sl
               );
             })}
           </ul>
-        </section>
+        </Section>
       )}
 
       {page.copiedAt && page.comparison.onlyOnBlog.length > 0 && (
-        <section aria-labelledby="only" className="flex flex-col gap-3">
-          <h2 id="only" className="text-lg font-semibold">
-            Only on your blog
-          </h2>
+        <Section title="Only on your blog">
           <p className="text-muted-foreground text-sm">
             Posts no help article matches. Nothing here touches them.
           </p>
@@ -228,7 +218,7 @@ export default async function BlogComparePage({ params }: { params: Promise<{ sl
               );
             })}
           </ul>
-        </section>
+        </Section>
       )}
     </>
   );

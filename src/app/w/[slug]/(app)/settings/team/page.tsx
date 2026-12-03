@@ -1,6 +1,7 @@
 import { SectionHeading } from "@/components/settings/section-heading";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
@@ -28,12 +29,11 @@ type Invite = {
 
 const toolName = (key: string) => MODULES.find((m) => m.key === key)?.name ?? key;
 
+// Owners and admins in teal (they run the place), members in quiet stone.
+const ROLE_TONES: Record<Role, BadgeTone> = { owner: "open", admin: "open", member: "closed" };
+
 function RoleBadge({ role }: { role: Role }) {
-  return (
-    <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
-      {ROLE_LABELS[role]}
-    </span>
-  );
+  return <Badge tone={ROLE_TONES[role]}>{ROLE_LABELS[role]}</Badge>;
 }
 
 export default async function TeamPage({ params }: { params: Promise<{ slug: string }> }) {

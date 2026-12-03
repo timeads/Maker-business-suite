@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { isSafeLink, richToHtml, type RichDoc } from "@/lib/helpdesk/rich";
 import { readEditor } from "@/lib/helpdesk/rich-dom";
 import type { ManualState } from "./actions";
@@ -267,7 +268,7 @@ export function EntryForm({
       {state.error && <FormMessage>{state.error}</FormMessage>}
       <div className="flex flex-wrap items-center gap-2">
         {canEdit ? (
-          <SubmitButton pendingText="Saving…">Save</SubmitButton>
+          <SaveButton pendingText="Saving…">Save</SaveButton>
         ) : (
           <p className="text-muted-foreground text-sm">
             This workspace is read-only just now, so changes can&apos;t be saved.

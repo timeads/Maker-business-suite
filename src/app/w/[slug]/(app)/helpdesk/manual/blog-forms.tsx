@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import type { ShopBlogConfig } from "@/lib/helpdesk/help-centre/blog";
 import { readShopBlog, saveShopBlogSettings, sendToBlog } from "./help-actions";
 
@@ -123,7 +124,7 @@ export function ShopBlogSettingsForm({
           </span>
         </label>
         <div>
-          <SubmitButton pendingText="Saving…">Save</SubmitButton>
+          <SaveButton pendingText="Saving…">Save</SaveButton>
         </div>
       </fieldset>
       {state.error && <FormMessage>{state.error}</FormMessage>}

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { WorkspaceFields } from "@/components/workspace-fields";
 import { updateWorkspace, type SettingsState } from "./actions";
 
@@ -34,9 +34,9 @@ export function WorkspaceForm({
       <FormMessage>{state.error}</FormMessage>
       {state.saved && <FormMessage kind="success">Saved.</FormMessage>}
       {canEdit ? (
-        <SubmitButton pendingText="Saving…" className="sm:w-fit">
+        <SaveButton pendingText="Saving…" className="sm:w-fit">
           Save changes
-        </SubmitButton>
+        </SaveButton>
       ) : (
         <p className="text-muted-foreground text-sm">Only owners and admins can change these.</p>
       )}

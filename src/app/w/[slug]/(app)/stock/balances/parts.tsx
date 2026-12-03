@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Stat, StatGrid, type StatTone } from "@/components/ui/stat";
 import { localDay } from "@/lib/bookings/slots";
 import { activityType, sourceLabel, type ActivityType } from "@/lib/stock/balance/activity";
 import type { AgingBucket, AgingResult, OpenBill } from "@/lib/stock/balance/aging";
@@ -744,11 +745,11 @@ export function HiddenNotices({ slug, count }: { slug: string; count: number }) 
   );
 }
 
-const BUCKETS: { key: AgingBucket; label: string; tone: string }[] = [
-  { key: "notDue", label: "Not due yet", tone: "" },
-  { key: "late1to30", label: "1–30 days late", tone: "text-ochre-text" },
-  { key: "late31to60", label: "31–60 days late", tone: "text-brick" },
-  { key: "late60plus", label: "60+ days late", tone: "text-brick" },
+const BUCKETS: { key: AgingBucket; label: string; tone: StatTone | null }[] = [
+  { key: "notDue", label: "Not due yet", tone: null },
+  { key: "late1to30", label: "1–30 days late", tone: "warn" },
+  { key: "late31to60", label: "31–60 days late", tone: "bad" },
+  { key: "late60plus", label: "60+ days late", tone: "bad" },
 ];
 
 /** How late the money is: four tiles, each with its amount and how many bills. */
@@ -760,28 +761,20 @@ export function AgingTiles({
   money: MoneyText;
 }) {
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <StatGrid cols={4}>
       {BUCKETS.map(({ key, label: name, tone }) => {
         const bucket = buckets[key];
-        const some = bucket.count > 0;
         return (
-          <div key={key} className="border-border rounded-lg border px-3 py-2.5">
-            <dt className="text-muted-foreground text-xs">{name}</dt>
-            <dd
-              className={cn(
-                "mt-1 text-lg leading-none font-bold tabular-nums",
-                some ? tone : "text-muted-foreground",
-              )}
-            >
-              {money(bucket.amount)}
-            </dd>
-            <dd className="text-muted-foreground mt-1.5 text-xs">
-              {bucket.count} bill{bucket.count === 1 ? "" : "s"}
-            </dd>
-          </div>
+          <Stat
+            key={key}
+            label={name}
+            value={money(bucket.amount)}
+            note={`${bucket.count} bill${bucket.count === 1 ? "" : "s"}`}
+            tone={bucket.count > 0 ? tone : "muted"}
+          />
         );
       })}
-    </dl>
+    </StatGrid>
   );
 }
 

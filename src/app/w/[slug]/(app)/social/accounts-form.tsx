@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { FormMessage } from "@/components/ui/form-message";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import {
   NETWORK_LABELS,
   accountName,
@@ -109,9 +109,9 @@ export function AccountsForm({
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
       {canEdit && (
-        <SubmitButton className="w-fit" pendingText="Saving…">
+        <SaveButton className="w-fit" pendingText="Saving…">
           Save accounts
-        </SubmitButton>
+        </SaveButton>
       )}
     </form>
   );

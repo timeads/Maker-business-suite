@@ -31,12 +31,15 @@ export function SetupCard({
   if (shown.length === 0) return null;
   return (
     <Card className="py-0">
-      <details>
-        <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-6 py-4">
+      <details className="group">
+        <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-5 py-4">
           <span className="text-sm font-semibold">{cardTitle(shown.length, ending)}</span>
-          <span className="text-muted-foreground text-xs">Show me</span>
+          <span className="text-ochre-text text-xs font-semibold underline-offset-2 hover:underline">
+            <span className="group-open:hidden">Show me how</span>
+            <span className="hidden group-open:inline">Hide these</span>
+          </span>
         </summary>
-        <CardContent className="flex flex-col gap-3 pb-5">
+        <CardContent className="flex flex-col gap-3 px-5 pt-0 pb-5 sm:px-5 sm:pt-0">
           <SetupList slug={slug} tool={tool} items={shown} canSnooze={canSnooze} canAct={canAct} />
           <Link
             href={`/w/${slug}/${setupHref}`}

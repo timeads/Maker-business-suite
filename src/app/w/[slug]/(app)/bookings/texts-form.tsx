@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { TEXT_INFO, TEXT_KINDS, type TextKind, type TextSettings } from "@/lib/texts/config";
 import { COUNTRIES, COUNTRY_KEYS } from "@/lib/texts/phone";
 import { lengthWords, textLength } from "@/lib/texts/segments";
@@ -201,9 +202,9 @@ export function TextsForm({
 
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

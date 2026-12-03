@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth";
 import { loadDashboardConfig, loadRevenueSettings } from "@/lib/dashboard/data";
 import { formatMoney } from "@/lib/dashboard/format";
@@ -153,66 +154,56 @@ export default async function OrdersPage({
       </p>
 
       {list.rows.length > 0 && (
-        <div className="bg-card overflow-x-auto rounded-md border">
-          <table className="w-full min-w-[40rem] text-sm">
-            <caption className="sr-only">Orders from your shop</caption>
-            <thead className="text-muted-foreground text-xs">
-              <tr className="border-border border-b text-left">
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Date
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Order
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Payment
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Lines
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Tags
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  Revenue
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.rows.map((o) => (
-                <tr key={o.id} className="border-border border-b last:border-0">
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {day.format(new Date(o.processed_at))}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">{o.name ?? "–"}</td>
-                  <td className="px-3 py-2">
-                    <Badge
-                      tone={
-                        o.financial_status?.toUpperCase() === "PAID"
-                          ? "good"
-                          : /REFUND|VOID/.test(o.financial_status?.toUpperCase() ?? "")
-                            ? "closed"
-                            : "waiting"
-                      }
-                    >
-                      {paymentWords(o.financial_status)}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-2">
-                    {linesOfOrder(revenue, o)
-                      .map((l) => l.name)
-                      .join(", ") || "–"}
-                  </td>
-                  <td className="text-muted-foreground px-3 py-2 text-xs">
-                    {o.tags.join(", ") || "–"}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {formatMoney(orderCents(revenue, o) / 100, tenant.currency)}
-                  </td>
+        <div className="bg-card rounded-md border px-3 pt-1">
+          <TableScroll>
+            <Table className="min-w-[40rem] [&_tbody_tr:last-child>*]:border-b-0">
+              <caption className="sr-only">Orders from your shop</caption>
+              <thead>
+                <tr>
+                  <Th sticky className="pt-2">
+                    Date
+                  </Th>
+                  <Th className="pt-2">Order</Th>
+                  <Th className="pt-2">Payment</Th>
+                  <Th className="pt-2">Lines</Th>
+                  <Th className="pt-2">Tags</Th>
+                  <Th numeric className="pt-2">
+                    Revenue
+                  </Th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {list.rows.map((o) => (
+                  <tr key={o.id}>
+                    <Td sticky className="whitespace-nowrap">
+                      {day.format(new Date(o.processed_at))}
+                    </Td>
+                    <Td className="tabular-nums">{o.name ?? "–"}</Td>
+                    <Td>
+                      <Badge
+                        tone={
+                          o.financial_status?.toUpperCase() === "PAID"
+                            ? "good"
+                            : /REFUND|VOID/.test(o.financial_status?.toUpperCase() ?? "")
+                              ? "closed"
+                              : "waiting"
+                        }
+                      >
+                        {paymentWords(o.financial_status)}
+                      </Badge>
+                    </Td>
+                    <Td>
+                      {linesOfOrder(revenue, o)
+                        .map((l) => l.name)
+                        .join(", ") || "–"}
+                    </Td>
+                    <Td className="text-muted-foreground text-xs">{o.tags.join(", ") || "–"}</Td>
+                    <Td numeric>{formatMoney(orderCents(revenue, o) / 100, tenant.currency)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </TableScroll>
         </div>
       )}
 

@@ -1,5 +1,11 @@
 import type { WidgetData } from "@/lib/dashboard/data";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { formatMoney } from "@/lib/dashboard/format";
+import { cn } from "@/lib/utils";
+
+/** A row's name: read with its figures, and kept in view while a wide table slides. */
+const ROW_HEAD =
+  "border-border/60 bg-card sticky left-0 z-[1] border-b py-2 pr-3 text-left align-top font-normal";
 
 type ProfitData = Extract<WidgetData, { type: "profit_by_line" }>;
 
@@ -21,92 +27,62 @@ export function ProfitTable({ data, currency }: { data: ProfitData; currency: st
       <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
         See each step as a table
       </summary>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-right tabular-nums">
+      <TableScroll className="mt-3">
+        <Table className="min-w-[34rem]">
           <caption className="sr-only">How each line&apos;s profit is worked out</caption>
-          <thead className="text-muted-foreground text-xs">
-            <tr className="border-border border-b">
-              <th scope="col" className="py-2 pr-3 text-left font-medium">
-                Line
-              </th>
-              <th scope="col" className="px-2 py-2 font-medium">
-                Revenue
-              </th>
-              {withBooks && (
-                <th scope="col" className="px-2 py-2 font-medium">
-                  of it from your books
-                </th>
-              )}
-              {withTyped && (
-                <th scope="col" className="px-2 py-2 font-medium">
-                  of it typed in
-                </th>
-              )}
-              {withCogs && (
-                <th scope="col" className="px-2 py-2 font-medium">
-                  Cost of goods
-                </th>
-              )}
-              <th scope="col" className="px-2 py-2 font-medium">
-                Its expenses
-              </th>
-              <th scope="col" className="px-2 py-2 font-medium">
-                Share of shared
-              </th>
-              <th scope="col" className="px-2 py-2 font-medium">
-                Monthly costs
-              </th>
-              <th scope="col" className="py-2 pl-2 font-medium">
-                Profit
-              </th>
+          <thead>
+            <tr>
+              <Th sticky>Line</Th>
+              <Th numeric>Revenue</Th>
+              {withBooks && <Th numeric>of it from your books</Th>}
+              {withTyped && <Th numeric>of it typed in</Th>}
+              {withCogs && <Th numeric>Cost of goods</Th>}
+              <Th numeric>Its expenses</Th>
+              <Th numeric>Share of shared</Th>
+              <Th numeric>Monthly costs</Th>
+              <Th numeric>Profit</Th>
             </tr>
           </thead>
           <tbody>
             {data.rows.map((row) => (
-              <tr key={row.id} className="border-border border-b last:border-0">
-                <th scope="row" className="py-2 pr-3 text-left font-normal">
+              <tr key={row.id}>
+                <th scope="row" className={ROW_HEAD}>
                   {row.name}
                 </th>
-                <td className="px-2 py-2">{money(row.revenue)}</td>
-                {withBooks && (
-                  <td className="px-2 py-2">{money(source.get(row.id)?.books ?? 0)}</td>
-                )}
-                {withTyped && (
-                  <td className="px-2 py-2">{money(source.get(row.id)?.typed ?? 0)}</td>
-                )}
-                {withCogs && <td className="px-2 py-2">{less(row.cogs ?? 0)}</td>}
-                <td className="px-2 py-2">{less(row.direct)}</td>
-                <td className="px-2 py-2">{less(row.shared)}</td>
-                <td className="px-2 py-2">{less(row.monthly)}</td>
-                <td className="py-2 pl-2 font-medium">{money(row.profit)}</td>
+                <Td numeric>{money(row.revenue)}</Td>
+                {withBooks && <Td numeric>{money(source.get(row.id)?.books ?? 0)}</Td>}
+                {withTyped && <Td numeric>{money(source.get(row.id)?.typed ?? 0)}</Td>}
+                {withCogs && <Td numeric>{less(row.cogs ?? 0)}</Td>}
+                <Td numeric>{less(row.direct)}</Td>
+                <Td numeric>{less(row.shared)}</Td>
+                <Td numeric>{less(row.monthly)}</Td>
+                <Td numeric className="font-medium">
+                  {money(row.profit)}
+                </Td>
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr className="border-border border-t">
-              <th scope="row" className="py-2 pr-3 text-left font-medium">
+          <tfoot className="font-medium">
+            <tr>
+              <th scope="row" className={cn(ROW_HEAD, "font-medium")}>
                 All lines
               </th>
-              <td className="px-2 py-2">{money(total((row) => row.revenue))}</td>
+              <Td numeric>{money(total((row) => row.revenue))}</Td>
               {withBooks && (
-                <td className="px-2 py-2">
-                  {money(data.sources.reduce((sum, row) => sum + row.books, 0))}
-                </td>
+                <Td numeric>{money(data.sources.reduce((sum, row) => sum + row.books, 0))}</Td>
               )}
               {withTyped && (
-                <td className="px-2 py-2">
-                  {money(data.sources.reduce((sum, row) => sum + row.typed, 0))}
-                </td>
+                <Td numeric>{money(data.sources.reduce((sum, row) => sum + row.typed, 0))}</Td>
               )}
-              {withCogs && <td className="px-2 py-2">{less(total((row) => row.cogs ?? 0))}</td>}
-              <td className="px-2 py-2">{less(total((row) => row.direct))}</td>
-              <td className="px-2 py-2">{less(total((row) => row.shared))}</td>
-              <td className="px-2 py-2">{less(total((row) => row.monthly))}</td>
-              <td className="py-2 pl-2 font-medium">{money(data.profit)}</td>
+              {withCogs && <Td numeric>{less(total((row) => row.cogs ?? 0))}</Td>}
+              <Td numeric>{less(total((row) => row.direct))}</Td>
+              <Td numeric>{less(total((row) => row.shared))}</Td>
+              <Td numeric>{less(total((row) => row.monthly))}</Td>
+              <Td numeric>{money(data.profit)}</Td>
             </tr>
           </tfoot>
-        </table>
-      </div>
+        </Table>
+      </TableScroll>
       <p className="text-muted-foreground mt-2 text-xs">
         {withCogs
           ? "Cost of goods comes from the item costs in your shop, where an item has one. "

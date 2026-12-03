@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Table, Td } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth";
 import { loadDashboardConfig, loadRevenueSettings } from "@/lib/dashboard/data";
 import { formatMoney, formatPercent } from "@/lib/dashboard/format";
@@ -106,7 +107,7 @@ export default async function StatementsPage({
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Profit and loss</CardTitle>
+              <CardTitle>Profit and loss</CardTitle>
               <CardDescription>
                 {booked.length === 0
                   ? "Your books have no months in this range."
@@ -118,7 +119,7 @@ export default async function StatementsPage({
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <Table>
                 <caption className="sr-only">Profit and loss, line by line</caption>
                 {statement.sections.map((section) => (
                   <tbody key={section.key}>
@@ -162,7 +163,7 @@ export default async function StatementsPage({
                 <tbody>
                   <TotalRow money={money} label="Net income" cents={statement.netIncome} strong />
                 </tbody>
-              </table>
+              </Table>
               {statement.totalsOnly.length > 0 && (
                 <p className="text-muted-foreground mt-3 text-xs">
                   {statement.totalsOnly.length === 1
@@ -178,7 +179,7 @@ export default async function StatementsPage({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Balance sheet</CardTitle>
+              <CardTitle>Balance sheet</CardTitle>
               <CardDescription>
                 {latest ? `As of ${asOf(latest.period_start)}.` : "Not read from your books yet."}
               </CardDescription>
@@ -193,7 +194,7 @@ export default async function StatementsPage({
                 </p>
               ) : (
                 balance && (
-                  <table className="w-full text-sm">
+                  <Table>
                     <caption className="sr-only">Balance sheet, line by line</caption>
                     {balance.sections.map((section) => (
                       <tbody key={section.key}>
@@ -217,7 +218,7 @@ export default async function StatementsPage({
                         )}
                       </tbody>
                     ))}
-                  </table>
+                  </Table>
                 )
               )}
             </CardContent>
@@ -238,15 +239,17 @@ function StatementLines({ lines, money }: { lines: StatementLine[]; money: Money
   return (
     <>
       {lines.map((line, i) => (
-        <tr key={`${line.name}-${i}`} className="border-border border-b last:border-0">
+        <tr key={`${line.name}-${i}`}>
           <th
             scope="row"
-            className="py-1.5 pr-3 text-left font-normal"
+            className="border-border/60 border-b py-1.5 pr-3 text-left align-top font-normal"
             style={{ paddingLeft: `${line.depth}rem` }}
           >
             {line.name}
           </th>
-          <td className="py-1.5 text-right tabular-nums">{money(line.cents)}</td>
+          <Td numeric className="py-1.5">
+            {money(line.cents)}
+          </Td>
         </tr>
       ))}
     </>
@@ -266,12 +269,15 @@ function TotalRow({
 }) {
   return (
     <tr className="border-border border-t">
-      <th scope="row" className={`py-2 pr-3 text-left ${strong ? "font-semibold" : "font-medium"}`}>
+      <th
+        scope="row"
+        className={`border-border/60 border-b py-2 pr-3 text-left ${strong ? "font-semibold" : "font-medium"}`}
+      >
         {label}
       </th>
-      <td className={`py-2 text-right tabular-nums ${strong ? "font-semibold" : "font-medium"}`}>
+      <Td numeric className={strong ? "font-semibold" : "font-medium"}>
         {money(cents)}
-      </td>
+      </Td>
     </tr>
   );
 }

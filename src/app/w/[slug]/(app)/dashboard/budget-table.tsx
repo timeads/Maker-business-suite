@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import type { BudgetRow, BudgetSubject } from "@/lib/dashboard/budget";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { formatMoney } from "@/lib/dashboard/format";
+import { cn } from "@/lib/utils";
 import {
   copyLastMonth,
   fillBlanks,
@@ -14,6 +16,10 @@ import {
   saveBudgets,
   type BudgetActionState,
 } from "./budget-actions";
+
+/** A row's name: read with its figures, and kept in view while a wide table slides. */
+const ROW_HEAD =
+  "border-border/60 bg-card sticky left-0 z-[1] border-b py-2 pr-3 text-left align-top font-normal";
 
 const amountText = (cents: number) => (cents === 0 ? "" : (cents / 100).toFixed(2));
 
@@ -81,29 +87,19 @@ export function BudgetTable({
     shown.reduce((sum, row) => sum + pick(row), 0);
 
   const table = (list: BudgetRow[], caption: string) => (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[40rem] text-right text-sm tabular-nums">
+    <TableScroll>
+      <Table className="min-w-[40rem]">
         <caption className="sr-only">{caption}</caption>
-        <thead className="text-muted-foreground text-xs">
-          <tr className="border-border border-b">
-            <th scope="col" className="py-2 pr-3 text-left font-medium">
-              {subject === "line" ? "Line" : "Account"}
-            </th>
-            <th scope="col" className="px-2 py-2 font-medium">
-              {averageLabel}
-            </th>
-            <th scope="col" className="px-2 py-2 font-medium">
-              Budget
-            </th>
-            <th scope="col" className="px-2 py-2 font-medium">
-              Spent
-            </th>
-            <th scope="col" className="px-2 py-2 font-medium">
-              Difference
-            </th>
-            <th scope="col" className="py-2 pl-2 text-left font-medium">
+        <thead>
+          <tr>
+            <Th sticky>{subject === "line" ? "Line" : "Account"}</Th>
+            <Th numeric>{averageLabel}</Th>
+            <Th numeric>Budget</Th>
+            <Th numeric>Spent</Th>
+            <Th numeric>Difference</Th>
+            <Th>
               <span className="sr-only">How it stands</span>
-            </th>
+            </Th>
           </tr>
         </thead>
         <tbody>
@@ -116,8 +112,8 @@ export function BudgetTable({
                 render={(row) => {
                   const badge = standing(row);
                   return (
-                    <tr key={row.key} className="border-border border-b last:border-0">
-                      <th scope="row" className="py-2 pr-3 text-left font-normal">
+                    <tr key={row.key}>
+                      <th scope="row" className={ROW_HEAD}>
                         <span className={subject === "account" && group !== row.name ? "pl-3" : ""}>
                           {row.name}
                         </span>
@@ -134,8 +130,8 @@ export function BudgetTable({
                           </span>
                         )}
                       </th>
-                      <td className="px-2 py-2">{row.average ? money(row.average) : "–"}</td>
-                      <td className="px-2 py-2">
+                      <Td numeric>{row.average ? money(row.average) : "–"}</Td>
+                      <Td numeric>
                         {canType && !row.hidden && !row.debt ? (
                           <Input
                             aria-label={`Budget for ${row.name}`}
@@ -153,14 +149,12 @@ export function BudgetTable({
                         ) : (
                           "–"
                         )}
-                      </td>
-                      <td className="px-2 py-2">{money(row.actual)}</td>
-                      <td className="px-2 py-2">
+                      </Td>
+                      <Td numeric>{money(row.actual)}</Td>
+                      <Td numeric>
                         {row.budget ? `${row.variance > 0 ? "+" : ""}${money(row.variance)}` : "–"}
-                      </td>
-                      <td className="py-2 pl-2 text-left">
-                        {badge && <Badge tone={badge.tone}>{badge.words}</Badge>}
-                      </td>
+                      </Td>
+                      <Td>{badge && <Badge tone={badge.tone}>{badge.words}</Badge>}</Td>
                     </tr>
                   );
                 }}
@@ -169,21 +163,21 @@ export function BudgetTable({
           )}
         </tbody>
         {list === shown && (
-          <tfoot>
-            <tr className="border-border border-t font-medium">
-              <th scope="row" className="py-2 pr-3 text-left">
+          <tfoot className="font-medium">
+            <tr>
+              <th scope="row" className={cn(ROW_HEAD, "font-medium")}>
                 All {subject === "line" ? "lines" : "accounts"}
               </th>
-              <td className="px-2 py-2">{money(total((row) => row.average))}</td>
-              <td className="px-2 py-2">{money(total((row) => row.budget))}</td>
-              <td className="px-2 py-2">{money(total((row) => row.actual))}</td>
-              <td className="px-2 py-2">{money(total((row) => row.variance))}</td>
-              <td />
+              <Td numeric>{money(total((row) => row.average))}</Td>
+              <Td numeric>{money(total((row) => row.budget))}</Td>
+              <Td numeric>{money(total((row) => row.actual))}</Td>
+              <Td numeric>{money(total((row) => row.variance))}</Td>
+              <Td />
             </tr>
           </tfoot>
         )}
-      </table>
-    </div>
+      </Table>
+    </TableScroll>
   );
 
   return (

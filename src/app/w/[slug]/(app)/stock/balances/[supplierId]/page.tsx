@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -197,26 +198,17 @@ export default async function SupplierBalancePage({
         <Card className="md:col-span-2">
           <CardContent className="flex flex-col gap-3">
             <p className={label}>Since the last statement</p>
-            <dl className="grid grid-cols-3 gap-4 text-sm">
-              <div>
-                <dt className="text-muted-foreground text-xs">Last stated</dt>
-                <dd className="text-lg font-semibold tabular-nums">
-                  {b.anchor ? <BalanceValue value={b.anchor.statedBalance} money={money} /> : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-xs">+ New invoices</dt>
-                <dd className="text-ochre-text text-lg font-semibold tabular-nums">
-                  {money(b.invoicesSince)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-xs">− Payments sent</dt>
-                <dd className="text-mint-ink text-lg font-semibold tabular-nums">
-                  {money(b.paymentsSince)}
-                </dd>
-              </div>
-            </dl>
+            <StatGrid cols={3}>
+              <Stat
+                plain
+                label="Last stated"
+                value={
+                  b.anchor ? <BalanceValue value={b.anchor.statedBalance} money={money} /> : "—"
+                }
+              />
+              <Stat plain label="+ New invoices" value={money(b.invoicesSince)} tone="warn" />
+              <Stat plain label="− Payments sent" value={money(b.paymentsSince)} tone="good" />
+            </StatGrid>
             {!new Money(b.adjustmentsSince).isZero() && (
               <p className="text-sm">
                 Adjustments: {money(b.adjustmentsSince)}

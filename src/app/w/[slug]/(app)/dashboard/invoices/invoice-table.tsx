@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Select } from "@/components/ui/input";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { customerChoice } from "@/lib/dashboard/book-revenue";
 import { formatMoney } from "@/lib/dashboard/format";
 import {
@@ -201,123 +202,115 @@ export function InvoiceTable({
         />
       )}
 
-      <div className="bg-card overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[52rem] text-sm">
-          <caption className="sr-only">Invoices from your books</caption>
-          <thead className="text-muted-foreground text-xs">
-            <tr className="border-border border-b text-left">
-              {canEdit && (
-                <th scope="col" className="w-8 px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={allTicked}
-                    onChange={() =>
-                      setTicked(allTicked ? new Set() : new Set(rows.map((row) => row.id)))
-                    }
-                    aria-label="Tick every invoice on this page"
-                  />
-                </th>
-              )}
-              <th scope="col" className="px-3 py-2 font-medium">
-                Number
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Customer
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Date
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Due
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                Amount
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                Still owed
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Status
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Line
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const label = `invoice ${row.doc_number ?? ""} to ${row.customer ?? "no customer"}, ${shortDay(row.txn_date)}`;
-              return (
-                <tr key={row.id} className="border-border border-b align-top last:border-0">
-                  {canEdit && (
-                    <td className="px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={ticked.has(row.id)}
-                        onChange={() => toggle(row.id)}
-                        aria-label={`Tick ${label}`}
-                      />
-                    </td>
-                  )}
-                  <td className="px-3 py-2 tabular-nums">{row.doc_number ?? "–"}</td>
-                  <td className="font-read px-3 py-2">{row.customer ?? "–"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{shortDay(row.txn_date)}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {row.due_date ? shortDay(row.due_date) : "–"}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(row.total_cents)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {row.balance_cents > 0 ? money(row.balance_cents) : "–"}
-                  </td>
-                  <td className="px-3 py-2">
-                    <Badge tone={STATUS_TONE[row.status]}>
-                      {row.status === "overdue"
-                        ? `${STATUS_WORDS.overdue}, ${daysLate(row.due_date, today)} days`
-                        : STATUS_WORDS[row.status]}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex min-w-48 flex-col gap-1">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <Badge tone={PLACE_TONE[row.place.state]}>{row.place.line}</Badge>
-                        <span className="text-muted-foreground text-xs">
-                          {row.place.why.toLowerCase()}
+      <div className="bg-card rounded-md border px-3 pt-1">
+        <TableScroll>
+          <Table className="min-w-[52rem] [&_tbody_tr:last-child>*]:border-b-0">
+            <caption className="sr-only">Invoices from your books</caption>
+            <thead>
+              <tr>
+                {canEdit && (
+                  <Th sticky className="w-8 pt-2">
+                    <input
+                      type="checkbox"
+                      checked={allTicked}
+                      onChange={() =>
+                        setTicked(allTicked ? new Set() : new Set(rows.map((row) => row.id)))
+                      }
+                      aria-label="Tick every invoice on this page"
+                    />
+                  </Th>
+                )}
+                <Th sticky={!canEdit} className="pt-2">
+                  Number
+                </Th>
+                <Th className="pt-2">Customer</Th>
+                <Th className="pt-2">Date</Th>
+                <Th className="pt-2">Due</Th>
+                <Th numeric className="pt-2">
+                  Amount
+                </Th>
+                <Th numeric className="pt-2">
+                  Still owed
+                </Th>
+                <Th className="pt-2">Status</Th>
+                <Th className="pt-2">Line</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const label = `invoice ${row.doc_number ?? ""} to ${row.customer ?? "no customer"}, ${shortDay(row.txn_date)}`;
+                return (
+                  <tr key={row.id}>
+                    {canEdit && (
+                      <Td sticky>
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={ticked.has(row.id)}
+                          onChange={() => toggle(row.id)}
+                          aria-label={`Tick ${label}`}
+                        />
+                      </Td>
+                    )}
+                    <Td sticky={!canEdit} className="tabular-nums">
+                      {row.doc_number ?? "–"}
+                    </Td>
+                    <Td className="font-read">{row.customer ?? "–"}</Td>
+                    <Td className="whitespace-nowrap">{shortDay(row.txn_date)}</Td>
+                    <Td className="whitespace-nowrap">
+                      {row.due_date ? shortDay(row.due_date) : "–"}
+                    </Td>
+                    <Td numeric>{money(row.total_cents)}</Td>
+                    <Td numeric>{row.balance_cents > 0 ? money(row.balance_cents) : "–"}</Td>
+                    <Td>
+                      <Badge tone={STATUS_TONE[row.status]}>
+                        {row.status === "overdue"
+                          ? `${STATUS_WORDS.overdue}, ${daysLate(row.due_date, today)} days`
+                          : STATUS_WORDS[row.status]}
+                      </Badge>
+                    </Td>
+                    <Td>
+                      <div className="flex min-w-48 flex-col gap-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Badge tone={PLACE_TONE[row.place.state]}>{row.place.line}</Badge>
+                          <span className="text-muted-foreground text-xs">
+                            {row.place.why.toLowerCase()}
+                          </span>
                         </span>
-                      </span>
-                      <details className="text-xs">
-                        <summary className="text-muted-foreground w-fit cursor-pointer hover:underline">
-                          Why?
-                        </summary>
-                        <div className="font-read text-text-2 mt-1 flex max-w-prose flex-col gap-1">
-                          {row.why.map((sentence) => (
-                            <p key={sentence}>{sentence}</p>
-                          ))}
-                        </div>
-                      </details>
-                      {canEdit && (
-                        <>
-                          <label htmlFor={`line-${row.id}`} className="sr-only">
-                            Which line {label} goes in
-                          </label>
-                          <Select
-                            id={`line-${row.id}`}
-                            value=""
-                            disabled={pending}
-                            className="h-8 text-xs"
-                            onChange={(event) => choose([row.id], event.target.value, row)}
-                          >
-                            {options(row)}
-                          </Select>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                        <details className="text-xs">
+                          <summary className="text-muted-foreground w-fit cursor-pointer hover:underline">
+                            Why?
+                          </summary>
+                          <div className="font-read text-text-2 mt-1 flex max-w-prose flex-col gap-1">
+                            {row.why.map((sentence) => (
+                              <p key={sentence}>{sentence}</p>
+                            ))}
+                          </div>
+                        </details>
+                        {canEdit && (
+                          <>
+                            <label htmlFor={`line-${row.id}`} className="sr-only">
+                              Which line {label} goes in
+                            </label>
+                            <Select
+                              id={`line-${row.id}`}
+                              value=""
+                              disabled={pending}
+                              className="h-8 text-xs"
+                              onChange={(event) => choose([row.id], event.target.value, row)}
+                            >
+                              {options(row)}
+                            </Select>
+                          </>
+                        )}
+                      </div>
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        </TableScroll>
       </div>
     </div>
   );

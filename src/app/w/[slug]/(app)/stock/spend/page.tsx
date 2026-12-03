@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { formatMoney } from "@/lib/dashboard/format";
 import { aggregateSpend, monthsBefore } from "@/lib/stock/spend";
 import { createClient } from "@/lib/supabase/server";
@@ -104,17 +105,16 @@ export default async function StockSpendPage({
         ))}
       </nav>
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatGrid cols={4}>
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-card border-border rounded-lg border px-4 py-3">
-            <dt className="text-muted-foreground text-xs font-semibold">{stat.label}</dt>
-            <dd className="mt-1 truncate text-2xl leading-none font-bold tabular-nums">
-              {stat.value}
-            </dd>
-            <dd className="text-muted-foreground mt-1.5 text-xs">{stat.note}</dd>
-          </div>
+          <Stat
+            key={stat.label}
+            label={stat.label}
+            value={<span className="block truncate">{stat.value}</span>}
+            note={stat.note}
+          />
         ))}
-      </dl>
+      </StatGrid>
 
       {data.lineCount === 0 ? (
         <Card>

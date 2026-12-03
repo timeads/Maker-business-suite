@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { formatMoney } from "@/lib/dashboard/format";
 import { countryName } from "@/lib/shipping/carriers";
 import { createClient } from "@/lib/supabase/server";
@@ -156,7 +157,7 @@ export default async function SentParcelsPage({
               ))}
             </nav>
           </div>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <StatGrid cols={5}>
             {costStats([
               {
                 label: "Parcels sent",
@@ -195,20 +196,15 @@ export default async function SentParcelsPage({
                 note: "on average, to the first parcel",
               },
             ]).map((stat) => (
-              <div key={stat.label} className="bg-card border-border rounded-lg border px-4 py-3">
-                <dt className="text-muted-foreground text-xs font-semibold">{stat.label}</dt>
-                <dd
-                  className={cn(
-                    "mt-1 text-2xl leading-none font-bold tabular-nums",
-                    stat.bad && "text-brick",
-                  )}
-                >
-                  {stat.value}
-                </dd>
-                <dd className="text-muted-foreground mt-1.5 text-xs">{stat.note}</dd>
-              </div>
+              <Stat
+                key={stat.label}
+                label={stat.label}
+                value={stat.value}
+                note={stat.note}
+                tone={stat.bad ? "bad" : null}
+              />
             ))}
-          </dl>
+          </StatGrid>
           {report.destinations.length > 0 && (
             <div className="bg-card border-border rounded-lg border px-4 py-3">
               <h3 className="text-muted-foreground text-xs font-semibold">Top destinations</h3>

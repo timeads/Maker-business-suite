@@ -238,7 +238,7 @@ export default async function StockItemPage({
               label="Which cost is used"
               lines={costExplained(row, (amount) => formatMoney(amount, tenant.currency))}
             />
-            <dl className="grid grid-cols-3 gap-x-6 gap-y-3">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
               {costs.map(([label, value, used]) => (
                 <div key={label}>
                   <dt className="text-muted-foreground text-xs font-semibold">{label}</dt>

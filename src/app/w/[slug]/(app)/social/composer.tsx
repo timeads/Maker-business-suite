@@ -764,7 +764,7 @@ export function Composer({
                           playsInline
                           className="aspect-square w-full object-cover"
                         />
-                        <span className="absolute top-0.5 right-0.5 rounded-sm bg-black/65 px-1 text-[10px] font-semibold text-white">
+                        <span className="text-tiny absolute top-0.5 right-0.5 rounded-sm bg-black/65 px-1 font-semibold text-white">
                           Video
                         </span>
                       </>

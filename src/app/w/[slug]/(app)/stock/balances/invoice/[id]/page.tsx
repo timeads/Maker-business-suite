@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { localDay } from "@/lib/bookings/slots";
 import { sourceLabel } from "@/lib/stock/balance/activity";
 import {
@@ -29,7 +30,6 @@ import {
   Panel,
   day,
   days,
-  label,
   moment,
   moneyText,
   type MoneyText,
@@ -168,19 +168,20 @@ export default async function InvoicePage({
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardContent className="flex flex-col gap-1">
-            <p className={label}>Still owed</p>
-            <p
-              className={cn(
-                "text-3xl leading-tight font-bold tabular-nums",
-                open.isZero() && "text-muted-foreground",
-              )}
-            >
-              {money(invoice.open)}
-            </p>
-            <p className="text-muted-foreground text-xs">
-              of {money(invoice.amount)} invoiced
-              {new Money(invoice.paid).gt(0) && ` · ${money(invoice.paid)} paid`}
-            </p>
+            <StatGrid cols={2} className="grid-cols-1 sm:grid-cols-1">
+              <Stat
+                plain
+                label="Still owed"
+                value={money(invoice.open)}
+                tone={open.isZero() ? "muted" : null}
+                note={
+                  <>
+                    of {money(invoice.amount)} invoiced
+                    {new Money(invoice.paid).gt(0) && ` · ${money(invoice.paid)} paid`}
+                  </>
+                }
+              />
+            </StatGrid>
           </CardContent>
         </Card>
         <Card className="md:col-span-2">

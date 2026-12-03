@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import {
   MAIL_KINDS,
   MAX_BANK_SOURCES,
@@ -720,9 +721,9 @@ export function SourcesEditor({
 
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{!dirty ? state.message : undefined}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save who to recognise
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }

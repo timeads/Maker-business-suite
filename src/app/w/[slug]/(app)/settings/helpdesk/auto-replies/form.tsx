@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import {
   AUTO_REPLY_CHANNELS,
   AUTO_REPLY_WHEN,
@@ -284,9 +285,9 @@ export function AutoRepliesForm({
         <div className="flex flex-col gap-2">
           <FormMessage>{state.error}</FormMessage>
           <FormMessage kind="success">{state.message}</FormMessage>
-          <SubmitButton pendingText="Saving…" className="w-fit">
+          <SaveButton pendingText="Saving…" className="w-fit">
             Save automatic replies
-          </SubmitButton>
+          </SaveButton>
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">Owners and admins change automatic replies.</p>

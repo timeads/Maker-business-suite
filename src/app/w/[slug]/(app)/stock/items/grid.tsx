@@ -611,7 +611,7 @@ export function ItemsGrid({
       case "runsOut":
         return (
           <span
-            className={cn(row.runsOutSoon && "text-brick")}
+            className={cn(row.runsOutSoon && "text-ochre-text font-semibold")}
             title={row.runsOutSoon ? "Before a new order could arrive" : undefined}
           >
             {row.runsOut}
@@ -798,101 +798,106 @@ export function ItemsGrid({
             {ticked.map((row) => (
               <input key={row.id} type="hidden" name="item" value={row.id} />
             ))}
-            {view === "hidden" ? (
-              <DoButton
-                value="unhide"
-                variant="outline"
-                pendingText="Saving…"
-                disabled={ticked.length === 0}
-              >
-                Unhide these
-              </DoButton>
-            ) : (
+            {/* The actions only once something is ticked: an empty list of buttons is noise. */}
+            {ticked.length > 0 && (
               <>
-                {/* The one filled button: turning ticked rows into orders is what this page is for. */}
-                <DoButton value="draft" pendingText="Drafting…" disabled={ticked.length === 0}>
-                  Draft an order
-                </DoButton>
-                <DoButton
-                  value="pause"
-                  variant="outline"
-                  pendingText="Saving…"
-                  disabled={ticked.length === 0}
-                  title="Stop suggesting these. They stay in the list."
-                >
-                  Don&apos;t reorder
-                </DoButton>
-                {ticked.some((row) => row.paused) && (
-                  <DoButton value="resume" variant="outline" pendingText="Saving…">
-                    Reorder again
-                  </DoButton>
-                )}
-                <DoButton
-                  value="hide"
-                  variant="outline"
-                  pendingText="Saving…"
-                  disabled={ticked.length === 0}
-                  title="Take these out of your lists and out of planning"
-                >
-                  Hide
-                </DoButton>
-              </>
-            )}
-            <div className="flex items-end gap-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="bulk-supplier">Give the ticked items to</Label>
-                <Select id="bulk-supplier" name="supplier" defaultValue="" className="w-48">
-                  <option value="">No supplier</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <DoButton
-                value="assign"
-                variant="outline"
-                pendingText="Saving…"
-                disabled={ticked.length === 0}
-              >
-                Apply
-              </DoButton>
-            </div>
-            {view !== "hidden" && (
-              <details className="basis-full">
-                <summary className="text-text-2 hover:text-foreground w-fit cursor-pointer text-xs font-semibold">
-                  Set figures for the ticked items
-                </summary>
-                <div className="bg-panel mt-2 flex flex-wrap items-end gap-2 rounded-md p-3">
-                  {BULK_FIGURES.map(([field, label]) => (
-                    <div key={field} className="flex flex-col gap-1.5">
-                      <Label htmlFor={`set-${field}`}>{label}</Label>
-                      <Input
-                        id={`set-${field}`}
-                        name={`set_${field}`}
-                        type="number"
-                        min={field === "spare" || field === "lead" ? 0 : 1}
-                        step={1}
-                        placeholder="Leave as is"
-                        className="w-32"
-                      />
-                    </div>
-                  ))}
+                {view === "hidden" ? (
                   <DoButton
-                    value="plan"
+                    value="unhide"
                     variant="outline"
                     pendingText="Saving…"
                     disabled={ticked.length === 0}
                   >
-                    {ticked.length > 0 ? `Set for ${ticked.length}` : "Set"}
+                    Unhide these
                   </DoButton>
-                  <p className="text-muted-foreground basis-full text-xs">
-                    Only the boxes you fill in are changed. To clear a figure, press “Change
-                    figures” and empty its box in the table.
-                  </p>
+                ) : (
+                  <>
+                    {/* The one filled button: turning ticked rows into orders is what this page is for. */}
+                    <DoButton value="draft" pendingText="Drafting…" disabled={ticked.length === 0}>
+                      Draft an order
+                    </DoButton>
+                    <DoButton
+                      value="pause"
+                      variant="outline"
+                      pendingText="Saving…"
+                      disabled={ticked.length === 0}
+                      title="Stop suggesting these. They stay in the list."
+                    >
+                      Don&apos;t reorder
+                    </DoButton>
+                    {ticked.some((row) => row.paused) && (
+                      <DoButton value="resume" variant="outline" pendingText="Saving…">
+                        Reorder again
+                      </DoButton>
+                    )}
+                    <DoButton
+                      value="hide"
+                      variant="outline"
+                      pendingText="Saving…"
+                      disabled={ticked.length === 0}
+                      title="Take these out of your lists and out of planning"
+                    >
+                      Hide
+                    </DoButton>
+                  </>
+                )}
+                <div className="flex items-end gap-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="bulk-supplier">Give the ticked items to</Label>
+                    <Select id="bulk-supplier" name="supplier" defaultValue="" className="w-48">
+                      <option value="">No supplier</option>
+                      {suppliers.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <DoButton
+                    value="assign"
+                    variant="outline"
+                    pendingText="Saving…"
+                    disabled={ticked.length === 0}
+                  >
+                    Apply
+                  </DoButton>
                 </div>
-              </details>
+                {view !== "hidden" && (
+                  <details className="basis-full">
+                    <summary className="text-text-2 hover:text-foreground w-fit cursor-pointer text-xs font-semibold">
+                      Set figures for the ticked items
+                    </summary>
+                    <div className="bg-panel mt-2 flex flex-wrap items-end gap-2 rounded-md p-3">
+                      {BULK_FIGURES.map(([field, label]) => (
+                        <div key={field} className="flex flex-col gap-1.5">
+                          <Label htmlFor={`set-${field}`}>{label}</Label>
+                          <Input
+                            id={`set-${field}`}
+                            name={`set_${field}`}
+                            type="number"
+                            min={field === "spare" || field === "lead" ? 0 : 1}
+                            step={1}
+                            placeholder="Leave as is"
+                            className="w-32"
+                          />
+                        </div>
+                      ))}
+                      <DoButton
+                        value="plan"
+                        variant="outline"
+                        pendingText="Saving…"
+                        disabled={ticked.length === 0}
+                      >
+                        {ticked.length > 0 ? `Set for ${ticked.length}` : "Set"}
+                      </DoButton>
+                      <p className="text-muted-foreground basis-full text-xs">
+                        Only the boxes you fill in are changed. To clear a figure, press “Change
+                        figures” and empty its box in the table.
+                      </p>
+                    </div>
+                  </details>
+                )}
+              </>
             )}
             <p className="text-muted-foreground self-center text-xs" aria-live="polite">
               {ticked.length === 0

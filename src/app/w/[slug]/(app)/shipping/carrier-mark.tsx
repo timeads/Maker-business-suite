@@ -19,7 +19,7 @@ export function CarrierMark({ mark }: { mark: { key: CarrierMarkKey; label: stri
   return (
     <span
       aria-hidden
-      className={`grid h-[18px] min-w-[34px] shrink-0 place-items-center rounded px-1 text-[10px] leading-none font-extrabold tracking-wide ${mark.key === "other" ? "bg-sunken text-text-2" : ""}`}
+      className={`text-tiny grid h-[18px] min-w-[34px] shrink-0 place-items-center rounded px-1 leading-none font-extrabold tracking-wide ${mark.key === "other" ? "bg-sunken text-text-2" : ""}`}
       style={MARK_TONES[mark.key]}
     >
       {mark.label}

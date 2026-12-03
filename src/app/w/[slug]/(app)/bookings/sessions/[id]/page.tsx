@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
 import { HowWorkedOut } from "@/components/setup/how-worked-out";
 import { readEmailSettings } from "@/lib/bookings/email-settings";
 import {
@@ -209,6 +210,14 @@ export default async function SessionPage({
     new Date(Date.parse(session.starts_at) - 24 * 3600 * 1000).toISOString(),
   );
 
+  const manageDate = manager && canWrite;
+  const showEventbrite =
+    service.kind === "workshop" &&
+    Boolean(eventbriteRow || service.eventbrite_on) &&
+    entitlements.can("eventbrite");
+  const changeDate =
+    manager && canWrite && (upcoming || (service.kind === "workshop" && bookings.length === 0));
+
   const eventbrite = (eventbriteRow ?? null) as ListingRow | null;
   const eventbriteState = eventbrite ? linkState(eventbrite) : null;
 
@@ -344,297 +353,311 @@ export default async function SessionPage({
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{live ? "Who's coming" : "Who had booked"}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {people.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Nobody yet.{" "}
-              {live && upcoming && manager && "You can add someone yourself further down."}
-            </p>
-          ) : (
-            <Roster
-              slug={tenant.slug}
-              people={people}
-              canWrite={canWrite}
-              canManage={manager}
-              showCheckIn={nearOrPast}
-              otherDates={otherDates}
-            />
-          )}
-        </CardContent>
-      </Card>
+      <Section title="People">
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">{live ? "Who's coming" : "Who had booked"}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {people.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Nobody yet.{" "}
+                {live && upcoming && manager && "You can add someone yourself further down."}
+              </p>
+            ) : (
+              <Roster
+                slug={tenant.slug}
+                people={people}
+                canWrite={canWrite}
+                canManage={manager}
+                showCheckIn={nearOrPast}
+                otherDates={otherDates}
+              />
+            )}
+          </CardContent>
+        </Card>
 
-      {service.kind === "workshop" &&
-        (eventbriteRow || service.eventbrite_on) &&
-        entitlements.can("eventbrite") && (
+        {(waiting ?? []).length > 0 && (
           <Card className="print:hidden">
             <CardHeader>
-              <CardTitle>Eventbrite</CardTitle>
+              <CardTitle as="h3">Waitlist</CardTitle>
               <CardDescription>
-                {eventbrite
-                  ? `Also sold as “${eventbrite.event_name || `event ${eventbrite.event_id}`}”. Eventbrite can sell only the places still free here. Changing this date's day or time here doesn't change the event there.`
-                  : "This workshop is sold on Eventbrite too, but this date isn't linked to an event yet."}
+                They&apos;re emailed when someone cancels or moves to another date.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm">
-              {eventbriteState && (
-                <p className="flex flex-wrap items-center gap-2">
-                  <Badge tone={eventbriteState.tone}>{eventbriteState.label}</Badge>
-                  {eventbrite?.status === "done" && eventbrite.eb_total !== null && (
-                    <span className="text-muted-foreground">
-                      {eventbrite.eb_sold ?? 0} sold there, {eventbrite.eb_total} for sale in all
-                    </span>
-                  )}
-                </p>
-              )}
-              {eventbriteState?.detail && <p className="text-brick">{eventbriteState.detail}</p>}
-              {manager && entitlements.canWrite && eventbriteState?.retry && eventbrite && (
-                <RetryLinkForm slug={tenant.slug} listingId={eventbrite.id} />
-              )}
-              <Link href={`${base}/eventbrite`} className="w-fit underline">
-                {manager ? "Link or change the event" : "See every date on Eventbrite"}
-              </Link>
+            <CardContent>
+              <ul className="font-read flex flex-col gap-1 text-sm">
+                {(waiting ?? []).map((w) => (
+                  <li key={w.id}>
+                    {w.customer_name} · {w.customer_email}
+                  </li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         )}
 
-      {(waiting ?? []).length > 0 && (
-        <Card className="print:hidden">
-          <CardHeader>
-            <CardTitle>Waitlist</CardTitle>
-            <CardDescription>
-              They&apos;re emailed when someone cancels or moves to another date.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="font-read flex flex-col gap-1 text-sm">
-              {(waiting ?? []).map((w) => (
-                <li key={w.id}>
-                  {w.customer_name} · {w.customer_email}
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-
-      {manager && canWrite && (
-        <div className="grid gap-6 lg:grid-cols-2 print:hidden">
-          <Card>
-            <CardHeader>
-              <CardTitle>Add someone yourself</CardTitle>
-              <CardDescription>
-                For a phone booking, a guest or a gift. They aren&apos;t charged here.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <AddPersonForm slug={tenant.slug} sessionId={session.id} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>This date</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SessionSettingsForm
-                slug={tenant.slug}
-                sessionId={session.id}
-                capacity={session.capacity}
-                closed={session.bookings_closed}
-                isPrivate={session.private}
-                notes={session.notes}
-              />
-            </CardContent>
-          </Card>
-
-          {service.kind === "workshop" && upcoming && (groupId || candidates.length > 0) && (
-            <Card className="lg:col-span-2">
+        {manageDate && (
+          <div className="grid gap-6 lg:grid-cols-2 print:hidden">
+            <Card>
               <CardHeader>
-                <CardTitle>Shared places</CardTitle>
+                <CardTitle as="h3">Add someone yourself</CardTitle>
                 <CardDescription>
-                  {groupId
-                    ? `Shares one room with ${sharing.map((s) => s.services?.name ?? "another class").join(", ") || "no other class"}. Bookings on any of them count towards the same number; each class still keeps its own limit too.`
-                    : "Running another class at the same time in the same room? Share one number of places between them, so the two together can't take more than the room holds."}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                {groupId && mine?.shared_capacity != null ? (
-                  <>
-                    <ul className="text-sm">
-                      {sharing.map((s) => (
-                        <li key={s.id}>
-                          <Link href={`${base}/sessions/${s.id}`} className="underline">
-                            {sharedDate(s).label}
-                          </Link>{" "}
-                          · {sharedDate(s).taken} of {s.capacity} booked
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="text-sm font-semibold">{sharedWords(mine)}</p>
-                    <SharedLimitForms
-                      slug={tenant.slug}
-                      groupId={groupId}
-                      capacity={mine.shared_capacity}
-                    />
-                  </>
-                ) : (
-                  <ShareSeatsForm
-                    slug={tenant.slug}
-                    sessionId={session.id}
-                    candidates={candidates.map(sharedDate)}
-                    suggested={session.capacity}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {service.kind === "workshop" && Boolean(shopWorkshops) && (
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Add an order from your shop</CardTitle>
-                <CardDescription>
-                  For someone who paid in your shop but isn&apos;t on a date: type the order number
-                  and add them here. A refund in your shop will then free their place.{" "}
-                  <Link href={`${base}/needs-date`} className="underline">
-                    See orders waiting for a date
-                  </Link>
+                  For a phone booking, a guest or a gift. They aren&apos;t charged here.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <AddShopOrderForm slug={tenant.slug} sessionId={session.id} />
+                <AddPersonForm slug={tenant.slug} sessionId={session.id} />
               </CardContent>
             </Card>
-          )}
 
-          {coming.length > 0 && (
-            <Card className="lg:col-span-2">
+            {service.kind === "workshop" && Boolean(shopWorkshops) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle as="h3">Add an order from your shop</CardTitle>
+                  <CardDescription>
+                    For someone who paid in your shop but isn&apos;t on a date: type the order
+                    number and add them here. A refund in your shop will then free their place.{" "}
+                    <Link href={`${base}/needs-date`} className="underline">
+                      See orders waiting for a date
+                    </Link>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AddShopOrderForm slug={tenant.slug} sessionId={session.id} />
+                </CardContent>
+              </Card>
+            )}
+
+            {coming.length > 0 && (
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle as="h3">Email everyone on this date</CardTitle>
+                  <CardDescription>A change of room, what to bring, where to park.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  <EmailEveryoneForm
+                    slug={tenant.slug}
+                    sessionId={session.id}
+                    count={
+                      new Set(coming.filter((b) => b.email_opt_in).map((b) => b.customer_email))
+                        .size
+                    }
+                  />
+                  {(sent ?? []).length > 0 && (
+                    <div className="border-border border-t pt-3">
+                      <p className="text-xs font-semibold">Already sent</p>
+                      <ul className="text-muted-foreground mt-1 flex flex-col gap-1 text-sm">
+                        {(sent ?? []).map((m) => (
+                          <li key={m.id}>
+                            <span className="text-foreground font-read">{m.subject}</span> · to{" "}
+                            {m.recipients} ·{" "}
+                            {new Intl.DateTimeFormat("en-US", {
+                              timeZone: tenant.timezone,
+                              month: "short",
+                              day: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            }).format(new Date(m.created_at as string))}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+      </Section>
+
+      {(manageDate || showEventbrite) && (
+        <Section title="Manage this date" className="print:hidden">
+          {manageDate && (
+            <Card>
               <CardHeader>
-                <CardTitle>Email everyone on this date</CardTitle>
-                <CardDescription>A change of room, what to bring, where to park.</CardDescription>
+                <CardTitle as="h3">This date</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <EmailEveryoneForm
+              <CardContent>
+                <SessionSettingsForm
                   slug={tenant.slug}
                   sessionId={session.id}
-                  count={
-                    new Set(coming.filter((b) => b.email_opt_in).map((b) => b.customer_email)).size
-                  }
+                  capacity={session.capacity}
+                  closed={session.bookings_closed}
+                  isPrivate={session.private}
+                  notes={session.notes}
                 />
-                {(sent ?? []).length > 0 && (
-                  <div className="border-border border-t pt-3">
-                    <p className="text-xs font-semibold">Already sent</p>
-                    <ul className="text-muted-foreground mt-1 flex flex-col gap-1 text-sm">
-                      {(sent ?? []).map((m) => (
-                        <li key={m.id}>
-                          <span className="text-foreground font-read">{m.subject}</span> · to{" "}
-                          {m.recipients} ·{" "}
-                          {new Intl.DateTimeFormat("en-US", {
-                            timeZone: tenant.timezone,
-                            month: "short",
-                            day: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          }).format(new Date(m.created_at as string))}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
               </CardContent>
             </Card>
           )}
-        </div>
+
+          {manageDate && fit && (
+            <Card>
+              <CardHeader>
+                <CardTitle as="h3">More people are booked than there are places</CardTitle>
+                <CardDescription>
+                  {fit.capacity !== null
+                    ? `${taken} places are taken on a date set for ${session.capacity}. `
+                    : ""}
+                  {fit.shared !== null && mine?.shared_capacity != null
+                    ? `The shared room has ${mine.shared_taken} taken of ${mine.shared_capacity}. `
+                    : ""}
+                  If you can fit everyone in, raise the limit to match and they&apos;re no longer
+                  marked as over it.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <RaiseToFitForm
+                  slug={tenant.slug}
+                  sessionId={session.id}
+                  label={[
+                    fit.capacity !== null ? `Raise this date to ${fit.capacity}` : "",
+                    fit.shared !== null ? `the shared room to ${fit.shared}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" and ")
+                    .replace(/^the/, "Raise the")}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {manageDate &&
+            service.kind === "workshop" &&
+            upcoming &&
+            (groupId || candidates.length > 0) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle as="h3">Shared places</CardTitle>
+                  <CardDescription>
+                    {groupId
+                      ? `Shares one room with ${sharing.map((s) => s.services?.name ?? "another class").join(", ") || "no other class"}. Bookings on any of them count towards the same number; each class still keeps its own limit too.`
+                      : "Running another class at the same time in the same room? Share one number of places between them, so the two together can't take more than the room holds."}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  {groupId && mine?.shared_capacity != null ? (
+                    <>
+                      <ul className="text-sm">
+                        {sharing.map((s) => (
+                          <li key={s.id}>
+                            <Link href={`${base}/sessions/${s.id}`} className="underline">
+                              {sharedDate(s).label}
+                            </Link>{" "}
+                            · {sharedDate(s).taken} of {s.capacity} booked
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-sm font-semibold">{sharedWords(mine)}</p>
+                      <SharedLimitForms
+                        slug={tenant.slug}
+                        groupId={groupId}
+                        capacity={mine.shared_capacity}
+                      />
+                    </>
+                  ) : (
+                    <ShareSeatsForm
+                      slug={tenant.slug}
+                      sessionId={session.id}
+                      candidates={candidates.map(sharedDate)}
+                      suggested={session.capacity}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+          {showEventbrite && (
+            <Card>
+              <CardHeader>
+                <CardTitle as="h3">Eventbrite</CardTitle>
+                <CardDescription>
+                  {eventbrite
+                    ? `Also sold as “${eventbrite.event_name || `event ${eventbrite.event_id}`}”. Eventbrite can sell only the places still free here. Changing this date's day or time here doesn't change the event there.`
+                    : "This workshop is sold on Eventbrite too, but this date isn't linked to an event yet."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2 text-sm">
+                {eventbriteState && (
+                  <p className="flex flex-wrap items-center gap-2">
+                    <Badge tone={eventbriteState.tone}>{eventbriteState.label}</Badge>
+                    {eventbrite?.status === "done" && eventbrite.eb_total !== null && (
+                      <span className="text-muted-foreground">
+                        {eventbrite.eb_sold ?? 0} sold there, {eventbrite.eb_total} for sale in all
+                      </span>
+                    )}
+                  </p>
+                )}
+                {eventbriteState?.detail && <p className="text-brick">{eventbriteState.detail}</p>}
+                {manager && entitlements.canWrite && eventbriteState?.retry && eventbrite && (
+                  <RetryLinkForm slug={tenant.slug} listingId={eventbrite.id} />
+                )}
+                <Link href={`${base}/eventbrite`} className="w-fit underline">
+                  {manager ? "Link or change the event" : "See every date on Eventbrite"}
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </Section>
       )}
 
-      {manager && canWrite && fit && (
-        <Card className="print:hidden">
-          <CardHeader>
-            <CardTitle>More people are booked than there are places</CardTitle>
-            <CardDescription>
-              {fit.capacity !== null
-                ? `${taken} places are taken on a date set for ${session.capacity}. `
-                : ""}
-              {fit.shared !== null && mine?.shared_capacity != null
-                ? `The shared room has ${mine.shared_taken} taken of ${mine.shared_capacity}. `
-                : ""}
-              If you can fit everyone in, raise the limit to match and they&apos;re no longer marked
-              as over it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <RaiseToFitForm
-              slug={tenant.slug}
-              sessionId={session.id}
-              label={[
-                fit.capacity !== null ? `Raise this date to ${fit.capacity}` : "",
-                fit.shared !== null ? `the shared room to ${fit.shared}` : "",
-              ]
-                .filter(Boolean)
-                .join(" and ")
-                .replace(/^the/, "Raise the")}
-            />
-          </CardContent>
-        </Card>
-      )}
+      {changeDate && (
+        <Section title="Change or cancel" className="print:hidden">
+          {upcoming && service.kind === "workshop" && (
+            <Card>
+              <CardHeader>
+                <CardTitle as="h3">Change the day or time</CardTitle>
+                <CardDescription>
+                  Everyone booked keeps their place, and the date keeps its length.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <MoveDateForm
+                  slug={tenant.slug}
+                  sessionId={session.id}
+                  day={startClock.day}
+                  time={`${String(Math.floor(startClock.minute / 60)).padStart(2, "0")}:${String(startClock.minute % 60).padStart(2, "0")}`}
+                  timezone={tenant.timezone}
+                  people={coming.length}
+                />
+              </CardContent>
+            </Card>
+          )}
 
-      {manager && canWrite && upcoming && service.kind === "workshop" && (
-        <Card className="print:hidden">
-          <CardHeader>
-            <CardTitle>Change the day or time</CardTitle>
-            <CardDescription>
-              Everyone booked keeps their place, and the date keeps its length.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <MoveDateForm
-              slug={tenant.slug}
-              sessionId={session.id}
-              day={startClock.day}
-              time={`${String(Math.floor(startClock.minute / 60)).padStart(2, "0")}:${String(startClock.minute % 60).padStart(2, "0")}`}
-              timezone={tenant.timezone}
-              people={coming.length}
-            />
-          </CardContent>
-        </Card>
-      )}
+          {service.kind === "workshop" && bookings.length === 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle as="h3">Delete this date</CardTitle>
+                <CardDescription>
+                  For a date added by mistake. Nobody has booked it, so nothing else changes. If
+                  someone has it in their cart, their order will show under Needs a date.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <DeleteDateForm
+                  slug={tenant.slug}
+                  sessionId={session.id}
+                  serviceId={session.service_id as string}
+                />
+              </CardContent>
+            </Card>
+          )}
 
-      {manager && canWrite && service.kind === "workshop" && bookings.length === 0 && (
-        <Card className="print:hidden">
-          <CardHeader>
-            <CardTitle>Delete this date</CardTitle>
-            <CardDescription>
-              For a date added by mistake. Nobody has booked it, so nothing else changes. If someone
-              has it in their cart, their order will show under Needs a date.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DeleteDateForm
-              slug={tenant.slug}
-              sessionId={session.id}
-              serviceId={session.service_id as string}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {manager && canWrite && upcoming && (
-        <Card className="print:hidden">
-          <CardHeader>
-            <CardTitle>Cancel this date</CardTitle>
-            <CardDescription>
-              Everyone booked gets an email. Refunds aren&apos;t automatic: send those from your
-              Stripe account.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <CancelSessionForm slug={tenant.slug} sessionId={session.id} />
-          </CardContent>
-        </Card>
+          {upcoming && (
+            <Card>
+              <CardHeader>
+                <CardTitle as="h3">Cancel this date</CardTitle>
+                <CardDescription>
+                  Everyone booked gets an email. Refunds aren&apos;t automatic: send those from your
+                  Stripe account.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CancelSessionForm slug={tenant.slug} sessionId={session.id} />
+              </CardContent>
+            </Card>
+          )}
+        </Section>
       )}
     </>
   );

@@ -2,9 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardSubheading,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import {
   BUDGET_KEY,
   PERIODS,
@@ -215,21 +223,7 @@ export default async function BudgetPage({
     </Link>
   );
   const stat = (label: string, value: string, sub?: string, tone?: "good" | "bad") => (
-    <Card>
-      <CardContent className="flex flex-col gap-1 pt-5">
-        <span className="text-muted-foreground text-xs font-semibold">{label}</span>
-        <span
-          className={cn(
-            "text-2xl font-bold tabular-nums",
-            tone === "bad" && "text-brick",
-            tone === "good" && "text-teal",
-          )}
-        >
-          {value}
-        </span>
-        {sub && <span className="text-muted-foreground text-xs">{sub}</span>}
-      </CardContent>
-    </Card>
+    <Stat label={label} value={value} note={sub} tone={tone} />
   );
   const prevMonth = (() => {
     const [y, m] = period.months[0].split("-").map(Number);
@@ -264,7 +258,7 @@ export default async function BudgetPage({
         </nav>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+      <StatGrid cols={5}>
         {stat(
           "Money in",
           dollars(totals.revenue_cents, cur),
@@ -285,7 +279,7 @@ export default async function BudgetPage({
           String(totals.students),
           `across ${totals.classes} class${totals.classes === 1 ? "" : "es"} so far`,
         )}
-      </div>
+      </StatGrid>
 
       <Card>
         <CardHeader>
@@ -457,43 +451,53 @@ export default async function BudgetPage({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {fixedRows.map((f) => (
-            <div key={f.id} className="border-border flex flex-col gap-2 border-b pb-3">
-              {canEdit ? (
-                <StudioForm
-                  action={saveFixedCost.bind(null, tenant.slug, f.id)}
-                  submit="Save"
-                  variant="outline"
-                  className="flex flex-wrap items-end gap-2"
+          {fixedRows.length > 0 && (
+            <div className="flex flex-col gap-3">
+              {fixedRows.map((f) => (
+                <div
+                  key={f.id}
+                  className="border-border flex flex-wrap items-end gap-2 border-b pb-3 last:border-b-0 last:pb-0"
                 >
-                  <FixedFields cost={f} prefix={f.id} />
-                  <label className="flex items-center gap-1 text-xs">
-                    <input type="checkbox" name="active" defaultChecked={f.active} /> Counting
-                  </label>
-                </StudioForm>
-              ) : (
-                <p className="text-sm">
-                  {f.name}: {dollars(f.monthly_cents, cur)} a month
-                </p>
-              )}
-              {canEdit && (
-                <StudioForm
-                  action={deleteBudgetRow.bind(null, tenant.slug, "fixed", f.id)}
-                  submit="Remove"
-                  variant="danger"
-                />
-              )}
+                  {canEdit ? (
+                    <StudioForm
+                      action={saveFixedCost.bind(null, tenant.slug, f.id)}
+                      submit="Save"
+                      variant="outline"
+                      className="flex flex-wrap items-end gap-2"
+                    >
+                      <FixedFields cost={f} prefix={f.id} />
+                      <label className="flex items-center gap-1 text-xs">
+                        <input type="checkbox" name="active" defaultChecked={f.active} /> Counting
+                      </label>
+                    </StudioForm>
+                  ) : (
+                    <p className="text-sm">
+                      {f.name}: {dollars(f.monthly_cents, cur)} a month
+                    </p>
+                  )}
+                  {canEdit && (
+                    <StudioForm
+                      action={deleteBudgetRow.bind(null, tenant.slug, "fixed", f.id)}
+                      submit="Remove"
+                      variant="danger"
+                    />
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {canEdit && (
-            <StudioForm
-              action={saveFixedCost.bind(null, tenant.slug, null)}
-              submit="Add the cost"
-              variant="outline"
-              className="flex flex-wrap items-end gap-2"
-            >
-              <FixedFields prefix="new-fixed" />
-            </StudioForm>
+            <div className="border-border flex max-w-xl flex-col gap-3 border-t pt-4">
+              <CardSubheading>Add a cost</CardSubheading>
+              <StudioForm
+                action={saveFixedCost.bind(null, tenant.slug, null)}
+                submit="Add the cost"
+                variant="outline"
+                className="flex flex-wrap items-end gap-2"
+              >
+                <FixedFields prefix="new-fixed" />
+              </StudioForm>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -507,43 +511,53 @@ export default async function BudgetPage({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {rateRows.map((r) => (
-            <div key={r.id} className="border-border flex flex-col gap-2 border-b pb-3">
-              {canEdit ? (
-                <>
-                  <StudioForm
-                    action={saveMaterialRate.bind(null, tenant.slug, r.id)}
-                    submit="Save"
-                    variant="outline"
-                    className="flex flex-wrap items-end gap-2"
-                  >
-                    <RateFields rate={r} prefix={r.id} />
-                    <label className="flex items-center gap-1 text-xs">
-                      <input type="checkbox" name="active" defaultChecked={r.active} /> Counting
-                    </label>
-                  </StudioForm>
-                  <StudioForm
-                    action={deleteBudgetRow.bind(null, tenant.slug, "material", r.id)}
-                    submit="Remove"
-                    variant="danger"
-                  />
-                </>
-              ) : (
-                <p className="text-sm">
-                  {r.name}: ${(r.centi_cents_per_sqft / 10000).toFixed(4)} a square foot
-                </p>
-              )}
+          {rateRows.length > 0 && (
+            <div className="flex flex-col gap-3">
+              {rateRows.map((r) => (
+                <div
+                  key={r.id}
+                  className="border-border flex flex-wrap items-end gap-2 border-b pb-3 last:border-b-0 last:pb-0"
+                >
+                  {canEdit ? (
+                    <>
+                      <StudioForm
+                        action={saveMaterialRate.bind(null, tenant.slug, r.id)}
+                        submit="Save"
+                        variant="outline"
+                        className="flex flex-wrap items-end gap-2"
+                      >
+                        <RateFields rate={r} prefix={r.id} />
+                        <label className="flex items-center gap-1 text-xs">
+                          <input type="checkbox" name="active" defaultChecked={r.active} /> Counting
+                        </label>
+                      </StudioForm>
+                      <StudioForm
+                        action={deleteBudgetRow.bind(null, tenant.slug, "material", r.id)}
+                        submit="Remove"
+                        variant="danger"
+                      />
+                    </>
+                  ) : (
+                    <p className="text-sm">
+                      {r.name}: ${(r.centi_cents_per_sqft / 10000).toFixed(4)} a square foot
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {canEdit && (
-            <StudioForm
-              action={saveMaterialRate.bind(null, tenant.slug, null)}
-              submit="Add the material"
-              variant="outline"
-              className="flex flex-wrap items-end gap-2"
-            >
-              <RateFields prefix="new-rate" />
-            </StudioForm>
+            <div className="border-border flex max-w-xl flex-col gap-3 border-t pt-4">
+              <CardSubheading>Add a material</CardSubheading>
+              <StudioForm
+                action={saveMaterialRate.bind(null, tenant.slug, null)}
+                submit="Add the material"
+                variant="outline"
+                className="flex flex-wrap items-end gap-2"
+              >
+                <RateFields prefix="new-rate" />
+              </StudioForm>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -557,40 +571,50 @@ export default async function BudgetPage({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {incomeRows.map((i) => (
-            <div key={i.id} className="border-border flex flex-col gap-2 border-b pb-3">
-              {canEdit ? (
-                <>
-                  <StudioForm
-                    action={saveOtherIncome.bind(null, tenant.slug, i.id)}
-                    submit="Save"
-                    variant="outline"
-                    className="flex flex-wrap items-end gap-2"
-                  >
-                    <IncomeFields income={i} prefix={i.id} />
-                  </StudioForm>
-                  <StudioForm
-                    action={deleteBudgetRow.bind(null, tenant.slug, "income", i.id)}
-                    submit="Remove"
-                    variant="danger"
-                  />
-                </>
-              ) : (
-                <p className="text-sm">
-                  {i.received_on} {i.label}: {dollars(i.amount_cents, cur)}
-                </p>
-              )}
+          {incomeRows.length > 0 && (
+            <div className="flex flex-col gap-3">
+              {incomeRows.map((i) => (
+                <div
+                  key={i.id}
+                  className="border-border flex flex-wrap items-end gap-2 border-b pb-3 last:border-b-0 last:pb-0"
+                >
+                  {canEdit ? (
+                    <>
+                      <StudioForm
+                        action={saveOtherIncome.bind(null, tenant.slug, i.id)}
+                        submit="Save"
+                        variant="outline"
+                        className="flex flex-wrap items-end gap-2"
+                      >
+                        <IncomeFields income={i} prefix={i.id} />
+                      </StudioForm>
+                      <StudioForm
+                        action={deleteBudgetRow.bind(null, tenant.slug, "income", i.id)}
+                        submit="Remove"
+                        variant="danger"
+                      />
+                    </>
+                  ) : (
+                    <p className="text-sm">
+                      {i.received_on} {i.label}: {dollars(i.amount_cents, cur)}
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {canEdit && (
-            <StudioForm
-              action={saveOtherIncome.bind(null, tenant.slug, null)}
-              submit="Add the income"
-              variant="outline"
-              className="flex flex-wrap items-end gap-2"
-            >
-              <IncomeFields prefix="new-income" today={today} />
-            </StudioForm>
+            <div className="border-border flex max-w-xl flex-col gap-3 border-t pt-4">
+              <CardSubheading>Add other income</CardSubheading>
+              <StudioForm
+                action={saveOtherIncome.bind(null, tenant.slug, null)}
+                submit="Add the income"
+                variant="outline"
+                className="flex flex-wrap items-end gap-2"
+              >
+                <IncomeFields prefix="new-income" today={today} />
+              </StudioForm>
+            </div>
           )}
         </CardContent>
       </Card>

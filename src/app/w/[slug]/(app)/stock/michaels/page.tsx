@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import type { KeyExpiry } from "@/lib/michaels/mapping";
 import type { SyncHealthLevel } from "@/lib/michaels/health";
 import { createClient } from "@/lib/supabase/server";
@@ -196,27 +197,25 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
         </Card>
       )}
 
-      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <StatGrid cols={4}>
         {tiles.map((tile) => (
-          <div key={tile.label} className="bg-card border-border rounded-lg border px-4 py-3">
-            <dt className="text-muted-foreground text-xs font-semibold">
-              {tile.href ? (
+          <Stat
+            key={tile.label}
+            label={
+              tile.href ? (
                 <Link href={tile.href} className="hover:underline">
                   {tile.label}
                 </Link>
               ) : (
                 tile.label
-              )}
-            </dt>
-            <dd
-              className={`mt-1 text-xl leading-tight font-bold tabular-nums ${tile.bad ? "text-brick" : ""}`}
-            >
-              {tile.value}
-            </dd>
-            <dd className="text-muted-foreground mt-1.5 text-xs">{tile.note}</dd>
-          </div>
+              )
+            }
+            value={tile.value}
+            note={tile.note}
+            tone={tile.bad ? "bad" : null}
+          />
         ))}
-      </dl>
+      </StatGrid>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

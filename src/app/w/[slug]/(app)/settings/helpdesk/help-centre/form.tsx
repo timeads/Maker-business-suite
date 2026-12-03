@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import type { HelpCentreConfig } from "@/lib/helpdesk/help-centre/config";
 import { saveHelpCentreSettings } from "../../../helpdesk/manual/help-actions";
 
@@ -140,7 +140,7 @@ export function HelpCentreSettingsForm({
       {state.error && <FormMessage>{state.error}</FormMessage>}
       {state.message && <FormMessage kind="success">{state.message}</FormMessage>}
       <div>
-        <SubmitButton pendingText="Saving…">Save</SubmitButton>
+        <SaveButton pendingText="Saving…">Save</SaveButton>
       </div>
     </form>
   );

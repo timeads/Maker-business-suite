@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import { MAX_MONTHLY_CAP, type ManualConfig } from "@/lib/helpdesk/manual/config";
 import { saveManualSettings } from "../../../helpdesk/manual/actions";
 
@@ -237,7 +237,7 @@ export function ManualSettingsForm({
       {state.error && <FormMessage>{state.error}</FormMessage>}
       {state.message && <FormMessage kind="success">{state.message}</FormMessage>}
       <div>
-        <SubmitButton pendingText="Saving…">Save</SubmitButton>
+        <SaveButton pendingText="Saving…">Save</SaveButton>
       </div>
     </form>
   );

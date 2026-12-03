@@ -1468,6 +1468,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   sunken) and always carries words. Chivo for interface text, Roboto
   (`font-read`) for anything a customer wrote or will read, Abril Fatface
   (`font-display`) for the wordmark only. Pages start with `<PageHeader>`.
+  Sizes are named in globals.css (`text-headline`, `title`, `title-sm`,
+  `body`, `read`, `label`, `meta`, `tiny`, `figure`); nothing under 11px and
+  no new one-off sizes (`type-scale.test.ts`). Key figures are `<Stat>` in a
+  `<StatGrid>`, lists of rows `Table`/`Th`/`Td` (`TableScroll` on wide ones),
+  long pages `<Section>`s with `<CardTitle as="h3">` inside, a settings Save
+  is `<SaveButton>` (ochre only once its form changes), and a page that
+  needs the full width carries `<WidePage />`.
   On phones the rail becomes a bottom tab bar.
 - Navigation: two things sit left of every workspace page, both drawn by
   `w/[slug]/layout.tsx` from ONE model, `buildNav()` in `lib/nav/model.ts`

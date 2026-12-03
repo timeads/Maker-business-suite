@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import type { JobCounts } from "@/lib/michaels/would-send";
 import { createClient } from "@/lib/supabase/server";
 import { loadMichaels, loadWouldSend } from "../data";
@@ -13,17 +14,17 @@ export const metadata: Metadata = { title: "What Michaels would be sent" };
 
 function Sums({ name, counts, skipped }: { name: string; counts: JobCounts; skipped: string }) {
   return (
-    <div className="bg-card border-border rounded-lg border px-4 py-3">
-      <dt className="text-muted-foreground text-xs font-semibold">{name}</dt>
-      <dd className="mt-1 text-xl leading-tight font-bold tabular-nums">
-        {counts.differ + counts.unknown} would change
-      </dd>
-      <dd className="text-muted-foreground mt-1.5 text-xs">
-        {counts.checked} checked, {counts.same} already right
-        {counts.unknown > 0 ? `, ${counts.unknown} where Michaels' figure wasn't read` : ""}
-        {counts.skipped > 0 ? `, ${counts.skipped} ${skipped}` : ""}
-      </dd>
-    </div>
+    <Stat
+      label={name}
+      value={`${counts.differ + counts.unknown} would change`}
+      note={
+        <>
+          {counts.checked} checked, {counts.same} already right
+          {counts.unknown > 0 ? `, ${counts.unknown} where Michaels' figure wasn't read` : ""}
+          {counts.skipped > 0 ? `, ${counts.skipped} ${skipped}` : ""}
+        </>
+      }
+    />
   );
 }
 
@@ -79,14 +80,14 @@ export default async function MichaelsWouldSendPage({
               switched on, none of this could go until they are paired on the Listings tab.
             </FormMessage>
           )}
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <StatGrid cols={2}>
             {counts.stock && (
               <Sums name="Stock" counts={counts.stock} skipped="your shop keeps no count of" />
             )}
             {counts.prices && (
               <Sums name="Prices" counts={counts.prices} skipped="with no price in your shop" />
             )}
-          </dl>
+          </StatGrid>
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">

@@ -17,13 +17,18 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return (
-    <h2
-      className={cn("text-[15.5px] leading-snug font-bold tracking-[-0.01em]", className)}
-      {...props}
-    />
-  );
+// An h2 on its own; `as="h3"` inside a <Section>, so heading levels follow the page.
+function CardTitle({
+  className,
+  as: Tag = "h2",
+  ...props
+}: React.ComponentProps<"h2"> & { as?: "h2" | "h3" | "h4" }) {
+  return <Tag className={cn("text-title-sm", className)} {...props} />;
+}
+
+// A quiet heading inside a card ("Opening hours", "Who gets it"), above its own group.
+function CardSubheading({ className, ...props }: React.ComponentProps<"h4">) {
+  return <h4 className={cn("text-sm font-semibold", className)} {...props} />;
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"p">) {
@@ -39,4 +44,4 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("p-4 sm:p-5", className)} {...props} />;
 }
 
-export { Card, CardContent, CardDescription, CardHeader, CardTitle };
+export { Card, CardContent, CardDescription, CardHeader, CardSubheading, CardTitle };

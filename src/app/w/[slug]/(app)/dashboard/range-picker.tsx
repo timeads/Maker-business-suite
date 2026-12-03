@@ -4,6 +4,7 @@ import type { PageRange } from "@/lib/dashboard/range";
 import { periodChoices } from "@/lib/dashboard/range";
 import { RANGE_LABELS, RANGE_PRESETS } from "@/lib/dashboard/schema";
 import { cn } from "@/lib/utils";
+import { RangeSelect } from "./range-select";
 
 /**
  * Money's date range: the presets as links, and any month, quarter or year
@@ -24,7 +25,15 @@ export function RangePicker({
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <nav aria-label="Date range" className="bg-muted flex w-fit flex-wrap gap-1 rounded-lg p-1">
+        <RangeSelect
+          here={here}
+          current={shown.preset ?? null}
+          options={RANGE_PRESETS.map((option) => ({ value: option, label: RANGE_LABELS[option] }))}
+        />
+        <nav
+          aria-label="Date range"
+          className="bg-muted hidden w-fit flex-wrap gap-1 rounded-lg p-1 md:flex"
+        >
           {RANGE_PRESETS.map((option) => (
             <Link
               key={option}

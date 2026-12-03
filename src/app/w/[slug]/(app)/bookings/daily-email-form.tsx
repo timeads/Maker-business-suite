@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Label, Select } from "@/components/ui/input";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveButton } from "@/components/ui/save-button";
 import type { DailyEmailSettings } from "@/lib/bookings/daily-config";
 import { saveDailyEmail } from "./actions";
 
@@ -57,9 +57,9 @@ export function DailyEmailForm({
       </fieldset>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
-      <SubmitButton pendingText="Saving…" className="sm:w-fit">
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save
-      </SubmitButton>
+      </SaveButton>
     </form>
   );
 }
