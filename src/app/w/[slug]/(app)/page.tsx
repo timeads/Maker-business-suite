@@ -68,8 +68,54 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const count = (table: string) =>
     supabase.from(table).select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id);
 
-  const [chat, tickets, urgent, sessions, toSend, onOrder, nextPost, failedPosts, drafts, brand] =
-    await Promise.all([
+  // The cards' extra lines start together with everything else (never one
+  // after another), and none of them is allowed to cost the page.
+  const recentOrdersP = has("dashboard")
+    ? supabase
+        .from("orders")
+        .select("net_sales")
+        .eq("tenant_id", tenant.id)
+        .is("cancelled_at", null)
+        .gte("processed_at", daysFromNow(-7))
+        .limit(1000)
+        .then(({ data }) => data)
+    : Promise.resolve(null);
+  const bookingLinesP: Promise<string[]> = has("bookings")
+    ? loadBookingsHomeFacts(supabase, tenant)
+        .then(bookingsHomeLines)
+        .catch(() => [])
+    : Promise.resolve([]);
+  const stockLinesP: Promise<string[]> = has("stock")
+    ? loadStockHomeFacts(supabase, tenant)
+        .then(stockHomeLines)
+        .catch(() => [])
+    : Promise.resolve([]);
+  // Owners and admins only (the database hands nobody else a debt): the
+  // plan's one schedule, the next debt it clears and its debt-free month, as
+  // the payoff plan shows them.
+  const debtLineP: Promise<string | null> =
+    has("dashboard") && canManage(role)
+      ? loadDebtView(supabase, tenant)
+          .then((view) => {
+            const plan = view.result.chosen;
+            return debtHomeLine(view.debts, (cents) => formatMoney(cents / 100, tenant.currency), {
+              next: view.milestones[0]?.name ?? null,
+              debtFree: plan.payoffMonth
+                ? periodLabel(`${plan.payoffMonth}-01`, "month", true)
+                : null,
+            });
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
+
+  const [
+    [chat, tickets, urgent, sessions, toSend, onOrder, nextPost, failedPosts, drafts, brand],
+    recentOrders,
+    bookingLines,
+    stockLines,
+    debtLine,
+  ] = await Promise.all([
+    Promise.all([
       has("messages") ? supabase.rpc("chat_overview", { p_tenant_id: tenant.id }) : skip,
       has("helpdesk")
         ? count("tickets")
@@ -119,17 +165,12 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             .eq("module", "brand")
             .eq("key", "kit")
         : skip,
-    ]);
-
-  const { data: recentOrders } = has("dashboard")
-    ? await supabase
-        .from("orders")
-        .select("net_sales")
-        .eq("tenant_id", tenant.id)
-        .is("cancelled_at", null)
-        .gte("processed_at", daysFromNow(-7))
-        .limit(1000)
-    : { data: null };
+    ]),
+    recentOrdersP,
+    bookingLinesP,
+    stockLinesP,
+    debtLineP,
+  ]);
   const weekOrders = (recentOrders ?? []) as { net_sales: number | null }[];
 
   const rows: Row[] = [];
@@ -172,13 +213,6 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
       }))
       .filter((s) => s.seats > 0);
     const today = localDay(new Date(now), tenant.timezone);
-    // A line or two of good news from Bookings. Never allowed to cost the page.
-    let bookingLines: string[] = [];
-    try {
-      bookingLines = bookingsHomeLines(await loadBookingsHomeFacts(supabase, tenant));
-    } catch {
-      bookingLines = [];
-    }
     const todays = booked.filter((s) => localDay(new Date(s.starts_at), tenant.timezone) === today);
     const next = booked[0];
     rows.push({
@@ -239,13 +273,6 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   }
   if (has("stock")) {
     const n = onOrder.count ?? 0;
-    // A line or two of good news from Stock. Never allowed to cost the page.
-    let stockLines: string[] = [];
-    try {
-      stockLines = stockHomeLines(await loadStockHomeFacts(supabase, tenant));
-    } catch {
-      stockLines = [];
-    }
     rows.push({
       key: "stock",
       icon: Boxes,
@@ -273,23 +300,6 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     });
   }
   if (has("dashboard")) {
-    // Owners and admins only (the database hands nobody else a debt), and
-    // never allowed to cost the page.
-    let debtLine: string | null = null;
-    if (canManage(role)) {
-      try {
-        // The plan's one schedule: the next debt it clears and its
-        // debt-free month, as the payoff plan shows them.
-        const view = await loadDebtView(supabase, tenant);
-        const plan = view.result.chosen;
-        debtLine = debtHomeLine(view.debts, (cents) => formatMoney(cents / 100, tenant.currency), {
-          next: view.milestones[0]?.name ?? null,
-          debtFree: plan.payoffMonth ? periodLabel(`${plan.payoffMonth}-01`, "month", true) : null,
-        });
-      } catch {
-        debtLine = null;
-      }
-    }
     rows.push({
       key: "dashboard",
       icon: LineChart,

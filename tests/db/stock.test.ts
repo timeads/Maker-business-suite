@@ -286,6 +286,21 @@ describe("syncing stock items", () => {
     expect(units[rug]).toBe(3);
     expect(units[yarn]).toBe(3);
     expect(await as(bob, "select * from public.stock_sales_by_day($1, 30)", [tenantA])).toEqual([]);
+    // The one-answer form holds the same rows, and nothing for another workspace.
+    const [packed] = await as<{ rows: [string, string, number][] }>(
+      alice,
+      "select public.stock_sales_by_day_packed($1, 30) as rows",
+      [tenantA],
+    );
+    const packedUnits: Record<string, number> = {};
+    for (const [id, , n] of packed.rows) packedUnits[id] = (packedUnits[id] ?? 0) + Number(n);
+    expect(packedUnits).toEqual(units);
+    const [other] = await as<{ rows: unknown[] }>(
+      bob,
+      "select public.stock_sales_by_day_packed($1, 30) as rows",
+      [tenantA],
+    );
+    expect(other.rows).toEqual([]);
   });
 });
 

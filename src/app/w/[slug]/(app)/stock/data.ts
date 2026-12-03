@@ -62,6 +62,36 @@ async function all<T>(
   return rows;
 }
 
+/**
+ * Each item's units sold per day, in one answer (`stock_sales_by_day_packed`):
+ * asked a page at a time, the database worked the whole history out again for
+ * every page. Falls back to pages if the one-answer function isn't there yet.
+ */
+async function salesByDay(
+  supabase: SupabaseClient,
+  tenantId: string,
+  days: number,
+): Promise<SaleRow[]> {
+  const { data, error } = await supabase.rpc("stock_sales_by_day_packed", {
+    p_tenant_id: tenantId,
+    p_days: days,
+  });
+  if (!error && Array.isArray(data)) {
+    return (data as [string, string, number | string][]).map(([stock_item_id, day, units]) => ({
+      stock_item_id,
+      day,
+      units,
+    }));
+  }
+  return all<SaleRow>((from, to) =>
+    supabase
+      .rpc("stock_sales_by_day", { p_tenant_id: tenantId, p_days: days })
+      .order("day")
+      .order("stock_item_id")
+      .range(from, to),
+  );
+}
+
 export type ShopLink = {
   connected: boolean;
   /** The shop has given permission to have deliveries added to its count. */
@@ -123,13 +153,7 @@ export async function loadStock(
         .order("name")
         .range(from, to),
     ),
-    all<SaleRow>((from, to) =>
-      supabase
-        .rpc("stock_sales_by_day", { p_tenant_id: tenant.id, p_days: 730 })
-        .order("day")
-        .order("stock_item_id")
-        .range(from, to),
-    ),
+    salesByDay(supabase, tenant.id, 730),
     all<{
       stock_item_id: string;
       qty_ordered: number;
