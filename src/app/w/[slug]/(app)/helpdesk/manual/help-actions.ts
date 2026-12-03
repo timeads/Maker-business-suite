@@ -481,6 +481,32 @@ export async function sendToBlog(
   };
 }
 
+/** "Read your blog": the worker reads every post of every blog on the shop, for the comparison. */
+export async function readShopBlog(
+  slug: string,
+  _prev: ManualState,
+  _formData: FormData,
+): Promise<ManualState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role)) return { error: MANAGERS };
+  const { error } = await ctx.supabase.rpc("request_help_blog_read", {
+    p_tenant_id: ctx.tenant.id,
+  });
+  if (error) {
+    return {
+      error:
+        error.code === "42501"
+          ? "Your shop hasn't given permission to read blog posts yet."
+          : TRY_AGAIN,
+    };
+  }
+  revalidatePath(`/w/${slug}/helpdesk/manual`, "layout");
+  return {
+    message: "Reading your blog now. It takes a minute or two; refresh this page to see it.",
+  };
+}
+
 /** Settings → Help desk → Help centre → Your shop's blog. */
 export async function saveShopBlogSettings(
   slug: string,

@@ -5,7 +5,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { ShopBlogConfig } from "@/lib/helpdesk/help-centre/blog";
-import { saveShopBlogSettings, sendToBlog } from "./help-actions";
+import { readShopBlog, saveShopBlogSettings, sendToBlog } from "./help-actions";
 
 const hint = "text-muted-foreground font-read text-xs";
 
@@ -28,6 +28,20 @@ export function SendToBlogButton({
   return (
     <form action={action} className="flex flex-col items-start gap-2">
       <SubmitButton variant={variant} pendingText="Sending…">
+        {label}
+      </SubmitButton>
+      {state.error && <FormMessage>{state.error}</FormMessage>}
+      {state.message && <FormMessage kind="success">{state.message}</FormMessage>}
+    </form>
+  );
+}
+
+/** "Read your blog": reads only, so it never changes anything on the shop. */
+export function ReadBlogButton({ slug, label }: { slug: string; label: string }) {
+  const [state, action] = useActionState(readShopBlog.bind(null, slug), {});
+  return (
+    <form action={action} className="flex flex-col items-start gap-2">
+      <SubmitButton variant="outline" pendingText="Asking…">
         {label}
       </SubmitButton>
       {state.error && <FormMessage>{state.error}</FormMessage>}

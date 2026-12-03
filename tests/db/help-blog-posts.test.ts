@@ -226,3 +226,101 @@ describe("sending help articles to the shop's blog", () => {
     );
   });
 });
+
+describe("reading the shop's blogs for the comparison", () => {
+  const request = (who: User, tenant: string) =>
+    q<{ id: string }>(who, "select public.request_help_blog_read($1) as id", [tenant]);
+  const claimReads = () =>
+    service<{ id: string; tenant_id: string }>("select * from public.claim_help_blog_reads(5)");
+  const file = (readId: string, posts: unknown[]) =>
+    service<{ n: number }>("select public.file_help_blog_shop_posts($1, $2::jsonb) as n", [
+      readId,
+      JSON.stringify(posts),
+    ]);
+  const finishRead = (readId: string, outcome: string) =>
+    service("select public.finish_help_blog_read($1, $2, null, 1, 2)", [readId, outcome]);
+  const copy = (id: string, title: string) => ({
+    id,
+    blog_handle: "tech-support",
+    blog_title: "Tech support",
+    handle: id.toLowerCase(),
+    title,
+    body: "<p>Words</p>",
+    summary: "",
+    tags: ["Help"],
+    published: true,
+    updated_at: "2026-01-01T00:00:00Z",
+  });
+
+  it("is a manager's press, for a shop that can read blog posts, one at a time", async () => {
+    await fails(request(amy, tenantA), /owner|admin|manager|permission|not allowed/i);
+    const [first] = await request(bob, tenantB); // read_content is enough to read
+    const [again] = await request(bob, tenantB);
+    expect(again.id).toBe(first.id);
+    const claimed = await claimReads();
+    expect(claimed).toEqual([{ id: first.id, tenant_id: tenantB }]);
+    await finishRead(first.id, "done");
+  });
+
+  it("files the posts, and a complete read takes away posts the shop no longer has", async () => {
+    const [one] = await request(alice, tenantA);
+    await claimReads();
+    expect((await file(one.id, [copy("A1", "Frames"), copy("A2", "Yarn")]))[0].n).toBe(2);
+    await finishRead(one.id, "done");
+
+    const [two] = await request(alice, tenantA);
+    await claimReads();
+    await file(two.id, [copy("A1", "Frames, again")]);
+    // Nothing more is filed once a read is finished.
+    await finishRead(two.id, "done");
+    expect((await file(two.id, [copy("A9", "Late")]))[0].n).toBe(0);
+
+    const rows = await q<{ shop_article_id: string; title: string; tags: string[] }>(
+      alice,
+      "select shop_article_id, title, tags from public.help_blog_shop_posts",
+    );
+    expect(rows).toEqual([{ shop_article_id: "A1", title: "Frames, again", tags: ["Help"] }]);
+    expect(await q(amy, "select 1 from public.help_blog_shop_posts")).toHaveLength(1);
+    expect(await q(bob, "select 1 from public.help_blog_shop_posts")).toHaveLength(0);
+  });
+
+  it("keeps what it had when a read fails, and fails a read nobody finished", async () => {
+    const [read] = await request(alice, tenantA);
+    await claimReads();
+    await file(read.id, [copy("B1", "Half way")]);
+    await finishRead(read.id, "failed");
+    expect(await q(alice, "select 1 from public.help_blog_shop_posts")).toHaveLength(2);
+
+    const [stuck] = await request(alice, tenantA);
+    await claimReads();
+    await db.query(
+      "update public.help_blog_reads set claimed_at = now() - interval '20 minutes' where id = $1",
+      [stuck.id],
+    );
+    expect(await claimReads()).toHaveLength(0);
+    const [status] = await q<{ status: string }>(
+      alice,
+      "select status from public.help_blog_reads where id = $1",
+      [stuck.id],
+    );
+    expect(status.status).toBe("failed");
+  });
+
+  it("is written only through the functions", async () => {
+    await fails(
+      q(alice, "insert into public.help_blog_reads (tenant_id) values ($1)", [tenantA]),
+      /permission denied/,
+    );
+    await fails(q(alice, "select * from public.claim_help_blog_reads(1)"), /permission denied/);
+    await fails(
+      q(alice, "select public.file_help_blog_shop_posts($1, '[]')", [
+        "00000000-0000-0000-0000-000000000000",
+      ]),
+      /permission denied/,
+    );
+    await fails(
+      asAnon(db, (tx) => tx.query("select public.request_help_blog_read($1)", [tenantA])),
+      /permission denied/,
+    );
+  });
+});

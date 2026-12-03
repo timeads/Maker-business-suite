@@ -131,7 +131,8 @@ export function blogPost(
   };
 }
 
-export type ShopPost = { id: string; handle: string; title: string };
+/** A post on the shop; `blog` is its blog's handle where known. */
+export type ShopPost = { id: string; handle: string; title: string; blog?: string };
 
 const sameTitle = (a: string, b: string) =>
   a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();

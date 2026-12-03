@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ShopPermissionError, ShopSendError } from "../../connections/providers/shopify-fulfil";
 import type { ShopifyBlogWriter } from "../../connections/providers/shopify-blog";
 import type { BlogPost, ShopPost } from "./blog";
-import { drainHelpBlogPosts, type ClaimedPost } from "./blog-worker";
+import { drainHelpBlogPosts, drainHelpBlogReads, type ClaimedPost } from "./blog-worker";
 
 /** A pretend database: tables as rows, with the few filters the worker uses. */
 function fakeAdmin(tables: Record<string, Record<string, unknown>[]>, claimed: ClaimedPost[]) {
@@ -17,6 +17,10 @@ function fakeAdmin(tables: Record<string, Record<string, unknown>[]>, claimed: C
         limit: () => chain,
         eq(column: string, value: unknown) {
           rows = rows.filter((row) => row[column] === value);
+          return chain;
+        },
+        neq(column: string, value: unknown) {
+          rows = rows.filter((row) => row[column] !== value);
           return chain;
         },
         in(column: string, values: unknown[]) {
@@ -57,6 +61,7 @@ function fakeWriter(posts: ShopPost[], options: { failCreate?: Error } = {}) {
     hide: async (_shop, _token, id) => {
       calls.push({ op: "hide", id });
     },
+    readAll: async () => ({ blogs: 0, posts: 0, complete: true }),
   };
   return { writer, calls };
 }
@@ -89,6 +94,7 @@ const tables = (articles: Record<string, unknown>[], blog = "help") => ({
   configs: [{ tenant_id: T, module: "helpdesk", key: "shop_blog", body: { version: 1, blog } }],
   manual_articles: articles,
   help_article_pictures: [],
+  help_blog_shop_posts: [] as Record<string, unknown>[],
 });
 
 function run(admin: SupabaseClient, writer: ShopifyBlogWriter, alerts: string[] = []) {
@@ -185,6 +191,37 @@ describe("sending help articles to the shop's blog", () => {
     expect(String(two.finished[0].p_error)).toContain("Choose your blog first");
   });
 
+  it("updates a post on an older blog where it is, never making a second one", async () => {
+    const t = tables([article("a1"), article("a2")]);
+    t.help_blog_shop_posts = [
+      {
+        tenant_id: T,
+        shop_article_id: "gid://shopify/Article/old",
+        handle: "x",
+        title: "Article a1",
+        blog_handle: "tech-support",
+      },
+      {
+        tenant_id: T,
+        shop_article_id: "gid://shopify/Article/main",
+        handle: "article-a2",
+        title: "Article a2",
+        blog_handle: "help",
+      },
+    ];
+    const { admin, finished } = fakeAdmin(t, [claim("a1"), claim("a2")]);
+    const { writer, calls } = fakeWriter([
+      { id: "gid://shopify/Article/live", handle: "article-a2", title: "Article a2" },
+    ]);
+    await run(admin, writer);
+    expect(calls.map((c) => [c.op, c.id])).toEqual([
+      ["update", "gid://shopify/Article/old"],
+      ["update", "gid://shopify/Article/live"],
+    ]);
+    expect(finished[0]).toMatchObject({ p_blog_handle: "tech-support" });
+    expect(finished[1]).toMatchObject({ p_blog_handle: "help" });
+  });
+
   it("keeps the shop's own refusal of permission apart from other failures", async () => {
     const { admin, finished } = fakeAdmin(tables([article("a1")]), [claim("a1")]);
     const { writer } = fakeWriter([], {
@@ -192,5 +229,56 @@ describe("sending help articles to the shop's blog", () => {
     });
     await run(admin, writer);
     expect(finished[0]).toMatchObject({ p_outcome: "not_allowed" });
+  });
+});
+
+describe("reading the shop's blogs", () => {
+  it("files every page and finishes; a read cut short takes nothing away", async () => {
+    const filed: unknown[] = [];
+    const finished: Record<string, unknown>[] = [];
+    const admin = {
+      async rpc(name: string, args: Record<string, unknown>) {
+        if (name === "claim_help_blog_reads")
+          return {
+            data: [
+              { id: "r1", tenant_id: T },
+              { id: "r2", tenant_id: T },
+            ],
+            error: null,
+          };
+        if (name === "file_help_blog_shop_posts") filed.push(args.p_posts);
+        if (name === "finish_help_blog_read") finished.push(args);
+        return { data: null, error: null };
+      },
+    } as unknown as SupabaseClient;
+    let call = 0;
+    const page = Array.from({ length: 30 }, (_, i) => ({
+      id: `gid://shopify/Article/${i}`,
+      blog_handle: "help",
+      blog_title: "Help",
+      handle: `p${i}`,
+      title: `P${i}`,
+      body: "<p>x</p>",
+      summary: "",
+      tags: [],
+      published: true,
+      updated_at: null,
+    }));
+    const n = await drainHelpBlogReads(admin, {
+      reader: {
+        readAll: async (_shop, _token, onPage) => {
+          call += 1;
+          await onPage(page);
+          return { blogs: 1, posts: 30, complete: call === 1 };
+        },
+      },
+      shopToken: async () => ({ shop: "s.myshopify.com", token: { access_token: "fake" } }),
+      open: async () => true,
+    });
+    expect(n).toBe(2);
+    // 30 posts filed 25 at a time, for each read.
+    expect(filed.map((p) => (p as unknown[]).length)).toEqual([25, 5, 25, 5]);
+    expect(finished[0]).toMatchObject({ p_read_id: "r1", p_outcome: "done", p_posts: 30 });
+    expect(finished[1]).toMatchObject({ p_read_id: "r2", p_outcome: "failed" });
   });
 });

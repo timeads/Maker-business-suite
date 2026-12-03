@@ -45,7 +45,10 @@ import {
 import { getProviderToken, vaultTokenStore, type TokenDeps } from "../src/lib/connections/tokens";
 import { ReconnectRequiredError } from "../src/lib/connections/types";
 import { createShopifyBlogWriter } from "../src/lib/connections/providers/shopify-blog";
-import { drainHelpBlogPosts } from "../src/lib/helpdesk/help-centre/blog-worker";
+import {
+  drainHelpBlogPosts,
+  drainHelpBlogReads,
+} from "../src/lib/helpdesk/help-centre/blog-worker";
 import { sendEmail } from "../src/lib/email";
 import { inboundDomain } from "../src/lib/helpdesk/addresses";
 import { autoReplyDeps, considerAutoReply } from "../src/lib/helpdesk/auto-reply/worker";
@@ -1041,6 +1044,26 @@ async function drainBlogPosts(): Promise<number> {
   });
 }
 
+/** "Read your blog": every post of every blog on the shop, read only, for the comparison. */
+async function drainBlogReads(): Promise<number> {
+  const admin = getAdminClient();
+  const tokenDeps: TokenDeps = {
+    store: vaultTokenStore(admin),
+    adapter: getAdapter,
+    now: Date.now,
+    wait: sleep,
+    onNeedsReconnect: notifyNeedsReconnect,
+  };
+  return drainHelpBlogReads(admin, {
+    reader: createShopifyBlogWriter(),
+    shopToken: async (tenantId) => {
+      const stored = await getProviderToken(tenantId, "shopify", tokenDeps);
+      return { shop: stored.externalAccountId, token: stored.token };
+    },
+    open: (tenantId) => moduleOpen(tenantId, "helpdesk", admin),
+  });
+}
+
 /**
  * Looks at Michaels for workspaces that connected their seller account and
  * switched the connector on: about once an hour each, or when a manager
@@ -1306,6 +1329,7 @@ async function main() {
       (await attempt(drainShipments, 0)) +
       (await attempt(drainPickupSteps, 0)) +
       (await attempt(drainShopOrderTags, 0)) +
+      (await attempt(drainBlogReads, 0)) +
       (await attempt(drainBlogPosts, 0)) +
       (await attempt(drainShipmentChecks, 0)) +
       (await attempt(drainMichaelsLooks, 0)) +

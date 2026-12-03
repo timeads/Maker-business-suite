@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ShopPermissionError } from "../../connections/providers/shopify-fulfil";
-import type { ShopifyBlogWriter } from "../../connections/providers/shopify-blog";
+import {
+  MAX_POSTS_READ,
+  type ShopPostCopy,
+  type ShopifyBlogWriter,
+} from "../../connections/providers/shopify-blog";
 import type { TokenSet } from "../../connections/types";
 import { HELPDESK_MODULE } from "../config";
 import { parseRichDoc } from "../rich";
@@ -122,6 +126,26 @@ async function loadArticle(
   };
 }
 
+async function otherBlogPosts(
+  admin: SupabaseClient,
+  tenantId: string,
+  blog: string,
+): Promise<ShopPost[]> {
+  const { data, error } = await admin
+    .from("help_blog_shop_posts")
+    .select("shop_article_id, handle, title, blog_handle")
+    .eq("tenant_id", tenantId)
+    .neq("blog_handle", blog)
+    .limit(MAX_POSTS_READ);
+  if (error) throw new Error(`Could not read the copy of your other blogs: ${error.message}`);
+  return (data ?? []).map((p) => ({
+    id: String(p.shop_article_id),
+    handle: String(p.handle),
+    title: String(p.title),
+    blog: String(p.blog_handle),
+  }));
+}
+
 async function sendOne(
   admin: SupabaseClient,
   row: ClaimedPost,
@@ -148,14 +172,19 @@ async function sendOne(
     throw new Error("Choose your blog first, under Settings → Help desk → Help centre");
   }
   workspace.blogId ??= await deps.writer.blogId(shop, token, blog);
-  workspace.posts ??= await deps.writer.posts(shop, token, workspace.blogId);
+  workspace.posts ??= [
+    ...(await deps.writer.posts(shop, token, workspace.blogId)).map((p) => ({ ...p, blog })),
+    // Posts on the shop's other blogs, as the last "Read your blog" saw them,
+    // so an article whose post lives on an older blog is updated there.
+    ...(await otherBlogPosts(admin, row.tenant_id, blog)),
+  ];
 
   const post = blogPost(article, workspace.blog, {
     workspaceName: workspace.name,
     categoryLabel: article.category ? (workspace.categories.get(article.category) ?? null) : null,
   });
   const match = findPost(workspace.posts, {
-    knownId: row.blog_handle === blog ? row.shop_article_id : null,
+    knownId: row.shop_article_id,
     handle: article.slug,
     title: article.title,
   });
@@ -169,13 +198,13 @@ async function sendOne(
       ? await deps.writer.update(shop, token, match.found.id, post)
       : await deps.writer.create(shop, token, workspace.blogId, post);
   if (!("found" in match))
-    workspace.posts.push({ id: saved.id, handle: saved.handle, title: post.title });
+    workspace.posts.push({ id: saved.id, handle: saved.handle, title: post.title, blog });
   return {
     outcome: "done",
     error: null,
     shopArticleId: saved.id,
     shopHandle: saved.handle,
-    blogHandle: blog,
+    blogHandle: ("found" in match ? match.found.blog : undefined) ?? blog,
     fingerprint: blogFingerprint(post),
     title: post.title,
   };
@@ -237,4 +266,69 @@ export async function drainHelpBlogPosts(
     );
   }
   return rows.length;
+}
+
+export type BlogReadDeps = {
+  reader: Pick<ShopifyBlogWriter, "readAll">;
+  shopToken: (tenantId: string) => Promise<{ shop: string; token: TokenSet }>;
+  open: (tenantId: string) => Promise<boolean>;
+};
+
+/**
+ * "Read your blog": every post of every blog on the shop, filed a page at a
+ * time for the comparison. Read only. A read cut short (too many posts) is
+ * filed but takes nothing away, so a post is never forgotten by mistake.
+ */
+export async function drainHelpBlogReads(
+  admin: SupabaseClient,
+  deps: BlogReadDeps,
+): Promise<number> {
+  const { data, error } = await admin.rpc("claim_help_blog_reads", { p_limit: 2 });
+  if (error) throw new Error(`Could not claim blog reads: ${error.message}`);
+  const reads = (data ?? []) as { id: string; tenant_id: string }[];
+  for (const read of reads) {
+    let outcome: {
+      outcome: "done" | "failed";
+      error: string | null;
+      blogs?: number;
+      posts?: number;
+    };
+    try {
+      if (!(await deps.open(read.tenant_id))) {
+        throw new Error("The help desk isn't part of this workspace's plan right now");
+      }
+      const { shop, token } = await deps.shopToken(read.tenant_id);
+      const result = await deps.reader.readAll(shop, token, async (page: ShopPostCopy[]) => {
+        for (let i = 0; i < page.length; i += 25) {
+          const { error: fileError } = await admin.rpc("file_help_blog_shop_posts", {
+            p_read_id: read.id,
+            p_posts: page.slice(i, i + 25),
+          });
+          if (fileError) throw new Error(`Could not file the posts: ${fileError.message}`);
+        }
+      });
+      outcome = result.complete
+        ? { outcome: "done", error: null, blogs: result.blogs, posts: result.posts }
+        : {
+            outcome: "failed",
+            error: `Your shop has more than ${MAX_POSTS_READ} posts; the first ${result.posts} were read`,
+            blogs: result.blogs,
+            posts: result.posts,
+          };
+    } catch (err) {
+      outcome = {
+        outcome: "failed",
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 300),
+      };
+    }
+    const { error: finishError } = await admin.rpc("finish_help_blog_read", {
+      p_read_id: read.id,
+      p_outcome: outcome.outcome,
+      p_error: outcome.error,
+      p_blogs: outcome.blogs ?? null,
+      p_posts: outcome.posts ?? null,
+    });
+    if (finishError) console.error(`could not finish blog read ${read.id}: ${finishError.message}`);
+  }
+  return reads.length;
 }

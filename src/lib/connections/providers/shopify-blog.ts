@@ -17,6 +17,35 @@ const POSTS = `query Posts($id: ID!, $after: String) {
     }
   }
 }`;
+const BLOGS = `query Blogs($after: String) {
+  blogs(first: 50, after: $after) {
+    nodes { id handle title }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+const POST_COPIES = `query PostCopies($id: ID!, $after: String) {
+  blog(id: $id) {
+    articles(first: 50, after: $after) {
+      nodes { id handle title body summary tags isPublished updatedAt }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`;
+
+/** A post as read for the comparison, in the shape `file_help_blog_shop_posts` takes. */
+export type ShopPostCopy = {
+  id: string;
+  blog_handle: string;
+  blog_title: string;
+  handle: string;
+  title: string;
+  body: string;
+  summary: string;
+  tags: string[];
+  published: boolean;
+  updated_at: string | null;
+};
+
 const CREATE = `mutation Make($article: ArticleCreateInput!) {
   articleCreate(article: $article) { article { id handle } userErrors { field message } }
 }`;
@@ -135,6 +164,75 @@ export function createShopifyBlogWriter(fetchImpl: Fetch = fetch) {
       if (saved.userErrors.length > 0) throw new ShopSendError(said(saved.userErrors));
       if (!saved.article) throw new ShopSendError("The shop no longer has this post");
       return saved.article;
+    },
+
+    /**
+     * Every post on every blog, with its words, read only (`read_content`).
+     * Handed over a page at a time; stops at MAX_POSTS_READ posts in all.
+     * Returns how many blogs and posts were read.
+     */
+    async readAll(
+      shop: string,
+      token: TokenSet,
+      onPage: (posts: ShopPostCopy[]) => Promise<void>,
+    ): Promise<{ blogs: number; posts: number; complete: boolean }> {
+      const blogs: { id: string; handle: string; title: string }[] = [];
+      let after: string | null = null;
+      for (let page = 0; page < 10; page++) {
+        const data: {
+          blogs: {
+            nodes: { id: string; handle: string; title: string }[];
+            pageInfo: { hasNextPage: boolean; endCursor: string | null };
+          };
+        } = await graphql(shop, token, BLOGS, { after });
+        blogs.push(...data.blogs.nodes);
+        if (!data.blogs.pageInfo.hasNextPage || !data.blogs.pageInfo.endCursor) break;
+        after = data.blogs.pageInfo.endCursor;
+      }
+      let posts = 0;
+      for (const blog of blogs) {
+        let cursor: string | null = null;
+        for (;;) {
+          if (posts >= MAX_POSTS_READ) return { blogs: blogs.length, posts, complete: false };
+          const data: {
+            blog: {
+              articles: {
+                nodes: {
+                  id: string;
+                  handle: string;
+                  title: string;
+                  body: string | null;
+                  summary: string | null;
+                  tags: string[];
+                  isPublished: boolean;
+                  updatedAt: string | null;
+                }[];
+                pageInfo: { hasNextPage: boolean; endCursor: string | null };
+              };
+            } | null;
+          } = await graphql(shop, token, POST_COPIES, { id: blog.id, after: cursor });
+          if (!data.blog) break;
+          const page = data.blog.articles.nodes.map((node) => ({
+            id: node.id,
+            blog_handle: blog.handle,
+            blog_title: blog.title,
+            handle: node.handle,
+            title: node.title,
+            body: node.body ?? "",
+            summary: node.summary ?? "",
+            tags: node.tags ?? [],
+            published: node.isPublished,
+            updated_at: node.updatedAt,
+          }));
+          if (page.length > 0) await onPage(page);
+          posts += page.length;
+          if (!data.blog.articles.pageInfo.hasNextPage || !data.blog.articles.pageInfo.endCursor) {
+            break;
+          }
+          cursor = data.blog.articles.pageInfo.endCursor;
+        }
+      }
+      return { blogs: blogs.length, posts, complete: true };
     },
 
     /** Hidden from the blog, kept in the shop. */

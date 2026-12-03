@@ -39,6 +39,14 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
         description="Published help articles as posts on your shop's own blog. Your words here are the ones that count: sending replaces a post's title and words with the article's."
       />
       <ManualTabs slug={tenant.slug} topicsLabel={config.topics_label} />
+      <p className="text-sm">
+        <Link href={`${base}/blog/compare`} className="text-ochre-text underline">
+          See your blog beside your help centre
+        </Link>{" "}
+        <span className="text-muted-foreground">
+          — what’s on every blog of your shop now, and how it matches each article.
+        </span>
+      </p>
 
       <Card>
         <CardHeader>
