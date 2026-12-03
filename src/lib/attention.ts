@@ -39,7 +39,8 @@ export async function loadAttention(
           .eq("cancelled", false)
           .eq("on_hold", false)
           .eq("paid", true)
-          .is("picked_up_at", null)
+          // In-store pickups have their own view and never need a label.
+          .eq("pickup", false)
       : none,
     has("social") ? count("social_posts").eq("status", "failed") : none,
     has("messages") ? supabase.rpc("chat_overview", { p_tenant_id: tenantId }) : none,

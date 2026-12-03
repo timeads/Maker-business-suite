@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LineMultiples } from "@/components/charts/line-multiples";
+import { PairedColumns } from "@/components/charts/paired-columns";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -239,8 +239,8 @@ export default async function SentParcelsPage({
     }
   }
 
-  // Shipping collected against label spend, week by week: two small charts
-  // on one scale, in the one series colour, with a table beneath.
+  // Shipping collected against label spend, week by week: side by side on one
+  // scale, collected in the series colour and spend in brick (owner's say).
   const weekly =
     report && costs && report.weeks.length > 0
       ? (() => {
@@ -257,22 +257,22 @@ export default async function SentParcelsPage({
           );
           const total = (pick: (week: ShippingDashboard["weeks"][number]) => number) =>
             money(report.weeks.reduce((sum, week) => sum + pick(week), 0));
+          const net = report.weeks.map((week) =>
+            money((num(week.collected) ?? 0) - (num(week.spend) ?? 0)),
+          );
           return {
             ticks: shared.ticks,
-            series: [
-              {
-                id: "collected",
-                name: "Shipping collected",
-                total: total((w) => num(w.collected) ?? 0),
-                points: shared.series[0],
-              },
-              {
-                id: "spend",
-                name: "Label spend",
-                total: total((w) => num(w.spend) ?? 0),
-                points: shared.series[1],
-              },
-            ],
+            net,
+            first: {
+              name: "Shipping collected",
+              total: total((w) => num(w.collected) ?? 0),
+              points: shared.series[0],
+            },
+            second: {
+              name: "Label spend",
+              total: total((w) => num(w.spend) ?? 0),
+              points: shared.series[1],
+            },
           };
         })()
       : null;
@@ -362,10 +362,12 @@ export default async function SentParcelsPage({
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <LineMultiples
-                      series={weekly.series}
+                    <PairedColumns
+                      first={weekly.first}
+                      second={weekly.second}
                       ticks={weekly.ticks}
-                      valueLabel="Amount"
+                      differences={weekly.net}
+                      differenceLabel="Margin"
                       periodHeading="Week"
                     />
                   </CardContent>

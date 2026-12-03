@@ -120,7 +120,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `palette.test.ts`), each slot with its own dash and marker, a legend that
   toggles lines, end labels where they fit, the table view, and past eight
   debts the rest as one "Other debts" line. Use that palette nowhere else
-  without the owner's say.
+  without the owner's say. A second owner-approved exception: Shipping →
+  Sent's weekly "Shipping collected vs label spend" is one chart of paired
+  columns (`PairedColumns`): collected in `--chart-1`, label spend in
+  `--tuft-brick`, named in a legend, with the margin in the tooltip and table.
   Revenue settings are a config (`dashboard` / `revenue`,
   `lib/dashboard/lines.ts`, Settings → Money → Revenue and business lines):
   the figure (`net_sales`, the default, served by the earlier queries so
