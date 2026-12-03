@@ -4,6 +4,9 @@ import { MichaelsApiError, createMichaelsClient, isMichaelsEnv } from "../../mic
 import { keyExpiry } from "../../michaels/mapping";
 import { ConnectError, type ConnectedAccount, type Fetch, type ProviderAdapter } from "../types";
 
+/** Michaels keys can be long (well past 400 characters); this only stops a pasted page. */
+const MAX_KEY = 8192;
+
 const KEYS_ONLY =
   "Michaels connects with an API key from your seller account. Fill in the boxes and try again.";
 
@@ -105,11 +108,11 @@ export function createMichaelsAdapter(fetchImpl?: Fetch): ProviderAdapter {
       const created = (input.key_created ?? "").trim();
       const env = (input.environment ?? "").trim() || "production";
       if (!apiKey) throw new ConnectError("Paste your Michaels API key first.");
-      if (apiKey.length < 8 || apiKey.length > 400 || !/^[\x21-\x7e]+$/.test(apiKey)) {
+      if (apiKey.length < 8 || apiKey.length > MAX_KEY || !/^[\x21-\x7e]+$/.test(apiKey)) {
         throw new ConnectError(
           apiKey.length < 8
             ? "That's too short to be a Michaels API key. Copy it again from the Developer Account Center and paste the whole thing."
-            : apiKey.length > 400
+            : apiKey.length > MAX_KEY
               ? "That's longer than a Michaels API key. Paste only the key, not the page around it."
               : "That has a character a Michaels API key never has (such as … or a curly quote), which usually means the key was shortened on screen. Use the copy button beside the key in the Developer Account Center, then paste it here.",
         );

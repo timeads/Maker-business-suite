@@ -114,7 +114,7 @@ describe("Michaels adapter", () => {
       input({ api_key: "" }),
       input({ api_key: "short" }),
       input({ api_key: "made-up-michaels…" }),
-      input({ api_key: "x".repeat(401) }),
+      input({ api_key: "x".repeat(8193) }),
       input({ key_created: "" }),
       input({ key_created: "24/11/2026" }),
       input({ key_created: "2026-02-31" }),
@@ -192,6 +192,22 @@ describe("michaelsKeyNote", () => {
   it("says nothing when the day isn't known", () => {
     expect(michaelsKeyNote({}, "2026-09-11")).toBeNull();
     expect(michaelsKeyNote({ key_created_on: 5 }, "2026-09-11")).toBeNull();
+  });
+});
+
+describe("a long key", () => {
+  it("takes a key well past 400 characters", async () => {
+    let sent = "";
+    const impl = (async (_url: string, init: RequestInit) => {
+      sent = (init.headers as Record<string, string>)["Api-Key"];
+      return new Response(JSON.stringify({ code: "200", data: { listings: [] } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const key = "eyJ" + "a1B2c3-_.".repeat(120);
+    await createMichaelsAdapter(impl).connectWithKey!({
+      api_key: key,
+      key_created: new Date().toISOString().slice(0, 10),
+    });
+    expect(sent).toBe(key);
   });
 });
 
