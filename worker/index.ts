@@ -69,6 +69,7 @@ import {
 } from "../src/lib/helpdesk/keep-files";
 import { bodyOf, outgoingFrom, refusalCode, sendPayloadSchema } from "../src/lib/helpdesk/outbox";
 import { sendOutbound } from "../src/lib/helpdesk/outbound";
+import { DESK_SETTINGS_KEY, parseDeskSettings } from "../src/lib/helpdesk/settings";
 import { ReplyRefused } from "../src/lib/helpdesk/reply";
 import {
   drainMetaEvents,
@@ -474,15 +475,23 @@ async function drainOutbound(): Promise<number> {
     }
     const payload = parsed.data;
     let providerId: string;
-    let slug: string;
+    let sentFrom: string;
     try {
-      const [{ data: tenants }, { data: context, error: contextError }] = await Promise.all([
-        admin.from("tenants").select("name, slug").eq("id", row.tenant_id),
-        admin.rpc("ticket_reply_context", {
-          p_tenant_id: row.tenant_id,
-          p_ticket_id: row.ticket_id,
-        }),
-      ]);
+      const [{ data: tenants }, { data: context, error: contextError }, { data: deskConfig }] =
+        await Promise.all([
+          admin.from("tenants").select("name, slug").eq("id", row.tenant_id),
+          admin.rpc("ticket_reply_context", {
+            p_tenant_id: row.tenant_id,
+            p_ticket_id: row.ticket_id,
+          }),
+          admin
+            .from("configs")
+            .select("body")
+            .eq("tenant_id", row.tenant_id)
+            .eq("module", "helpdesk")
+            .eq("key", DESK_SETTINGS_KEY)
+            .maybeSingle(),
+        ]);
       const tenant = (tenants as { name: string; slug: string }[] | null)?.[0];
       const info = (context as Record<string, string | null>[] | null)?.[0];
       if (contextError || !tenant || !info?.reply_key) {
@@ -490,17 +499,19 @@ async function drainOutbound(): Promise<number> {
         await finish({ p_error: "no_conversation" });
         continue;
       }
-      slug = tenant.slug;
-      providerId = await sendOutbound(
+      const sent = await sendOutbound(
         outgoingFrom(payload, {
           workspaceName: tenant.name,
-          slug,
+          sendFrom: parseDeskSettings(deskConfig?.body).send_from,
+          slug: tenant.slug,
           domain,
           replyKey: info.reply_key,
           subject: info.subject ?? "",
           inReplyTo: info.last_message_id,
         }),
       );
+      providerId = sent.id;
+      sentFrom = sent.from;
     } catch (err) {
       if (err instanceof ReplyRefused) {
         await finish({ p_error: refusalCode(err) });
@@ -513,7 +524,7 @@ async function drainOutbound(): Promise<number> {
     }
     const { data: messageId, error: finishError } = await finish({
       p_provider_message_id: providerId,
-      p_from_email: `support-${slug}@${domain}`,
+      p_from_email: sentFrom,
       p_body: bodyOf(payload),
       p_attachments: payload.files.map((file) => ({
         name: file.name.slice(0, 120),

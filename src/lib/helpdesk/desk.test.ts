@@ -18,6 +18,7 @@ import { buildInsightsPrompt, tidyInsights } from "./insights";
 import { isUnread, listTotal, passesFilters, sortRows, timeAgo, type ListRow } from "./list";
 import {
   buildOutboundRequest,
+  sendOutbound,
   filesProblem,
   forwardedThread,
   parseRecipients,
@@ -543,6 +544,53 @@ describe("mail going out", () => {
     inReplyTo: "<m1@mail.test>",
     files: [],
   };
+
+  it("sends from the business's own address once the mail service takes it, else from the desk's", async () => {
+    const froms: string[] = [];
+    const answer = (status: number, body: object) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    process.env.POSTMARK_SERVER_TOKEN ??= "test-token";
+    const accepting: typeof fetch = async (_url, init) => {
+      froms.push(JSON.parse(String(init?.body)).From);
+      return answer(200, { MessageID: "m-1" });
+    };
+    expect(await sendOutbound({ ...mail, sendFrom: "help@studio.test" }, accepting)).toEqual({
+      id: "m-1",
+      from: "help@studio.test",
+    });
+    expect(froms.pop()).toBe('"Wild Thread Studio" <help@studio.test>');
+
+    // Not verified yet (Postmark 400 / 401): nothing went, so it goes from the desk.
+    const unverified: typeof fetch = async (_url, init) => {
+      const from = JSON.parse(String(init?.body)).From as string;
+      froms.push(from);
+      return from.includes("help@")
+        ? answer(422, { ErrorCode: 400 })
+        : answer(200, { MessageID: "m-2" });
+    };
+    expect(await sendOutbound({ ...mail, sendFrom: "help@studio.test" }, unverified)).toEqual({
+      id: "m-2",
+      from: "support-wild-thread@in.example.test",
+    });
+    expect(froms.slice(-2)).toEqual([
+      '"Wild Thread Studio" <help@studio.test>',
+      '"Wild Thread Studio" <support-wild-thread@in.example.test>',
+    ]);
+
+    // Any other refusal is not retried.
+    froms.length = 0;
+    const refusing: typeof fetch = async (_url, init) => {
+      froms.push(JSON.parse(String(init?.body)).From);
+      return answer(422, { ErrorCode: 406 });
+    };
+    await expect(
+      sendOutbound({ ...mail, sendFrom: "help@studio.test" }, refusing),
+    ).rejects.toThrow();
+    expect(froms).toHaveLength(1);
+  });
 
   it("a plain reply stays plain; formatting adds our own HTML part", () => {
     const plain = buildOutboundRequest(mail);
