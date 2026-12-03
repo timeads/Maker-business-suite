@@ -92,6 +92,7 @@ describe("settingsNav", () => {
       "helpdesk.desk",
       "helpdesk.channels",
       "helpdesk.auto-replies",
+      "helpdesk.chat",
       "helpdesk.manual",
       "helpdesk.help-centre",
     ]);

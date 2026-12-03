@@ -421,6 +421,20 @@ const TOOLS: Def[] = [
         ],
       },
       {
+        id: "helpdesk.chat",
+        name: "Website chat",
+        path: "helpdesk/chat",
+        keywords: [
+          "live chat",
+          "chat bubble",
+          "chat widget",
+          "website chat",
+          "messenger",
+          "ai answers",
+          "snippet",
+        ],
+      },
+      {
         id: "helpdesk.manual",
         name: "Manual",
         path: "helpdesk/manual",

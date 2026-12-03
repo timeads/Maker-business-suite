@@ -35,6 +35,7 @@ import { readEditor } from "@/lib/helpdesk/rich-dom";
 import { cn } from "@/lib/utils";
 import { socialFilesProblem, textSize } from "@/lib/helpdesk/social/channels";
 import { addTicketNote, draftTicketReply, sendMail } from "./actions";
+import { chatTyping, sendChatReply } from "./chat-actions";
 import { sendSocialMessage } from "./social-actions";
 
 /** What the reply box needs to know about an Instagram or Facebook conversation. */
@@ -64,6 +65,15 @@ export type SocialReply = {
     public: { ok: boolean; why: string | null; max: number };
     private: { ok: boolean; words: string };
   } | null;
+};
+/** A website chat: whether the shopper is still on the page, and Claude's suggestion if any. */
+export type ChatReply = {
+  /** The shopper's name or email, as the conversation shows them. */
+  to: string;
+  /** Still on the page: a reply goes into the chat. Otherwise it goes by email. */
+  here: boolean;
+  /** Claude's suggested reply, kept for a person to read and send. */
+  draft: string | null;
 };
 /** How an answer to a comment goes out. */
 type Via = "public" | "private";
@@ -136,7 +146,10 @@ export function Composer({
   canSend,
   afterHref,
   social = null,
+  chat = null,
 }: {
+  /** Set for a website chat: the reply goes into the chat while the shopper is there. */
+  chat?: ChatReply | null;
   /** Set for a conversation on Instagram or Facebook: plain words, Meta's limits. */
   social?: SocialReply | null;
   slug: string;
@@ -181,6 +194,8 @@ export function Composer({
   const [busy, start] = useTransition();
   // The channel by its name, so these don't change every time the page is read again.
   const socialChannel = social?.channel ?? null;
+  const chatDraft = chat?.draft ?? null;
+  const lastTyping = useRef(0);
   // An answer to a comment starts as a public reply where that is possible.
   const comment = social?.comment ?? null;
   const [asked, setVia] = useState<Via>("public");
@@ -240,6 +255,14 @@ export function Composer({
       } catch {
         saved = null;
       }
+      if (!saved && chatDraft && editor.current && readEditor(editor.current).length === 0) {
+        // Claude's suggestion for this chat: only a start, sent when a person presses Send.
+        fillEditor(editor.current, textToRich(chatDraft));
+        setNotice(
+          "Claude's suggestion is in the box. Change what you like; nothing goes until you send it.",
+        );
+        return;
+      }
       if (!saved || !editor.current) return;
       fillEditor(editor.current, saved.doc);
       // A message has no "reply all" or forward, whatever an old draft says.
@@ -261,7 +284,7 @@ export function Composer({
       cancelAnimationFrame(frame);
       window.removeEventListener(RESTORE_EVENT, onRestore);
     };
-  }, [key, ticketId, socialChannel, measure]);
+  }, [key, ticketId, socialChannel, measure, chatDraft]);
 
   const setMode = useCallback(
     (asked: ComposerMode, focus = true) => {
@@ -446,7 +469,9 @@ export function Composer({
     start(async () => {
       const result = social
         ? await sendSocialMessage(slug, ticketId, data)
-        : await sendMail(slug, ticketId, data);
+        : chat && mode === "reply"
+          ? await sendChatReply(slug, ticketId, data)
+          : await sendMail(slug, ticketId, data);
       if (result.error) {
         setProblem(`${result.error} Your draft is saved.`);
         return;
@@ -613,7 +638,11 @@ export function Composer({
           : via === "private"
             ? `A private message to ${social.to} about their comment…`
             : `Reply to ${social.to} on ${social.name}…`
-        : `Reply to ${customerFirstName ?? customerEmail}…`;
+        : chat && mode === "reply"
+          ? chat.here
+            ? `Reply to ${chat.to} in the chat…`
+            : `${chat.to} has left the chat. Your reply goes by email…`
+          : `Reply to ${customerFirstName ?? customerEmail}…`;
   // A message has no copies, no forward and no formatting: two tabs, plain words.
   const tabs = social ? TABS.filter((tab) => tab.key === "reply" || tab.key === "note") : TABS;
   const cantSend =
@@ -663,6 +692,12 @@ export function Composer({
         <p className="text-muted-foreground ml-auto min-w-0 truncate px-1 text-xs">
           {note ? (
             "Only your team sees notes"
+          ) : chat && mode === "reply" ? (
+            chat.here ? (
+              `Live chat with ${chat.to}`
+            ) : (
+              `${chat.to} left the chat · reply by email to ${customerEmail}`
+            )
           ) : social ? (
             via === "public" ? (
               `Public reply on ${social.name} to ${social.to}`
@@ -760,6 +795,11 @@ export function Composer({
           save();
           checkMention();
           measure();
+          // The shopper sees "Typing…" while someone writes in a live chat.
+          if (chat?.here && mode === "reply" && Date.now() - lastTyping.current > 4000) {
+            lastTyping.current = Date.now();
+            void chatTyping(slug, ticketId).catch(() => {});
+          }
         }}
         onKeyUp={checkMention}
         onClick={checkMention}

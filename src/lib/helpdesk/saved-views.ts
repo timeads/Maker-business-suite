@@ -10,12 +10,13 @@ import { isSnoozed, type TicketFacts } from "./views";
 export const SAVED_VIEWS_KEY = "saved_views";
 
 /** "social" is Instagram and Facebook together. */
-export const CHANNELS = ["email", "instagram", "facebook", "social"] as const;
+export const CHANNELS = ["email", "instagram", "facebook", "social", "chat"] as const;
 export const CHANNEL_CHOICES: Record<(typeof CHANNELS)[number], string> = {
   email: "Email",
   instagram: "Instagram",
   facebook: "Facebook",
   social: "Instagram & Facebook",
+  chat: "Website chat",
 };
 
 /** Whether a conversation's channel meets a channel condition or filter. */

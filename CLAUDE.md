@@ -31,7 +31,8 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
    Zod-validated JSON in `configs`. Never add per-customer code paths.
 5. The AI assistant acts only through registered tools. All writes go
    propose -> preview -> apply and create a config_versions row.
-6. AI drafts never auto-send to end customers.
+6. AI drafts never auto-send to end customers. ONE owner-approved
+   exception: website chat's "Claude answers by itself" (below).
 7. All feature gating goes through lib/entitlements.ts.
 8. Webhooks: verify signatures, make handlers idempotent, process on the
    worker, not in the request.
@@ -595,6 +596,34 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   as the team answering (status, `first_reply_at`, assignee, the list's last
   message and the manual all ignore it), and a refusal is written down once
   and never retried. Keep `tests/db/helpdesk-auto-replies.test.ts` passing.
+  Website chat (`lib/helpdesk/chat`, Settings → Help desk → Website chat,
+  config `helpdesk` / `chat`, off by default; `public/chat-widget.js`, plain
+  JS in a shadow root): each chat is a ticket with `channel = 'chat'`, the
+  person known by the email they gave (`contacts.known_email`). The page
+  calls `/api/chat/<workspace>/<action>` (CORS only for the config's
+  `origins`, the brand kit's site and the shop's domain; rate-limited through
+  `help_centre_allow`), and holds a secret whose hash only is kept
+  (`chats.secret_hash`, never granted to members). What the shopper sees is
+  `chat_lines`; the inbox reads `messages` as always. The worker claims each
+  chat the shopper wrote in (`claim_chat_steps`) and files ONE step through
+  `file_chat_step` (stale if they wrote again since): who answers first is the
+  config's `ai`: `off`, `draft` (Claude's suggestion kept in `chats.ai_draft`
+  and put in the reply box for a person to send), or `auto`. `auto` is the
+  ONE place a model's words reach a customer without a person pressing send,
+  an exception the owner approved: website chat only, off by default,
+  switched on only by an owner or admin (the assistant's registry entry
+  refuses a proposal that turns it on, `chatAiTurnedOn`, or changes the words
+  shoppers read), at most `max_ai_replies` a chat, only from help articles
+  that are published or shareable (`chatArticles`), structured output and no
+  tools (`answer.ts`, `tidyAnswer`), counted against the AI allowance, and
+  handing over to a person (`handoff`) for anything the articles don't
+  cover. Never widen it to another channel. A person answers in the chat
+  while the shopper is on the page (`post_chat_reply`); once they've left
+  the same reply goes by email (`sendChatReply`). A chat left waiting past
+  `handoff_minutes`, or left with a question, moves to email once
+  (`move_chat_to_email`: the transcript through the outbox as an automatic
+  email with the ticket's reply key); a quiet one ends (`end_chat`). Keep
+  `tests/db/helpdesk-chat.test.ts` passing.
   Comments on posts ride on the same connection, webhook and queue
   (`comments.ts`, `tickets.kind = 'comment'`, `comment_posts`): one
   conversation per person per post (`file_social_comment`), never mixed or

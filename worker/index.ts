@@ -52,6 +52,8 @@ import {
 import { sendEmail } from "../src/lib/email";
 import { inboundDomain } from "../src/lib/helpdesk/addresses";
 import { autoReplyDeps, considerAutoReply } from "../src/lib/helpdesk/auto-reply/worker";
+import { answerChat } from "../src/lib/helpdesk/chat/answer";
+import { drainChatSteps, sweepChats } from "../src/lib/helpdesk/chat/worker";
 import { HELPDESK_MODULE, RULES_KEY, parseRules } from "../src/lib/helpdesk/config";
 import {
   processInboundEmail,
@@ -113,6 +115,8 @@ const SCHEDULE_EVERY_MS = 5 * 60 * 1000;
 const PURGE_EVERY_MS = 60 * 60 * 1000;
 // Booking texts are looked for once a minute, so "you're booked" follows soon after.
 const TEXTS_EVERY_MS = 60 * 1000;
+/** Website chats left waiting or quiet are looked at this often. */
+const CHAT_SWEEP_EVERY_MS = 30 * 1000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 let stopping = false;
@@ -1044,6 +1048,19 @@ async function drainBlogPosts(): Promise<number> {
   });
 }
 
+/**
+ * Website chat: each chat a shopper wrote in is answered (Claude, where the
+ * workspace allows it and has allowance left) or handed to a person.
+ */
+const answerChats = () =>
+  drainChatSteps({
+    admin: getAdminClient(),
+    answer: process.env.ANTHROPIC_API_KEY ? (input) => answerChat(input) : null,
+  });
+
+/** Chats left waiting, or quiet, move to email or end. */
+const tidyChats = () => sweepChats({ admin: getAdminClient() });
+
 /** "Read your blog": every post of every blog on the shop, read only, for the comparison. */
 async function drainBlogReads(): Promise<number> {
   const admin = getAdminClient();
@@ -1314,12 +1331,14 @@ async function main() {
   let lastSchedule = 0;
   let lastPurge = 0;
   let lastTexts = 0;
+  let lastChatSweep = 0;
   while (!stopping) {
     const handled =
       (await attempt(drainStripeEvents, 0)) +
       (await attempt(drainSyncJobs, 0)) +
       (await attempt(drainInboundEmails, 0)) +
       (await attempt(drainMetaMessages, 0)) +
+      (await attempt(answerChats, 0)) +
       (await attempt(drainOutbound, 0)) +
       (await attempt(() => removeQueuedFiles(getAdminClient()), 0)) +
       (await attempt(() => removeQueuedHelpPictures(getAdminClient()), 0)) +
@@ -1341,6 +1360,11 @@ async function main() {
       (await attempt(bookEventbriteOrders, 0)) +
       (await attempt(pushEventbriteSeats, 0)) +
       (await attempt(syncBookingCalendars, 0));
+
+    if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {
+      lastChatSweep = Date.now();
+      await attempt(tidyChats, 0);
+    }
 
     // Opt-outs above go first, so a STOP is always taken off before a text is sent.
     if (Date.now() - lastTexts > TEXTS_EVERY_MS) {

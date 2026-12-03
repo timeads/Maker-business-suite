@@ -99,6 +99,7 @@ export async function claudeAllowanceLeft(
   tenantId: string,
   admin: SupabaseClient,
   now: Date = new Date(),
+  tool: "module.stock" | "module.helpdesk" = "module.stock",
 ): Promise<number> {
   const monthStart = new Date(now);
   monthStart.setUTCDate(1);
@@ -119,7 +120,7 @@ export async function claudeAllowanceLeft(
         data as never,
         grant.error ? null : (grant.data as PlanGrant | null),
       );
-      if (!entitlements.canWrite || !entitlements.can("module.stock")) return 0;
+      if (!entitlements.canWrite || !entitlements.can(tool)) return 0;
       const used = ((usage ?? []) as unknown as { quantity: number | string }[]).reduce(
         (sum, row) => sum + Number(row.quantity),
         0,

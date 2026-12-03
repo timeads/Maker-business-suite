@@ -55,6 +55,7 @@ import { isPicture } from "@/lib/helpdesk/files";
 import { fileSize, replyAllCopies } from "@/lib/helpdesk/outbound";
 import { parseRichDoc, type RichDoc } from "@/lib/helpdesk/rich";
 import { loadRailTopics } from "@/lib/helpdesk/manual/match";
+import { visitorHere } from "@/lib/helpdesk/chat/rules";
 import { SAVED_VIEWS_KEY, matchesConditions, parseSavedViews } from "@/lib/helpdesk/saved-views";
 import { DESK_SETTINGS_KEY, parseDeskSettings } from "@/lib/helpdesk/settings";
 import {
@@ -318,7 +319,7 @@ export default async function HelpdeskPage({
       : undefined;
   const priority = (["low", "normal", "high", "urgent"] as const).find((p) => p === query.priority);
   const unreadOnly = query.unread === "1";
-  const channelFilter = (["email", "social", "instagram", "facebook"] as const).find(
+  const channelFilter = (["email", "social", "instagram", "facebook", "chat"] as const).find(
     (c) => c === query.channel,
   );
   const kindFilter = (["message", "comment"] as const).find((k) => k === query.kind);
@@ -757,6 +758,17 @@ export default async function HelpdeskPage({
           .eq("id", ticket.contact_id)
           .maybeSingle()
       : { data: null };
+  // A website chat: whether the shopper is still on the page, and Claude's suggestion.
+  // Read on its own and allowed to fail: the conversation works without it.
+  const { data: chatRow } =
+    ticket?.channel === "chat"
+      ? await supabase
+          .from("chats")
+          .select("state, visitor_seen_at, ai_draft, email, name")
+          .eq("tenant_id", tenant.id)
+          .eq("ticket_id", ticket.id)
+          .maybeSingle()
+      : { data: null };
   // Topics from the manual that fit this conversation, found by its words.
   // Read on its own and allowed to fail.
   const railManual = ticket
@@ -1013,6 +1025,15 @@ export default async function HelpdeskPage({
               : `${socialState.why ?? `${CHANNEL_LABELS[channel]} messages are switched off.`} See Settings → Help desk → Channels. Notes still work.`,
         }
       : null);
+  const chatReply = chatRow
+    ? {
+        to: (chatRow.name as string | null) || (chatRow.email as string),
+        here:
+          (chatRow.state === "ai" || chatRow.state === "waiting" || chatRow.state === "agent") &&
+          visitorHere(chatRow.visitor_seen_at as string | null, nowMs),
+        draft: (chatRow.ai_draft as string | null) ?? null,
+      }
+    : null;
   const editable = Boolean(ticket && canWrite && !ticket.merged_into);
   const ticketUnread =
     ticket &&
@@ -1118,19 +1139,27 @@ export default async function HelpdeskPage({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm leading-tight font-bold">{who}</p>
             <p className="text-muted-foreground truncate text-xs">
-              {channel && m.kind === "comment"
+              {ticket?.channel === "chat" && !m.provider_message_id
                 ? ours
-                  ? `Public reply on ${CHANNEL_LABELS[channel]} · everyone can see this${fromApp ? ` · sent from the ${fromApp}` : ""}`
-                  : `${CHANNEL_LABELS[channel]} comment${isReply ? " · a reply under an earlier comment" : ""}`
-                : channel && m.kind === "private_reply"
-                  ? `Private ${CHANNEL_LABELS[channel]} message to ${customerLabel} about their comment`
-                  : channel
-                    ? ours
-                      ? `${CHANNEL_LABELS[channel]} message to ${customerLabel}${fromApp ? ` · sent from the ${fromApp}` : ""}${m.automatic ? " · sent by itself, with your saved words" : ""}`
-                      : `${CHANNEL_LABELS[channel]} message${KIND_WORDS[m.kind ?? ""] ? ` · ${KIND_WORDS[m.kind ?? ""]}` : ""}`
-                    : ours
-                      ? `${m.kind === "forward" ? "forwarded to" : "to"} ${to.join(", ")}${(m.cc_emails ?? []).length > 0 ? ` · cc ${(m.cc_emails ?? []).join(", ")}` : ""}${m.automatic ? " · sent by itself, with your saved words" : ""}`
-                      : `${m.from_email ?? ""}${copied.length > 0 ? ` · also to ${copied.join(", ")}` : ""}`}
+                  ? m.automatic
+                    ? m.from_name === "AI assistant"
+                      ? "Website chat · answered by Claude"
+                      : `Email to ${to.join(", ")} · the chat so far, sent by itself`
+                    : "Website chat"
+                  : "Website chat"
+                : channel && m.kind === "comment"
+                  ? ours
+                    ? `Public reply on ${CHANNEL_LABELS[channel]} · everyone can see this${fromApp ? ` · sent from the ${fromApp}` : ""}`
+                    : `${CHANNEL_LABELS[channel]} comment${isReply ? " · a reply under an earlier comment" : ""}`
+                  : channel && m.kind === "private_reply"
+                    ? `Private ${CHANNEL_LABELS[channel]} message to ${customerLabel} about their comment`
+                    : channel
+                      ? ours
+                        ? `${CHANNEL_LABELS[channel]} message to ${customerLabel}${fromApp ? ` · sent from the ${fromApp}` : ""}${m.automatic ? " · sent by itself, with your saved words" : ""}`
+                        : `${CHANNEL_LABELS[channel]} message${KIND_WORDS[m.kind ?? ""] ? ` · ${KIND_WORDS[m.kind ?? ""]}` : ""}`
+                      : ours
+                        ? `${m.kind === "forward" ? "forwarded to" : "to"} ${to.join(", ")}${(m.cc_emails ?? []).length > 0 ? ` · cc ${(m.cc_emails ?? []).join(", ")}` : ""}${m.automatic ? " · sent by itself, with your saved words" : ""}`
+                        : `${m.from_email ?? ""}${copied.length > 0 ? ` · also to ${copied.join(", ")}` : ""}`}
             </p>
           </div>
           <time className="text-muted-foreground shrink-0 text-xs" dateTime={m.created_at}>
@@ -1725,7 +1754,7 @@ export default async function HelpdeskPage({
                     key={ticket.id}
                     slug={tenant.slug}
                     ticketId={ticket.id}
-                    customerEmail={contact?.email ?? ""}
+                    customerEmail={contact?.email ?? contact?.known_email ?? ""}
                     customerFirstName={firstName}
                     replyAllCc={replyAllCc}
                     afterClose={deskSettings.after_close}
@@ -1745,6 +1774,7 @@ export default async function HelpdeskPage({
                     canSend={channel ? true : canSend}
                     afterHref={afterHref}
                     social={socialReply}
+                    chat={chatReply}
                   />
                 </div>
               )}

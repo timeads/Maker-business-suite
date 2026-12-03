@@ -316,6 +316,28 @@ describe("tools", () => {
     );
   });
 
+  it("never lets the assistant switch on Claude's own chat answers or write the chat's words", async () => {
+    const saved = { version: 1, on: true, ai: "draft", greeting: "Hi there!" };
+    const propose = (body: unknown) => {
+      const db = fakeSupabase({ configs: { body: saved }, rpc: { propose_config_change: "p-8" } });
+      return runTool(
+        "propose_config_change",
+        { module: "helpdesk", key: "chat", body, summary: "s" },
+        ctxWith(db.supabase),
+      ).then((outcome) => ({ outcome, rpcs: db.calls.filter((c) => c.kind === "rpc") }));
+    };
+    const fine = await propose({ ...saved, ai: "off", handoff_minutes: 5 });
+    expect(fine.outcome.isError).toBeFalsy();
+    expect(fine.rpcs).toHaveLength(1);
+    const auto = await propose({ ...saved, ai: "auto" });
+    expect(auto.outcome.isError).toBe(true);
+    expect(auto.outcome.content).toContain("owner or admin");
+    expect(auto.rpcs).toEqual([]);
+    const words = await propose({ ...saved, greeting: "Hey!" });
+    expect(words.outcome.isError).toBe(true);
+    expect(words.rpcs).toEqual([]);
+  });
+
   it("propose files a validated value through the proposal function only", async () => {
     const { supabase, calls } = fakeSupabase({ rpc: { propose_config_change: "p-1" } });
     const outcome = await runTool(
