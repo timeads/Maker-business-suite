@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chatAiTurnedOn, DEFAULT_CHAT } from "./config";
-import { chatSnippet, readChatForm } from "./form";
+import { chatSnippet, readChatForm, SECRET_PLACEHOLDER, signedChatSnippet } from "./form";
 
 const form = (fields: Record<string, string>) => (name: string) => fields[name] ?? null;
 
@@ -75,5 +75,27 @@ describe("the website chat form", () => {
     expect(chatSnippet("https://app.example.com/", "my-shop")).toBe(
       '<script src="https://app.example.com/chat-widget.js" data-workspace="my-shop" defer></script>',
     );
+  });
+
+  it("builds the theme snippet that vouches for a signed-in customer", () => {
+    const secret = "ab".repeat(32);
+    const snippet = signedChatSnippet("https://app.example.com/", "my-shop", secret);
+    expect(snippet).toContain(`{%- assign mbs_chat_secret = '${secret}' -%}`);
+    // Signs the lowercased email and the time, as identity.ts checks it.
+    expect(snippet).toContain("{{ customer.email | downcase }}|{{ mbs_chat_ts }}");
+    expect(snippet).toContain("{{ mbs_chat_msg | hmac_sha256: mbs_chat_secret }}");
+    expect(snippet).toContain(
+      '<script src="https://app.example.com/chat-widget.js" data-workspace="my-shop"{% if customer %}',
+    );
+    expect(snippet).toContain('data-email="{{ customer.email | escape }}"');
+    expect(snippet).toMatch(/defer><\/script>$/);
+  });
+
+  it("never puts anything but a real secret into the snippet", () => {
+    for (const bad of [null, "", "x", "AB".repeat(32), "' -%}{{ 1 }}{%- '"]) {
+      const snippet = signedChatSnippet("https://app.example.com", "my-shop", bad);
+      expect(snippet).toContain(`'${SECRET_PLACEHOLDER}'`);
+      expect(snippet).not.toContain("{{ 1 }}");
+    }
   });
 });

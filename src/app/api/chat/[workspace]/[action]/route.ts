@@ -10,7 +10,9 @@ import {
   secretHash,
   type ChatWorkspace,
 } from "@/lib/helpdesk/chat/server";
+import { verifiedEmail } from "@/lib/helpdesk/chat/identity";
 import { getAdminClient } from "@/lib/supabase/admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * The website chat bubble's calls (public/chat-widget.js). The bubble lives on
@@ -18,6 +20,13 @@ import { getAdminClient } from "@/lib/supabase/admin";
  * (`originsFor`), never with cookies, and every step names the workspace in
  * the address. A chat is reached only with its secret (X-Chat-Token), which
  * we hand over once and keep only as a hash.
+ *
+ * A shopper signed in on the shop arrives with `identity` (the email, a time
+ * and the theme's signature over them). It is checked here against the
+ * workspace's chat secret, and a good one naming the chat's own email is
+ * written down on the chat (`note_chat_verified_email`), so the worker may
+ * hand Claude that customer's orders. Nothing about an order ever goes back
+ * from these routes: only `signedIn`.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,6 +92,36 @@ const after = (value: unknown) => {
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
 };
 
+/** The email the shop vouched for, or null. Reads the secret only when there is a signature. */
+async function vouchedFor(
+  admin: SupabaseClient,
+  tenantId: string,
+  identity: unknown,
+): Promise<string | null> {
+  if (!identity || typeof identity !== "object") return null;
+  const { data, error } = await admin.rpc("chat_identity_key", { p_tenant_id: tenantId });
+  if (error || typeof data !== "string") return null;
+  return verifiedEmail(data, identity);
+}
+
+/** Writes the vouched-for email on the chat when it is the chat's own. */
+async function noteVerified(
+  admin: SupabaseClient,
+  tenantId: string,
+  chatId: string,
+  hash: string,
+  email: string | null,
+): Promise<boolean> {
+  if (!email) return false;
+  const { data, error } = await admin.rpc("note_chat_verified_email", {
+    p_tenant_id: tenantId,
+    p_chat_id: chatId,
+    p_secret_hash: hash,
+    p_email: email,
+  });
+  return !error && data === true;
+}
+
 async function handle(request: Request, { params }: Params, method: "GET" | "POST") {
   const { workspace, action } = await params;
   const origin = request.headers.get("origin");
@@ -110,6 +149,7 @@ async function handle(request: Request, { params }: Params, method: "GET" | "POS
     const body = await readBody(request);
     const secret = newSecret();
     const page = str(body.page);
+    const vouched = await vouchedFor(admin, found.tenantId, body.identity);
     const { data, error } = await admin.rpc("chat_start", {
       p_tenant_id: found.tenantId,
       p_secret_hash: secretHash(secret),
@@ -123,7 +163,18 @@ async function handle(request: Request, { params }: Params, method: "GET" | "POS
       return reply({ error: why.error }, why.status, cors);
     }
     const started = data as { id: string; messages: unknown[] };
-    return reply({ id: started.id, token: secret, messages: started.messages }, 200, cors);
+    const signedIn = await noteVerified(
+      admin,
+      found.tenantId,
+      started.id,
+      secretHash(secret),
+      vouched,
+    );
+    return reply(
+      { id: started.id, token: secret, messages: started.messages, signedIn },
+      200,
+      cors,
+    );
   }
 
   // Everything else is about one chat the page holds.
@@ -141,6 +192,15 @@ async function handle(request: Request, { params }: Params, method: "GET" | "POS
   const hash = secretHash(token);
 
   if (action === "send" && wants("POST")) {
+    // Signed in on the shop since the chat began: noted before the words, so
+    // the worker's answer to them already knows.
+    const signedIn = await noteVerified(
+      admin,
+      found.tenantId,
+      chatId,
+      hash,
+      await vouchedFor(admin, found.tenantId, body.identity),
+    );
     const { data, error } = await admin.rpc("chat_shopper_says", {
       p_tenant_id: found.tenantId,
       p_chat_id: chatId,
@@ -152,7 +212,7 @@ async function handle(request: Request, { params }: Params, method: "GET" | "POS
       const why = refusal(error);
       return reply({ error: why.error }, why.status, cors);
     }
-    return reply(data, 200, cors);
+    return reply({ ...(data as object), signedIn }, 200, cors);
   }
 
   if ((action === "poll" && wants("GET")) || (action === "typing" && wants("POST"))) {

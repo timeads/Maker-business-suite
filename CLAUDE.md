@@ -625,7 +625,18 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   the same reply goes by email (`sendChatReply`). A chat left waiting past
   `handoff_minutes`, or left with a question, moves to email once
   (`move_chat_to_email`: the transcript through the outbox as an automatic
-  email with the ticket's reply key); a quiet one ends (`end_chat`). Keep
+  email with the ticket's reply key); a quiet one ends (`end_chat`).
+  A customer signed in on the shop: the theme snippet (`signedChatSnippet`)
+  signs "lowercased email|unix seconds" with the workspace's chat secret
+  (in Vault, one per workspace; owners and admins see and remake it,
+  `chat_identity_secret` / `rotate_chat_identity_secret`; the server reads it
+  with `chat_identity_key`), the route checks it in constant time, at most a
+  day old (`identity.ts`), and only for the chat's own email writes
+  `chats.verified_email` (`note_chat_verified_email`). Only then does the
+  worker hand Claude that customer's last five orders as marked data
+  (`orders.ts`: items, payment, fulfilment, carrier, tracking number, dates,
+  pickup; never an address, a total or another customer's order); nothing
+  about an order goes back through the routes but Claude's words. Keep
   `tests/db/helpdesk-chat.test.ts` passing.
   Comments on posts ride on the same connection, webhook and queue
   (`comments.ts`, `tickets.kind = 'comment'`, `comment_posts`): one

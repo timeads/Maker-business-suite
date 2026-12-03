@@ -3,6 +3,12 @@
  *
  *   <script src="https://<app>/chat-widget.js" data-workspace="<slug>" defer></script>
  *
+ * On a Shopify theme the snippet from Settings → Help desk → Website chat
+ * also passes a signed-in customer's name and email, and a signature over
+ * the email and the time (data-name, data-email, data-ts, data-sig), made by
+ * the theme with the workspace's chat secret. We send those along; the server
+ * checks the signature, and only then may the chat talk about their orders.
+ *
  * Plain JavaScript on purpose: no build step, no libraries, drawn inside a
  * shadow root so the shop's styles and ours never touch, and loaded after
  * the page so it never slows it. Every word from the server is set with
@@ -20,6 +26,28 @@
   var STORE = "mbs-chat-" + workspace;
   var POLL_OPEN_MS = 3000;
   var POLL_CLOSED_MS = 15000;
+  var shopper = {
+    name: (script.getAttribute("data-name") || "").trim().slice(0, 80),
+    email: (script.getAttribute("data-email") || "").trim().slice(0, 254),
+  };
+  var sig = (script.getAttribute("data-sig") || "").trim();
+  var ts = Number(script.getAttribute("data-ts") || "");
+  // Signed in on the shop: the theme vouched for the email (checked by our server).
+  var identity =
+    shopper.email && /^[0-9a-fA-F]{64}$/.test(sig) && ts > 0
+      ? { email: shopper.email, ts: ts, sig: sig }
+      : null;
+  // Password managers stay out of the chat's fields.
+  var QUIET = {
+    "data-1p-ignore": "",
+    "data-lpignore": "true",
+    "data-bwignore": "",
+    "data-form-type": "other",
+  };
+  function quiet(props) {
+    for (var key in QUIET) props[key] = QUIET[key];
+    return props;
+  }
 
   function el(tag, props, children) {
     var node = document.createElement(tag);
@@ -119,7 +147,8 @@
       ";color:#fff;font-weight:700;font-size:15px;padding:0 16px;min-height:44px;cursor:pointer;white-space:nowrap}" +
       ".send[disabled]{opacity:.6;cursor:default}" +
       ".error{color:#a3392b;font-size:13px;margin:0}" +
-      ".intro{font-size:14px;line-height:1.45;margin:0 0 4px}"
+      ".intro{font-size:14px;line-height:1.45;margin:0 0 4px}" +
+      ".signed{font-size:13px;color:#5a6a6a;margin:0}"
     );
   }
 
@@ -214,31 +243,49 @@
             text: settings.open ? settings.greeting : settings.away_message,
           }),
         );
-        name = el("input", {
-          type: "text",
-          placeholder: "Your name",
-          autocomplete: "name",
-          maxlength: "80",
-        });
-        email = el("input", {
-          type: "email",
-          placeholder: "Your email",
-          autocomplete: "email",
-          required: "",
-          maxlength: "254",
-          "aria-label": "Your email",
-        });
-        name.setAttribute("aria-label", "Your name");
-        form.appendChild(name);
-        form.appendChild(email);
+        if (identity) {
+          form.appendChild(
+            el("p", { class: "signed", text: "Signed in as " + (shopper.name || shopper.email) }),
+          );
+        } else {
+          name = el(
+            "input",
+            quiet({
+              type: "text",
+              placeholder: "Your name",
+              autocomplete: "name",
+              maxlength: "80",
+              "aria-label": "Your name",
+            }),
+          );
+          email = el(
+            "input",
+            quiet({
+              type: "email",
+              placeholder: "Your email",
+              autocomplete: "email",
+              required: "",
+              maxlength: "254",
+              "aria-label": "Your email",
+            }),
+          );
+          if (shopper.name) name.value = shopper.name;
+          if (shopper.email) email.value = shopper.email;
+          form.appendChild(name);
+          form.appendChild(email);
+        }
       }
-      var text = el("textarea", {
-        rows: "1",
-        placeholder: "Write a message…",
-        "aria-label": "Your message",
-        maxlength: "4000",
-        required: "",
-      });
+      var text = el(
+        "textarea",
+        quiet({
+          rows: "1",
+          placeholder: "Write a message…",
+          "aria-label": "Your message",
+          autocomplete: "off",
+          maxlength: "4000",
+          required: "",
+        }),
+      );
       var send = el("button", { class: "send", type: "submit", text: "Send" });
       form.appendChild(el("div", { class: "row" }, [text, send]));
       form.appendChild(error);
@@ -261,12 +308,13 @@
         error.textContent = "";
         send.disabled = true;
         var request = chat
-          ? call("/send", { id: chat.id, text: words, after: after }, chat)
+          ? call("/send", { id: chat.id, text: words, after: after, identity: identity }, chat)
           : call("/start", {
-              name: name.value.trim(),
-              email: email.value.trim(),
+              name: identity ? shopper.name : name.value.trim(),
+              email: identity ? shopper.email : email.value.trim(),
               text: words,
               page: location.href.slice(0, 500),
+              identity: identity,
             });
         request
           .then(function (data) {

@@ -16,6 +16,7 @@ type User = { id: string; email: string };
 let db: PGlite;
 let alice: User;
 let bob: User;
+let amy: User; // a member (not an owner or admin) of A
 let tenantA: string;
 let tenantB: string;
 const SECRET = "a".repeat(64);
@@ -84,6 +85,11 @@ beforeAll(async () => {
     )[0].id;
   tenantA = await tenantFor(alice, "Chat A");
   tenantB = await tenantFor(bob, "Chat B");
+  amy = { id: await createUser(db, "amy@a.test"), email: "amy@a.test" };
+  await db.query(
+    "insert into public.memberships (tenant_id, user_id, role) values ($1, $2, 'member')",
+    [tenantA, amy.id],
+  );
 });
 
 describe("website chat", () => {
@@ -296,5 +302,108 @@ describe("website chat", () => {
       ),
       /permission denied/,
     );
+  });
+
+  describe("customers signed in on the shop", () => {
+    const secretOf = async (who: User, tenant: string) =>
+      (
+        await q<{ secret: string; made_at: string }>(
+          who,
+          "select * from public.chat_identity_secret($1)",
+          [tenant],
+        )
+      )[0] ?? null;
+    const keyFor = async (tenant: string) =>
+      (await service<{ k: string | null }>("select public.chat_identity_key($1) as k", [tenant]))[0]
+        .k;
+    const vouch = async (tenant: string, chat: string, email: string, secret = SECRET) =>
+      (
+        await service<{ r: boolean }>(
+          "select public.note_chat_verified_email($1, $2, $3, $4) as r",
+          [tenant, chat, secret, email],
+        )
+      )[0].r;
+
+    it("keeps one secret per workspace in Vault, made and seen by owners and admins only", async () => {
+      expect(await secretOf(alice, tenantA)).toBeNull();
+      expect(await keyFor(tenantA)).toBeNull();
+      await q(alice, "select public.rotate_chat_identity_secret($1)", [tenantA]);
+      const first = await secretOf(alice, tenantA);
+      expect(first?.secret).toMatch(/^[0-9a-f]{64}$/);
+      expect(await keyFor(tenantA)).toBe(first?.secret);
+      // A new one replaces it, and the old one is gone.
+      await q(alice, "select public.rotate_chat_identity_secret($1)", [tenantA]);
+      const second = await secretOf(alice, tenantA);
+      expect(second?.secret).toMatch(/^[0-9a-f]{64}$/);
+      expect(second?.secret).not.toBe(first?.secret);
+      expect(await keyFor(tenantA)).toBe(second?.secret);
+      const [{ n }] = (
+        await db.query<{ n: number }>(
+          "select count(*)::int as n from vault.secrets where name = 'chat_identity:' || $1",
+          [tenantA],
+        )
+      ).rows;
+      expect(n).toBe(1);
+
+      // A member can neither see nor make it.
+      await fails(secretOf(amy, tenantA), /owners and admins/);
+      await fails(
+        q(amy, "select public.rotate_chat_identity_secret($1)", [tenantA]),
+        /owners and admins/,
+      );
+      // Another workspace's owner can't reach it, and has their own.
+      await fails(secretOf(bob, tenantA), /owners and admins/);
+      await fails(
+        q(bob, "select public.rotate_chat_identity_secret($1)", [tenantA]),
+        /owners and admins/,
+      );
+      expect(await keyFor(tenantB)).toBeNull();
+      // Nobody signed in reads the key or the table behind it.
+      await fails(q(alice, "select public.chat_identity_key($1)", [tenantA]), /permission denied/);
+      await fails(
+        asAnon(db, (tx) => tx.query("select public.chat_identity_secret($1)", [tenantA])),
+        /permission denied/,
+      );
+      await fails(q(alice, "select * from private.chat_identity_keys"), /permission denied/);
+      await fails(q(alice, "select * from vault.secrets"), /permission denied/);
+    });
+
+    it("writes down the vouched-for email only for the chat's own email and its secret", async () => {
+      const chat = await start(tenantA, "Where is my order?");
+      // Another email, another secret, another workspace: nothing.
+      expect(await vouch(tenantA, chat.id, "pat@example.com")).toBe(false);
+      await fails(vouch(tenantA, chat.id, "sam@example.com", OTHER), /Chat not found/);
+      await fails(vouch(tenantB, chat.id, "sam@example.com"), /Chat not found/);
+      const before = await q<{ verified_email: string | null }>(
+        alice,
+        "select verified_email from public.chats where id = $1",
+        [chat.id],
+      );
+      expect(before).toEqual([{ verified_email: null }]);
+
+      expect(await vouch(tenantA, chat.id, " Sam@Example.com")).toBe(true);
+      const [row] = await q<{ verified_email: string; verified_at: string | null }>(
+        alice,
+        "select verified_email, verified_at from public.chats where id = $1",
+        [chat.id],
+      );
+      expect(row.verified_email).toBe("sam@example.com");
+      expect(row.verified_at).not.toBeNull();
+      // Another workspace sees none of it.
+      expect(await q(bob, "select verified_email from public.chats")).toHaveLength(0);
+      // Only the app's server writes it.
+      await fails(
+        q(alice, "select public.note_chat_verified_email($1, $2, $3, 'sam@example.com')", [
+          tenantA,
+          chat.id,
+          SECRET,
+        ]),
+        /permission denied/,
+      );
+      await fails(
+        q(alice, "update public.chats set verified_email = 'x@y.co' where id = $1", [chat.id]),
+        /permission denied/,
+      );
+    });
   });
 });

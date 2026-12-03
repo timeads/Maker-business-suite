@@ -6,8 +6,9 @@ import { closestEntries } from "../manual/search";
 import { docText } from "../manual/sections";
 import { sendPayloadSchema, summaryOf } from "../outbox";
 import { parseRichDoc, textToRich } from "../rich";
-import type { AnswerInput, AnswerResult } from "./answer";
+import type { AnswerInput, AnswerResult, ChatOrder } from "./answer";
 import { CHAT_KEY, parseChatConfig, type ChatConfig } from "./config";
+import { loadChatOrders } from "./orders";
 import { afterShopperWrites, chatOpen, sweepChat, transcriptText, type ChatState } from "./rules";
 
 /**
@@ -29,6 +30,8 @@ export type ChatWorkerDeps = {
   /** Claude, or null when no key is set. */
   answer: ((input: AnswerInput) => Promise<AnswerResult>) | null;
   allowance?: (tenantId: string) => Promise<number>;
+  /** A signed-in customer's recent orders (`orders.ts`); only ever asked for a verified email. */
+  orders?: (tenantId: string, email: string, timeZone: string) => Promise<ChatOrder[]>;
   now?: () => number;
 };
 
@@ -88,6 +91,48 @@ async function chatLines(admin: SupabaseClient, tenantId: string, chatId: string
     },
     admin,
   );
+}
+
+/** The email the shop vouched for on this chat, if any (`note_chat_verified_email`). */
+async function verifiedEmailOf(
+  admin: SupabaseClient,
+  tenantId: string,
+  chatId: string,
+): Promise<string | null> {
+  return withTenant(
+    tenantId,
+    async (scope) => {
+      const { data, error } = await scope
+        .select("chats", "verified_email, email")
+        .eq("id", chatId)
+        .maybeSingle();
+      if (error || !data) return null;
+      const row = data as unknown as { verified_email: string | null; email: string };
+      // Only ever the email the chat runs under.
+      return row.verified_email && row.verified_email === row.email ? row.verified_email : null;
+    },
+    admin,
+  );
+}
+
+/** A verified customer's orders for Claude, or null (nobody vouched; or they couldn't be read). */
+async function ordersForChat(
+  deps: ChatWorkerDeps,
+  tenantId: string,
+  chatId: string,
+  timeZone: string,
+): Promise<ChatOrder[] | null> {
+  try {
+    const email = await verifiedEmailOf(deps.admin, tenantId, chatId);
+    if (!email) return null;
+    return await (
+      deps.orders ??
+      ((id: string, who: string, zone: string) => loadChatOrders(deps.admin, id, who, zone))
+    )(tenantId, email, timeZone);
+  } catch (err) {
+    console.error(`chat ${chatId}: orders not read`, err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /**
@@ -213,7 +258,10 @@ export async function drainChatSteps(deps: ChatWorkerDeps): Promise<number> {
         .slice(-3)
         .map((line) => line.text)
         .join("\n");
-      const articles = await chatArticles(admin, chat.tenant_id, words);
+      const [articles, orders] = await Promise.all([
+        chatArticles(admin, chat.tenant_id, words),
+        ordersForChat(deps, chat.tenant_id, chat.id, tenant.timezone),
+      ]);
       let result: AnswerResult;
       try {
         result = await deps.answer!({
@@ -222,6 +270,7 @@ export async function drainChatSteps(deps: ChatWorkerDeps): Promise<number> {
           lines,
           articles,
           page: chat.page_url,
+          orders,
         });
       } catch (err) {
         console.error(

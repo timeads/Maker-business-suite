@@ -20,7 +20,7 @@ export const CHAT_AI_LABELS: Record<ChatAi, { title: string; detail: string }> =
   auto: {
     title: "Claude answers by itself",
     detail:
-      "Claude answers from your help articles straight away, and hands over to your team when they don't cover the question, the shopper asks about an order, or wants a person.",
+      "Claude answers from your help articles straight away, and hands over to your team when they don't cover the question or the shopper wants a person. For a customer signed in on your shop, it can also say where their recent orders are.",
   },
 };
 
@@ -93,4 +93,26 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
 /** The line a business pastes into its site, just before `</body>`. */
 export function chatSnippet(appUrl: string, slug: string): string {
   return `<script src="${appUrl.replace(/\/+$/, "")}/chat-widget.js" data-workspace="${slug}" defer></script>`;
+}
+
+/** Stands in for the secret when the person reading can't see it. */
+export const SECRET_PLACEHOLDER = "PASTE-YOUR-CHAT-SECRET-HERE";
+
+/**
+ * The same bubble for a Shopify theme, vouching for a signed-in customer:
+ * Liquid signs "lowercased email|unix seconds" with the workspace's chat
+ * secret (`hmac_sha256`), and the bubble passes the email, time and signature
+ * on (`identity.ts` checks them). Liquid runs on the shop's server, so the
+ * secret never reaches a shopper's browser. Without a secret (or with the
+ * placeholder) the bubble works as before, with nobody signed in.
+ */
+export function signedChatSnippet(appUrl: string, slug: string, secret: string | null): string {
+  const key = secret && /^[0-9a-f]{64}$/.test(secret) ? secret : SECRET_PLACEHOLDER;
+  const src = `${appUrl.replace(/\/+$/, "")}/chat-widget.js`;
+  return [
+    "{%- comment -%} Website chat. A signed-in customer is vouched for with the secret below, so the chat can look up their orders. Keep it in your theme only. {%- endcomment -%}",
+    `{%- assign mbs_chat_secret = '${key}' -%}`,
+    "{%- if customer and mbs_chat_secret != blank -%}{%- assign mbs_chat_ts = 'now' | date: '%s' -%}{%- capture mbs_chat_msg -%}{{ customer.email | downcase }}|{{ mbs_chat_ts }}{%- endcapture -%}{%- endif -%}",
+    `<script src="${src}" data-workspace="${slug}"{% if customer %} data-name="{{ customer.name | escape }}" data-email="{{ customer.email | escape }}"{% if mbs_chat_secret != blank %} data-ts="{{ mbs_chat_ts }}" data-sig="{{ mbs_chat_msg | hmac_sha256: mbs_chat_secret }}"{% endif %}{% endif %} defer></script>`,
+  ].join("\n");
 }
