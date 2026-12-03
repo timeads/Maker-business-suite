@@ -57,6 +57,7 @@ import { ListFreshness, PrintingChip, RuleHolds } from "./list-tools";
 import { QueueTable, type QueueRow } from "./queue-table";
 import { TogetherBanners, type TogetherGroup } from "./together-ui";
 import { WidePage } from "@/components/ui/wide-page";
+import { MarginStrip, type MarginReport } from "./margin-strip";
 
 export const metadata: Metadata = { title: "Shipping" };
 
@@ -93,6 +94,13 @@ export default async function ShippingPage({
   const q = cleanSearch(query.q);
 
   const supabase = await createClient();
+  // Last 30 days' postage against what shoppers paid, for those who see costs
+  // (docs/roles.md). Allowed to fail: the queue opens without it.
+  const marginP = entitlements.seesCosts
+    ? Promise.resolve(supabase.rpc("shipping_report", { p_tenant_id: tenant.id, p_days: 30 }))
+        .then(({ data }) => (data ?? null) as MarginReport | null)
+        .catch(() => null)
+    : Promise.resolve(null);
   const [loaded, setup, groups, boxes, postage, labelOpen, found, notNow] = await Promise.all([
     loadOpenOrders(supabase, tenant.id),
     loadShippingSetup(supabase, tenant.id),
@@ -299,6 +307,10 @@ export default async function ShippingPage({
         setupHref="shipping/setup"
         ending="would make sending smoother"
       />
+
+      {!q && (
+        <MarginStrip report={await marginP} currency={tenant.currency} href={`${base}/sent`} />
+      )}
 
       {justSent && (
         <p role="status" className="bg-mint-soft text-mint-ink rounded-md px-4 py-2.5 text-sm">
