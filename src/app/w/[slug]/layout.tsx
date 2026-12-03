@@ -38,46 +38,58 @@ export default async function WorkspaceLayout({
   // Not a member looks exactly like "doesn't exist".
   if (!ctx) notFound();
   const supabase = await createClient();
-  const [tenants, platformAdmin, entitlements, jar, { data: brandRows }, brands] =
-    await Promise.all([
-      listMyTenants(),
-      isPlatformAdmin(),
-      getEntitlements(ctx.tenant.id),
-      cookies(),
-      supabase
-        .from("configs")
-        .select("key, body")
-        .eq("tenant_id", ctx.tenant.id)
-        .eq("module", BRAND_MODULE),
-      loadBrands(supabase, ctx.tenant.id),
-    ]);
-  // The menu's counts, Michaels' row and the help desk's names, read together.
-  const [attention, { data: michaels }, { data: deskRows }] = await Promise.all([
-    loadAttention(
-      supabase,
-      ctx.tenant.id,
-      (key) => entitlements.can(`module.${key}`),
-      daysFromNow(0),
-    ).catch(() => ({})),
-    // Stock's menu has a Michaels row only once a seller account is connected.
-    entitlements.can("module.stock")
-      ? supabase
-          .from("connections")
-          .select("status")
-          .eq("tenant_id", ctx.tenant.id)
-          .eq("provider", "michaels")
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-    // The help desk's manual goes by the workspace's own name for it in the
-    // menu, and "Instagram & Facebook" is a place only where those messages are on.
-    entitlements.can("module.helpdesk")
-      ? supabase
-          .from("configs")
-          .select("key, body")
-          .eq("tenant_id", ctx.tenant.id)
-          .eq("module", HELPDESK_MODULE)
-          .in("key", [MANUAL_KEY, CHANNELS_KEY])
-      : Promise.resolve({ data: null }),
+  // Everything the shell needs is asked for at once; the menu's counts start the
+  // moment the plan is known rather than waiting on the rest.
+  const entitlementsRead = getEntitlements(ctx.tenant.id);
+  const toolReads = entitlementsRead.then((entitlements) =>
+    Promise.all([
+      loadAttention(
+        supabase,
+        ctx.tenant.id,
+        (key) => entitlements.can(`module.${key}`),
+        daysFromNow(0),
+      ).catch(() => ({})),
+      // Stock's menu has a Michaels row only once a seller account is connected.
+      entitlements.can("module.stock")
+        ? supabase
+            .from("connections")
+            .select("status")
+            .eq("tenant_id", ctx.tenant.id)
+            .eq("provider", "michaels")
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      // The help desk's manual goes by the workspace's own name for it in the
+      // menu, and "Instagram & Facebook" is a place only where those messages are on.
+      entitlements.can("module.helpdesk")
+        ? supabase
+            .from("configs")
+            .select("key, body")
+            .eq("tenant_id", ctx.tenant.id)
+            .eq("module", HELPDESK_MODULE)
+            .in("key", [MANUAL_KEY, CHANNELS_KEY])
+        : Promise.resolve({ data: null }),
+    ]),
+  );
+  const [
+    tenants,
+    platformAdmin,
+    entitlements,
+    jar,
+    { data: brandRows },
+    brands,
+    [attention, { data: michaels }, { data: deskRows }],
+  ] = await Promise.all([
+    listMyTenants(),
+    isPlatformAdmin(),
+    entitlementsRead,
+    cookies(),
+    supabase
+      .from("configs")
+      .select("key, body")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("module", BRAND_MODULE),
+    loadBrands(supabase, ctx.tenant.id),
+    toolReads,
   ]);
   const deskSetting = (key: string) => (deskRows ?? []).find((row) => row.key === key)?.body;
   const manual = { body: deskSetting(MANUAL_KEY) };
