@@ -1345,6 +1345,21 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `merged_with`, carry no cost, and are undone only by voiding that parcel).
   `shipping_groups` holds only what people decided before buying (saved,
   "not now", approved as one place).
+  Shipping history comes across from a spreadsheet (Settings → Shipping →
+  Bring your shipping history across, owners and admins;
+  docs/shipping-import.md): Redo's export (a row per box, added up by order,
+  the shopper's shipping once) or the earlier app's labels, told apart by
+  headings in `lib/shipping/import` (pure, tested), written by
+  `import_shipping_history` (a look undone in a block, a request key in
+  `shipping_imports`, upserted on `shipments.source_ref`: `redo:<order>` for
+  both files' Redo labels, so an order is never counted twice). Imported
+  rows are `shipments` with `source = 'import'`, numbered below zero, and the
+  `shipments_import_is_history` check keeps them out of every shop queue and
+  off the to-ship list. Every shipping figure (`shipping_report`, Sent's
+  `shipping_dashboard`, `money_shipping_by_month`) reads parcels through
+  `private.shipping_labels`, where the app's own parcel for an order beats an
+  imported one. Scan & pack marks what it bought (`note_scan_packed`,
+  `scan_verified`). Keep `tests/db/shipping-import.test.ts` passing.
 - Setup: a tool's "finish setting up" checklist, card and guided page follow
   docs/setup-pattern.md (`lib/setup/`, `components/setup/`): items worked
   out on read, only "Not now" stored, steps write through existing paths.

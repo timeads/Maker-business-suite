@@ -128,6 +128,13 @@ const TOOLS: Def[] = [
         keywords: ["slip", "designer", "logo", "barcode", "thank-you", "footer"],
       },
       {
+        id: "shipping.import",
+        name: "Bring your shipping history across",
+        path: "shipping/import",
+        show: managersWhoCanWrite,
+        keywords: ["import", "csv", "redo", "history", "labels", "migrate", "spreadsheet"],
+      },
+      {
         id: "shipping.printing",
         name: "Printing on this computer",
         path: "shipping/printing",

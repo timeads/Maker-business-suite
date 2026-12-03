@@ -68,6 +68,7 @@ describe("settingsNav", () => {
       "shipping.from",
       "shipping.rules",
       "shipping.slip",
+      "shipping.import",
       "shipping.printing",
     ]);
     expect(kids(nav, "social")).toEqual([
@@ -249,6 +250,8 @@ describe("filterSettings", () => {
   it("finds a screen by a keyword and keeps it under its tool", () => {
     expect(found("zebra")).toEqual(["shipping", "shipping.printing"]);
     expect(found("csv")).toEqual([
+      "shipping",
+      "shipping.import",
       "stock",
       "stock.import",
       "bookings",
@@ -267,6 +270,7 @@ describe("filterSettings", () => {
       "shipping.from",
       "shipping.rules",
       "shipping.slip",
+      "shipping.import",
       "shipping.printing",
     ]);
   });

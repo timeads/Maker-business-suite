@@ -227,6 +227,12 @@ export async function buyScanLabel(
   revalidatePath(`/w/${slug}/shipping`, "layout");
   if (result.state === "refused") return { error: result.error };
   if (result.state === "unsure") return { unsure: true, error: result.error };
+  // Packed at the bench: Sent's report counts it as scanned. Allowed to fail.
+  await ctx.supabase
+    .rpc("note_scan_packed", { p_tenant_id: ctx.tenant.id, p_number: result.number })
+    .then(({ error }) => {
+      if (error) console.error("note_scan_packed failed", error.code);
+    });
   const printable = await boughtLabels(ctx, result.number);
   return {
     bought: {

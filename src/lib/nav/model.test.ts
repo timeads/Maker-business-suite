@@ -326,6 +326,7 @@ describe("buildNav: each tool's menu", () => {
       "settings/shipping",
       "settings/shipping/rules",
       "settings/shipping/slip",
+      "settings/shipping/import",
       "settings/shipping/printing",
     ]);
     const small = tool(buildNav(viewer({ features: ["module.dashboard"] })), "settings");
@@ -560,7 +561,7 @@ describe("filterMenu", () => {
       "› Bring your bookings across",
     ]);
     expect(names("shipping")[0]).toBe("Shipping");
-    expect(names("shipping")).toHaveLength(5);
+    expect(names("shipping")).toHaveLength(6);
   });
 
   it("answers with nothing when nothing matches", () => {

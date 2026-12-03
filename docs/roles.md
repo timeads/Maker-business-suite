@@ -115,12 +115,14 @@ its people:
   readable through the API by a member who has the table: `stock_items.
 unit_cost` / `own_cost`, `purchase_order_lines.unit_cost`,
   `purchase_orders.shipping_cost` / `tax_rate_pct` / `adjustments`,
-  `order_lines.unit_cost`, `shipments.cost`, `shipping_label_quotes` and
+  `order_lines.unit_cost`, `shipments.cost` / `list_cost` / `shipping_paid`,
+  `shipping_label_quotes` and
   `shipping_order_plans.quote_cents`, `class_supplies.unit_cost_cents`. For
   a member the app leaves them out: `loadStock` and `loadOrderList` don't
   select them, the order page doesn't (and its sheet answers "not found"),
   the items export drops the cost column, the To order cards drop what the
-  orders would come to, the Sent page selects no postage, and every margin
+  orders would come to, the Sent page selects no postage (and its report,
+  `shipping_dashboard`, leaves every amount out), and every margin
   (the list, the order page, the bench) is worked out without what the
   shopper paid. Label prices at buying time stay (see below), and the
   classroom's supply cost is read but only shown on the owners-and-admins
