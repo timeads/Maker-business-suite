@@ -194,3 +194,23 @@ describe("michaelsKeyNote", () => {
     expect(michaelsKeyNote({ key_created_on: 5 }, "2026-09-11")).toBeNull();
   });
 });
+
+describe("a check Michaels turns away", () => {
+  const input = { api_key: "abcdefghijklmnop", key_created: new Date().toISOString().slice(0, 10) };
+  const answer = (status: number, body: string) =>
+    (async () => new Response(body, { status })) as unknown as typeof fetch;
+
+  it("says when our check was blocked before reaching the account", async () => {
+    await expect(
+      createMichaelsAdapter(answer(403, "<html>Access Denied</html>")).connectWithKey!(input),
+    ).rejects.toThrow(/turned our check away.*HTTP 403/);
+  });
+
+  it("names Michaels' own answer instead of calling it unreachable", async () => {
+    await expect(
+      createMichaelsAdapter(
+        answer(400, JSON.stringify({ code: "MCU_SOMETHING_ELSE", message: "no" })),
+      ).connectWithKey!(input),
+    ).rejects.toThrow(/MCU_SOMETHING_ELSE/);
+  });
+});

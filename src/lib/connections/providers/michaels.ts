@@ -134,6 +134,16 @@ export function createMichaelsAdapter(fetchImpl?: Fetch): ProviderAdapter {
           createMichaelsClient({ connectionId, apiKey, env }, { fetchImpl, maxRetries: 0 }),
         );
       } catch (err) {
+        // What Michaels answered, never the key: so a turned-away key can be explained.
+        console.warn(
+          `Michaels key check (${env}) failed: ${
+            err instanceof MichaelsApiError
+              ? `code ${err.code}, HTTP ${err.httpStatus}`
+              : err instanceof Error
+                ? err.name
+                : "unknown"
+          }`,
+        );
         if (err instanceof MichaelsApiError && err.isPermissionError) {
           throw new ConnectError(
             "Michaels says this key isn't allowed to read your listings. Give it at least Read Only access to Listing in the Developer Account Center.",
@@ -148,7 +158,19 @@ export function createMichaelsAdapter(fetchImpl?: Fetch): ProviderAdapter {
         }
         if (err instanceof MichaelsApiError && err.code === "BAD_RESPONSE") {
           throw new ConnectError(
-            "Michaels answered in a way we didn't expect. Check whether the key is for the sandbox or the real marketplace, and try again.",
+            err.httpStatus === 403
+              ? "Michaels turned our check away before it reached your account (HTTP 403), so this isn't about the key itself. We've noted it on our side; try again later."
+              : `Michaels answered in a way we didn't expect (HTTP ${err.httpStatus}). Check whether the key is for the sandbox or the real marketplace, and try again.`,
+          );
+        }
+        if (
+          err instanceof MichaelsApiError &&
+          err.code !== "NETWORK" &&
+          err.code !== "MCU_API_INTERNAL_SERVER_ERROR" &&
+          err.httpStatus < 500
+        ) {
+          throw new ConnectError(
+            `Michaels didn't accept that check (it answered ${err.code}). Copy the key again and try once more; if it says the same, the key may need Read Only access to Listing.`,
           );
         }
         throw new ConnectError(
