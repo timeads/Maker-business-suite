@@ -8,7 +8,7 @@ import type { HelpCentreConfig } from "@/lib/helpdesk/help-centre/config";
 import { saveHelpCentreSettings } from "../../../helpdesk/manual/help-actions";
 
 const area =
-  "border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2";
+  "border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2";
 const hint = "text-muted-foreground font-read text-xs";
 const group = "flex flex-col gap-3 border-border border-t pt-5 first:border-t-0 first:pt-0";
 const legend = "text-sm font-bold";

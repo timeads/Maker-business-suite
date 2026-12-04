@@ -412,10 +412,10 @@ export function ChatApp({
           onClick={() => openConversation(c.channel_id)}
           aria-current={c.channel_id === shownId ? "true" : undefined}
           className={cn(
-            "focus-visible:ring-ochre flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none focus-visible:ring-2",
+            "focus-visible:ring-ring flex w-full items-center gap-2 rounded-full px-3 py-[7px] text-left text-sm outline-none focus-visible:ring-2",
             c.channel_id === shownId
-              ? "bg-mint-soft text-foreground"
-              : "text-text-2 hover:bg-hover hover:text-foreground",
+              ? "bg-primary text-primary-foreground [&_svg]:text-primary-foreground/75!"
+              : "text-text-2 hover:bg-card hover:text-foreground",
             c.unread > 0 && "font-bold",
           )}
         >
@@ -638,7 +638,7 @@ export function ChatApp({
                             if (e.key === "Escape") setEditing(null);
                           }}
                           aria-label="Edit message"
-                          className="border-input bg-card focus-visible:border-ochre font-read w-full rounded-lg border px-3 py-2 text-[14.5px] outline-none"
+                          className="border-input bg-card focus-visible:border-foreground font-read w-full rounded-lg border px-3 py-2 text-[14.5px] outline-none"
                         />
                         <div className="flex gap-2">
                           <Button size="sm" onClick={saveEdit} disabled={busy}>
@@ -761,7 +761,7 @@ export function ChatApp({
                         ? `Message ${titleOf(shown)}`
                         : "Write a message"
                   }
-                  className="border-input bg-card focus-visible:border-ochre font-read w-full resize-none rounded-xl border px-3.5 py-2.5 text-base outline-none md:text-[14.5px]"
+                  className="border-input bg-card focus-visible:border-foreground font-read w-full resize-none rounded-xl border px-3.5 py-2.5 text-base outline-none md:text-[14.5px]"
                 />
                 <p className="text-muted-foreground mt-1 text-xs">
                   Enter to send, Shift+Enter for a new line. @name to get someone&apos;s attention.

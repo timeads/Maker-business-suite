@@ -13,7 +13,7 @@ import { readEditor } from "@/lib/helpdesk/rich-dom";
 import type { ManualState } from "./actions";
 
 const tool =
-  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ochre flex size-8 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
+  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
 
 const FORMATS = [
   { icon: Bold, label: "Bold", name: "bold" },
@@ -95,7 +95,7 @@ function BodyEditor({
     changed();
   };
   return (
-    <div className="border-input bg-card focus-within:border-ochre focus-within:ring-ochre/25 rounded-sm border focus-within:ring-2">
+    <div className="border-input bg-card focus-within:border-foreground focus-within:ring-foreground/15 rounded-sm border focus-within:ring-2">
       <div className="border-border flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1">
         {FORMATS.map((format) => (
           <button

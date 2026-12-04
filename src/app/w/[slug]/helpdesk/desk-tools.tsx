@@ -62,7 +62,7 @@ const NEW_EMAIL_EVENT = "helpdesk:new-email";
 const RAIL_COOKIE = "mbs-desk-rail";
 
 const icon =
-  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ochre flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
+  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
 const item =
   "hover:bg-hover focus-visible:bg-hover flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none";
 
@@ -710,7 +710,7 @@ export function NewEmail({ slug, canSend }: { slug: string; canSend: boolean }) 
               rows={7}
               required
               maxLength={20000}
-              className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
+              className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
             />
           </div>
           <FormMessage>{state.error}</FormMessage>
@@ -775,7 +775,7 @@ export function SubjectEdit({
           type="button"
           onClick={() => setEditing(true)}
           title="Press to rename"
-          className="hover:bg-hover focus-visible:ring-ochre -mx-1 rounded-sm px-1 text-left outline-none focus-visible:ring-2"
+          className="hover:bg-hover focus-visible:ring-ring -mx-1 rounded-sm px-1 text-left outline-none focus-visible:ring-2"
         >
           {subject}
         </button>
@@ -951,7 +951,7 @@ export function TicketControls({
         label="Change status"
         width="w-64"
         className={cn(
-          "focus-visible:ring-ochre flex h-[30px] items-center gap-1 rounded-full px-3 text-xs font-semibold outline-none focus-visible:ring-2 [&_svg]:size-3.5",
+          "focus-visible:ring-ring flex h-[30px] items-center gap-1 rounded-full px-3 text-xs font-semibold outline-none focus-visible:ring-2 [&_svg]:size-3.5",
           tone,
         )}
         button={
@@ -1208,7 +1208,7 @@ export function TicketControls({
 // ---- The rail's fields ------------------------------------------------------
 
 const fieldSelect =
-  "hover:bg-hover focus-visible:ring-ochre max-w-[11rem] min-w-0 cursor-pointer truncate rounded-sm bg-transparent py-1 pr-1 pl-2 text-right text-sm font-semibold outline-none focus-visible:ring-2";
+  "hover:bg-hover focus-visible:ring-ring max-w-[11rem] min-w-0 cursor-pointer truncate rounded-sm bg-transparent py-1 pr-1 pl-2 text-right text-sm font-semibold outline-none focus-visible:ring-2";
 
 /** One of the ticket's fields, changed in place. */
 export function FieldSelect({
@@ -1319,7 +1319,7 @@ export function TagEditor({
             id="rail-tag"
             type="button"
             onClick={() => setAdding(true)}
-            className="border-border text-text-2 hover:bg-hover focus-visible:ring-ochre flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold outline-none focus-visible:ring-2"
+            className="border-border text-text-2 hover:bg-hover focus-visible:ring-ring flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold outline-none focus-visible:ring-2"
           >
             <Plus aria-hidden className="size-3" />
             Add tag
@@ -1435,7 +1435,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
           setTimeout(() => setCopied(false), 1500);
         })
       }
-      className="text-muted-foreground hover:text-foreground focus-visible:ring-ochre shrink-0 rounded-sm outline-none focus-visible:ring-2"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring shrink-0 rounded-sm outline-none focus-visible:ring-2"
     >
       {copied ? (
         <Check aria-hidden className="size-3.5" />

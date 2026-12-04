@@ -40,8 +40,27 @@ const ICONS: Record<ToolKey, typeof Home> = {
   settings: Settings,
 };
 
+/** Each tool's own dye: the colour of its round button and of its chips. */
+const DYE: Record<ToolKey, string> = {
+  home: "bg-dye-home [--dye:var(--dye-home)]",
+  assistant: "bg-dye-assistant [--dye:var(--dye-assistant)]",
+  messages: "bg-dye-messages [--dye:var(--dye-messages)]",
+  dashboard: "bg-dye-money [--dye:var(--dye-money)]",
+  helpdesk: "bg-dye-helpdesk [--dye:var(--dye-helpdesk)]",
+  bookings: "bg-dye-bookings [--dye:var(--dye-bookings)]",
+  social: "bg-dye-social [--dye:var(--dye-social)]",
+  stock: "bg-dye-stock [--dye:var(--dye-stock)]",
+  shipping: "bg-dye-shipping [--dye:var(--dye-shipping)]",
+  connections: "bg-dye-workspace [--dye:var(--dye-workspace)]",
+  settings: "bg-dye-workspace [--dye:var(--dye-workspace)]",
+};
+/** The lit tool: an indigo gap, then a ring of its own dye. */
+const LIT = "shadow-[0_0_0_3px_var(--tuft-teal),0_0_0_6px_var(--dye)]";
+/** Words and icons on a dye: always the light page's indigo, whatever the theme. */
+const ON_DYE = "text-[#1b2340]";
+
 const SPOT =
-  "focus-visible:ring-on-teal relative flex size-10 shrink-0 items-center justify-center rounded-md outline-none transition-colors duration-150 focus-visible:ring-2 [&_svg]:size-5";
+  "focus-visible:ring-on-teal focus-visible:ring-offset-teal relative flex size-12 shrink-0 items-center justify-center rounded-full outline-none transition-[transform,box-shadow,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5";
 const POPOVER =
   "border-border bg-card text-foreground absolute left-full z-40 ml-2 w-60 rounded-lg border p-1 shadow-lg";
 const POP_ROW = "hover:bg-hover flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm";
@@ -116,7 +135,7 @@ export function HubRail({
             aria-disabled="true"
             aria-label={why}
             tabIndex={0}
-            className={cn(SPOT, "text-on-teal-2/45 cursor-not-allowed")}
+            className={cn(SPOT, DYE[tool.key], ON_DYE, "cursor-not-allowed opacity-35")}
             {...tips(why)}
           >
             <Icon aria-hidden />
@@ -136,9 +155,9 @@ export function HubRail({
           aria-current={on ? "page" : undefined}
           className={cn(
             SPOT,
-            on
-              ? "bg-ochre text-primary-foreground"
-              : "text-on-teal-2 hover:bg-teal-2 hover:text-on-teal",
+            DYE[tool.key],
+            ON_DYE,
+            on ? LIT : "opacity-90 hover:scale-105 hover:opacity-100",
           )}
           {...tips(tool.name)}
         >
@@ -147,8 +166,8 @@ export function HubRail({
             <span
               aria-hidden
               className={cn(
-                "ring-teal absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-bold ring-2",
-                on ? "bg-on-teal text-teal" : "bg-ochre text-primary-foreground",
+                "ring-teal absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-white px-1 text-center text-[11px] leading-5 font-bold ring-2",
+                ON_DYE,
               )}
             >
               {shown(tool.count)}
@@ -161,15 +180,15 @@ export function HubRail({
   const stretch = (place: NavTool["place"]) => tools.filter((tool) => tool.place === place);
   const usable = tools.filter((tool) => tool.place === "tools" && tool.state === "open");
   const home = tools.find((tool) => tool.key === "home");
-  const RULE = "bg-teal-3 mx-auto my-1.5 h-px w-6";
+  const RULE = "bg-teal-3 mx-auto my-2 h-px w-8";
 
   return (
     <>
-      <aside className="rail-texture sticky top-0 z-30 hidden h-dvh w-14 shrink-0 flex-col items-center py-2.5 md:flex print:hidden">
+      <aside className="rail-texture sticky top-0 z-30 hidden h-dvh w-[76px] shrink-0 flex-col items-center py-4 md:flex print:hidden">
         <details className="group relative">
           <summary
             aria-label={`${tenant.name}: switch workspace`}
-            className="bg-on-teal text-teal font-display focus-visible:ring-ochre flex size-9 cursor-pointer list-none items-center justify-center rounded-md text-[15px] leading-none tracking-[0.02em] outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
+            className="font-display focus-visible:ring-on-teal flex size-12 cursor-pointer list-none items-center justify-center rounded-full bg-white text-[17px] leading-none font-medium text-[#1b2340] outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--tuft-teal)] [&::-webkit-details-marker]:hidden"
             {...tips(tenant.name)}
           >
             {markOf(tenant.name)}
@@ -205,20 +224,20 @@ export function HubRail({
 
         <nav
           aria-label="Tools"
-          className="mt-2.5 flex min-h-0 w-full flex-1 [scrollbar-width:none] flex-col items-center overflow-y-auto py-1"
+          className="mt-4 flex min-h-0 w-full flex-1 [scrollbar-width:none] flex-col items-center overflow-y-auto py-2"
         >
-          <ul className="flex flex-col items-center gap-1">{stretch("top").map(spot)}</ul>
+          <ul className="flex flex-col items-center gap-3">{stretch("top").map(spot)}</ul>
           <div aria-hidden className={RULE} />
-          <ul className="flex flex-col items-center gap-1">{stretch("tools").map(spot)}</ul>
+          <ul className="flex flex-col items-center gap-3">{stretch("tools").map(spot)}</ul>
           <div aria-hidden className={RULE} />
-          <ul className="flex flex-col items-center gap-1">{stretch("workspace").map(spot)}</ul>
+          <ul className="flex flex-col items-center gap-3">{stretch("workspace").map(spot)}</ul>
         </nav>
 
         <div className="mt-1 flex flex-col items-center gap-1 pt-1">
           <Link
             href="/help"
             aria-label="Help"
-            className={cn(SPOT, "text-on-teal-2 hover:bg-teal-2 hover:text-on-teal")}
+            className={cn(SPOT, "text-on-teal-2 hover:bg-teal-2 hover:text-on-teal size-10")}
             {...tips("Help")}
           >
             <LifeBuoy aria-hidden />
@@ -226,7 +245,7 @@ export function HubRail({
           <details className="group relative">
             <summary
               aria-label={`You: ${userEmail ?? "signed in"}`}
-              className="bg-teal-3 text-on-teal focus-visible:ring-on-teal flex size-8 cursor-pointer list-none items-center justify-center rounded-full text-xs font-bold uppercase outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
+              className="bg-teal-3 text-on-teal focus-visible:ring-on-teal flex size-10 cursor-pointer list-none items-center justify-center rounded-full text-xs font-bold uppercase outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
               {...tips("You")}
             >
               {(userEmail ?? "?").slice(0, 1)}
@@ -248,7 +267,7 @@ export function HubRail({
           <span
             aria-hidden
             style={{ top: tip.top }}
-            className="bg-foreground text-background pointer-events-none fixed left-[62px] z-50 max-w-56 -translate-y-1/2 rounded-sm px-2 py-1 text-xs font-semibold shadow-lg"
+            className="bg-foreground text-background pointer-events-none fixed left-[84px] z-50 max-w-56 -translate-y-1/2 rounded-sm px-2 py-1 text-xs font-semibold shadow-lg"
           >
             {tip.label}
           </span>
@@ -272,17 +291,21 @@ export function HubRail({
                 on ? "text-white" : "text-on-teal-2",
               )}
             >
-              <span className="relative">
+              <span
+                className={cn(
+                  "relative flex h-7 w-12 items-center justify-center rounded-full",
+                  on && cn(DYE[tool.key], ON_DYE),
+                )}
+              >
                 <Icon aria-hidden />
                 {tool.count ? (
-                  <span className="bg-ochre text-primary-foreground absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-bold">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-white px-1 text-center text-[10px] leading-4 font-bold text-[#1b2340]">
                     {shown(tool.count)}
                     <span className="sr-only"> waiting</span>
                   </span>
                 ) : null}
               </span>
               <span className="max-w-full truncate">{tool.name}</span>
-              {on && <span aria-hidden className="bg-ochre -mt-0.5 h-0.5 w-5 rounded-full" />}
             </Link>
           );
         })}

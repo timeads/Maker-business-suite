@@ -265,7 +265,7 @@ export function AddShipmentForm({ slug, orderId }: { slug: string; orderId: stri
             maxLength={2000}
             required
             placeholder={"1Z999AA10123456784\n1Z999AA10123456785"}
-            className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-ochre focus-visible:ring-ochre/25 w-full rounded-sm border px-[11px] py-2 font-mono text-sm outline-none focus-visible:ring-2"
+            className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/15 w-full rounded-sm border px-[11px] py-2 font-mono text-sm outline-none focus-visible:ring-2"
           />
         </div>
         <div className="flex flex-col gap-1.5">

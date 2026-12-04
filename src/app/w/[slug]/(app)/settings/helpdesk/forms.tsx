@@ -63,7 +63,7 @@ export function AddTemplateForm({
           maxLength={4000}
           required
           placeholder={"Hi {{first_name}},\n\nCustom pieces take about three weeks…"}
-          className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-ochre focus-visible:ring-ochre/25 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
+          className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/15 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
         />
         <p className="text-muted-foreground text-xs">
           These fill themselves in when you use the reply: {"{{first_name}}"}, {"{{my_name}}"},{" "}

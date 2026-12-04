@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /**
  * A key figure: a short label, the number, and a line under it. One look
  * everywhere (Money, Stock, Bookings, the help desk, Shipping): the label
- * small and umber, the number 24px bold with even figures, the note small.
+ * small, the number in Fraunces with even figures, the note small.
  * `tone` colours the number only when it carries news (late, short, good),
  * and `badge` puts a status beside the label, always with words.
  */

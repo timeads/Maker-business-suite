@@ -67,7 +67,7 @@ export function WriteWithClaude({
           minLength={8}
           maxLength={2000}
           placeholder="Six new autumn rugs are in the shop. 15% off this weekend with the code LEAVES."
-          className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-ochre focus-visible:ring-ochre/25 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
+          className="border-input bg-card placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/15 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
         />
         <span className="text-muted-foreground text-xs">
           Give the facts: dates, prices, codes. Claude won&rsquo;t make them up; anything missing is

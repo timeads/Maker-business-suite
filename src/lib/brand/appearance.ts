@@ -37,15 +37,6 @@ export function mix(from: string, to: string, amount: number): string {
     .join("")}`;
 }
 
-/** Steps a colour toward black or white until text of that colour reads on the background. */
-function readable(color: string, background: string, toward: string): string {
-  let out = color;
-  for (let step = 0; step < 12 && contrast(out, background) < 4.5; step++) {
-    out = mix(out, toward, 0.15);
-  }
-  return out;
-}
-
 /** A colour's hue in degrees (0 red, 120 green, 240 blue). Greys answer 0. */
 export function hue(hex: string): number {
   const [r, g, b] = channels(hex).map((value) => value / 255);
@@ -81,7 +72,7 @@ export function brandThemeVars(kit: BrandKitConfig | null): Record<string, strin
 
   // The menu wants a dark ground with light words on it.
   const menu = luminance(roles.dark) <= 0.12 ? roles.dark : mix(roles.dark, "#000000", 0.6);
-  if (contrast(menu, "#f3efe9") >= 7) {
+  if (contrast(menu, "#ffffff") >= 7) {
     vars["--tuft-teal"] = menu;
     vars["--tuft-teal-2"] = mix(menu, "#ffffff", 0.08);
     vars["--tuft-teal-3"] = mix(menu, "#ffffff", 0.16);
@@ -90,7 +81,7 @@ export function brandThemeVars(kit: BrandKitConfig | null): Record<string, strin
 
   // The filled button: the brand's liveliest colour, with words that read on
   // it. Never a red: where the liveliest colour is one, the next that isn't
-  // is used, and if there is none the button stays the house ochre.
+  // is used, and if there is none the button stays the house indigo.
   const usable = (hex: string) =>
     hex !== roles.dark &&
     hex !== roles.light &&
@@ -102,23 +93,18 @@ export function brandThemeVars(kit: BrandKitConfig | null): Record<string, strin
     ...kit.colors.map((color) => color.hex).sort((a, b) => saturation(b) - saturation(a)),
   ].find(usable);
   if (button) {
-    const on = contrast(button, "#1a2c2c") >= contrast(button, "#ffffff") ? "#1a2c2c" : "#ffffff";
-    vars["--tuft-ochre"] = button;
-    vars["--tuft-ochre-hover"] = mix(button, "#000000", 0.12);
-    vars["--tuft-on-ochre"] = on;
-    // The same colour used as text (links, the active tab) on a light page.
-    vars["--tuft-ochre-text"] = readable(button, "#ffffff", "#000000");
-    vars["--tuft-ochre-soft"] = mix(button, "#ffffff", 0.85);
+    const on = contrast(button, "#1b2340") >= contrast(button, "#ffffff") ? "#1b2340" : "#ffffff";
+    vars["--tuft-action"] = button;
+    vars["--tuft-action-hover"] = mix(button, "#000000", 0.12);
+    vars["--tuft-on-action"] = on;
   }
   return vars;
 }
 
-/** The same, adjusted for a dark page, where text colours must go lighter instead. */
+/**
+ * The same for a dark page. The brand's button keeps its own words colour,
+ * so it reads the same on either page.
+ */
 export function brandThemeVarsDark(kit: BrandKitConfig | null): Record<string, string> {
-  const vars = brandThemeVars(kit);
-  if (vars["--tuft-ochre"]) {
-    vars["--tuft-ochre-text"] = readable(vars["--tuft-ochre"], "#211f1d", "#ffffff");
-    vars["--tuft-ochre-soft"] = mix(vars["--tuft-ochre"], "#1a1918", 0.8);
-  }
-  return vars;
+  return brandThemeVars(kit);
 }

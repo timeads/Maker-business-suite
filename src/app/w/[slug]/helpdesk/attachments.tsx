@@ -20,7 +20,7 @@ export const fileHref = (id: string, download = false) =>
   `/api/helpdesk/files/${id}${download ? "?download=1" : ""}`;
 
 const chip =
-  "border-border bg-card hover:bg-hover focus-visible:ring-ochre flex max-w-full items-center gap-1.5 rounded-sm border px-2 py-1 text-xs outline-none focus-visible:ring-2";
+  "border-border bg-card hover:bg-hover focus-visible:ring-ring flex max-w-full items-center gap-1.5 rounded-sm border px-2 py-1 text-xs outline-none focus-visible:ring-2";
 
 /** A picture or video opened large, over the page. Escape or a press outside closes it. */
 function Lightbox({ file, onClose }: { file: ShownFile; onClose: () => void }) {
@@ -108,7 +108,7 @@ function Thumb({
       title={`${file.name} · ${fileSize(file.size)}`}
       aria-label={`Open ${file.name}`}
       className={cn(
-        "border-border bg-sunken focus-visible:ring-ochre block overflow-hidden rounded-md border outline-none focus-visible:ring-2",
+        "border-border bg-sunken focus-visible:ring-ring block overflow-hidden rounded-md border outline-none focus-visible:ring-2",
         inline ? "my-2 max-w-full" : "size-24",
       )}
     >

@@ -28,7 +28,7 @@ import type { HelpdeskState } from "@/app/w/[slug]/helpdesk/actions";
 import { saveAutoReplies, sendAutoReplyTest } from "@/app/w/[slug]/helpdesk/auto-reply-actions";
 
 const AREA =
-  "border-input bg-card placeholder:text-muted-foreground focus-visible:border-ochre focus-visible:ring-ochre/25 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60";
+  "border-input bg-card placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/15 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60";
 
 /** One message box with the message as it will read under it. */
 function MessageBox({

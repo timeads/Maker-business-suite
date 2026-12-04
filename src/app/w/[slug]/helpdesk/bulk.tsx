@@ -74,7 +74,7 @@ export function BulkBox({ id, label }: { id: string; label: string }) {
 const pick =
   "border-input bg-card h-8 min-w-0 max-w-[9.5rem] rounded-sm border px-1.5 text-xs font-semibold";
 const iconButton =
-  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ochre flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
+  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
 
 /**
  * What can be done to every ticked conversation at once. Each press is one

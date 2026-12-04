@@ -27,7 +27,7 @@ export function HelpShell({
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6">
           <Link
             href={home}
-            className="focus-visible:ring-ochre flex min-w-0 items-center gap-3 rounded-sm outline-none focus-visible:ring-2"
+            className="focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-sm outline-none focus-visible:ring-2"
           >
             {centre.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- the workspace's own logo, on our storage
@@ -56,7 +56,7 @@ export function HelpShell({
               defaultValue={query}
               maxLength={80}
               placeholder="Search for help"
-              className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-10 w-full rounded-full border pr-4 pl-9 text-sm outline-none focus-visible:ring-2"
+              className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-10 w-full rounded-full border pr-4 pl-9 text-sm outline-none focus-visible:ring-2"
             />
           </form>
         </div>

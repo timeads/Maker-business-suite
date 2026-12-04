@@ -34,7 +34,7 @@ export function SectionTabs({
             className={cn(
               "-mb-px border-b-2 py-2 text-sm whitespace-nowrap transition-colors duration-150",
               active
-                ? "border-ochre text-foreground font-semibold"
+                ? "border-foreground text-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground border-transparent",
             )}
           >

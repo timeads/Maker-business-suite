@@ -126,7 +126,7 @@ export default async function AdminWorkspacesPage({
                 <li key={row.tenant_id}>
                   <Link
                     href={`/admin/${row.tenant_id}`}
-                    className="hover:bg-hover focus-visible:ring-ochre grid gap-x-6 gap-y-3 p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:px-5"
+                    className="hover:bg-hover focus-visible:ring-ring grid gap-x-6 gap-y-3 p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:px-5"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-bold">{row.name}</p>

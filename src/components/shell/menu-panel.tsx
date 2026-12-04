@@ -35,17 +35,19 @@ import { useShell } from "./nav-context";
  * panel's place (Messages), so the two can't drift apart.
  */
 export const PANEL_WIDTH = "w-[232px]";
-export const PANEL_SURFACE = "border-border bg-card text-foreground border-r";
-export const PANEL_HEAD = "flex h-[52px] shrink-0 items-center justify-between gap-2 pr-2 pl-4";
-export const PANEL_TITLE = "min-w-0 truncate text-[15px] font-bold tracking-[-0.01em]";
+export const PANEL_SURFACE = "border-border bg-hover text-foreground border-r";
+export const PANEL_HEAD = "flex h-[64px] shrink-0 items-center justify-between gap-2 pr-2 pl-4";
+export const PANEL_TITLE =
+  "font-display min-w-0 truncate text-[22px] font-medium tracking-[-0.01em]";
 export const PANEL_GROUP =
-  "text-muted-foreground px-2.5 pt-4 pb-1 text-[10.5px] font-semibold tracking-[0.14em] uppercase";
+  "text-muted-foreground px-3 pt-4 pb-1.5 text-[11px] font-bold tracking-[0.06em] uppercase";
 export const PANEL_ROW =
-  "focus-visible:ring-ochre flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none transition-colors duration-150 focus-visible:ring-2";
-export const PANEL_ROW_ON = "bg-mint-soft text-foreground font-semibold";
-export const PANEL_ROW_OFF = "text-text-2 hover:bg-hover hover:text-foreground";
+  "focus-visible:ring-ring flex w-full items-center gap-2 rounded-full px-3 py-[7px] text-left text-sm outline-none transition-colors duration-150 focus-visible:ring-2";
+export const PANEL_ROW_ON =
+  "bg-primary text-primary-foreground font-semibold [&_.tabular-nums]:text-primary-foreground/75! [&_svg]:text-primary-foreground/75!";
+export const PANEL_ROW_OFF = "text-text-2 hover:bg-card hover:text-foreground";
 export const PANEL_ICON_BUTTON =
-  "text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ochre flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
+  "text-muted-foreground hover:bg-card hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-4";
 
 const ITEM_ICONS: Record<ItemIcon, typeof Tag> = {
   chart: BarChart3,
@@ -113,7 +115,7 @@ function MenuList({ onGo }: { onGo?: () => void }) {
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder={menuOf.search}
-              className="border-border bg-card focus-visible:ring-ochre h-9 w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2"
+              className="border-border bg-card focus-visible:ring-ring h-10 w-full rounded-full border pr-3 pl-8 text-sm outline-none focus-visible:ring-2"
             />
           </label>
         )}
@@ -133,7 +135,7 @@ function MenuList({ onGo }: { onGo?: () => void }) {
                     onClick={onGo}
                     aria-label={group.add.label}
                     title={group.add.label}
-                    className="text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ochre -my-1 flex size-6 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+                    className="text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring -my-1 flex size-6 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
                   >
                     <Plus aria-hidden className="size-3.5" />
                   </Link>
@@ -278,7 +280,7 @@ export function PanelButton({ className }: { className?: string }) {
       aria-expanded={panel === "menu" ? sheetOpen : undefined}
       title={`${menuOf.name} menu`}
       className={cn(
-        "border-input bg-card text-text-2 hover:bg-hover focus-visible:ring-ochre size-9 shrink-0 items-center justify-center rounded-sm border outline-none focus-visible:ring-2 print:hidden [&_svg]:size-4",
+        "border-input bg-card text-text-2 hover:bg-hover focus-visible:ring-ring size-9 shrink-0 items-center justify-center rounded-sm border outline-none focus-visible:ring-2 print:hidden [&_svg]:size-4",
         show,
         className,
       )}

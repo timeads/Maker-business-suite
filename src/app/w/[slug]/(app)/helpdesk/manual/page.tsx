@@ -239,7 +239,7 @@ export default async function ManualPage({
             defaultValue={q}
             placeholder={searchHint(config)}
             aria-label={searchHint(config)}
-            className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-10 w-full rounded-sm border pr-3 pl-9 text-sm outline-none focus-visible:ring-2"
+            className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-10 w-full rounded-sm border pr-3 pl-9 text-sm outline-none focus-visible:ring-2"
           />
           {label && <input type="hidden" name="label" value={label} />}
           {one(sp.show) && <input type="hidden" name="show" value={one(sp.show)} />}

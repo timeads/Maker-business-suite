@@ -126,7 +126,7 @@ export default async function KnowledgeBasePage({
             defaultValue={q}
             placeholder="Search articles and tags"
             aria-label="Search articles and tags"
-            className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-10 w-full rounded-sm border pr-3 pl-9 text-sm outline-none focus-visible:ring-2"
+            className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-10 w-full rounded-sm border pr-3 pl-9 text-sm outline-none focus-visible:ring-2"
           />
           {tag && <input type="hidden" name="tag" value={tag} />}
         </form>

@@ -1353,7 +1353,7 @@ export default async function HelpdeskPage({
               placeholder="Search tickets and messages"
               aria-label="Search tickets and messages"
               title="Names, emails, subjects, what was said, or #number"
-              className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-[34px] w-full rounded-sm border pr-2 pl-8 text-sm outline-none focus-visible:ring-2"
+              className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-[34px] w-full rounded-sm border pr-2 pl-8 text-sm outline-none focus-visible:ring-2"
             />
           </form>
           {tag && (

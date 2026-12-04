@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { answerHelpful, type HelpfulState } from "../actions";
 
 const button =
-  "border-border bg-card hover:border-ochre focus-visible:ring-ochre rounded-full border px-4 py-1.5 text-sm font-semibold outline-none focus-visible:ring-2 disabled:opacity-60";
+  "border-border bg-card hover:border-ochre focus-visible:ring-ring rounded-full border px-4 py-1.5 text-sm font-semibold outline-none focus-visible:ring-2 disabled:opacity-60";
 
 /** "Was this helpful?" Yes or no, counted; nothing typed, nothing remembered in the browser. */
 export function Helpful({ workspace, article }: { workspace: string; article: string }) {

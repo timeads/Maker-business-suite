@@ -1493,21 +1493,30 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   revalidate `/w/<slug>/settings` as well as their own tool.
 - Schema changes are new files in `supabase/migrations`; never edit an
   applied migration.
-- Look: the "Tuft Life" house style (see the tuft-ui repo's DESIGN.md). Teal
-  rail with the dot texture, white cards on a warm panel, stone hairlines.
-  Tokens live in `src/app/globals.css` as `--tuft-*` and as Tailwind colours
-  (`bg-teal`, `text-ochre-text`, `bg-brick-soft`, ...). One filled ochre
-  button per screen; other actions are `outline`, `dark` or `ghost`. Status
-  uses `<Badge tone>` (open teal, waiting ochre, good mint, bad brick, closed
-  sunken) and always carries words. Chivo for interface text, Roboto
-  (`font-read`) for anything a customer wrote or will read, Abril Fatface
-  (`font-display`) for the wordmark only. Pages start with `<PageHeader>`.
+- Look: "Dye Loom", the owner-approved house style (it replaced Tuft Life).
+  An indigo rail of round tool buttons, each tool in its own yarn dye
+  (`--dye-home`, `--dye-helpdesk`, … in `globals.css`, Tailwind
+  `bg-dye-*`; words on a dye are always indigo), the lit tool ringed in its
+  dye; soft white cards (`--tuft-surface`) with round corners on a sage
+  ground (`--tuft-panel`), sage hairlines. The token names are older than the
+  look: `--tuft-teal` / `bg-teal` is the indigo, `ochre` is marigold for
+  "waiting" and attention, `text-ochre-text` the accent text. One filled
+  button per screen, indigo (`--tuft-action`, or the brand's own colour via
+  `brandThemeVars`); other actions are the indigo `outline`, `dark` or
+  `ghost`; every button and field is a pill. Status uses `<Badge tone>`
+  (open indigo, waiting marigold, good green, bad brick, closed sunken) and
+  always carries words. Figtree for all interface text and what customers
+  wrote (`font-read` is Figtree too, kept as the marker for customer words);
+  Fraunces, soft (`font-display`), for page titles, section titles and big
+  figures, which `text-headline`, `text-title` and `text-figure` carry by
+  themselves. The old Chivo, Roboto and Abril files stay only for slide and
+  email designs. Pages start with `<PageHeader>`.
   Sizes are named in globals.css (`text-headline`, `title`, `title-sm`,
   `body`, `read`, `label`, `meta`, `tiny`, `figure`); nothing under 11px and
   no new one-off sizes (`type-scale.test.ts`). Key figures are `<Stat>` in a
   `<StatGrid>`, lists of rows `Table`/`Th`/`Td` (`TableScroll` on wide ones),
   long pages `<Section>`s with `<CardTitle as="h3">` inside, a settings Save
-  is `<SaveButton>` (ochre only once its form changes), and a page that
+  is `<SaveButton>` (filled only once its form changes), and a page that
   needs the full width carries `<WidePage />`.
   On phones the rail becomes a bottom tab bar.
 - Navigation: two things sit left of every workspace page, both drawn by
@@ -1515,8 +1524,8 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   (pure, tested: tools by plan and role through `entitlements.can`, each
   tool's menu as groups → rows, which row is lit for an address). The hub
   rail (`components/shell/hub-rail`) is tools only and never changes between
-  tools: an icon each, named for screen readers and on hover, the current one
-  in ochre. A tool's own places live in the menu panel beside it
+  tools: a round button each in the tool's dye, named for screen readers and
+  on hover, the current one ringed in its dye. A tool's own places live in the menu panel beside it
   (`components/shell/menu-panel`): add a place by adding a row to the model,
   and never add a tab row for a tool's sections (`<SectionTabs>` is only for
   switching views of one page). The panel sits beside the page from 1024px,

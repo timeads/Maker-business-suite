@@ -27,7 +27,7 @@ export default async function PublicLinksPage({ params }: { params: Promise<{ sl
               <a
                 href={link.url}
                 rel="noopener"
-                className="bg-card border-border hover:border-ochre focus-visible:ring-ochre block rounded-lg border px-5 py-4 text-center font-semibold transition-colors duration-150 outline-none focus-visible:ring-2"
+                className="bg-card border-border hover:border-ochre focus-visible:ring-ring block rounded-lg border px-5 py-4 text-center font-semibold transition-colors duration-150 outline-none focus-visible:ring-2"
               >
                 {link.label}
               </a>

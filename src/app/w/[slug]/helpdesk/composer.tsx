@@ -116,13 +116,13 @@ const FORMATS = [
 ] as const;
 
 const tool =
-  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ochre flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-3.5";
+  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-3.5";
 const quiet =
-  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ochre flex h-8 items-center gap-1.5 rounded-sm px-2 text-[13px] font-semibold outline-none focus-visible:ring-2 [&_svg]:size-3.5";
+  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex h-8 items-center gap-1.5 rounded-sm px-2 text-[13px] font-semibold outline-none focus-visible:ring-2 [&_svg]:size-3.5";
 const pop =
   "bg-card border-border absolute bottom-full z-30 mb-1.5 rounded-md border p-1.5 shadow-lg";
 const field =
-  "border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-8 w-full rounded-sm border px-2 text-sm outline-none focus-visible:ring-2";
+  "border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-8 w-full rounded-sm border px-2 text-sm outline-none focus-visible:ring-2";
 
 /**
  * The reply box: an email to the customer, the same with copies, a forward,

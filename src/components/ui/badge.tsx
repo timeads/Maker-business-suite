@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Status in the house tones, always with words: open is teal, waiting is
- * ochre, good is mint, a problem is brick, finished is sunken stone.
+ * Status in the house tones, always with words: open is indigo, waiting is
+ * marigold, good is mint, a problem is brick, finished is sunken stone.
  */
 const TONES = {
   open: "bg-teal-soft text-teal-soft-ink",

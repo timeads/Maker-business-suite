@@ -27,7 +27,7 @@ import {
 } from "./actions";
 
 const textarea =
-  "border-input bg-card placeholder:text-muted-foreground focus-visible:border-ochre focus-visible:ring-ochre/25 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2";
+  "border-input bg-card placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/15 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2";
 
 export function Result({ state }: { state: StockState }) {
   return (

@@ -51,7 +51,7 @@ describe("a workspace's own look", () => {
         ["sky", "#9cc4d9"],
       ]),
     );
-    expect(earthy["--tuft-ochre"]).toBe("#9cc4d9");
+    expect(earthy["--tuft-action"]).toBe("#9cc4d9");
     // Nothing but red to choose from: the button stays the house ochre.
     const reds = brandThemeVars(
       kit([
@@ -60,8 +60,8 @@ describe("a workspace's own look", () => {
         ["tomato", "#d7263d"],
       ]),
     );
-    expect(reds["--tuft-ochre"]).toBeUndefined();
-    expect(reds["--tuft-on-ochre"]).toBeUndefined();
+    expect(reds["--tuft-action"]).toBeUndefined();
+    expect(reds["--tuft-on-action"]).toBeUndefined();
     expect(reds["--tuft-teal"]).toBeDefined();
   });
 
@@ -104,21 +104,13 @@ describe("a workspace's own look", () => {
     it(`keeps the menu and the button readable for a ${name} palette`, () => {
       for (const vars of [brandThemeVars(kit(colors)), brandThemeVarsDark(kit(colors))]) {
         if (vars["--tuft-teal"]) {
-          expect(contrast(vars["--tuft-teal"], "#f3efe9")).toBeGreaterThanOrEqual(7);
+          expect(contrast(vars["--tuft-teal"], "#ffffff")).toBeGreaterThanOrEqual(7);
         }
-        if (vars["--tuft-ochre"]) {
-          expect(contrast(vars["--tuft-ochre"], vars["--tuft-on-ochre"])).toBeGreaterThanOrEqual(
+        if (vars["--tuft-action"]) {
+          expect(contrast(vars["--tuft-action"], vars["--tuft-on-action"])).toBeGreaterThanOrEqual(
             4.5,
           );
         }
-      }
-      const light = brandThemeVars(kit(colors));
-      if (light["--tuft-ochre-text"]) {
-        expect(contrast(light["--tuft-ochre-text"], "#ffffff")).toBeGreaterThanOrEqual(4.5);
-      }
-      const dark = brandThemeVarsDark(kit(colors));
-      if (dark["--tuft-ochre-text"]) {
-        expect(contrast(dark["--tuft-ochre-text"], "#211f1d")).toBeGreaterThanOrEqual(4.5);
       }
     });
   }
@@ -127,8 +119,8 @@ describe("a workspace's own look", () => {
     const vars = brandThemeVars(kit(palettes[0][1]));
     expect(vars["--tuft-teal"]).toBe("#1f3d2b");
     // Rust is this palette's accent, but a red button reads as a warning: the next colour is used.
-    expect(vars["--tuft-ochre"]).toBe("#9cc4d9");
-    expect(brandThemeVars(kit(palettes[3][1]))["--tuft-ochre"]).toBe("#0051ff");
+    expect(vars["--tuft-action"]).toBe("#9cc4d9");
+    expect(brandThemeVars(kit(palettes[3][1]))["--tuft-action"]).toBe("#0051ff");
     expect(brandThemeVars(null)).toEqual({});
   });
 });

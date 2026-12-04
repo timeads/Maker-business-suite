@@ -121,7 +121,7 @@ export function FigureSettingsForm({
                       value={values[field.key]}
                       onChange={(e) => set(field.key, e.target.value)}
                       aria-describedby={field.help ? `${id}-help` : undefined}
-                      className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
+                      className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
                       placeholder="One per line"
                     />
                     {help}
@@ -137,7 +137,7 @@ export function FigureSettingsForm({
                       value={values[field.key]}
                       onChange={(e) => set(field.key, e.target.value)}
                       aria-describedby={field.help ? `${id}-help` : undefined}
-                      className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-9 w-fit rounded-sm border px-2 text-sm outline-none focus-visible:ring-2"
+                      className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-9 w-fit rounded-sm border px-2 text-sm outline-none focus-visible:ring-2"
                     >
                       {field.options.map((option) => (
                         <option key={option.value} value={option.value}>

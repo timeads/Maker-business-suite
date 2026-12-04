@@ -1,10 +1,38 @@
 @import "tailwindcss";
 
 /*
- * The house look: a deep teal rail, ochre for the one thing to do next, white
- * paper and warm stone hairlines. Token values are the shared "Tuft Life"
- * design system's; change them there first, then here.
+ * The house look, "Dye Loom": an indigo rail of round buttons, each tool in
+ * its own yarn dye; soft white cards with generous corners on a sage ground;
+ * indigo for the one thing to do next. Fraunces for titles and big figures,
+ * Figtree for everything else. The token names are older than the look
+ * (`--tuft-teal` is now the indigo); the values are what count.
  */
+
+@font-face {
+  font-family: "Figtree";
+  src: url("/fonts/figtree-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-latin-soft-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Metric-matched stand-ins while the fonts load, so text doesn't jump. */
+@font-face {
+  font-family: "Figtree Fallback";
+  src: local("Arial"), local("Helvetica");
+  size-adjust: 100%;
+  ascent-override: 95%;
+}
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  size-adjust: 104%;
+  ascent-override: 92%;
+}
 
 @font-face {
   font-family: "Chivo";
@@ -70,54 +98,71 @@
 }
 
 :root {
-  --tuft-teal: #213838;
-  --tuft-teal-2: #2b4646;
-  --tuft-teal-3: #365555;
-  --tuft-teal-ink: #1a2c2c;
-  --tuft-teal-soft: #e3eeec;
-  --tuft-teal-soft-ink: #213838;
-  --tuft-on-teal: #f3efe9;
-  --tuft-on-teal-2: #b9c8c4;
-  --tuft-ochre: #c78c2b;
-  --tuft-ochre-hover: #b57b1d;
+  --tuft-teal: #1b2340;
+  --tuft-teal-2: #27305a;
+  --tuft-teal-3: #34406b;
+  --tuft-teal-ink: #121830;
+  --tuft-teal-soft: #e4e8f8;
+  --tuft-teal-soft-ink: #1b2340;
+  --tuft-on-teal: #ffffff;
+  --tuft-on-teal-2: #c9d0e8;
+  --tuft-ochre: #e9a23b;
+  --tuft-ochre-hover: #d48f2a;
   --tuft-ochre-text: #8a5a10;
-  --tuft-ochre-soft: #f7ecd8;
-  --tuft-on-ochre: #1a2c2c;
+  --tuft-ochre-soft: #fbf0cc;
+  --tuft-on-ochre: #1b2340;
   --tuft-brick: #b03424;
-  --tuft-brick-soft: #f8e3df;
-  --tuft-mint: #b4eaba;
-  --tuft-mint-soft: #e2f5e3;
-  --tuft-mint-ink: #1f5b2b;
+  --tuft-brick-soft: #fce3e0;
+  --tuft-mint: #c9e39a;
+  --tuft-mint-soft: #e8f3d4;
+  --tuft-mint-ink: #2f5a12;
   --tuft-khaki: #b4b098;
-  --tuft-stone: #cec6bf;
-  --tuft-stone-2: #e6e0da;
-  --tuft-stone-3: #f4f1ed;
-  --tuft-bg: #ffffff;
-  --tuft-panel: #f8f6f3;
-  --tuft-surface: #ffffff;
-  --tuft-sunken: #efebe6;
-  --tuft-hover: #f3efea;
-  --tuft-border: #e6e0da;
-  --tuft-border-strong: #cec6bf;
-  --tuft-text: #2b2b2b;
-  --tuft-text-2: #565049;
-  --tuft-text-3: #6c655d;
-  --tuft-out: #edf3f1;
-  --tuft-out-border: #d4e2de;
-  --tuft-note: #fbf2df;
-  --tuft-note-border: #ecd6a6;
-  --tuft-select: #fff8ea;
-  --tuft-shadow-sm: 0 1px 2px rgba(33, 56, 56, 0.08);
-  --tuft-shadow: 0 2px 4px rgba(33, 56, 56, 0.06), 0 12px 32px -8px rgba(33, 56, 56, 0.18);
+  --tuft-stone: #cbd3c9;
+  --tuft-stone-2: #d6ddd3;
+  --tuft-stone-3: #eef2ec;
+  --tuft-bg: #fbfcfa;
+  --tuft-panel: #e8ede6;
+  --tuft-surface: #fbfcfa;
+  --tuft-sunken: #e3e9e1;
+  --tuft-hover: #f0f4ee;
+  --tuft-border: #d6ddd3;
+  --tuft-border-strong: #b9c3b6;
+  --tuft-text: #1b2340;
+  --tuft-text-2: #3a4463;
+  --tuft-text-3: #4c5672;
+  --tuft-out: #e4e8f8;
+  --tuft-out-border: #c9d0e8;
+  --tuft-note: #fbf0cc;
+  --tuft-note-border: #e9d48f;
+  --tuft-select: #fdf6e0;
+  --tuft-shadow-sm: 0 1px 2px rgba(27, 35, 64, 0.06);
+  --tuft-shadow: 0 2px 4px rgba(27, 35, 64, 0.05), 0 16px 36px -10px rgba(27, 35, 64, 0.2);
   --tuft-font-ui:
-    "Chivo", "Chivo Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --tuft-font-read: "Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --tuft-font-display: "Abril Fatface", Georgia, serif;
+    "Figtree", "Figtree Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tuft-font-read:
+    "Figtree", "Figtree Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tuft-font-display: "Fraunces", "Fraunces Fallback", Georgia, serif;
   --tuft-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --tuft-radius-sm: 7px;
-  --tuft-radius: 10px;
-  --tuft-radius-lg: 12px;
-  --tuft-radius-xl: 16px;
+  --tuft-radius-sm: 10px;
+  --tuft-radius: 14px;
+  --tuft-radius-lg: 18px;
+  --tuft-radius-xl: 22px;
+  --tuft-radius-pill: 999px;
+  /* The filled button, the one thing to do next: indigo, or the brand's own. */
+  --tuft-action: #1b2340;
+  --tuft-action-hover: #34406b;
+  --tuft-on-action: #ffffff;
+  /* Each tool's own dye: its rail button, its chips and the knots on Home. */
+  --dye-home: #e9a23b;
+  --dye-helpdesk: #f4b9cb;
+  --dye-shipping: #9fd3c7;
+  --dye-stock: #b8c4f2;
+  --dye-bookings: #f2d57e;
+  --dye-money: #c9e39a;
+  --dye-social: #f6a88a;
+  --dye-messages: #d7c7f0;
+  --dye-assistant: #e4e8f8;
+  --dye-workspace: #e4e8f8;
   --tuft-ease: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
   --background: var(--tuft-panel);
@@ -128,16 +173,16 @@
   --muted-foreground: var(--tuft-text-3);
   --border: var(--tuft-border);
   --input: var(--tuft-border-strong);
-  --primary: var(--tuft-ochre);
-  --primary-foreground: var(--tuft-on-ochre);
+  --primary: var(--tuft-action);
+  --primary-foreground: var(--tuft-on-action);
   --secondary: var(--tuft-hover);
   --secondary-foreground: var(--tuft-text);
   --destructive: var(--tuft-brick);
-  --ring: var(--tuft-ochre);
+  --ring: var(--tuft-teal-3);
   --sidebar: var(--tuft-teal);
-  --radius: 10px;
+  --radius: 14px;
   /* Charts: one validated series colour per mode, and a recessive grid. */
-  --chart-1: #365555;
+  --chart-1: #3a4a80;
   --chart-grid: var(--tuft-stone-3);
   /*
    * The one exception: a categorical palette for charts where each line is a
@@ -172,54 +217,57 @@
   --muted-foreground: var(--tuft-text-3);
   --border: var(--tuft-border);
   --input: var(--tuft-border-strong);
-  --primary: var(--tuft-ochre);
-  --primary-foreground: var(--tuft-on-ochre);
+  --primary: var(--tuft-action);
+  --primary-foreground: var(--tuft-on-action);
   --secondary: var(--tuft-hover);
   --secondary-foreground: var(--tuft-text);
   --destructive: var(--tuft-brick);
-  --ring: var(--tuft-ochre);
+  --ring: var(--tuft-teal-3);
   --sidebar: var(--tuft-teal);
   background: var(--background);
   color: var(--foreground);
 }
 
 .tuft-scope[data-theme="dark"] {
-  --tuft-teal: #142222;
-  --tuft-teal-2: #1d3030;
-  --tuft-teal-3: #284040;
-  --tuft-teal-soft: #1f3433;
-  --tuft-teal-soft-ink: #9fd0c8;
-  --tuft-on-teal: #ece6dd;
-  --tuft-on-teal-2: #9fb2ae;
-  --tuft-ochre: #d69a38;
-  --tuft-ochre-hover: #e3aa4b;
-  --tuft-ochre-text: #e4b062;
+  --tuft-teal: #0f1324;
+  --tuft-teal-2: #1a2038;
+  --tuft-teal-3: #283052;
+  --tuft-teal-soft: #232b4a;
+  --tuft-teal-soft-ink: #c9d0f2;
+  --tuft-on-teal: #eceff7;
+  --tuft-on-teal-2: #a9b1cc;
+  --tuft-ochre: #e9a23b;
+  --tuft-ochre-hover: #f2b356;
+  --tuft-ochre-text: #ebb562;
   --tuft-ochre-soft: #3a2d16;
-  --tuft-on-ochre: #1a1206;
+  --tuft-on-ochre: #1b2340;
   --tuft-brick: #e0705f;
   --tuft-brick-soft: #3d201b;
-  --tuft-mint-soft: #1d3a26;
-  --tuft-mint-ink: #a8e3b0;
-  --tuft-bg: #1a1918;
-  --tuft-panel: #161514;
-  --tuft-surface: #211f1d;
-  --tuft-sunken: #2b2825;
-  --tuft-hover: #26231f;
-  --tuft-border: #34302b;
-  --tuft-border-strong: #4a443d;
-  --tuft-text: #efebe5;
-  --tuft-text-2: #c3bbb0;
-  --tuft-text-3: #978f84;
-  --tuft-out: #1c2a28;
-  --tuft-out-border: #2c403c;
-  --tuft-note: #2f2716;
-  --tuft-note-border: #54441f;
-  --tuft-select: #2a2416;
+  --tuft-mint-soft: #26361a;
+  --tuft-mint-ink: #c9e39a;
+  --tuft-bg: #14182a;
+  --tuft-panel: #11141f;
+  --tuft-surface: #1a1e2d;
+  --tuft-sunken: #23283b;
+  --tuft-hover: #1f2435;
+  --tuft-border: #2c3247;
+  --tuft-border-strong: #454e6b;
+  --tuft-text: #eceff7;
+  --tuft-text-2: #c3c9db;
+  --tuft-text-3: #9aa1b8;
+  --tuft-out: #1f2747;
+  --tuft-out-border: #323d66;
+  --tuft-note: #33301c;
+  --tuft-note-border: #5c5223;
+  --tuft-select: #2a2a1a;
   --tuft-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --tuft-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+  --tuft-action: #b8c4f2;
+  --tuft-action-hover: #cdd6f7;
+  --tuft-on-action: #1b2340;
   color-scheme: dark;
-  --chart-1: #9fd0c8;
-  --chart-grid: #2b2825;
+  --chart-1: #b8c4f2;
+  --chart-grid: #23283b;
   --chart-cat-1: #00a291;
   --chart-cat-2: #ce8f49;
   --chart-cat-3: #bc4a3c;
@@ -233,42 +281,45 @@
 
 @media (prefers-color-scheme: dark) {
   .tuft-scope[data-theme="device"] {
-    --tuft-teal: #142222;
-    --tuft-teal-2: #1d3030;
-    --tuft-teal-3: #284040;
-    --tuft-teal-soft: #1f3433;
-    --tuft-teal-soft-ink: #9fd0c8;
-    --tuft-on-teal: #ece6dd;
-    --tuft-on-teal-2: #9fb2ae;
-    --tuft-ochre: #d69a38;
-    --tuft-ochre-hover: #e3aa4b;
-    --tuft-ochre-text: #e4b062;
+    --tuft-teal: #0f1324;
+    --tuft-teal-2: #1a2038;
+    --tuft-teal-3: #283052;
+    --tuft-teal-soft: #232b4a;
+    --tuft-teal-soft-ink: #c9d0f2;
+    --tuft-on-teal: #eceff7;
+    --tuft-on-teal-2: #a9b1cc;
+    --tuft-ochre: #e9a23b;
+    --tuft-ochre-hover: #f2b356;
+    --tuft-ochre-text: #ebb562;
     --tuft-ochre-soft: #3a2d16;
-    --tuft-on-ochre: #1a1206;
+    --tuft-on-ochre: #1b2340;
     --tuft-brick: #e0705f;
     --tuft-brick-soft: #3d201b;
-    --tuft-mint-soft: #1d3a26;
-    --tuft-mint-ink: #a8e3b0;
-    --tuft-bg: #1a1918;
-    --tuft-panel: #161514;
-    --tuft-surface: #211f1d;
-    --tuft-sunken: #2b2825;
-    --tuft-hover: #26231f;
-    --tuft-border: #34302b;
-    --tuft-border-strong: #4a443d;
-    --tuft-text: #efebe5;
-    --tuft-text-2: #c3bbb0;
-    --tuft-text-3: #978f84;
-    --tuft-out: #1c2a28;
-    --tuft-out-border: #2c403c;
-    --tuft-note: #2f2716;
-    --tuft-note-border: #54441f;
-    --tuft-select: #2a2416;
+    --tuft-mint-soft: #26361a;
+    --tuft-mint-ink: #c9e39a;
+    --tuft-bg: #14182a;
+    --tuft-panel: #11141f;
+    --tuft-surface: #1a1e2d;
+    --tuft-sunken: #23283b;
+    --tuft-hover: #1f2435;
+    --tuft-border: #2c3247;
+    --tuft-border-strong: #454e6b;
+    --tuft-text: #eceff7;
+    --tuft-text-2: #c3c9db;
+    --tuft-text-3: #9aa1b8;
+    --tuft-out: #1f2747;
+    --tuft-out-border: #323d66;
+    --tuft-note: #33301c;
+    --tuft-note-border: #5c5223;
+    --tuft-select: #2a2a1a;
     --tuft-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --tuft-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+    --tuft-action: #b8c4f2;
+    --tuft-action-hover: #cdd6f7;
+    --tuft-on-action: #1b2340;
     color-scheme: dark;
-    --chart-1: #9fd0c8;
-    --chart-grid: #2b2825;
+    --chart-1: #b8c4f2;
+    --chart-grid: #23283b;
     --chart-cat-1: #00a291;
     --chart-cat-2: #ce8f49;
     --chart-cat-3: #bc4a3c;
@@ -299,6 +350,17 @@
   --color-sidebar: var(--sidebar);
   --color-chart-1: var(--chart-1);
   --color-chart-grid: var(--chart-grid);
+  --color-action-hover: var(--tuft-action-hover);
+  --color-dye-home: var(--dye-home);
+  --color-dye-helpdesk: var(--dye-helpdesk);
+  --color-dye-shipping: var(--dye-shipping);
+  --color-dye-stock: var(--dye-stock);
+  --color-dye-bookings: var(--dye-bookings);
+  --color-dye-money: var(--dye-money);
+  --color-dye-social: var(--dye-social);
+  --color-dye-messages: var(--dye-messages);
+  --color-dye-assistant: var(--dye-assistant);
+  --color-dye-workspace: var(--dye-workspace);
   /* The house palette by name, for the places the generic roles don't cover. */
   --color-teal: var(--tuft-teal);
   --color-teal-2: var(--tuft-teal-2);
@@ -337,13 +399,13 @@
      read (Roboto words people wrote or will read), label (field labels and
      table headers), meta (times, hints), tiny (badges and counts only),
      figure (key numbers). Nothing smaller than 11px: type-scale.test.ts. */
-  --text-headline: 24px;
-  --text-headline--line-height: 1.2;
-  --text-headline--font-weight: 700;
-  --text-headline--letter-spacing: -0.015em;
-  --text-title: 18px;
-  --text-title--line-height: 1.3;
-  --text-title--font-weight: 700;
+  --text-headline: 30px;
+  --text-headline--line-height: 1.15;
+  --text-headline--font-weight: 500;
+  --text-headline--letter-spacing: -0.01em;
+  --text-title: 21px;
+  --text-title--line-height: 1.25;
+  --text-title--font-weight: 500;
   --text-title--letter-spacing: -0.01em;
   --text-title-sm: 15.5px;
   --text-title-sm--line-height: 1.35;
@@ -360,9 +422,9 @@
   --text-meta--line-height: 1.4;
   --text-tiny: 11px;
   --text-tiny--line-height: 1.3;
-  --text-figure: 24px;
+  --text-figure: 28px;
   --text-figure--line-height: 1.1;
-  --text-figure--font-weight: 700;
+  --text-figure--font-weight: 500;
   --text-figure--letter-spacing: -0.015em;
   --font-sans: var(--tuft-font-ui);
   --font-read: var(--tuft-font-read);
@@ -373,9 +435,28 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font: 14px/1.45 var(--tuft-font-ui);
+  font: 14px/1.5 var(--tuft-font-ui);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Fraunces, soft: page titles, section titles and the big figures. The named
+ * sizes carry it, so `text-headline`, `text-title` and `text-figure` are
+ * enough; `font-display` sets it on anything else.
+ */
+@layer base {
+  .text-headline,
+  .text-title,
+  .text-figure {
+    font-family: var(--tuft-font-display);
+  }
+}
+.text-headline,
+.text-title,
+.text-figure,
+.font-display {
+  font-variation-settings: "SOFT" 100;
 }
 
 ::selection {
@@ -393,15 +474,9 @@ textarea {
   scrollbar-color: var(--tuft-border-strong) transparent;
 }
 
-/* The rail's material: the back of a tufted rug, a fine grid of dots fading in from the top. */
+/* The rail: plain indigo, so the dyes on it carry the colour. */
 .rail-texture {
   background-color: var(--tuft-teal);
-  background-image:
-    linear-gradient(to bottom, transparent, var(--tuft-teal) 62%),
-    radial-gradient(circle, rgb(255 255 255 / 0.09) 1px, transparent 1.4px);
-  background-size:
-    100% 100%,
-    7px 7px;
 }
 
 /* A tool's menu opening over the page on a phone or a narrow window. */

@@ -65,7 +65,7 @@ export function WhatIfBox({
           maxLength={500}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
+          className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2"
           placeholder={EXAMPLES[0]}
         />
         <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-// Flat paper with a stone hairline; shadows are kept for things that float.
+// Soft white with a sage hairline and round corners; shadows are kept for things that float.
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

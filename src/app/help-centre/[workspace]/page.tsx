@@ -40,7 +40,7 @@ function Cards({ workspace, cards }: { workspace: string; cards: PublicCard[] })
         <li key={card.slug}>
           <Link
             href={helpCentrePath(workspace, card.slug)}
-            className="hover:bg-hover focus-visible:ring-ochre flex flex-col gap-0.5 px-4 py-3.5 outline-none first:rounded-t-xl last:rounded-b-xl focus-visible:ring-2 sm:px-5"
+            className="hover:bg-hover focus-visible:ring-ring flex flex-col gap-0.5 px-4 py-3.5 outline-none first:rounded-t-xl last:rounded-b-xl focus-visible:ring-2 sm:px-5"
           >
             <span className="font-semibold">{card.title}</span>
             {card.summary && (

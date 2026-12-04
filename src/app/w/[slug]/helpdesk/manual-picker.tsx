@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { findInManual, type ManualHit } from "../(app)/helpdesk/manual/actions";
 
 const field =
-  "border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 h-8 w-full rounded-sm border px-2 text-sm outline-none focus-visible:ring-2";
+  "border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-8 w-full rounded-sm border px-2 text-sm outline-none focus-visible:ring-2";
 
 /**
  * The reply box's way into the manual: search published topics and articles,

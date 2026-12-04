@@ -29,10 +29,10 @@ export const CATEGORICAL = {
 /** "Other …" and lines that aren't one entity (a fund): the text ink, never a slot. */
 export const NEUTRAL = { light: "#6c655d", dark: "#978f84" } as const;
 
-/** The card surfaces the palette is checked against (`--tuft-surface`, `--tuft-panel`). */
+/** The card surfaces the palette is checked against: charts always sit on a card (`--tuft-surface`), light or dark. */
 export const SURFACES = {
-  light: ["#ffffff", "#f8f6f3"],
-  dark: ["#211f1d", "#161514"],
+  light: ["#fbfcfa", "#ffffff"],
+  dark: ["#1a1e2d", "#14182a"],
 } as const;
 
 export const SLOTS = CATEGORICAL.light.length;

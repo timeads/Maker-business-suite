@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="rail-texture text-on-teal flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3 md:px-8 print:hidden">
         <Link
           href="/admin"
-          className="focus-visible:ring-ochre flex items-baseline gap-2 rounded-sm outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring flex items-baseline gap-2 rounded-sm outline-none focus-visible:ring-2"
         >
           <span className="font-display text-[19px] leading-none tracking-[0.02em]">
             Maker Business Suite

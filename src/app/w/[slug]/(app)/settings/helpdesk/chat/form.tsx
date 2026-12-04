@@ -11,7 +11,7 @@ import { CHAT_AI, CHAT_FALLBACK_WORDS, type ChatConfig } from "@/lib/helpdesk/ch
 import { CHAT_AI_LABELS } from "@/lib/helpdesk/chat/form";
 
 const AREA =
-  "border-input bg-card placeholder:text-muted-foreground focus-visible:border-ochre focus-visible:ring-ochre/25 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60";
+  "border-input bg-card placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/15 font-read w-full rounded-sm border px-[11px] py-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60";
 const BOX = "border-border flex flex-col gap-3 rounded-lg border px-4 py-4";
 
 /** Everything about website chat, saved together. */

@@ -271,7 +271,7 @@ export function CommentSwitches({
           rows={3}
           defaultValue={words.join("\n")}
           placeholder={"order\nrefund\nclass"}
-          className="border-input bg-card focus-visible:border-ochre focus-visible:ring-ochre/25 max-w-sm rounded-sm border px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2"
+          className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 max-w-sm rounded-sm border px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2"
         />
         <p className="text-muted-foreground text-xs">
           One to a line, up to 30. A comment with any of these in it always starts a conversation,
