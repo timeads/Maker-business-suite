@@ -21,13 +21,6 @@ type Turn = {
   proposals?: ProposalPreview[];
 };
 
-const SUGGESTIONS = [
-  "What were my best sellers last month?",
-  "Put top products at the top of my Money page",
-  "Add a saved reply for custom order lead times",
-  "Ask for a phone number on my booking form",
-];
-
 function Lines({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="flex flex-col gap-1">
@@ -118,6 +111,7 @@ export function Chat({
   ready,
   initialUsage,
   initialDraft = "",
+  suggestions = [],
 }: {
   slug: string;
   canApply: boolean;
@@ -126,6 +120,8 @@ export function Chat({
   initialUsage: "ok" | "warning" | "exhausted";
   /** A question brought from Home, put in the box for the person to send. */
   initialDraft?: string;
+  /** "Try asking" questions for the tools this person can open. */
+  suggestions?: string[];
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState(initialDraft);
@@ -179,7 +175,7 @@ export function Chat({
         <div className="flex flex-col gap-2">
           <p className="text-muted-foreground text-sm">Try asking:</p>
           <div className="flex flex-wrap gap-2">
-            {SUGGESTIONS.map((suggestion) => (
+            {suggestions.map((suggestion) => (
               <Button
                 key={suggestion}
                 type="button"

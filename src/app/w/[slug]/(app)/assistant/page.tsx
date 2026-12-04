@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAiUsage } from "@/lib/ai/usage";
 import { previewAction } from "@/lib/assistant/action-proposals";
+import { assistantSuggestions } from "@/lib/assistant/suggestions";
 import { findConfig } from "@/lib/assistant/registry";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
+import { homeCards } from "@/lib/team/home";
 import { nameOf, type Person } from "@/lib/messages/format";
 import { previewProposal, type ProposalPreview } from "./preview";
 import { Chat, ProposalCard, RestoreButton } from "./chat";
@@ -131,6 +133,7 @@ export default async function AssistantPage({
             }
             initialUsage={entitlements.plan ? usage.state : "exhausted"}
             initialDraft={question}
+            suggestions={assistantSuggestions(homeCards(entitlements, role).tools)}
           />
         </CardContent>
       </Card>
