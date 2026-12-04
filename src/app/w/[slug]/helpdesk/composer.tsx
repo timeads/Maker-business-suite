@@ -118,7 +118,7 @@ const FORMATS = [
 const tool =
   "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-3.5";
 const quiet =
-  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex h-8 items-center gap-1.5 rounded-sm px-2 text-[13px] font-semibold outline-none focus-visible:ring-2 [&_svg]:size-3.5";
+  "text-text-2 hover:bg-hover hover:text-foreground focus-visible:ring-ring flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold outline-none focus-visible:ring-2 [&_svg]:size-3.5";
 const pop =
   "bg-card border-border absolute bottom-full z-30 mb-1.5 rounded-md border p-1.5 shadow-lg";
 const field =
@@ -656,8 +656,8 @@ export function Composer({
   return (
     <div
       className={cn(
-        "border-border relative rounded-lg border shadow-sm",
-        note ? "bg-note border-note-border" : "bg-card",
+        "relative rounded-xl border-2",
+        note ? "bg-note border-note-border" : "bg-card border-foreground",
         busy && "opacity-70",
       )}
       onKeyDown={onKeyDown}
@@ -678,9 +678,8 @@ export function Composer({
               className={cn(
                 quiet,
                 "max-md:h-10 max-md:min-w-10 max-md:justify-center",
-                // The tab you are on: filled, with the ochre line every selected tab here carries.
-                mode === tab.key &&
-                  "bg-sunken text-foreground shadow-[inset_0_-2px_0_var(--tuft-ochre)]",
+                // The tab you are on: a filled pill.
+                mode === tab.key && "bg-sunken text-foreground rounded-full",
               )}
             >
               <tab.icon aria-hidden />

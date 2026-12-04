@@ -239,6 +239,30 @@ const UUID = /^[0-9a-f-]{36}$/;
 const heading = "text-[13px] font-bold tracking-[-0.005em]";
 const card = "border-border border-b px-4 py-4";
 
+/** Where a conversation came in, as a small round mark: words for screen readers. */
+const MARKS: Record<string, { short: string; name: string; dye: string }> = {
+  email: { short: "Mail", name: "Email", dye: "bg-dye-assistant" },
+  chat: { short: "Chat", name: "Website chat", dye: "bg-dye-helpdesk" },
+  instagram: { short: "IG", name: "Instagram", dye: "bg-dye-social" },
+  facebook: { short: "FB", name: "Facebook", dye: "bg-dye-social" },
+};
+
+function ChannelMark({ channel }: { channel: string | null }) {
+  const mark = MARKS[channel ?? "email"] ?? MARKS.email;
+  return (
+    <span
+      title={mark.name}
+      className={cn(
+        mark.dye,
+        "text-tiny grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 font-bold text-[#1b2340]",
+      )}
+    >
+      <span aria-hidden>{mark.short}</span>
+      <span className="sr-only">{mark.name}</span>
+    </span>
+  );
+}
+
 /** Our own reply, drawn from its small document as React nodes. Never as HTML. */
 function RichView({ doc }: { doc: RichDoc }) {
   const run = (
@@ -1073,11 +1097,12 @@ export default async function HelpdeskPage({
       return (
         <li
           key={entry.id}
-          className="bg-note border-note-border mx-auto w-full max-w-[64ch] rounded-lg border px-4 py-3"
+          className="bg-note border-note-border mx-auto w-full max-w-[64ch] rounded-xl border px-5 py-4"
         >
-          <p className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs">
+          <p className="text-muted-foreground mb-1.5 flex items-center gap-1.5 text-xs">
             <StickyNote aria-hidden className="size-3.5" />
-            Internal note · {entry.who} · {when.format(new Date(entry.at))}
+            <span className="text-foreground font-bold">Note for the team</span> · {entry.who} ·{" "}
+            {when.format(new Date(entry.at))}
           </p>
           <p className="font-read text-sm break-words whitespace-pre-wrap">
             {splitBody(entry.body, people, user.id).map((piece, i) =>
@@ -1130,8 +1155,8 @@ export default async function HelpdeskPage({
       <li
         key={entry.id}
         className={cn(
-          "w-full max-w-[76ch] rounded-lg border px-4 py-3.5 shadow-sm",
-          ours ? "bg-out border-out-border ml-auto" : "bg-card border-border mr-auto",
+          "w-full max-w-[76ch] rounded-xl border px-5 py-4",
+          ours ? "bg-out border-out-border ml-auto" : "bg-card mr-auto border-transparent",
         )}
       >
         <div className="mb-2.5 flex items-start gap-2.5">
@@ -1300,9 +1325,7 @@ export default async function HelpdeskPage({
         >
           <header className="flex flex-wrap items-center gap-x-2 px-4 pt-3.5 pb-2">
             <PanelButton />
-            <h1 className="min-w-0 truncate text-lg leading-tight font-bold tracking-[-0.015em]">
-              {title}
-            </h1>
+            <h1 className="text-title min-w-0 truncate">{title}</h1>
             <span className="text-muted-foreground text-xs font-semibold tabular-nums">
               {listTotal(list.length, more)}
             </span>
@@ -1343,7 +1366,7 @@ export default async function HelpdeskPage({
             {view !== "open" && <input type="hidden" name="view" value={view} />}
             <Search
               aria-hidden
-              className="text-muted-foreground pointer-events-none absolute top-[9px] left-[26px] size-4"
+              className="text-muted-foreground pointer-events-none absolute top-3 left-[30px] size-4"
             />
             <input
               id="desk-search"
@@ -1353,7 +1376,7 @@ export default async function HelpdeskPage({
               placeholder="Search tickets and messages"
               aria-label="Search tickets and messages"
               title="Names, emails, subjects, what was said, or #number"
-              className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-[34px] w-full rounded-sm border pr-2 pl-8 text-sm outline-none focus-visible:ring-2"
+              className="border-input bg-card focus-visible:border-foreground focus-visible:ring-foreground/15 h-10 w-full rounded-full border pr-3 pl-9 text-sm outline-none focus-visible:ring-2"
             />
           </form>
           {tag && (
@@ -1380,7 +1403,7 @@ export default async function HelpdeskPage({
               )}
             </p>
           )}
-          <ul className="border-border min-h-0 flex-1 overflow-y-auto border-t px-1.5 py-1.5">
+          <ul className="border-border flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t px-2 py-2">
             {list.length === 0 && (
               <li className="text-muted-foreground p-5 text-sm">
                 {all.length === 0 && (closedCount ?? 0) === 0 ? (
@@ -1439,10 +1462,10 @@ export default async function HelpdeskPage({
                     href={href({ t: row.number, side: null })}
                     aria-current={active ? "true" : undefined}
                     className={cn(
-                      "relative flex flex-col gap-0.5 rounded-md border py-2.5 pr-3 pl-6 transition-colors duration-150",
+                      "relative flex flex-col gap-0.5 rounded-lg py-3 pr-3 pl-6 transition-colors duration-150",
                       active
-                        ? "bg-card border-border shadow-sm"
-                        : "hover:bg-hover border-transparent",
+                        ? "bg-card shadow-[inset_4px_0_0_var(--dye-helpdesk)]"
+                        : "hover:bg-hover",
                     )}
                   >
                     {row.unread && (
@@ -1450,10 +1473,11 @@ export default async function HelpdeskPage({
                         <span className="sr-only">Unread</span>
                       </span>
                     )}
-                    <span className="flex items-baseline justify-between gap-2">
+                    <span className="flex items-center justify-between gap-2">
+                      <ChannelMark channel={row.channel} />
                       <span
                         className={cn(
-                          "font-read truncate text-sm",
+                          "font-read min-w-0 flex-1 truncate text-sm",
                           row.unread ? "font-bold" : "font-semibold",
                         )}
                       >
@@ -1484,10 +1508,7 @@ export default async function HelpdeskPage({
                       {isSocialChannel(row.channel) && (
                         <span
                           className={cn(
-                            "flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold",
-                            row.channel === "instagram"
-                              ? "border-ochre bg-ochre-soft text-ochre-text"
-                              : "border-border bg-teal-soft text-teal-soft-ink",
+                            "bg-dye-social flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#1b2340]",
                           )}
                         >
                           <MessageCircle aria-hidden className="size-3" />
@@ -1495,7 +1516,7 @@ export default async function HelpdeskPage({
                         </span>
                       )}
                       {rowFolder && choice.kind !== "folder" && (
-                        <span className="border-border text-text-2 flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold">
+                        <span className="border-border text-text-2 flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold">
                           <Folder aria-hidden className="size-3" />
                           {rowFolder.name}
                         </span>
@@ -1817,7 +1838,7 @@ export default async function HelpdeskPage({
               className={cn(
                 "-mb-px border-b-2 py-2.5 text-[13px] font-semibold capitalize",
                 tab === key
-                  ? "border-ochre text-foreground"
+                  ? "border-foreground text-foreground"
                   : "text-muted-foreground hover:text-foreground border-transparent",
               )}
             >
@@ -2127,65 +2148,62 @@ export default async function HelpdeskPage({
               </a>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            {avatar(customerName, false, "size-10 text-sm")}
-            <div className="min-w-0 flex-1">
-              <p className="font-read truncate text-[15px] leading-tight font-bold">
-                {customerName}
-              </p>
-              {contact?.email && (
-                <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                  <span className="font-read truncate">{contact.email}</span>
-                  <CopyButton text={contact.email} label="Copy email" />
-                </p>
-              )}
-              {channel && (
-                <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs">
-                  <span>{conversationWords(channel, ticket.kind)}</span>
-                  {contact?.handle && <span className="font-read">· @{contact.handle}</span>}
-                  {profileUrl(channel, contact?.handle) && (
-                    // A plain link to their public profile. Nothing of it is loaded here.
-                    <a
-                      href={profileUrl(channel, contact?.handle)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-ochre-text flex items-center gap-0.5 font-semibold hover:underline"
-                    >
-                      profile
-                      <ExternalLink aria-hidden className="size-3" />
-                    </a>
-                  )}
-                </p>
-              )}
-              {customer?.phone && (
-                <a
-                  href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
-                  className="text-muted-foreground font-read block text-xs hover:underline"
-                >
-                  {customer.phone}
-                </a>
-              )}
+          <div className="bg-teal text-on-teal rounded-xl border border-white/10 p-4">
+            <div className="flex items-center gap-3">
+              {avatar(customerName, false, "size-10 text-sm")}
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-title-sm truncate leading-tight">{customerName}</p>
+                {contact?.email && (
+                  <p className="text-on-teal-2 flex items-center gap-1.5 text-xs">
+                    <span className="font-read truncate">{contact.email}</span>
+                    <CopyButton text={contact.email} label="Copy email" />
+                  </p>
+                )}
+                {channel && (
+                  <p className="text-on-teal-2 flex flex-wrap items-center gap-x-1.5 text-xs">
+                    <span>{conversationWords(channel, ticket.kind)}</span>
+                    {contact?.handle && <span className="font-read">· @{contact.handle}</span>}
+                    {profileUrl(channel, contact?.handle) && (
+                      // A plain link to their public profile. Nothing of it is loaded here.
+                      <a
+                        href={profileUrl(channel, contact?.handle)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-on-teal flex items-center gap-0.5 font-semibold underline-offset-2 hover:underline"
+                      >
+                        profile
+                        <ExternalLink aria-hidden className="size-3" />
+                      </a>
+                    )}
+                  </p>
+                )}
+                {customer?.phone && (
+                  <a
+                    href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
+                    className="text-on-teal-2 font-read block text-xs hover:underline"
+                  >
+                    {customer.phone}
+                  </a>
+                )}
+              </div>
             </div>
+            {tiles && tiles.orders > 0 && (
+              <dl className="mt-3 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3">
+                {(
+                  [
+                    [String(tiles.orders), tiles.orders === 1 ? "Order" : "Orders"],
+                    [money(tiles.lifetime), "Lifetime"],
+                    [tiles.last === null ? "—" : money(tiles.last), "Last order"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <div key={label} className="px-2.5 first:pl-0">
+                    <dd className="truncate text-sm font-bold tabular-nums">{value}</dd>
+                    <dt className="text-on-teal-2 text-[11px]">{label}</dt>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
-          {tiles && tiles.orders > 0 && (
-            <dl className="border-border divide-border mt-3 grid grid-cols-3 divide-x rounded-md border">
-              {(
-                [
-                  [String(tiles.orders), tiles.orders === 1 ? "Order" : "Orders"],
-                  [money(tiles.lifetime), "Lifetime"],
-                  [tiles.last === null ? "—" : money(tiles.last), "Last order"],
-                ] as const
-              ).map(([value, label]) => (
-                <div
-                  key={label}
-                  className="bg-card px-2.5 py-2 first:rounded-l-md last:rounded-r-md"
-                >
-                  <dd className="truncate text-sm font-bold tabular-nums">{value}</dd>
-                  <dt className="text-muted-foreground text-[11px]">{label}</dt>
-                </div>
-              ))}
-            </dl>
-          )}
           {channel && contact && (
             <KnownEmail
               key={contact.known_email ?? ""}

@@ -766,7 +766,7 @@ export function SubjectEdit({
 }) {
   const [editing, setEditing] = useState(false);
   const [, start] = useTransition();
-  const heading = "font-read text-lg leading-snug font-semibold text-balance";
+  const heading = "text-title text-balance";
   if (!canEdit) return <h2 className={heading}>{subject}</h2>;
   if (!editing) {
     return (
