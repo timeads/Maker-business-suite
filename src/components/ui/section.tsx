@@ -35,7 +35,7 @@ export function Section({
             {title}
           </h2>
           {description && (
-            <p className="text-muted-foreground font-read mt-0.5 max-w-[72ch] text-sm text-pretty">
+            <p className="text-muted-foreground font-read mt-0.5 text-sm text-pretty">
               {description}
             </p>
           )}

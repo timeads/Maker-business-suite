@@ -349,7 +349,7 @@ export default async function ChannelsPage({
         <CardHeader>
           <CardTitle>Good to know</CardTitle>
         </CardHeader>
-        <CardContent className="font-read flex max-w-prose flex-col gap-3 text-sm">
+        <CardContent className="font-read flex flex-col gap-3 text-sm">
           <p>
             <strong>The 24-hour rule.</strong> Instagram and Facebook only let a business reply
             within 24 hours of the customer&apos;s last message. After that the reply box says so

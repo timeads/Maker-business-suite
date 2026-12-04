@@ -316,7 +316,7 @@ export function ExpenseInbox({
                       <summary className="text-muted-foreground cursor-pointer hover:underline">
                         Why?
                       </summary>
-                      <p className="font-read text-text-2 mt-1 max-w-prose">
+                      <p className="font-read text-text-2 mt-1">
                         {expenseSortExplained(row.sorted_by, current, lineName)}
                       </p>
                     </details>

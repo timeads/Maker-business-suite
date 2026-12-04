@@ -62,7 +62,7 @@ export function BulkBox({ id, label }: { id: string; label: string }) {
       onChange={() => ticked.toggle(id)}
       aria-label={`Tick ${label}`}
       className={cn(
-        "accent-ochre absolute top-[34px] left-[5px] z-10 size-3.5 cursor-pointer transition-opacity",
+        "accent-ochre absolute top-[34px] left-[10px] z-10 size-3.5 cursor-pointer transition-opacity",
         on || ticked.ids.size > 0
           ? "opacity-100"
           : "opacity-50 focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100",
@@ -162,7 +162,7 @@ export function BulkBar({
       )}
     >
       <div className="flex items-center gap-2 text-xs">
-        <label className="flex items-center gap-1.5 font-bold">
+        <label className="flex items-center gap-2 font-bold">
           <input
             type="checkbox"
             checked={all}

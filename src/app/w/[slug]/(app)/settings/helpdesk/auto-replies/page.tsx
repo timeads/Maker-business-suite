@@ -161,7 +161,7 @@ export default async function AutoRepliesPage({ params }: { params: Promise<{ sl
         <CardHeader>
           <CardTitle>Good to know</CardTitle>
         </CardHeader>
-        <CardContent className="font-read flex max-w-prose flex-col gap-3 text-sm">
+        <CardContent className="font-read flex flex-col gap-3 text-sm">
           <p>
             <strong>Only your words.</strong> The automatic reply is the message you saved, with the
             first name and your business&apos;s name filled in. Nothing writes or rewords it for

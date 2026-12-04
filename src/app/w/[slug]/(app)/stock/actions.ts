@@ -690,11 +690,11 @@ export async function bulkItems(
 
   if (what === "assign") {
     const supplier = text(formData, "supplier");
-    if (supplier !== "" && !UUID.test(supplier)) return { error: "Pick a supplier." };
+    if (!UUID.test(supplier)) return { error: "Pick a supplier." };
     const { data, error } = await ctx.supabase.rpc("assign_stock_supplier", {
       p_tenant_id: ctx.tenant.id,
       p_item_ids: ids,
-      p_supplier_id: supplier || null,
+      p_supplier_id: supplier,
     });
     if (error) return { error: OOPS };
     done(slug);
@@ -732,7 +732,7 @@ export async function bulkItems(
   if (picked.orders.length === 0) {
     const why = [
       picked.noSupplier.length > 0 &&
-        `${names(picked.noSupplier)} ${picked.noSupplier.length === 1 ? "has" : "have"} no supplier yet (give ${picked.noSupplier.length === 1 ? "it" : "them"} one first)`,
+        `${names(picked.noSupplier)} ${picked.noSupplier.length === 1 ? "has" : "have"} no vendor in your shop, so no supplier (give ${picked.noSupplier.length === 1 ? "it" : "them"} one under “Change the supplier of the ticked items”)`,
       picked.nothingToOrder.length > 0 &&
         `there's enough of ${names(picked.nothingToOrder)} for now`,
       picked.notPlanned.length > 0 &&

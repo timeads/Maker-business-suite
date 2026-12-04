@@ -13,7 +13,13 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
 
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div className={cn("flex flex-col gap-1 p-4 pb-0 sm:p-5 sm:pb-0", className)} {...props} />
+    <div
+      className={cn(
+        "flex flex-col gap-1 p-4 pb-0 last:pb-4 sm:p-5 sm:pb-0 sm:last:pb-5",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -34,7 +40,7 @@ function CardSubheading({ className, ...props }: React.ComponentProps<"h4">) {
 function CardDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
-      className={cn("text-muted-foreground font-read max-w-[72ch] text-sm text-pretty", className)}
+      className={cn("text-muted-foreground font-read text-sm text-pretty", className)}
       {...props}
     />
   );

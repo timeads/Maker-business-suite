@@ -43,7 +43,7 @@ export function PageHeader({
             )}
             <h1 className="text-headline text-balance">{title}</h1>
             {description && (
-              <p className="text-muted-foreground font-read mt-1 max-w-[72ch] text-sm text-pretty">
+              <p className="text-muted-foreground font-read mt-1 text-sm text-pretty">
                 {description}
               </p>
             )}

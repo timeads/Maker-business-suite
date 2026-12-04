@@ -198,7 +198,7 @@ export default async function TopicPage({
       </div>
 
       {topic.status === "draft" && (
-        <p className="border-border bg-muted font-read max-w-prose rounded-md border px-3 py-2 text-sm">
+        <p className="border-border bg-muted font-read rounded-md border px-3 py-2 text-sm">
           A draft is only in this list. Once it is published it shows up beside matching
           conversations and in the reply box’s “Manual” picker
           {config.use_in_drafts ? ", and Claude may lean on it when drafting a reply" : ""}.
@@ -472,7 +472,7 @@ export default async function TopicPage({
               action={deleteTopic.bind(null, tenant.slug, topic.id)}
               className="mt-2 flex flex-col items-start gap-2"
             >
-              <p className="font-read max-w-prose">
+              <p className="font-read">
                 The topic and its history go for good. Its conversations aren&apos;t read again.
               </p>
               <Button type="submit" variant="outline" size="sm">

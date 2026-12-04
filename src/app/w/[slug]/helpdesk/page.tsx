@@ -1457,14 +1457,14 @@ export default async function HelpdeskPage({
                     href={href({ t: row.number, side: null })}
                     aria-current={active ? "true" : undefined}
                     className={cn(
-                      "relative flex flex-col gap-0.5 rounded-lg py-3 pr-3 pl-6 transition-colors duration-150",
+                      "relative flex flex-col gap-0.5 rounded-lg py-3 pr-3 pl-9 transition-colors duration-150",
                       active
                         ? "bg-card shadow-[inset_4px_0_0_var(--dye-helpdesk)]"
                         : "hover:bg-hover",
                     )}
                   >
                     {row.unread && (
-                      <span className="bg-ochre absolute top-[15px] left-2 size-2 rounded-full">
+                      <span className="bg-ochre absolute top-[15px] left-[13px] size-2 rounded-full">
                         <span className="sr-only">Unread</span>
                       </span>
                     )}

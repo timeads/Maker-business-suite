@@ -137,6 +137,7 @@
   --tuft-note: #fbf0cc;
   --tuft-note-border: #e9d48f;
   --tuft-select: #fdf6e0;
+  --tuft-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%233a4463' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   --tuft-shadow-sm: 0 1px 2px rgba(27, 35, 64, 0.06);
   --tuft-shadow: 0 2px 4px rgba(27, 35, 64, 0.05), 0 16px 36px -10px rgba(27, 35, 64, 0.2);
   --tuft-font-ui:
@@ -263,6 +264,7 @@
   --tuft-note: #33301c;
   --tuft-note-border: #5c5223;
   --tuft-select: #2a2a1a;
+  --tuft-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c3c9db' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   --tuft-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --tuft-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
   --tuft-action: #b8c4f2;
@@ -316,6 +318,7 @@
     --tuft-note: #33301c;
     --tuft-note-border: #5c5223;
     --tuft-select: #2a2a1a;
+    --tuft-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c3c9db' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
     --tuft-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --tuft-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
     --tuft-action: #b8c4f2;
@@ -472,6 +475,30 @@ body {
 input,
 textarea {
   caret-color: var(--tuft-ochre);
+}
+
+/*
+ * Every drop-down draws the same arrow, set in from the pill's round end so
+ * it never sits on the edge. Unlayered on purpose: it wins over a field's
+ * own px-* so the words never run under the arrow.
+ */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: var(--tuft-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 1rem;
+  padding-right: 2.5rem;
+}
+
+/* Figures typed into a box (sizes, weights, counts) sit in its middle. */
+@layer base {
+  /* In a layer, so a field that asks for text-right still gets it. */
+  input[type="number"],
+  input[inputmode="decimal"],
+  input[inputmode="numeric"] {
+    text-align: center;
+  }
 }
 
 * {

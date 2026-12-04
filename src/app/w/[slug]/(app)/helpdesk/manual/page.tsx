@@ -303,7 +303,7 @@ export default async function ManualPage({
         <Card>
           <CardContent className="font-read flex flex-col gap-2 text-sm">
             <p className="font-sans font-semibold">Nothing written down yet</p>
-            <p className="text-muted-foreground max-w-prose">
+            <p className="text-muted-foreground">
               A topic is one thing the team has learned to answer: what people notice, what causes
               it, what to do. Write the first one yourself with “New topic”
               {manager

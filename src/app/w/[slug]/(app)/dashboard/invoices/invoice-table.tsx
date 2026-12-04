@@ -281,7 +281,7 @@ export function InvoiceTable({
                           <summary className="text-muted-foreground w-fit cursor-pointer hover:underline">
                             Why?
                           </summary>
-                          <div className="font-read text-text-2 mt-1 flex max-w-prose flex-col gap-1">
+                          <div className="font-read text-text-2 mt-1 flex flex-col gap-1">
                             {row.why.map((sentence) => (
                               <p key={sentence}>{sentence}</p>
                             ))}

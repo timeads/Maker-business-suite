@@ -841,27 +841,39 @@ export function ItemsGrid({
                     </DoButton>
                   </>
                 )}
-                <div className="flex items-end gap-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="bulk-supplier">Give the ticked items to</Label>
-                    <Select id="bulk-supplier" name="supplier" defaultValue="" className="w-48">
-                      <option value="">No supplier</option>
-                      {suppliers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
+                {/* Each item already has its shop vendor as its supplier; this is only for changing it. */}
+                <details className="basis-full">
+                  <summary className="text-text-2 hover:text-foreground w-fit cursor-pointer text-xs font-semibold">
+                    Change the supplier of the ticked items
+                  </summary>
+                  <div className="bg-panel mt-2 flex flex-wrap items-end gap-2 rounded-md p-3">
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="bulk-supplier">Supplier</Label>
+                      <Select id="bulk-supplier" name="supplier" defaultValue="" className="w-56">
+                        <option value="" disabled>
+                          Pick a supplier
                         </option>
-                      ))}
-                    </Select>
+                        {suppliers.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <DoButton
+                      value="assign"
+                      variant="outline"
+                      pendingText="Saving…"
+                      disabled={ticked.length === 0}
+                    >
+                      Change
+                    </DoButton>
+                    <p className="text-muted-foreground basis-full text-xs">
+                      Items are filed under their shop vendor by themselves. Change it here only
+                      when you buy them from someone else.
+                    </p>
                   </div>
-                  <DoButton
-                    value="assign"
-                    variant="outline"
-                    pendingText="Saving…"
-                    disabled={ticked.length === 0}
-                  >
-                    Apply
-                  </DoButton>
-                </div>
+                </details>
                 {view !== "hidden" && (
                   <details className="basis-full">
                     <summary className="text-text-2 hover:text-foreground w-fit cursor-pointer text-xs font-semibold">

@@ -408,7 +408,7 @@ export default async function BudgetPage({
                                 className="w-24"
                               />
                               {together.length > 1 && (
-                                <label className="flex items-center gap-1 text-xs">
+                                <label className="flex items-center gap-2 text-xs">
                                   <input type="checkbox" name="together" defaultChecked />
                                   and the {together.length - 1} at the same time
                                 </label>
@@ -466,7 +466,7 @@ export default async function BudgetPage({
                       className="flex flex-wrap items-end gap-2"
                     >
                       <FixedFields cost={f} prefix={f.id} />
-                      <label className="flex items-center gap-1 text-xs">
+                      <label className="flex items-center gap-2 text-xs">
                         <input type="checkbox" name="active" defaultChecked={f.active} /> Counting
                       </label>
                     </StudioForm>
@@ -527,7 +527,7 @@ export default async function BudgetPage({
                         className="flex flex-wrap items-end gap-2"
                       >
                         <RateFields rate={r} prefix={r.id} />
-                        <label className="flex items-center gap-1 text-xs">
+                        <label className="flex items-center gap-2 text-xs">
                           <input type="checkbox" name="active" defaultChecked={r.active} /> Counting
                         </label>
                       </StudioForm>

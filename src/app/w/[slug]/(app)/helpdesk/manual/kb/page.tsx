@@ -155,7 +155,7 @@ export default async function KnowledgeBasePage({
         <Card>
           <CardContent className="font-read flex flex-col gap-2 text-sm">
             <p className="font-sans font-semibold">No articles yet</p>
-            <p className="text-muted-foreground max-w-prose">
+            <p className="text-muted-foreground">
               An article is anything the team looks up more than once: how a product is cared for,
               how returns work, what to say about sizing. They are for the team only, and can be
               dropped into a reply from the reply box.

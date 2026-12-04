@@ -9,7 +9,7 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
 }
 
 function Select({ className, ...props }: React.ComponentProps<"select">) {
-  return <select className={cn(fieldClasses, "pr-8", className)} {...props} />;
+  return <select className={cn(fieldClasses, className)} {...props} />;
 }
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
