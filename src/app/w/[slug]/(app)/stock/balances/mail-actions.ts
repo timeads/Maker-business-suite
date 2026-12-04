@@ -386,6 +386,32 @@ export async function saveEmailSources(
 }
 
 /**
+ * Brings an earlier version of who to recognise back, as a new version (the
+ * one in use now stays in the list, so this can be undone the same way).
+ */
+export async function restoreEmailSources(slug: string, versionId: string): Promise<MailState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!UUID.test(versionId)) return { error: OOPS };
+  const { data: version } = await ctx.supabase
+    .from("config_versions")
+    .select("id, body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", STOCK_MODULE)
+    .eq("key", STOCK_EMAIL_SOURCES_KEY)
+    .eq("id", versionId)
+    .maybeSingle();
+  if (!version) return { error: "That version isn't there any more." };
+  if (!emailSourcesSchema.safeParse((version as { body: unknown }).body).success) {
+    return { error: "That version can't be used as it is. Add its senders again by hand." };
+  }
+  const { error } = await ctx.supabase.rpc("restore_config_version", { p_version_id: versionId });
+  if (error) return { error: error.code === "42501" ? NOT_ALLOWED : OOPS };
+  done(slug);
+  return { message: "Brought back." };
+}
+
+/**
  * "Try it": looks in Gmail for one saved source's latest few messages, reads
  * them and says what WOULD be filed. Nothing is filed and nothing is noted as
  * seen, so the real read still finds them.

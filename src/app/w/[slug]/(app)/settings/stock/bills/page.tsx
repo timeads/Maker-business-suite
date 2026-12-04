@@ -21,7 +21,11 @@ import { canManage } from "@/lib/tenants";
 import { startConnection } from "../../../connections/actions";
 import { clearBillsConfirmation } from "../../../stock/balances/mail-actions";
 import { loadMailFacts, lookFacts } from "../../../stock/balances/mail-data";
-import { BillsAddressBox, SourcesEditor } from "../../../stock/balances/mail-forms";
+import {
+  BillsAddressBox,
+  RestoreSourcesButton,
+  SourcesEditor,
+} from "../../../stock/balances/mail-forms";
 import { ManagersOnly, moment } from "../../../stock/balances/parts";
 import { stockAccess } from "../../../stock/gate";
 import { ConnectReadingForm } from "./connect-form";
@@ -197,8 +201,15 @@ export default async function BillsByEmailPage({ params }: { params: Promise<{ s
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {canEdit ? (
+          {mail.sourcesUnreadable ? (
+            <p role="alert" className="text-brick text-sm">
+              Your saved list couldn&apos;t be read just now, so it isn&apos;t shown here (saving an
+              empty one would replace it). Refresh in a minute; if it stays like this, bring back an
+              earlier version below.
+            </p>
+          ) : canEdit ? (
             <SourcesEditor
+              key={mail.sourceVersions[0]?.id ?? "none"}
               slug={tenant.slug}
               initial={mail.sources}
               suppliers={suppliers}
@@ -210,6 +221,52 @@ export default async function BillsByEmailPage({ params }: { params: Promise<{ s
           )}
         </CardContent>
       </Card>
+
+      {mail.sourceVersions.length > 1 || mail.sourcesUnreadable ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Earlier versions of this list</CardTitle>
+            <CardDescription>
+              Every time the list above is saved, the one before is kept. If senders went missing,
+              bring back a version that still had them.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col divide-y">
+              {mail.sourceVersions.map((v, index) => (
+                <li key={v.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                  <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+                    <span className="font-semibold">
+                      Saved {moment(v.at, tenant.timezone)}
+                      {v.restored ? " (brought back)" : ""}
+                      {index === 0 && !mail.sourcesUnreadable ? " · in use now" : ""}
+                    </span>
+                    <span className="text-muted-foreground font-read text-xs break-words">
+                      {v.senders.length === 0 && v.bankSenders.length === 0
+                        ? "No senders"
+                        : [
+                            v.senders.length > 0
+                              ? `${v.senders.length} supplier sender${v.senders.length === 1 ? "" : "s"}: ${v.senders.join(", ")}`
+                              : null,
+                            v.bankSenders.length > 0 ? `bank: ${v.bankSenders.join(", ")}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                    </span>
+                  </div>
+                  {canEdit && (index > 0 || mail.sourcesUnreadable) && (
+                    <RestoreSourcesButton
+                      slug={tenant.slug}
+                      versionId={v.id}
+                      label={`Bring back the list saved ${moment(v.at, tenant.timezone)}`}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {mail.gmailOffered && (
         <Card>

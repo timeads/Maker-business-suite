@@ -105,6 +105,36 @@ export type EmailSources = z.infer<typeof emailSourcesSchema>;
 
 export const DEFAULT_EMAIL_SOURCES: EmailSources = emailSourcesSchema.parse({ version: 1 });
 
+/**
+ * A saved list, told apart from "nothing saved yet": `unreadable` when
+ * something is stored but doesn't fit the list as it is now, so a page never
+ * offers an empty list in its place (saving that would wipe what's there).
+ */
+export function readEmailSources(body: unknown): { sources: EmailSources; unreadable: boolean } {
+  if (body === undefined || body === null)
+    return { sources: DEFAULT_EMAIL_SOURCES, unreadable: false };
+  const parsed = emailSourcesSchema.safeParse(body);
+  return parsed.success
+    ? { sources: parsed.data, unreadable: false }
+    : { sources: DEFAULT_EMAIL_SOURCES, unreadable: true };
+}
+
+/** A few words about a saved list, for picking an earlier one: its senders. Pure. */
+export function describeEmailSources(body: unknown): {
+  senders: string[];
+  bankSenders: string[];
+} {
+  const value = (body ?? {}) as { suppliers?: unknown; bank?: unknown };
+  const froms = (list: unknown) =>
+    Array.isArray(list)
+      ? list
+          .map((s) => (s && typeof s === "object" ? (s as { from?: unknown }).from : null))
+          .filter((f): f is string => typeof f === "string" && f.length > 0)
+          .map((f) => f.slice(0, 200))
+      : [];
+  return { senders: froms(value.suppliers), bankSenders: froms(value.bank) };
+}
+
 export function parseEmailSources(body: unknown): EmailSources {
   const parsed = emailSourcesSchema.safeParse(body);
   return parsed.success ? parsed.data : DEFAULT_EMAIL_SOURCES;

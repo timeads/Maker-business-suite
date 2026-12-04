@@ -21,6 +21,7 @@ import {
   makeBillsAddress,
   readMailNow,
   removeBillsAddress,
+  restoreEmailSources,
   saveEmailSources,
   settleReview,
   tryMailSource,
@@ -80,6 +81,55 @@ export function ReadNowButton({ slug }: { slug: string }) {
         onClick={() => start(async () => setState(await readMailNow(slug)))}
       >
         {pending ? "Asking…" : "Read now"}
+      </Button>
+      {(state.error || state.message) && (
+        <span
+          role={state.error ? "alert" : "status"}
+          className={
+            state.error
+              ? "text-brick max-w-64 text-right text-xs"
+              : "text-muted-foreground max-w-64 text-right text-xs"
+          }
+        >
+          {state.error ?? state.message}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** "Bring this back": an earlier list of who to recognise becomes the one in use. */
+export function RestoreSourcesButton({
+  slug,
+  versionId,
+  label,
+}: {
+  slug: string;
+  versionId: string;
+  label: string;
+}) {
+  const [pending, start] = useTransition();
+  const [state, setState] = useState<MailState>({});
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={pending}
+        aria-label={label}
+        onClick={() => {
+          if (
+            !window.confirm(
+              "Bring this list back? It replaces the one in use now, which stays in this list in case you want it again.",
+            )
+          ) {
+            return;
+          }
+          start(async () => setState(await restoreEmailSources(slug, versionId)));
+        }}
+      >
+        {pending ? "Bringing back…" : "Bring this back"}
       </Button>
       {(state.error || state.message) && (
         <span

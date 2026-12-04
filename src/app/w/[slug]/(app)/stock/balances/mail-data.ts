@@ -4,12 +4,23 @@ import { inboundDomain } from "@/lib/helpdesk/addresses";
 import { STOCK_MODULE } from "@/lib/stock/config";
 import {
   STOCK_EMAIL_SOURCES_KEY,
-  parseEmailSources,
+  describeEmailSources,
+  readEmailSources,
   type EmailSources,
 } from "@/lib/stock/mail/config";
 import { parseStoredDocuments, type ReadDocument } from "@/lib/stock/mail/extract";
 import { billsAddress } from "@/lib/stock/mail/forward";
 import type { Skipped } from "@/lib/stock/mail/plan";
+
+/** One saved version of who to recognise, for bringing an earlier one back. */
+export type SourcesVersion = {
+  id: string;
+  version: number;
+  at: string;
+  restored: boolean;
+  senders: string[];
+  bankSenders: string[];
+};
 
 /** One look, forwarded message or uploaded file, as the pages show it. */
 export type MailRead = {
@@ -34,6 +45,14 @@ export type PendingMail = {
 /** Everything the Balances pages show about entries arriving by email. */
 export type MailFacts = {
   sources: EmailSources;
+  /**
+   * The saved list couldn't be read (the read failed, or what's stored
+   * doesn't fit the list as it is now). `sources` is then empty and must not
+   * be offered for saving.
+   */
+  sourcesUnreadable: boolean;
+  /** Every saved version of the list, newest first: the first is what's in use. */
+  sourceVersions: SourcesVersion[];
   /** When the sources were last saved (ISO), if ever. */
   sourcesSavedAt: string | null;
   /** This deployment has a Google app, so Gmail can be connected at all. */
@@ -72,7 +91,7 @@ export async function loadMailFacts(
   tenant: { id: string },
 ): Promise<MailFacts> {
   const since = new Date(Date.now() - 21 * 24 * 60 * 60 * 1000).toISOString();
-  const [config, connection, reads, pending, address] = await Promise.all([
+  const [config, connection, reads, pending, address, versions] = await Promise.all([
     supabase
       .from("configs")
       .select("body, updated_at")
@@ -105,9 +124,35 @@ export async function loadMailFacts(
       .select("token, last_received_at, confirm_code, confirm_link, confirm_for, confirm_at")
       .eq("tenant_id", tenant.id)
       .maybeSingle(),
+    supabase
+      .from("config_versions")
+      .select("id, version, body, source, created_at")
+      .eq("tenant_id", tenant.id)
+      .eq("module", STOCK_MODULE)
+      .eq("key", STOCK_EMAIL_SOURCES_KEY)
+      .order("version", { ascending: false })
+      .limit(20),
   ]);
 
-  const sources = parseEmailSources(config.data?.body);
+  const read = config.error
+    ? { sources: readEmailSources(undefined).sources, unreadable: true }
+    : readEmailSources(config.data?.body);
+  const sources = read.sources;
+  const sourceVersions: SourcesVersion[] = (
+    (versions.data ?? []) as {
+      id: string;
+      version: number;
+      body: unknown;
+      source: string;
+      created_at: string;
+    }[]
+  ).map((v) => ({
+    id: v.id,
+    version: v.version,
+    at: v.created_at,
+    restored: v.source === "restore",
+    ...describeEmailSources(v.body),
+  }));
   const scopes = (connection.data?.scopes as string[] | null) ?? [];
   const status = connection.data?.status as string | undefined;
   const gmail: MailFacts["gmail"] =
@@ -130,6 +175,8 @@ export async function loadMailFacts(
 
   return {
     sources,
+    sourcesUnreadable: read.unreadable,
+    sourceVersions,
     sourcesSavedAt: (config.data?.updated_at as string | undefined) ?? null,
     gmailOffered: googleMailConfigured(),
     gmail,

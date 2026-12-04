@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { GMAIL_READ_SCOPE, createGoogleMailAdapter } from "../../connections/providers/google-mail";
-import { emailSourcesSchema, parseEmailSources, type EmailSources } from "./config";
+import {
+  DEFAULT_EMAIL_SOURCES,
+  describeEmailSources,
+  emailSourcesSchema,
+  parseEmailSources,
+  readEmailSources,
+  type EmailSources,
+} from "./config";
 import {
   centsText,
   normalizeInvoiceRef,
@@ -843,5 +850,38 @@ describe("words about what came in", () => {
     expect(sourceLabel("email")).toBe("From email");
     expect(sourceLabel("upload")).toBe("Uploaded file");
     expect(sourceLabel("manual")).toBe("Typed in");
+  });
+});
+
+describe("reading a saved list of who to recognise", () => {
+  it("tells nothing saved apart from something it can't read", () => {
+    expect(readEmailSources(undefined)).toEqual({
+      sources: DEFAULT_EMAIL_SOURCES,
+      unreadable: false,
+    });
+    expect(readEmailSources({ version: 1, suppliers: [{ from: "not ok" }] }).unreadable).toBe(true);
+    const good = readEmailSources({
+      version: 1,
+      enabled: true,
+      suppliers: [
+        {
+          id: "millsrc1",
+          supplier_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          from: "billing@mill.example",
+        },
+      ],
+    });
+    expect(good.unreadable).toBe(false);
+    expect(good.sources.suppliers).toHaveLength(1);
+  });
+
+  it("names a version's senders, whatever shape it was saved in", () => {
+    expect(
+      describeEmailSources({
+        suppliers: [{ from: "billing@mill.example" }, { from: 3 }, null],
+        bank: [{ from: "alerts@bank.example" }],
+      }),
+    ).toEqual({ senders: ["billing@mill.example"], bankSenders: ["alerts@bank.example"] });
+    expect(describeEmailSources(null)).toEqual({ senders: [], bankSenders: [] });
   });
 });
