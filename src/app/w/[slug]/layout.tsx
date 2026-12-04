@@ -119,7 +119,8 @@ export default async function WorkspaceLayout({
   const mainKit = parseBrandKit(setting(pickBrand(brands)?.kit_key ?? KIT_KEY));
   const kit = look.brand_colors ? mainKit : null;
   // The main brand's logo on the rail's round mark, in place of the letters.
-  const railLogo = await loadRailLogo(supabase, ctx.tenant.id, mainKit);
+  const railLogo =
+    look.rail_logo === "letters" ? null : await loadRailLogo(supabase, ctx.tenant.id, mainKit);
   // Brand colours for a known mode are set here. For "match my device" the
   // light set is used: the text shades differ between modes and the server
   // can't know which the device will pick.
@@ -143,6 +144,7 @@ export default async function WorkspaceLayout({
           platformAdmin={platformAdmin}
           phoneBar={look.phone_bar}
           logo={railLogo}
+          logoStyle={look.rail_logo}
         />
         <MenuPanel />
         <div className="flex min-w-0 flex-1 flex-col">

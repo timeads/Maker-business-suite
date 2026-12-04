@@ -19,6 +19,11 @@ export const appearanceSchema = z.object({
    * The tools on the phone's bottom bar, in the rail's order; everything else
    * is under "More". Empty: Home and the first three tools, as before.
    */
+  /**
+   * How the logo shows at the top of the menu rail: on its own, in a white
+   * circle, in a white rounded square, or the workspace's letters instead.
+   */
+  rail_logo: z.enum(["plain", "circle", "square", "letters"]).default("plain"),
   phone_bar: z.array(z.string().min(1).max(40)).max(PHONE_BAR_MAX).default([]),
 });
 export type Appearance = z.infer<typeof appearanceSchema>;
@@ -26,6 +31,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   version: 1,
   mode: "light",
   brand_colors: false,
+  rail_logo: "plain",
   phone_bar: [],
 };
 

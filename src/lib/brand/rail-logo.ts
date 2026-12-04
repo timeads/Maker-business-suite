@@ -11,10 +11,12 @@ const TAGS = [LOGO_TAG, LOGO_LIGHT_TAG].flatMap((tag) => [
 const publicUrl = (path: string) =>
   `${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "")}/storage/v1/object/public/social/${path}`;
 
+/** The logo for a white background (circle or square) and for the rail's own dark one. */
+export type RailLogo = { onLight: string; onDark: string };
+
 /**
  * The default brand's logo for the round white mark at the top of the rail:
- * the logo its kit names for a light background, else the picture tagged
- * `logo`, exactly as emails and drafts pick it (`brandLogoAssets`). Read as
+ * the logos its kit names, else the pictures tagged `logo` / `logo-light`, exactly as emails and drafts pick it (`brandLogoAssets`). Read as
  * the member and allowed to fail: someone who can't see the photo library
  * (or a workspace with no logo) keeps the workspace's letters.
  */
@@ -22,7 +24,7 @@ export async function loadRailLogo(
   supabase: SupabaseClient,
   tenantId: string,
   kit: KitLogos | null,
-): Promise<string | null> {
+): Promise<RailLogo | null> {
   try {
     const named = [kit?.logo_on_light, kit?.logo_on_dark].filter((p): p is string => Boolean(p));
     let query = supabase
@@ -44,7 +46,9 @@ export async function loadRailLogo(
       mimeType: String(row.mime_type ?? ""),
     }));
     const found = brandLogoAssets(assets, kit, (asset) => asset.path);
-    return found.onLight ? publicUrl(found.onLight.path) : null;
+    const onLight = found.onLight ? publicUrl(found.onLight.path) : null;
+    const onDark = found.onDark ? publicUrl(found.onDark.path) : null;
+    return onLight || onDark ? { onLight: onLight ?? onDark!, onDark: onDark ?? onLight! } : null;
   } catch {
     return null;
   }

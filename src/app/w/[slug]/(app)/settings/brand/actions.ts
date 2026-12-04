@@ -395,6 +395,7 @@ export async function saveAppearance(
     version: 1,
     mode: text(formData, "mode", 10),
     brand_colors: formData.get("brand_colors") === "on",
+    rail_logo: text(formData, "rail_logo", 10) || "plain",
     phone_bar: formData
       .getAll("phone_bar")
       .map(String)

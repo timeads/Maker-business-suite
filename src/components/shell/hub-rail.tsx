@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import type { NavTool, ToolKey } from "@/lib/nav/model";
 import { phoneBar } from "@/lib/nav/phone-bar";
+import type { Appearance } from "@/lib/brand/appearance";
+import type { RailLogo } from "@/lib/brand/rail-logo";
 import type { Tenant } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { useShell } from "./nav-context";
@@ -88,6 +90,7 @@ export function HubRail({
   platformAdmin = false,
   phoneBar: chosen = [],
   logo = null,
+  logoStyle = "plain",
 }: {
   tenant: Tenant;
   tenants: Tenant[];
@@ -97,7 +100,9 @@ export function HubRail({
   /** The tools the workspace chose for the phone's bottom bar (Settings → Look). */
   phoneBar?: string[];
   /** The brand kit's logo, shown on the round mark in place of the letters. */
-  logo?: string | null;
+  logo?: RailLogo | null;
+  /** How the logo sits: on its own on the rail, or in a white circle or square. */
+  logoStyle?: Appearance["rail_logo"];
 }) {
   const shell = useShell();
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
@@ -194,12 +199,27 @@ export function HubRail({
         <details className="group relative">
           <summary
             aria-label={`${tenant.name}: switch workspace`}
-            className="font-display focus-visible:ring-on-teal flex size-12 cursor-pointer list-none items-center justify-center rounded-full bg-white text-[17px] leading-none font-medium text-[#1b2340] outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--tuft-teal)] [&::-webkit-details-marker]:hidden"
+            className={cn(
+              "font-display focus-visible:ring-on-teal flex size-12 cursor-pointer list-none items-center justify-center text-[17px] leading-none font-medium text-[#1b2340] outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--tuft-teal)] [&::-webkit-details-marker]:hidden",
+              !logo || logoStyle === "circle"
+                ? "rounded-full bg-white"
+                : logoStyle === "square"
+                  ? "rounded-xl bg-white"
+                  : "rounded-md",
+            )}
             {...tips(tenant.name)}
           >
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element -- our own public storage, a fixed small size
-              <img src={logo} alt="" className="size-full rounded-full object-contain p-1.5" />
+              <img
+                src={logoStyle === "plain" ? logo.onDark : logo.onLight}
+                alt=""
+                className={cn(
+                  "size-full object-contain",
+                  logoStyle === "circle" && "rounded-full p-1.5",
+                  logoStyle === "square" && "rounded-xl p-1",
+                )}
+              />
             ) : (
               markOf(tenant.name)
             )}

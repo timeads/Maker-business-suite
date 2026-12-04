@@ -502,6 +502,13 @@ function Editor({
   );
 }
 
+const RAIL_LOGOS: { id: Appearance["rail_logo"]; name: string; about: string }[] = [
+  { id: "plain", name: "On its own", about: "The whole logo, straight on the menu." },
+  { id: "circle", name: "In a white circle", about: "Best for a round or square mark." },
+  { id: "square", name: "In a white square", about: "Rounded corners; fits wider logos." },
+  { id: "letters", name: "Workspace letters", about: "Your workspace's initials, no logo." },
+];
+
 const MODES: { id: Appearance["mode"]; name: string; about: string }[] = [
   { id: "light", name: "Light", about: "A dark menu beside a light page." },
   { id: "dark", name: "Dark", about: "Dark all over. Easier on the eyes at night." },
@@ -612,6 +619,32 @@ export function AppearanceForm({
             </span>
           </span>
         </label>
+        <fieldset className="border-border flex flex-col gap-2 border-t pt-4">
+          <legend className="text-sm font-semibold">Your logo at the top of the menu</legend>
+          <p className="text-muted-foreground text-xs">
+            Taken from your brand kit&apos;s logo (or the picture tagged “logo” in your photos). On
+            its own, the menu uses the logo meant for a dark background when you have one.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-4">
+            {RAIL_LOGOS.map((choice) => (
+              <label
+                key={choice.id}
+                className="hover:bg-hover has-checked:border-teal has-checked:ring-teal flex cursor-pointer flex-col gap-1 rounded-lg border p-3 has-checked:ring-1"
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="radio"
+                    name="rail_logo"
+                    value={choice.id}
+                    defaultChecked={look.rail_logo === choice.id}
+                  />
+                  {choice.name}
+                </span>
+                <span className="text-muted-foreground text-xs">{choice.about}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <PhoneBarChoice chosen={look.phone_bar} />
       </fieldset>
       <FormMessage>{state.error}</FormMessage>
