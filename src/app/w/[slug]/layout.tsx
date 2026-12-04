@@ -147,7 +147,8 @@ export default async function WorkspaceLayout({
           logoStyle={look.rail_logo}
         />
         <MenuPanel />
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* A full-window page (help desk, Messages) fills what the banner leaves, never more. */}
+        <div className="flex min-w-0 flex-1 flex-col has-[[data-full-window]]:h-dvh has-[[data-full-window]]:overflow-hidden">
           <BillingBanner
             entitlements={entitlements}
             billingHref={`/w/${ctx.tenant.slug}/settings/billing`}

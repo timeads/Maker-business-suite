@@ -1279,7 +1279,10 @@ export default async function HelpdeskPage({
   };
 
   return (
-    <main className="relative flex h-dvh max-h-dvh min-w-0 flex-1 overflow-hidden pb-[57px] md:pb-0">
+    <main
+      data-full-window
+      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden pb-[57px] md:pb-0"
+    >
       <DeskKeys
         slug={tenant.slug}
         previous={neighbour(-1)}

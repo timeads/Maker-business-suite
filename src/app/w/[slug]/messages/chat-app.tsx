@@ -445,7 +445,7 @@ export function ChatApp({
   };
 
   return (
-    <main className="flex h-dvh min-w-0 flex-1 pb-[57px] md:pb-0">
+    <main data-full-window className="flex min-h-0 min-w-0 flex-1 pb-[57px] md:pb-0">
       {/* Conversation list: Messages' own list, in the menu panel's place and look. */}
       <section
         aria-label="Conversations"
