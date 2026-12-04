@@ -167,6 +167,47 @@ export function ChatSettingsForm({
         {ai !== "auto" && (
           <input type="hidden" name="max_ai_replies" value={settings.max_ai_replies} />
         )}
+        {ai !== "off" ? (
+          <div className="flex flex-col gap-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="stock_answers"
+                value="1"
+                defaultChecked={settings.stock_answers}
+                className="mt-1"
+              />
+              <span>
+                <span className="block font-semibold">
+                  Let Claude answer &ldquo;is this in stock?&rdquo; and &ldquo;when will it be
+                  back?&rdquo;
+                </span>
+                <span className="text-muted-foreground block text-xs">
+                  From Stock: whether the item is on the shelf and, if not, roughly when the order
+                  on its way should arrive. Claude never says how many you have, who supplies it or
+                  a date that has passed; without a date it hands over to your team.
+                </span>
+              </span>
+            </label>
+            <div className="flex flex-col gap-1.5 pl-6">
+              <Label htmlFor="chat-stock-buffer">Days to add for checking a delivery in</Label>
+              <Input
+                id="chat-stock-buffer"
+                type="number"
+                name="stock_buffer_days"
+                min={0}
+                max={30}
+                defaultValue={settings.stock_buffer_days}
+                className="w-24"
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            {settings.stock_answers && <input type="hidden" name="stock_answers" value="1" />}
+            <input type="hidden" name="stock_buffer_days" value={settings.stock_buffer_days} />
+          </>
+        )}
       </fieldset>
 
       <fieldset disabled={!canEdit} className={BOX}>

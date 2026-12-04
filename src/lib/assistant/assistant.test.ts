@@ -336,6 +336,12 @@ describe("tools", () => {
     const words = await propose({ ...saved, greeting: "Hey!" });
     expect(words.outcome.isError).toBe(true);
     expect(words.rpcs).toEqual([]);
+    const stock = await propose({ ...saved, stock_answers: true });
+    expect(stock.outcome.isError).toBe(true);
+    expect(stock.outcome.content).toContain("stock_answers");
+    expect(stock.rpcs).toEqual([]);
+    const buffer = await propose({ ...saved, stock_buffer_days: 4 });
+    expect(buffer.outcome.isError).toBeFalsy();
   });
 
   it("propose files a validated value through the proposal function only", async () => {

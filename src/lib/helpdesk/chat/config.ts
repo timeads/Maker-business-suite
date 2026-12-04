@@ -66,6 +66,14 @@ export const chatConfigSchema = z.object({
   handoff_minutes: z.number().int().min(1).max(60).default(3),
   /** Claude's answers in one chat before a person takes over. */
   max_ai_replies: z.number().int().min(1).max(50).default(12),
+  /**
+   * Claude may tell shoppers whether something is in stock and, if not,
+   * roughly when more is expected, from the business's own orders on their
+   * way (`stock.ts`). Off by default; switched on only by an owner or admin.
+   */
+  stock_answers: z.boolean().default(false),
+  /** Days added to a delivery's expected day before telling a shopper (to check it in). */
+  stock_buffer_days: z.number().int().min(0).max(30).default(2),
   /** Sites the bubble may run on (besides the shop's own addresses). */
   origins: z.array(z.string().trim().toLowerCase().regex(ORIGIN)).max(20).default([]),
 });
@@ -93,3 +101,7 @@ export const CHAT_FALLBACK_WORDS = {
  */
 export const chatAiTurnedOn = (next: ChatConfig, current: ChatConfig): boolean =>
   next.ai === "auto" && current.ai !== "auto";
+
+/** Whether a new value lets Claude speak about stock to shoppers when it didn't before. */
+export const chatStockTurnedOn = (next: ChatConfig, current: ChatConfig): boolean =>
+  next.stock_answers && !current.stock_answers;

@@ -14,10 +14,11 @@ const CANDIDATES: readonly Candidate[] = [
   { tool: "bookings", text: "Send class reminders two days ahead instead of one" },
   { tool: "shipping", text: "Ask for a signature on orders over $250" },
   { tool: "social", text: "Add a behind-the-scenes topic to my content plan" },
-  { tool: "stock", text: "What's left to set up in Stock?" },
+  { tool: "stock", text: "What do I need to reorder this week?" },
   { tool: "dashboard", text: "Which expenses are still waiting to be sorted?" },
   { tool: "helpdesk", text: "Add a saved reply for custom order lead times" },
   { tool: "bookings", text: "Ask for a phone number on my booking form" },
+  { tool: "stock", text: "Which deliveries are running late?" },
   { tool: "dashboard", text: "How did sales this month compare with last month?" },
   { tool: null, text: "Make my brand voice a little warmer" },
 ];

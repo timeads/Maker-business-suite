@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { localDay } from "../../bookings/slots";
+import { moduleOpen } from "../../module-access";
 import { withTenant } from "../../supabase/admin";
 import { claudeAllowanceLeft } from "../../stock/mail/intake";
 import { HELPDESK_MODULE } from "../config";
@@ -9,6 +11,7 @@ import { parseRichDoc, textToRich } from "../rich";
 import type { AnswerInput, AnswerResult, ChatOrder } from "./answer";
 import { CHAT_KEY, parseChatConfig, type ChatConfig } from "./config";
 import { loadChatOrders } from "./orders";
+import { asksAboutStock, loadChatStock, type ChatStockItem } from "./stock";
 import { afterShopperWrites, chatOpen, sweepChat, transcriptText, type ChatState } from "./rules";
 
 /**
@@ -32,6 +35,19 @@ export type ChatWorkerDeps = {
   allowance?: (tenantId: string) => Promise<number>;
   /** A signed-in customer's recent orders (`orders.ts`); only ever asked for a verified email. */
   orders?: (tenantId: string, email: string, timeZone: string) => Promise<ChatOrder[]>;
+  /** The items a chat asks about (`stock.ts`); only ever asked where the business allowed it. */
+  stock?: (
+    tenantId: string,
+    input: {
+      words: string;
+      page: string | null;
+      today: string;
+      bufferDays: number;
+      timeZone: string;
+    },
+  ) => Promise<ChatStockItem[]>;
+  /** Whether the workspace has Stock (`moduleOpen`). */
+  hasStock?: (tenantId: string) => Promise<boolean>;
   now?: () => number;
 };
 
@@ -175,6 +191,40 @@ export async function chatArticles(
   );
 }
 
+/**
+ * What Claude may say about stock in this chat, or null: only with the
+ * owner's `stock_answers` switch, in a workspace with Stock, when the
+ * shopper's latest words ask about stock.
+ */
+async function stockForChat(
+  deps: ChatWorkerDeps,
+  chat: { id: string; tenant_id: string; page_url: string | null },
+  tenant: Tenant,
+  latest: string,
+  now: number,
+): Promise<ChatStockItem[] | null> {
+  if (!tenant.config.stock_answers || !asksAboutStock(latest)) return null;
+  try {
+    const open = await (deps.hasStock ?? ((id: string) => moduleOpen(id, "stock", deps.admin)))(
+      chat.tenant_id,
+    );
+    if (!open) return null;
+    const input = {
+      words: latest,
+      page: chat.page_url,
+      today: localDay(new Date(now), tenant.timezone),
+      bufferDays: tenant.config.stock_buffer_days,
+      timeZone: tenant.timezone,
+    };
+    return await (
+      deps.stock ?? ((id: string, args: typeof input) => loadChatStock(deps.admin, id, args))
+    )(chat.tenant_id, input);
+  } catch (err) {
+    console.error(`chat ${chat.id}: stock not read`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 const asFrom = (who: string): "shopper" | "ai" | "team" | null =>
   who === "shopper" || who === "ai" || who === "team" ? who : null;
 
@@ -258,9 +308,10 @@ export async function drainChatSteps(deps: ChatWorkerDeps): Promise<number> {
         .slice(-3)
         .map((line) => line.text)
         .join("\n");
-      const [articles, orders] = await Promise.all([
+      const [articles, orders, stock] = await Promise.all([
         chatArticles(admin, chat.tenant_id, words),
         ordersForChat(deps, chat.tenant_id, chat.id, tenant.timezone),
+        stockForChat(deps, chat, tenant, words, now()),
       ]);
       let result: AnswerResult;
       try {
@@ -271,6 +322,7 @@ export async function drainChatSteps(deps: ChatWorkerDeps): Promise<number> {
           articles,
           page: chat.page_url,
           orders,
+          stock,
         });
       } catch (err) {
         console.error(

@@ -119,6 +119,7 @@ import {
   CHAT_KEY,
   DEFAULT_CHAT,
   chatAiTurnedOn,
+  chatStockTurnedOn,
   chatConfigSchema,
   type ChatConfig,
 } from "../helpdesk/chat/config";
@@ -394,7 +395,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "helpdesk",
     name: "Website chat",
     description:
-      "The chat bubble on the business's own site (Settings → Help desk → Website chat): on or off, who answers first (ai: off for the team only, draft for Claude's suggested reply that a person sends, auto for Claude answering shoppers by itself from the published help articles), the bubble's title, greeting, assistant_name (the name over Claude's answers) and away_message, its colour (#rrggbb, or empty for the brand kit's) and corner (right or left), the chat hours (weekday 0 is Sunday, start_minute and end_minute past midnight on the workspace's clocks), handoff_minutes (1 to 60: a chat nobody answered in that time carries on by email), max_ai_replies (1 to 50) and origins (other https sites the bubble may run on). Letting Claude answer by itself is the owner's decision alone: a proposal that sets ai to auto when it isn't already is refused, as is one that changes the title, greeting, assistant_name or away_message, which shoppers read. You can propose the switch, draft or off, the colour, corner, hours, handoff_minutes, max_ai_replies and origins.",
+      "The chat bubble on the business's own site (Settings → Help desk → Website chat): on or off, who answers first (ai: off for the team only, draft for Claude's suggested reply that a person sends, auto for Claude answering shoppers by itself from the published help articles), the bubble's title, greeting, assistant_name (the name over Claude's answers) and away_message, its colour (#rrggbb, or empty for the brand kit's) and corner (right or left), the chat hours (weekday 0 is Sunday, start_minute and end_minute past midnight on the workspace's clocks), handoff_minutes (1 to 60: a chat nobody answered in that time carries on by email), max_ai_replies (1 to 50), stock_answers (Claude may tell shoppers whether something is in stock and roughly when more is expected, from the orders on their way), stock_buffer_days (0 to 30 days added to a delivery's expected day) and origins (other https sites the bubble may run on). Letting Claude answer by itself, or speak about stock, is the owner's decision alone: a proposal that sets ai to auto or stock_answers to true when it isn't already is refused, as is one that changes the title, greeting, assistant_name or away_message, which shoppers read. You can propose the switch, draft or off, the colour, corner, hours, handoff_minutes, max_ai_replies, stock_buffer_days, turning stock_answers off, and origins.",
     schema: chatConfigSchema,
     defaultBody: () => DEFAULT_CHAT,
     refuse: (next, current) => {
@@ -402,6 +403,9 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       const before = current as ChatConfig;
       if (chatAiTurnedOn(after, before)) {
         return "Letting Claude answer shoppers by itself is for an owner or admin to switch on, under Settings → Help desk → Website chat. Propose it again with ai left as it is now, and tell the person where to switch it.";
+      }
+      if (chatStockTurnedOn(after, before)) {
+        return "Letting Claude tell shoppers about stock is for an owner or admin to switch on, under Settings → Help desk → Website chat. Propose it again with stock_answers left as it is now, and tell the person where to switch it.";
       }
       if (
         after.title !== before.title ||

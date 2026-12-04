@@ -5,6 +5,7 @@ import type { ModuleKey } from "../modules";
 import { DEBT_TOOLS, MONEY_TOOLS, runMoneyTool } from "./money-tools";
 import { CONFIG_REGISTRY, configJsonSchema, findConfig, validateConfig } from "./registry";
 import { SETUP_TOOLS, SETUP_TOOL_MODULE, runSetupTool } from "./setup-tools";
+import { STOCK_TOOLS, STOCK_TOOL_MODULE, runStockTool } from "./stock-tools";
 
 /**
  * The assistant's whole reach (CLAUDE.md rule 5). Every tool runs with the
@@ -149,6 +150,7 @@ export function toolsFor(
     ...(money ? MONEY_TOOLS : []),
     ...(ctx.manager && money ? DEBT_TOOLS : []),
     ...SETUP_TOOLS.filter((tool) => opens(SETUP_TOOL_MODULE[tool.name])),
+    ...STOCK_TOOLS.filter((tool) => opens(STOCK_TOOL_MODULE[tool.name])),
   ];
 }
 
@@ -182,6 +184,8 @@ export async function runTool(
   if (money) return money;
   const setup = await runSetupTool(name, ctx);
   if (setup) return setup;
+  const stock = await runStockTool(name, args, ctx);
+  if (stock) return stock;
 
   switch (name) {
     case "list_configs": {

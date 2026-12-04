@@ -20,7 +20,7 @@ export const CHAT_AI_LABELS: Record<ChatAi, { title: string; detail: string }> =
   auto: {
     title: "Claude answers by itself",
     detail:
-      "Claude answers from your help articles straight away, and hands over to your team when they don't cover the question or the shopper wants a person. For a customer signed in on your shop, it can also say where their recent orders are.",
+      "Claude answers from your help articles straight away, and hands over to your team when they don't cover the question or the shopper wants a person. For a customer signed in on your shop, it can also say where their recent orders are, and, if you allow it below, when something is back in stock.",
   },
 };
 
@@ -74,6 +74,8 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
     hours,
     handoff_minutes: Number(get("handoff_minutes") ?? "3"),
     max_ai_replies: Number(get("max_ai_replies") ?? "12"),
+    stock_answers: get("stock_answers") === "1",
+    stock_buffer_days: Number(get("stock_buffer_days") ?? "2"),
     origins: [...new Set(origins)],
   });
   if (!parsed.success) {
@@ -86,6 +88,8 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
       color: "Pick a colour, or leave it to your brand kit's.",
       handoff_minutes: "The wait before email is a whole number of minutes, from 1 to 60.",
       max_ai_replies: "Claude's answers in one chat is a whole number from 1 to 50.",
+      stock_buffer_days:
+        "The days added for checking a delivery in is a whole number from 0 to 30.",
       origins: "Up to 20 site addresses.",
     };
     return {

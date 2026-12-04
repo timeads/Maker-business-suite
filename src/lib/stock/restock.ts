@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { TenantScope } from "../supabase/admin";
 import { isCarrierStatus, parcelDates } from "./tracking";
 
 /**
@@ -198,6 +199,46 @@ export async function loadStockForBought(
     .slice(0, 40);
   if (items.length === 0) return [];
 
+  const nameOf = (item: Item) =>
+    item.variant_title ? `${item.title} · ${item.variant_title}` : item.title;
+  const incoming = await loadIncomingForItems(
+    memberReader(supabase, tenant.id),
+    items.map((item) => ({ id: item.id, name: nameOf(item), sku: item.sku, onHand: item.on_hand })),
+    today,
+  );
+  return items
+    .map((item) => {
+      const more = incoming.get(item.id) ?? null;
+      return {
+        itemId: item.id,
+        name: nameOf(item),
+        sku: item.sku,
+        onHand: item.on_hand,
+        incoming: more,
+        words: restockWords({ onHand: item.on_hand, incoming: more }),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * A reader that names the workspace on every query: a member's own client
+ * (`memberReader`) or the worker's `withTenant` scope (`scope.select`).
+ */
+export type StockReader = (table: string, columns: string) => ReturnType<TenantScope["select"]>;
+
+export const memberReader =
+  (supabase: SupabaseClient, tenantId: string): StockReader =>
+  (table, columns) =>
+    supabase.from(table).select(columns).eq("tenant_id", tenantId);
+
+/** What is still on its way for each of these items, keyed by item id. Nothing for an item with nothing coming. */
+export async function loadIncomingForItems(
+  read: StockReader,
+  items: { id: string; name: string; sku: string | null; onHand: number }[],
+  today: string,
+): Promise<Map<string, RestockRow>> {
+  if (items.length === 0) return new Map();
   type Line = {
     stock_item_id: string;
     id: string;
@@ -217,12 +258,11 @@ export async function loadStockForBought(
       }[];
     };
   };
-  const { data: lines } = await supabase
-    .from("purchase_order_lines")
-    .select(
-      "id, stock_item_id, qty_ordered, qty_received, purchase_orders!inner(status, expected_on, purchase_order_shipments(expected_on, arrived_on, removed_at, carrier_status, carrier_expected_on, carrier_delivered_on, purchase_order_shipment_items(po_line_id)))",
-    )
-    .eq("tenant_id", tenant.id)
+  const { data: lines } = await read(
+    "purchase_order_lines",
+
+    "id, stock_item_id, qty_ordered, qty_received, purchase_orders!inner(status, expected_on, purchase_order_shipments(expected_on, arrived_on, removed_at, carrier_status, carrier_expected_on, carrier_delivered_on, purchase_order_shipment_items(po_line_id)))",
+  )
     .in(
       "stock_item_id",
       items.map((item) => item.id),
@@ -230,8 +270,6 @@ export async function loadStockForBought(
     .in("purchase_orders.status", ["ordered", "partial"])
     .limit(500);
   const byId = new Map(items.map((item) => [item.id, item]));
-  const nameOf = (item: Item) =>
-    item.variant_title ? `${item.title} · ${item.variant_title}` : item.title;
   const rows = summarizeRestock(
     ((lines ?? []) as unknown as Line[]).flatMap((line) => {
       const item = byId.get(line.stock_item_id);
@@ -250,9 +288,9 @@ export async function loadStockForBought(
       return [
         {
           itemId: item.id,
-          name: nameOf(item),
+          name: item.name,
           sku: item.sku,
-          onHand: item.on_hand,
+          onHand: item.onHand,
           qtyOrdered: line.qty_ordered,
           qtyReceived: line.qty_received,
           status: line.purchase_orders.status,
@@ -271,18 +309,5 @@ export async function loadStockForBought(
     }),
     today,
   );
-  const incoming = new Map(rows.map((row) => [row.itemId, row]));
-  return items
-    .map((item) => {
-      const more = incoming.get(item.id) ?? null;
-      return {
-        itemId: item.id,
-        name: nameOf(item),
-        sku: item.sku,
-        onHand: item.on_hand,
-        incoming: more,
-        words: restockWords({ onHand: item.on_hand, incoming: more }),
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return new Map(rows.map((row) => [row.itemId, row]));
 }
