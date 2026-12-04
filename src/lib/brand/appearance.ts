@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PHONE_BAR_MAX } from "../nav/phone-bar";
 import { emailRoles } from "./email";
 import { contrast, luminance, saturation, type BrandKitConfig } from "./kit";
 
@@ -14,9 +15,19 @@ export const appearanceSchema = z.object({
   version: z.literal(1),
   mode: z.enum(["light", "dark", "device"]).default("light"),
   brand_colors: z.boolean().default(false),
+  /**
+   * The tools on the phone's bottom bar, in the rail's order; everything else
+   * is under "More". Empty: Home and the first three tools, as before.
+   */
+  phone_bar: z.array(z.string().min(1).max(40)).max(PHONE_BAR_MAX).default([]),
 });
 export type Appearance = z.infer<typeof appearanceSchema>;
-export const DEFAULT_APPEARANCE: Appearance = { version: 1, mode: "light", brand_colors: false };
+export const DEFAULT_APPEARANCE: Appearance = {
+  version: 1,
+  mode: "light",
+  brand_colors: false,
+  phone_bar: [],
+};
 
 export function parseAppearance(body: unknown): Appearance {
   const parsed = appearanceSchema.safeParse(body);

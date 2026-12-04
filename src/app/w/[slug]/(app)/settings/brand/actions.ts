@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { APPEARANCE_KEY, appearanceSchema } from "@/lib/brand/appearance";
+import { PHONE_BAR_MAX, PHONE_TOOLS } from "@/lib/nav/phone-bar";
 import { loadBrandKit, loadBrands } from "@/lib/brand/brands";
 import { draftBrandKit, type BrandGuide } from "@/lib/brand/draft";
 import {
@@ -394,8 +395,16 @@ export async function saveAppearance(
     version: 1,
     mode: text(formData, "mode", 10),
     brand_colors: formData.get("brand_colors") === "on",
+    phone_bar: formData
+      .getAll("phone_bar")
+      .map(String)
+      .filter((key) => PHONE_TOOLS.some((tool) => tool.key === key)),
   });
-  if (!parsed.success) return { error: "Pick light, dark or match my device." };
+  if (!parsed.success) {
+    return parsed.error.issues.some((issue) => issue.path[0] === "phone_bar")
+      ? { error: `The phone's bottom bar holds up to ${PHONE_BAR_MAX} tools. Untick one.` }
+      : { error: "Pick light, dark or match my device." };
+  }
   const { error } = await ctx.supabase.rpc("save_config", {
     p_tenant_id: ctx.tenant.id,
     p_module: BRAND_MODULE,

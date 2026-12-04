@@ -139,6 +139,7 @@ export default async function WorkspaceLayout({
           tenants={tenants}
           userEmail={user.email}
           platformAdmin={platformAdmin}
+          phoneBar={look.phone_bar}
         />
         <MenuPanel />
         <div className="flex min-w-0 flex-1 flex-col">

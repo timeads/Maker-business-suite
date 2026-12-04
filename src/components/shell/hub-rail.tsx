@@ -22,6 +22,7 @@ import {
   Wrench,
 } from "lucide-react";
 import type { NavTool, ToolKey } from "@/lib/nav/model";
+import { phoneBar } from "@/lib/nav/phone-bar";
 import type { Tenant } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { useShell } from "./nav-context";
@@ -85,12 +86,15 @@ export function HubRail({
   tenants,
   userEmail,
   platformAdmin = false,
+  phoneBar: chosen = [],
 }: {
   tenant: Tenant;
   tenants: Tenant[];
   userEmail: string | undefined;
   /** Shows the "Admin" link; true only for the people who run the suite. */
   platformAdmin?: boolean;
+  /** The tools the workspace chose for the phone's bottom bar (Settings → Look). */
+  phoneBar?: string[];
 }) {
   const shell = useShell();
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
@@ -178,8 +182,7 @@ export function HubRail({
     );
   };
   const stretch = (place: NavTool["place"]) => tools.filter((tool) => tool.place === place);
-  const usable = tools.filter((tool) => tool.place === "tools" && tool.state === "open");
-  const home = tools.find((tool) => tool.key === "home");
+  const phone = phoneBar(tools, chosen);
   const RULE = "bg-teal-3 mx-auto my-2 h-px w-8";
 
   return (
@@ -278,7 +281,7 @@ export function HubRail({
         aria-label="Tools"
         className="bg-teal fixed inset-x-0 bottom-0 z-30 flex items-stretch pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        {[...(home ? [home] : []), ...usable.slice(0, 3)].map((tool) => {
+        {phone.bar.map((tool) => {
           const Icon = ICONS[tool.key];
           const on = tool.key === current;
           return (
@@ -316,10 +319,7 @@ export function HubRail({
           <div className="border-border bg-card text-foreground absolute right-2 bottom-full mb-2 flex max-h-[70dvh] w-60 flex-col gap-0.5 overflow-y-auto rounded-lg border p-1.5 shadow-lg">
             <p className="truncate px-2 py-1.5 text-sm font-bold">{tenant.name}</p>
             {[
-              ...usable.slice(3).map((tool) => ({ href: hrefOf(tool), label: tool.name })),
-              { href: `${base}/assistant`, label: "Assistant" },
-              { href: `${base}/connections`, label: "Connections" },
-              { href: `${base}/settings`, label: "Settings" },
+              ...phone.more.map((tool) => ({ href: hrefOf(tool), label: tool.name })),
               { href: "/help", label: "Help" },
               { href: "/app", label: "Switch workspace" },
               ...(platformAdmin ? [{ href: "/admin", label: "Admin" }] : []),

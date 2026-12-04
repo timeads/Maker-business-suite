@@ -9,6 +9,7 @@ import { SaveButton } from "@/components/ui/save-button";
 import { FEELS, FEEL_LABELS, tidyHex, toDesignKit, type BrandKitConfig } from "@/lib/brand/kit";
 import { cn } from "@/lib/utils";
 import type { Appearance } from "@/lib/brand/appearance";
+import { PHONE_BAR_MAX, PHONE_TOOLS } from "@/lib/nav/phone-bar";
 import { saveAppearance, saveKit, suggestKit, type BrandState } from "./actions";
 
 /** Twin of MAX_GUIDE_BYTES in actions.ts: checked here so a big file never reaches the server. */
@@ -611,6 +612,7 @@ export function AppearanceForm({
             </span>
           </span>
         </label>
+        <PhoneBarChoice chosen={look.phone_bar} />
       </fieldset>
       <FormMessage>{state.error}</FormMessage>
       {state.saved && (
@@ -622,5 +624,48 @@ export function AppearanceForm({
         </SubmitButton>
       )}
     </form>
+  );
+}
+
+/** Which tools sit on the phone's bottom bar; the rest are under "More". */
+function PhoneBarChoice({ chosen }: { chosen: string[] }) {
+  const [ticked, setTicked] = useState<string[]>(chosen);
+  const full = ticked.length >= PHONE_BAR_MAX;
+  return (
+    <fieldset className="border-border flex flex-col gap-2 border-t pt-4">
+      <legend className="text-sm font-semibold">On a phone&apos;s bottom bar</legend>
+      <p className="text-muted-foreground text-xs">
+        Tick up to {PHONE_BAR_MAX} tools to show along the bottom of a phone. Everything else is
+        under “More”. Tick none to show Home and your first three tools. People only see the tools
+        they can open.
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {PHONE_TOOLS.map((tool) => {
+          const on = ticked.includes(tool.key);
+          return (
+            <label key={tool.key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="phone_bar"
+                value={tool.key}
+                checked={on}
+                disabled={!on && full}
+                onChange={() =>
+                  setTicked((now) =>
+                    on ? now.filter((key) => key !== tool.key) : [...now, tool.key],
+                  )
+                }
+              />
+              {tool.name}
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-muted-foreground text-xs" aria-live="polite">
+        {ticked.length === 0
+          ? "Nothing ticked: the bar shows Home and your first three tools."
+          : `${ticked.length} of ${PHONE_BAR_MAX} ticked.`}
+      </p>
+    </fieldset>
   );
 }
