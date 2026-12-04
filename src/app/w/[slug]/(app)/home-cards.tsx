@@ -14,6 +14,7 @@ import {
   Truck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { DYE_BG, ON_DYE } from "@/lib/home/dyes";
 import type { ModuleKey } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 
@@ -68,31 +69,36 @@ export function HomeCards({ slug, cards }: { slug: string; cards: HomeCard[] }) 
   const shown = cards.filter((card) => !hidden.includes(card.key));
 
   return (
-    <section aria-label="Your tools" className="flex flex-col gap-3">
-      <details className="group relative self-end">
-        <summary className="border-input bg-card hover:bg-hover flex cursor-pointer list-none items-center gap-2 rounded-sm border px-3 py-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-          <SlidersHorizontal className="size-4" aria-hidden /> Choose cards
-          {hidden.length > 0 && (
-            <span className="text-muted-foreground font-normal">({hidden.length} hidden)</span>
-          )}
-        </summary>
-        <fieldset className="border-border bg-card absolute right-0 z-10 mt-1 flex w-56 flex-col gap-1 rounded-lg border p-2 shadow-lg">
-          <legend className="sr-only">Cards to show on Home</legend>
-          {cards.map((card) => (
-            <label
-              key={card.key}
-              className="hover:bg-hover flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={!hidden.includes(card.key)}
-                onChange={() => toggle(card.key)}
-              />
-              {card.name}
-            </label>
-          ))}
-        </fieldset>
-      </details>
+    <section aria-labelledby="your-tools" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="your-tools" className="text-title">
+          All your tools
+        </h2>
+        <details className="group relative">
+          <summary className="border-foreground hover:bg-card flex h-9 cursor-pointer list-none items-center gap-2 rounded-full border-2 px-3.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <SlidersHorizontal className="size-4" aria-hidden /> Choose cards
+            {hidden.length > 0 && (
+              <span className="text-muted-foreground font-normal">({hidden.length} hidden)</span>
+            )}
+          </summary>
+          <fieldset className="border-border bg-card absolute right-0 z-10 mt-1 flex w-56 flex-col gap-1 rounded-lg border p-2 shadow-lg">
+            <legend className="sr-only">Cards to show on Home</legend>
+            {cards.map((card) => (
+              <label
+                key={card.key}
+                className="hover:bg-hover flex cursor-pointer items-center gap-2 rounded-full px-2.5 py-1.5 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(card.key)}
+                  onChange={() => toggle(card.key)}
+                />
+                {card.name}
+              </label>
+            ))}
+          </fieldset>
+        </details>
+      </div>
 
       {shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">
@@ -111,10 +117,9 @@ export function HomeCards({ slug, cards }: { slug: string; cards: HomeCard[] }) 
                   <span className="flex items-center gap-2.5">
                     <span
                       className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-md",
-                        card.waiting
-                          ? "bg-ochre-soft text-ochre-text"
-                          : "bg-sunken text-muted-foreground",
+                        DYE_BG[card.key],
+                        ON_DYE,
+                        "flex size-10 shrink-0 items-center justify-center rounded-full",
                       )}
                     >
                       <Icon className="size-4" aria-hidden />
@@ -134,7 +139,7 @@ export function HomeCards({ slug, cards }: { slug: string; cards: HomeCard[] }) 
                       <span className="text-muted-foreground text-sm">{card.detail}</span>
                     )}
                   </span>
-                  <span className="text-ochre-text flex items-center gap-1 text-sm font-medium">
+                  <span className="text-foreground flex items-center gap-1 text-sm font-semibold">
                     Open {card.name} <ChevronRight className="size-4" aria-hidden />
                   </span>
                 </Link>

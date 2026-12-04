@@ -117,15 +117,18 @@ export function Chat({
   canApply,
   ready,
   initialUsage,
+  initialDraft = "",
 }: {
   slug: string;
   canApply: boolean;
   /** False when the assistant isn't configured in this environment. */
   ready: boolean;
   initialUsage: "ok" | "warning" | "exhausted";
+  /** A question brought from Home, put in the box for the person to send. */
+  initialDraft?: string;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   const [error, setError] = useState<string>();
   const [usage, setUsage] = useState(initialUsage);
   const [pending, startTransition] = useTransition();
@@ -231,6 +234,7 @@ export function Chat({
         </label>
         <textarea
           id="assistant-message"
+          autoFocus={initialDraft !== ""}
           rows={2}
           maxLength={4000}
           value={draft}

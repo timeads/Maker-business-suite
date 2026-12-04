@@ -21,8 +21,17 @@ const SOURCES: Record<string, string> = {
   restore: "Put back",
 };
 
-export default async function AssistantPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function AssistantPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
   const { slug } = await params;
+  // A question asked from Home lands in the box, ready to send; it is never sent by itself.
+  const { q } = await searchParams;
+  const question = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 4000) ?? "";
   const user = await requireUser(`/w/${slug}/assistant`);
   const ctx = await getTenantContext(slug, user.id);
   if (!ctx) notFound();
@@ -121,6 +130,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ slug
               entitlements.canWrite
             }
             initialUsage={entitlements.plan ? usage.state : "exhausted"}
+            initialDraft={question}
           />
         </CardContent>
       </Card>
