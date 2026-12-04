@@ -371,7 +371,7 @@ export function PackStation({
     lines.length > 0;
 
   return (
-    <div className="grid max-w-[900px] gap-4">
+    <div className="grid gap-4">
       <Card>
         <CardContent className="flex flex-col gap-2 pt-5">
           <form onSubmit={onScan} className="flex flex-col gap-1.5">

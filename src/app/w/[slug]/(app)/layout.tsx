@@ -2,10 +2,10 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * The padded column most workspace pages sit in, centred and at most 1200px wide so
- * lines and rows stay readable on a big screen. A page built around a wide table
- * opts out with `<WidePage />`. Tools that need the whole window (Messages, the
- * help desk) live beside this group instead of inside it.
+ * The padded column every workspace page sits in: the full width beside the
+ * menu, from the left, the same on every page (the owner's choice). Tools
+ * that need the whole window (Messages, the help desk) live beside this
+ * group instead of inside it.
  */
 export default async function PaddedLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -14,7 +14,7 @@ export default async function PaddedLayout({ children }: { children: React.React
 
   return (
     <main className="min-w-0 flex-1 px-4 pt-6 pb-24 md:px-8 md:pt-8 md:pb-12">
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 has-[[data-wide-page]]:max-w-none">
+      <div className="flex w-full min-w-0 flex-col gap-6">
         {inviteCount > 0 && (
           <p role="status" className="border-border bg-muted rounded-md border px-3 py-2 text-sm">
             You&apos;ve been invited to{" "}

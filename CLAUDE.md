@@ -1529,8 +1529,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   no new one-off sizes (`type-scale.test.ts`). Key figures are `<Stat>` in a
   `<StatGrid>`, lists of rows `Table`/`Th`/`Td` (`TableScroll` on wide ones),
   long pages `<Section>`s with `<CardTitle as="h3">` inside, a settings Save
-  is `<SaveButton>` (filled only once its form changes), and a page that
-  needs the full width carries `<WidePage />`.
+  is `<SaveButton>` (filled only once its form changes). Every workspace
+  page is the full width beside the menu, from the left, never a centred or
+  capped column (the owner's choice; `(app)/layout.tsx`): don't put a
+  max width on a page or its main card. `<WidePage />` no longer changes
+  anything. Short form groups, search boxes and dialogs may stay narrow.
   On phones the rail becomes a bottom tab bar.
 - Navigation: two things sit left of every workspace page, both drawn by
   `w/[slug]/layout.tsx` from ONE model, `buildNav()` in `lib/nav/model.ts`

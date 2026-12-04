@@ -1,7 +1,7 @@
 /**
- * Put on a page built around a wide table (the reorder list, the shipping
- * queue): the workspace column then uses the window's whole width instead of
- * stopping at 1200px. Renders nothing visible.
+ * Every workspace page now uses the full width beside the menu, from the
+ * left, so this no longer changes anything. Kept so older pages that carry it
+ * still build; new pages needn't add it. Renders nothing visible.
  */
 export function WidePage() {
   return <span data-wide-page hidden />;

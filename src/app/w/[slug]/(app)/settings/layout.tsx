@@ -7,5 +7,5 @@
  * best narrow, so Settings keeps to a narrower column than the tools.
  */
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-  return <div className="flex w-full max-w-[880px] min-w-0 flex-col gap-6">{children}</div>;
+  return <div className="flex w-full min-w-0 flex-col gap-6">{children}</div>;
 }

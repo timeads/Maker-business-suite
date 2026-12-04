@@ -189,7 +189,7 @@ export function EntryForm({
   const [state, formAction] = useActionState(action, {});
   const [body, setBody] = useState<RichDoc>(initial.body);
   return (
-    <form action={formAction} className="flex max-w-3xl flex-col gap-4">
+    <form action={formAction} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="entry-title">Title</Label>
         <Input

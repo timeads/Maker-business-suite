@@ -61,7 +61,7 @@ export function RateCalculator({
   );
 
   return (
-    <Card className="max-w-[900px]">
+    <Card>
       <CardHeader>
         <CardTitle>Rate calculator</CardTitle>
         <CardDescription>
