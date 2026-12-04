@@ -170,9 +170,7 @@ export default async function HelpdeskReportsPage({
             ))}
           </div>
           <details className="mt-3 text-sm">
-            <summary className="text-ochre-text cursor-pointer font-medium">
-              See the numbers
-            </summary>
+            <summary className="text-link cursor-pointer font-medium">See the numbers</summary>
             <table className="mt-2 w-full max-w-xs text-left">
               <thead className="text-muted-foreground text-xs">
                 <tr>

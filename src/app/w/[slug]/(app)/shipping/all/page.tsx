@@ -183,7 +183,7 @@ export default async function AllOrdersPage({
                     <td className={`${td} pl-4 whitespace-nowrap`}>
                       <Link
                         href={`${base}/orders/${order.id}`}
-                        className="text-ochre-text font-semibold tabular-nums hover:underline"
+                        className="text-link font-semibold tabular-nums hover:underline"
                       >
                         {order.name ?? "Order"}
                       </Link>
@@ -235,7 +235,7 @@ export default async function AllOrdersPage({
                               {parcel.tracking_url ? (
                                 <a
                                   href={parcel.tracking_url}
-                                  className="text-ochre-text font-medium hover:underline"
+                                  className="text-link font-medium hover:underline"
                                   rel="noreferrer"
                                   target="_blank"
                                 >
@@ -261,7 +261,7 @@ export default async function AllOrdersPage({
           <Link
             href={href({ limit: Math.min(MOST, limit + STEP) })}
             scroll={false}
-            className="text-ochre-text font-semibold hover:underline"
+            className="text-link font-semibold hover:underline"
           >
             Load more
           </Link>

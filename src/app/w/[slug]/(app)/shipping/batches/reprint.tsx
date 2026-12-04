@@ -89,7 +89,7 @@ export function BatchReprint({ slug, labels }: { slug: string; labels: BatchLabe
                 href={file.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-ochre-text font-medium tabular-nums hover:underline"
+                className="text-link font-medium tabular-nums hover:underline"
               >
                 {file.text}
               </a>

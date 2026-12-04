@@ -971,7 +971,7 @@ function DoneCard({
           ) : (
             <Link
               href={order.builderHref}
-              className="text-ochre-text text-sm font-medium hover:underline"
+              className="text-link text-sm font-medium hover:underline"
             >
               Open the order to print its label
             </Link>
@@ -1320,7 +1320,7 @@ function BenchBuy({
             {!order.together && (plan?.boxes?.length ?? 0) > 0 && (
               <button
                 type="button"
-                className="text-ochre-text font-medium underline-offset-2 hover:underline"
+                className="text-link font-medium underline-offset-2 hover:underline"
                 title="Add or remove a box, and say what goes in each. Until the label is bought."
                 onClick={() => setEditing(true)}
               >
@@ -1329,7 +1329,7 @@ function BenchBuy({
             )}
             <Link
               href={order.builderHref}
-              className="text-ochre-text font-medium underline-offset-2 hover:underline"
+              className="text-link font-medium underline-offset-2 hover:underline"
             >
               More options
             </Link>

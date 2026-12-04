@@ -155,7 +155,7 @@ function RunPanel({ slug, run, onClose }: { slug: string; run: Run; onClose: () 
             {run.rows.length > 0 && (
               <Link
                 href={`${base}/batches`}
-                className="text-ochre-text text-sm font-medium hover:underline"
+                className="text-link text-sm font-medium hover:underline"
               >
                 See this run under Label batches
               </Link>
@@ -242,7 +242,7 @@ function RunPanel({ slug, run, onClose }: { slug: string; run: Run; onClose: () 
                           href={label.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-ochre-text font-medium hover:underline"
+                          className="text-link font-medium hover:underline"
                         >
                           {label.text}
                         </a>

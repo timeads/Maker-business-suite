@@ -66,7 +66,7 @@ export default async function HelpCentreSettingsPage({
             {config.on ? (
               <>
                 It is on, at{" "}
-                <a href={address} className="text-ochre-text break-all underline">
+                <a href={address} className="text-link break-all underline">
                   {address}
                 </a>
                 , with {published} published {published === 1 ? "article" : "articles"}.

@@ -622,7 +622,7 @@ export function Composer({
                       <button
                         type="button"
                         onClick={() => void editDesign(id)}
-                        className="text-ochre-text text-left text-xs hover:underline"
+                        className="text-link text-left text-xs hover:underline"
                       >
                         Edit design
                       </button>
@@ -661,7 +661,7 @@ export function Composer({
                   toggle(offer.id);
                   setOffer(null);
                 }}
-                className="text-ochre-text font-semibold hover:underline"
+                className="text-link font-semibold hover:underline"
               >
                 Add it
               </button>
@@ -725,10 +725,7 @@ export function Composer({
               ) : (
                 <>
                   Designed pictures use your colours.{" "}
-                  <Link
-                    href={`/w/${slug}/settings/brand`}
-                    className="text-ochre-text hover:underline"
-                  >
+                  <Link href={`/w/${slug}/settings/brand`} className="text-link hover:underline">
                     Set up your brand kit
                   </Link>{" "}
                   first.
@@ -739,7 +736,7 @@ export function Composer({
           </div>
           {library.length > 0 && (
             <details>
-              <summary className="text-ochre-text cursor-pointer text-sm font-medium">
+              <summary className="text-link cursor-pointer text-sm font-medium">
                 Pick from your assets
               </summary>
               <div className="mt-3 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6 md:grid-cols-8">
@@ -1265,7 +1262,7 @@ function TikTokChoices({
         {value.brand_content ? (
           <>
             <a
-              className="text-ochre-text hover:underline"
+              className="text-link hover:underline"
               href="https://www.tiktok.com/legal/page/global/bc-policy/en"
               target="_blank"
               rel="noreferrer"
@@ -1276,7 +1273,7 @@ function TikTokChoices({
           </>
         ) : null}
         <a
-          className="text-ochre-text hover:underline"
+          className="text-link hover:underline"
           href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
           target="_blank"
           rel="noreferrer"

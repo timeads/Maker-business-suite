@@ -662,7 +662,7 @@ export function ChatApp({
                               href={piece.href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-ochre-text underline underline-offset-2"
+                              className="text-link underline underline-offset-2"
                             >
                               {piece.text}
                             </a>

@@ -214,7 +214,7 @@ export function OrderForm({
                       {line.suggested > 0 && line.suggested !== qty && (
                         <button
                           type="button"
-                          className="text-ochre-text mt-1 text-xs underline-offset-2 hover:underline"
+                          className="text-link mt-1 text-xs underline-offset-2 hover:underline"
                           onClick={() =>
                             setDraft(line.stock_item_id, { qty: String(line.suggested) })
                           }

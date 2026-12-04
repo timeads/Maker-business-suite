@@ -110,7 +110,7 @@ export default async function SupplierBalancesPage({
           <CardContent>
             <Link
               href={`/w/${tenant.slug}/stock/suppliers`}
-              className="text-ochre-text text-sm font-semibold hover:underline"
+              className="text-link text-sm font-semibold hover:underline"
             >
               Go to Suppliers
             </Link>
@@ -126,7 +126,7 @@ export default async function SupplierBalancesPage({
         <li key={a.supplierId}>
           <Link
             href={`${base}/${a.supplierId}`}
-            className="text-ochre-text font-semibold hover:underline"
+            className="text-link font-semibold hover:underline"
           >
             {a.name}
           </Link>
@@ -236,7 +236,7 @@ export default async function SupplierBalancesPage({
           <p className="text-muted-foreground text-xs">
             Showing {bills.length} of {aging.bills.length} open bill
             {aging.bills.length === 1 ? "" : "s"}. The totals above are for everything.{" "}
-            <Link href={base} className="text-ochre-text font-semibold hover:underline">
+            <Link href={base} className="text-link font-semibold hover:underline">
               Show all
             </Link>
           </p>
@@ -262,7 +262,7 @@ export default async function SupplierBalancesPage({
           <p className="text-xs print:hidden">
             <a
               href={`${base}/calendar`}
-              className="text-ochre-text font-semibold underline-offset-2 hover:underline"
+              className="text-link font-semibold underline-offset-2 hover:underline"
             >
               Put these due dates on my calendar
             </a>{" "}
@@ -310,7 +310,7 @@ export default async function SupplierBalancesPage({
             {shown.length === 0 ? (
               <p className="text-muted-foreground p-2 text-sm">
                 Nothing matches.{" "}
-                <Link href={base} className="text-ochre-text font-semibold hover:underline">
+                <Link href={base} className="text-link font-semibold hover:underline">
                   Clear the filters
                 </Link>
               </p>
@@ -325,7 +325,7 @@ export default async function SupplierBalancesPage({
               <Link
                 href={`${base}${balanceQuery(filters, { all: true })}`}
                 scroll={false}
-                className="text-ochre-text font-semibold hover:underline"
+                className="text-link font-semibold hover:underline"
               >
                 Show everything ({more} more)
               </Link>

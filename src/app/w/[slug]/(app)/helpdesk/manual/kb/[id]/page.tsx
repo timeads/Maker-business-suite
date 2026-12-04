@@ -161,7 +161,7 @@ export default async function ArticlePage({
           {article.publicState === "published" && publicUrl && (
             <p className="text-sm break-all">
               {centre.on ? (
-                <a href={publicUrl} className="text-ochre-text underline">
+                <a href={publicUrl} className="text-link underline">
                   {publicUrl}
                 </a>
               ) : (
@@ -187,7 +187,7 @@ export default async function ArticlePage({
                     href={blogItem.address}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-ochre-text underline"
+                    className="text-link underline"
                   >
                     See it on your shop
                   </a>
@@ -237,7 +237,7 @@ export default async function ArticlePage({
               {!centre.on && isPublic && (
                 <Link
                   href={`/w/${tenant.slug}/settings/helpdesk/help-centre`}
-                  className="text-ochre-text text-sm underline"
+                  className="text-link text-sm underline"
                 >
                   Help centre settings
                 </Link>

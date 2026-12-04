@@ -596,7 +596,7 @@ export default async function SentParcelsPage({
                             {parcel.tracking_url ? (
                               <a
                                 href={parcel.tracking_url}
-                                className="text-ochre-text font-medium hover:underline"
+                                className="text-link font-medium hover:underline"
                                 rel="noreferrer"
                                 target="_blank"
                               >
@@ -644,7 +644,7 @@ export default async function SentParcelsPage({
                                 href={parcel.label_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-ochre-text text-meta block font-medium hover:underline"
+                                className="text-link text-meta block font-medium hover:underline"
                               >
                                 Print label
                               </a>

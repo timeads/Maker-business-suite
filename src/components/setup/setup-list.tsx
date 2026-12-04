@@ -47,7 +47,7 @@ export function SetupList({
             ) : (
               <Link
                 href={`/w/${slug}/${item.to}`}
-                className="text-ochre-text text-sm font-medium underline-offset-2 hover:underline"
+                className="text-link text-sm font-medium underline-offset-2 hover:underline"
               >
                 {item.action}
               </Link>

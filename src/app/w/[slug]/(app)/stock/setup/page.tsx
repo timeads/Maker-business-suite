@@ -175,7 +175,7 @@ export default async function StockSetupPage({ params }: { params: Promise<{ slu
                 {canEdit && (
                   <Link
                     href={`${base}/stock/suppliers/${s.id}`}
-                    className="text-ochre-text text-sm underline-offset-2 hover:underline"
+                    className="text-link text-sm underline-offset-2 hover:underline"
                   >
                     Add their days
                   </Link>

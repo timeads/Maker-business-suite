@@ -444,7 +444,7 @@ export default async function ShippingOrderPage({
     ((parcel.label_printed_at as string | null) ??
       leads.get(parcel.merged_with as string)?.label_printed_at ??
       null) as string | null;
-  const linkClass = "text-ochre-text font-medium hover:underline";
+  const linkClass = "text-link font-medium hover:underline";
   // Parcels that went out in several boxes, with what went in each: those can have a slip per box.
   const splitParcels = new Set(
     (await loadParcelBoxes(supabase, tenant.id, { orderId: id }))
@@ -1179,7 +1179,7 @@ export default async function ShippingOrderPage({
                 <p key={each.id} className={summaryRow}>
                   <Link
                     href={`${base}/orders/${each.id}`}
-                    className="text-ochre-text font-semibold tabular-nums hover:underline"
+                    className="text-link font-semibold tabular-nums hover:underline"
                     title="Open this order on its own"
                   >
                     {each.name ?? "Order"}

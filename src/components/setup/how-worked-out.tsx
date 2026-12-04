@@ -29,7 +29,7 @@ export function HowWorkedOut({
         {change && (
           <Link
             href={change.href}
-            className="text-ochre-text w-fit text-sm underline-offset-2 hover:underline"
+            className="text-link w-fit text-sm underline-offset-2 hover:underline"
           >
             {change.label}
           </Link>

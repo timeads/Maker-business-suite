@@ -718,7 +718,7 @@ export function Composer({
                 type="button"
                 onClick={() => setEditing((was) => !was)}
                 aria-expanded={editing}
-                className="text-ochre-text font-semibold hover:underline"
+                className="text-link font-semibold hover:underline"
               >
                 Edit
               </button>
@@ -997,7 +997,7 @@ export function Composer({
             <button
               type="button"
               onClick={() => setMode("note")}
-              className="text-ochre-text font-semibold hover:underline"
+              className="text-link font-semibold hover:underline"
             >
               Write an internal note instead
             </button>

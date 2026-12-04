@@ -996,7 +996,7 @@ export function LabelDesk({
                       />
                       Hold what&apos;s left
                     </label>
-                    <a href={part.exitHref} className="text-ochre-text font-medium hover:underline">
+                    <a href={part.exitHref} className="text-link font-medium hover:underline">
                       Send the whole order instead
                     </a>
                     <span className="text-muted-foreground w-full text-xs">
@@ -1050,7 +1050,7 @@ export function LabelDesk({
           <span className="font-semibold">One thing before the carriers can quote:</span>{" "}
           {setup.missing}{" "}
           {setup.href ? (
-            <a href={setup.href} className="text-ochre-text font-semibold hover:underline">
+            <a href={setup.href} className="text-link font-semibold hover:underline">
               Open Shipping settings
             </a>
           ) : (
@@ -1181,7 +1181,7 @@ export function LabelDesk({
                         type="button"
                         disabled={frozen}
                         title="Forget what was set up for this order and go back to its plan"
-                        className="text-ochre-text font-semibold hover:underline disabled:opacity-50"
+                        className="text-link font-semibold hover:underline disabled:opacity-50"
                         onClick={() => resetTo(resets.plan!, true)}
                       >
                         Reset
@@ -1200,7 +1200,7 @@ export function LabelDesk({
                       <button
                         type="button"
                         disabled={frozen}
-                        className="text-ochre-text font-semibold hover:underline disabled:opacity-50"
+                        className="text-link font-semibold hover:underline disabled:opacity-50"
                         onClick={() => resetTo(resets.usual!, false)}
                       >
                         Use the usual box

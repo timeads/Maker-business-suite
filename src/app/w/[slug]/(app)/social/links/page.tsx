@@ -49,7 +49,7 @@ export default async function SocialLinksPage({ params }: { params: Promise<{ sl
             {page.published ? (
               <>
                 Put this in your Instagram bio:{" "}
-                <a href={address} className="text-ochre-text font-medium hover:underline">
+                <a href={address} className="text-link font-medium hover:underline">
                   {address}
                 </a>
               </>

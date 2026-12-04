@@ -374,7 +374,7 @@ export function LedgerTable({
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Open the message in Gmail"
-                      className="text-ochre-text font-semibold hover:underline"
+                      className="text-link font-semibold hover:underline"
                     >
                       {sourceLabel(row.source)}
                     </a>
@@ -738,7 +738,7 @@ export function HiddenNotices({ slug, count }: { slug: string; count: number }) 
       className="text-muted-foreground flex items-center gap-1 text-xs"
     >
       {count} notice{count === 1 ? "" : "s"} hidden ·
-      <button type="submit" className="text-ochre-text font-semibold hover:underline">
+      <button type="submit" className="text-link font-semibold hover:underline">
         Show
       </button>
     </form>

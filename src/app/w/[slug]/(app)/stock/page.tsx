@@ -744,7 +744,7 @@ export default async function StockPage({ params }: { params: Promise<{ slug: st
                                 href={parcel.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-ochre-text font-mono text-xs underline-offset-2 hover:underline"
+                                className="text-link font-mono text-xs underline-offset-2 hover:underline"
                               >
                                 {parcel.tracking}
                               </a>

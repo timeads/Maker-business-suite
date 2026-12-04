@@ -53,7 +53,7 @@ export default async function HelpArticlePage({ params }: Props) {
           <p className="text-sm">
             <Link
               href={helpCentrePath(centre.workspace.slug)}
-              className="text-ochre-text font-medium hover:underline"
+              className="text-link font-medium hover:underline"
             >
               All articles
             </Link>

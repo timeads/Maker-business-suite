@@ -325,7 +325,7 @@ export default async function AllBookingsPage({
                                     href={order}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-ochre-text hover:underline"
+                                    className="text-link hover:underline"
                                   >
                                     Order {row.shop_order_name || ""} in your shop
                                   </a>

@@ -98,7 +98,7 @@ export default async function SocialPlanPage({ params }: { params: Promise<{ slu
                       {entitlements.canWrite && (
                         <Link
                           href={`${base}/new?day=${slot.day}&time=${slot.time}${slot.topic ? `&topic=${slot.topic}` : ""}`}
-                          className="text-ochre-text font-medium hover:underline"
+                          className="text-link font-medium hover:underline"
                         >
                           Write it
                         </Link>

@@ -79,7 +79,7 @@ export function BuilderMount({
     <>
       <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center text-sm min-[900px]:hidden">
         <p>The email builder needs a wider screen. Open this email on a computer.</p>
-        <a href={host.exitHref} className="text-ochre-text hover:underline">
+        <a href={host.exitHref} className="text-link hover:underline">
           Back to emails
         </a>
       </div>

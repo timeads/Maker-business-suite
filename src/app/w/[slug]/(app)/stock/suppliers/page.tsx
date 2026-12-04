@@ -139,7 +139,7 @@ export default async function SuppliersPage({
             You&apos;ll see what the file would change before anything is saved.{" "}
             <Link
               href={`/w/${tenant.slug}/settings/stock/import`}
-              className="text-ochre-text underline-offset-2 hover:underline"
+              className="text-link underline-offset-2 hover:underline"
             >
               What each column means, and the other files you can bring in
             </Link>

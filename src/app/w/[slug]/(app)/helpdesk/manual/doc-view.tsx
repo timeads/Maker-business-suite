@@ -13,12 +13,7 @@ function Run({ run }: { run: RichRun }) {
   if (run.s) node = <s>{node}</s>;
   if (run.href) {
     node = (
-      <a
-        href={run.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-ochre-text underline"
-      >
+      <a href={run.href} target="_blank" rel="noopener noreferrer" className="text-link underline">
         {node}
       </a>
     );

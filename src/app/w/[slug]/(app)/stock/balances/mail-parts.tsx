@@ -176,7 +176,7 @@ export function ToCheckList({
                     href={row.gmailLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-ochre-text font-semibold hover:underline"
+                    className="text-link font-semibold hover:underline"
                   >
                     Open the email in Gmail
                   </a>
@@ -256,7 +256,7 @@ export function MailPanel({
         Tired of typing bills in?{" "}
         <Link
           href={`/w/${slug}/settings/stock/bills`}
-          className="text-ochre-text font-semibold hover:underline"
+          className="text-link font-semibold hover:underline"
         >
           Set up Bills by email
         </Link>{" "}
@@ -286,7 +286,7 @@ export function MailPanel({
                 {" · "}
                 <Link
                   href={`/w/${slug}/settings/stock/bills`}
-                  className="text-ochre-text font-semibold hover:underline"
+                  className="text-link font-semibold hover:underline"
                 >
                   Settings
                 </Link>

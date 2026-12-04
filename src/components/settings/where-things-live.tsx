@@ -58,7 +58,7 @@ export async function WhereThingsLive({
               <li key={pointer.name} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
                 <Link
                   href={`${base}/${pointer.href}`}
-                  className="text-ochre-text w-fit font-semibold hover:underline"
+                  className="text-link w-fit font-semibold hover:underline"
                 >
                   {pointer.name}
                 </Link>

@@ -174,7 +174,7 @@ export function ShipmentList({
                 href={s.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-ochre-text font-mono text-xs underline-offset-2 hover:underline"
+                className="text-link font-mono text-xs underline-offset-2 hover:underline"
               >
                 {s.tracking}
               </a>

@@ -120,7 +120,7 @@ export default async function BookingsSetupPage({ params }: { params: Promise<{ 
         </p>
         {canEdit && (
           <details open={live.length === 0}>
-            <summary className="text-ochre-text cursor-pointer text-sm font-medium">
+            <summary className="text-link cursor-pointer text-sm font-medium">
               Add a workshop or appointment
             </summary>
             <div className="pt-4">
@@ -157,7 +157,7 @@ export default async function BookingsSetupPage({ params }: { params: Promise<{ 
                   </span>
                   <Link
                     href={`${base}/bookings/services/${s.id}`}
-                    className="text-ochre-text text-sm underline-offset-2 hover:underline"
+                    className="text-link text-sm underline-offset-2 hover:underline"
                   >
                     {s.kind === "workshop" ? "Dates" : "Open hours"}
                   </Link>
@@ -195,7 +195,7 @@ export default async function BookingsSetupPage({ params }: { params: Promise<{ 
           </p>
           <p className="text-muted-foreground">
             Your page:{" "}
-            <a href={`${site}/book/${tenant.slug}`} className="text-ochre-text hover:underline">
+            <a href={`${site}/book/${tenant.slug}`} className="text-link hover:underline">
               {`${site}/book/${tenant.slug}`}
             </a>
           </p>

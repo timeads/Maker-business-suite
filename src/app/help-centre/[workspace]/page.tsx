@@ -68,10 +68,7 @@ export default async function HelpCentrePage({ params, searchParams }: Props) {
       <HelpShell centre={centre} query={query}>
         <div className="flex flex-col gap-1">
           <p className="text-sm">
-            <Link
-              href={helpCentrePath(slug)}
-              className="text-ochre-text font-medium hover:underline"
-            >
+            <Link href={helpCentrePath(slug)} className="text-link font-medium hover:underline">
               All articles
             </Link>
           </p>

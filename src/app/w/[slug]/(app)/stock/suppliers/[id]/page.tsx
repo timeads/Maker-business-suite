@@ -233,14 +233,14 @@ export default async function SupplierPage({
               Used to work out when each of their bills is due.{" "}
               <Link
                 href={`${base}/balances/${s.id}`}
-                className="text-ochre-text underline-offset-2 hover:underline"
+                className="text-link underline-offset-2 hover:underline"
               >
                 See what you owe them
               </Link>
               , or{" "}
               <Link
                 href={`${base}/balances/email`}
-                className="text-ochre-text underline-offset-2 hover:underline"
+                className="text-link underline-offset-2 hover:underline"
               >
                 have their bills read from email
               </Link>

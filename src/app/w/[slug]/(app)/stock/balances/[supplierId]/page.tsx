@@ -410,7 +410,7 @@ export default async function SupplierBalancePage({
           <p className="text-xs">
             <Link
               href={`/w/${tenant.slug}/settings/stock/bills`}
-              className="text-ochre-text font-semibold hover:underline"
+              className="text-link font-semibold hover:underline"
             >
               {mailOn
                 ? "Bills by email settings"

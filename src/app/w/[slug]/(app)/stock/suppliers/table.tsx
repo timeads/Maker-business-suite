@@ -418,7 +418,7 @@ export function SuppliersTable({
                       title={`See ${row.name}'s orders`}
                       className={cn(
                         plain,
-                        "text-ochre-text font-semibold tabular-nums underline-offset-2 hover:underline",
+                        "text-link font-semibold tabular-nums underline-offset-2 hover:underline",
                       )}
                     >
                       {row.orders}

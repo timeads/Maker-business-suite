@@ -285,7 +285,7 @@ export default async function MoneySetupPage({ params }: { params: Promise<{ slu
               Your lines: {revenue.lines.map((l) => l.name).join(", ")}.{" "}
               <Link
                 href={`${base}/settings/money/lines#rules`}
-                className="text-ochre-text underline-offset-2 hover:underline"
+                className="text-link underline-offset-2 hover:underline"
               >
                 Change them
               </Link>

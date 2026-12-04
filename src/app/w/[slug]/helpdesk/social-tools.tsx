@@ -38,7 +38,7 @@ export function CommentTools({
       if (!result.error) router.refresh();
     });
   if (!canHide && !canDelete) return null;
-  const link = "text-ochre-text font-semibold hover:underline disabled:opacity-60";
+  const link = "text-link font-semibold hover:underline disabled:opacity-60";
   return (
     <div className="border-border mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-xs">
       {canHide && (
@@ -131,7 +131,7 @@ export function KnownEmail({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="text-ochre-text font-semibold hover:underline"
+            className="text-link font-semibold hover:underline"
           >
             {email ? "Change" : "Add their email"}
           </button>

@@ -339,7 +339,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
           )}
           {canEdit ? (
             <details className="group" open={(services ?? []).length === 0}>
-              <summary className="text-ochre-text cursor-pointer text-sm font-medium">
+              <summary className="text-link cursor-pointer text-sm font-medium">
                 Add a workshop or appointment
               </summary>
               <div className="pt-4">
@@ -365,7 +365,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
         </CardHeader>
         <CardContent className="flex min-w-0 flex-col gap-3 text-sm">
           <p>
-            <a href={bookingUrl} className="text-ochre-text font-medium break-all hover:underline">
+            <a href={bookingUrl} className="text-link font-medium break-all hover:underline">
               {bookingUrl}
             </a>
           </p>

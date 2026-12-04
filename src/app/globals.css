@@ -109,6 +109,8 @@
   --tuft-ochre: #e9a23b;
   --tuft-ochre-hover: #d48f2a;
   --tuft-ochre-text: #8a5a10;
+  /* Links: a clear indigo, apart from the body's ink. */
+  --tuft-link: #2b3a86;
   --tuft-ochre-soft: #fbf0cc;
   --tuft-on-ochre: #1b2340;
   --tuft-brick: #b03424;
@@ -239,6 +241,7 @@
   --tuft-ochre: #e9a23b;
   --tuft-ochre-hover: #f2b356;
   --tuft-ochre-text: #ebb562;
+  --tuft-link: #b8c4f2;
   --tuft-ochre-soft: #3a2d16;
   --tuft-on-ochre: #1b2340;
   --tuft-brick: #e0705f;
@@ -291,6 +294,7 @@
     --tuft-ochre: #e9a23b;
     --tuft-ochre-hover: #f2b356;
     --tuft-ochre-text: #ebb562;
+    --tuft-link: #b8c4f2;
     --tuft-ochre-soft: #3a2d16;
     --tuft-on-ochre: #1b2340;
     --tuft-brick: #e0705f;
@@ -372,6 +376,7 @@
   --color-ochre: var(--tuft-ochre);
   --color-ochre-hover: var(--tuft-ochre-hover);
   --color-ochre-text: var(--tuft-ochre-text);
+  --color-link: var(--tuft-link);
   --color-ochre-soft: var(--tuft-ochre-soft);
   --color-brick: var(--tuft-brick);
   --color-brick-soft: var(--tuft-brick-soft);
@@ -520,6 +525,6 @@ textarea {
   margin: 0 0 0.5em;
 }
 .composer-box a {
-  color: var(--tuft-ochre-text);
+  color: var(--tuft-link);
   text-decoration: underline;
 }

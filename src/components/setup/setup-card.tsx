@@ -34,7 +34,7 @@ export function SetupCard({
       <details className="group">
         <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-5 py-4">
           <span className="text-sm font-semibold">{cardTitle(shown.length, ending)}</span>
-          <span className="text-ochre-text text-xs font-semibold underline-offset-2 hover:underline">
+          <span className="text-link text-xs font-semibold underline-offset-2 hover:underline">
             <span className="group-open:hidden">Show me how</span>
             <span className="hidden group-open:inline">Hide these</span>
           </span>

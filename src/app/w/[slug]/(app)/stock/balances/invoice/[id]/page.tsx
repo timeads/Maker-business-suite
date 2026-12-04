@@ -383,7 +383,7 @@ export default async function InvoicePage({
           </Fact>
         </dl>
         <p className="text-xs">
-          <Link href={supplierHref} className="text-ochre-text font-semibold hover:underline">
+          <Link href={supplierHref} className="text-link font-semibold hover:underline">
             See it in {account.name}&apos;s ledger
           </Link>
         </p>
@@ -422,7 +422,7 @@ export default async function InvoicePage({
                   href={row.gmailLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-ochre-text font-semibold hover:underline"
+                  className="text-link font-semibold hover:underline"
                 >
                   Open the email in Gmail
                 </a>

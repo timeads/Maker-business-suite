@@ -29,7 +29,7 @@ import {
 import type { SlipPrinted, SlipSelection, SlipToPrint } from "./slips-data";
 import { slipsForZebra } from "./slip-zebra";
 
-const linkClass = "text-ochre-text font-medium hover:underline";
+const linkClass = "text-link font-medium hover:underline";
 type Note = { kind: "error" | "success"; text: string } | null;
 
 const said = (err: unknown, fallback: string) =>

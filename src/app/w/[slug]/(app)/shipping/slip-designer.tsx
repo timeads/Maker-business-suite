@@ -191,7 +191,7 @@ export function SlipDesigner({
               : "No picture in Assets is tagged “logo” yet, so your name prints instead."}{" "}
             <Link
               href={`/w/${slug}/social/assets`}
-              className="text-ochre-text font-medium underline-offset-2 hover:underline"
+              className="text-link font-medium underline-offset-2 hover:underline"
             >
               Open Assets
             </Link>

@@ -276,12 +276,7 @@ function RichView({ doc }: { doc: RichDoc }) {
     if (r.s) node = <s>{node}</s>;
     if (r.href) {
       node = (
-        <a
-          href={r.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-ochre-text underline"
-        >
+        <a href={r.href} target="_blank" rel="noopener noreferrer" className="text-link underline">
           {node}
         </a>
       );
@@ -1579,7 +1574,7 @@ export default async function HelpdeskPage({
                   <Link
                     href={href({ n: pages + 1 })}
                     scroll={false}
-                    className="text-ochre-text font-semibold hover:underline"
+                    className="text-link font-semibold hover:underline"
                   >
                     Show more
                   </Link>
@@ -1728,7 +1723,7 @@ export default async function HelpdeskPage({
                     This conversation was joined into{" "}
                     <Link
                       href={href({ view: "all", t: mergedTarget?.data?.number ?? null })}
-                      className="text-ochre-text font-semibold hover:underline"
+                      className="text-link font-semibold hover:underline"
                     >
                       #{mergedTarget?.data?.number}
                     </Link>
@@ -2141,7 +2136,7 @@ export default async function HelpdeskPage({
                 href={customer.customerUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-ochre-text flex items-center gap-1 text-xs font-semibold hover:underline"
+                className="text-link flex items-center gap-1 text-xs font-semibold hover:underline"
               >
                 View on {customer.shopName ?? "the shop"}
                 <ExternalLink aria-hidden className="size-3" />
@@ -2254,7 +2249,7 @@ export default async function HelpdeskPage({
                 href={postUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-ochre-text mt-2 flex w-fit items-center gap-1 text-sm font-semibold hover:underline"
+                className="text-link mt-2 flex w-fit items-center gap-1 text-sm font-semibold hover:underline"
               >
                 Open the post on {CHANNEL_LABELS[channel]}
                 <ExternalLink aria-hidden className="size-3" />
@@ -2346,7 +2341,7 @@ export default async function HelpdeskPage({
                                     href={parcel.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-ochre-text font-mono break-all underline"
+                                    className="text-link font-mono break-all underline"
                                   >
                                     {parcel.carrier} {parcel.number}
                                   </a>

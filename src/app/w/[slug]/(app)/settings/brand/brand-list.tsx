@@ -125,7 +125,7 @@ function BrandRow({
         ) : (
           <Link
             href={`/w/${slug}/settings/brand?brand=${brand.id}`}
-            className="text-ochre-text text-sm hover:underline"
+            className="text-link text-sm hover:underline"
           >
             {canEdit ? "Edit kit" : "See kit"}
           </Link>

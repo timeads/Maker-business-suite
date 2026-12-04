@@ -1500,7 +1500,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   dye; soft white cards (`--tuft-surface`) with round corners on a sage
   ground (`--tuft-panel`), sage hairlines. The token names are older than the
   look: `--tuft-teal` / `bg-teal` is the indigo, `ochre` is marigold for
-  "waiting" and attention, `text-ochre-text` the accent text. One filled
+  "waiting" and attention, `text-ochre-text` the attention text
+  (warnings, "waiting"), never a link; links are `text-link` (`--tuft-link`,
+  a clear indigo, periwinkle in dark). One filled
   button per screen, indigo (`--tuft-action`, or the brand's own colour via
   `brandThemeVars`); other actions are the indigo `outline`, `dark` or
   `ghost`; every button and field is a pill. Status uses `<Badge tone>`

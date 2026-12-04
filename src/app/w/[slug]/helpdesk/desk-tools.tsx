@@ -581,7 +581,7 @@ export function ListTools({
                       account: null,
                     })
                   }
-                  className="text-ochre-text ml-auto font-semibold hover:underline"
+                  className="text-link ml-auto font-semibold hover:underline"
                 >
                   Clear
                 </button>
@@ -589,7 +589,7 @@ export function ListTools({
                   <button
                     type="button"
                     onClick={() => setSaving((was) => !was)}
-                    className="text-ochre-text font-semibold hover:underline"
+                    className="text-link font-semibold hover:underline"
                   >
                     Save as view
                   </button>

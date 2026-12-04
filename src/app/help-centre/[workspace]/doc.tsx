@@ -14,7 +14,7 @@ function Run({ run }: { run: RichRun }) {
   if (run.s) node = <s>{node}</s>;
   if (isPublicLink(run.href)) {
     node = (
-      <a href={run.href} rel="nofollow noopener" className="text-ochre-text underline">
+      <a href={run.href} rel="nofollow noopener" className="text-link underline">
         {node}
       </a>
     );

@@ -301,7 +301,7 @@ export function PreviewDialog({
             <button
               type="button"
               onClick={() => setTab("links")}
-              className="text-ochre-text text-xs font-medium underline-offset-2 hover:underline"
+              className="text-link text-xs font-medium underline-offset-2 hover:underline"
             >
               Check the email&apos;s links
             </button>

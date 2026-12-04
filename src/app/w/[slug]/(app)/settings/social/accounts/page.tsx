@@ -108,7 +108,7 @@ export default async function SocialAccountsSettings({
           <CardContent>
             <Link
               href={`/w/${ctx.tenant.slug}/connections`}
-              className="text-ochre-text text-sm font-semibold hover:underline"
+              className="text-link text-sm font-semibold hover:underline"
             >
               Go to Connections
             </Link>

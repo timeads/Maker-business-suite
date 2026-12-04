@@ -40,7 +40,7 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
       />
       <ManualTabs slug={tenant.slug} topicsLabel={config.topics_label} />
       <p className="text-sm">
-        <Link href={`${base}/blog/compare`} className="text-ochre-text underline">
+        <Link href={`${base}/blog/compare`} className="text-link underline">
           See your blog beside your help centre
         </Link>{" "}
         <span className="text-muted-foreground">
@@ -126,7 +126,7 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
                       href={item.address}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-ochre-text text-xs break-all underline"
+                      className="text-link text-xs break-all underline"
                     >
                       See it on your shop
                     </a>

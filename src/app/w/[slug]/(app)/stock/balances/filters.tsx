@@ -76,7 +76,7 @@ export function BalanceFilterBar({
           Show
         </Button>
         {isFiltered(filters) && (
-          <Link href={base} className="text-ochre-text text-sm font-semibold hover:underline">
+          <Link href={base} className="text-link text-sm font-semibold hover:underline">
             Clear
           </Link>
         )}

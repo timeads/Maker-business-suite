@@ -43,7 +43,7 @@ export default async function EmailBuilderPage({
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center text-sm">
         <p>This email was not found. It may have been deleted.</p>
-        <Link href={back} className="text-ochre-text hover:underline">
+        <Link href={back} className="text-link hover:underline">
           Back to emails
         </Link>
       </div>

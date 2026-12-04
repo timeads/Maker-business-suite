@@ -69,10 +69,7 @@ export function HelpShell({
           {centre.contactEmail && (
             <p className="font-read">
               {centre.config.contact_line}{" "}
-              <a
-                href={`mailto:${centre.contactEmail}`}
-                className="text-ochre-text font-medium underline"
-              >
+              <a href={`mailto:${centre.contactEmail}`} className="text-link font-medium underline">
                 {centre.contactEmail}
               </a>
             </p>

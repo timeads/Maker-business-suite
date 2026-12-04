@@ -26,7 +26,7 @@ export default async function HelpTopicPage({ params }: Props) {
       <SiteHeader />
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
         <p className="text-muted-foreground text-sm">
-          <Link href="/help" className="text-ochre-text font-medium hover:underline">
+          <Link href="/help" className="text-link font-medium hover:underline">
             Help
           </Link>{" "}
           / {group?.name}
@@ -65,7 +65,7 @@ export default async function HelpTopicPage({ params }: Props) {
             <ul className="mt-2 flex flex-col gap-1">
               {related.map((other) => (
                 <li key={other.slug}>
-                  <Link href={`/help/${other.slug}`} className="text-ochre-text hover:underline">
+                  <Link href={`/help/${other.slug}`} className="text-link hover:underline">
                     {other.title}
                   </Link>
                 </li>
