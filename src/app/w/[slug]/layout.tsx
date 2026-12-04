@@ -16,6 +16,7 @@ import {
   parseAppearance,
 } from "@/lib/brand/appearance";
 import { loadBrands, pickBrand } from "@/lib/brand/brands";
+import { loadRailLogo } from "@/lib/brand/rail-logo";
 import { BRAND_MODULE, KIT_KEY, parseBrandKit } from "@/lib/brand/kit";
 import { googleMailConfigured } from "@/lib/connections/providers/google-mail";
 import { getEntitlements } from "@/lib/entitlements";
@@ -115,9 +116,10 @@ export default async function WorkspaceLayout({
   const setting = (key: string) => (brandRows ?? []).find((row) => row.key === key)?.body;
   const look = parseAppearance(setting(APPEARANCE_KEY));
   // The workspace wears its default brand's colours.
-  const kit = look.brand_colors
-    ? parseBrandKit(setting(pickBrand(brands)?.kit_key ?? KIT_KEY))
-    : null;
+  const mainKit = parseBrandKit(setting(pickBrand(brands)?.kit_key ?? KIT_KEY));
+  const kit = look.brand_colors ? mainKit : null;
+  // The main brand's logo on the rail's round mark, in place of the letters.
+  const railLogo = await loadRailLogo(supabase, ctx.tenant.id, mainKit);
   // Brand colours for a known mode are set here. For "match my device" the
   // light set is used: the text shades differ between modes and the server
   // can't know which the device will pick.
@@ -140,6 +142,7 @@ export default async function WorkspaceLayout({
           userEmail={user.email}
           platformAdmin={platformAdmin}
           phoneBar={look.phone_bar}
+          logo={railLogo}
         />
         <MenuPanel />
         <div className="flex min-w-0 flex-1 flex-col">

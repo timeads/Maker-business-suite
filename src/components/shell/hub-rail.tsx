@@ -87,6 +87,7 @@ export function HubRail({
   userEmail,
   platformAdmin = false,
   phoneBar: chosen = [],
+  logo = null,
 }: {
   tenant: Tenant;
   tenants: Tenant[];
@@ -95,6 +96,8 @@ export function HubRail({
   platformAdmin?: boolean;
   /** The tools the workspace chose for the phone's bottom bar (Settings → Look). */
   phoneBar?: string[];
+  /** The brand kit's logo, shown on the round mark in place of the letters. */
+  logo?: string | null;
 }) {
   const shell = useShell();
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
@@ -194,7 +197,12 @@ export function HubRail({
             className="font-display focus-visible:ring-on-teal flex size-12 cursor-pointer list-none items-center justify-center rounded-full bg-white text-[17px] leading-none font-medium text-[#1b2340] outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--tuft-teal)] [&::-webkit-details-marker]:hidden"
             {...tips(tenant.name)}
           >
-            {markOf(tenant.name)}
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- our own public storage, a fixed small size
+              <img src={logo} alt="" className="size-full rounded-full object-contain p-1.5" />
+            ) : (
+              markOf(tenant.name)
+            )}
           </summary>
           <div className={cn(POPOVER, "top-0")}>
             <p className="truncate px-2 pt-1.5 pb-1 text-sm font-bold">{tenant.name}</p>
