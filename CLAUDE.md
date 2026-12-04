@@ -641,7 +641,15 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   worker hand Claude that customer's last five orders as marked data
   (`orders.ts`: items, payment, fulfilment, carrier, tracking number, dates,
   pickup; never an address, a total or another customer's order); nothing
-  about an order goes back through the routes but Claude's words. Keep
+  about an order goes back through the routes but Claude's words. Stock
+  answers (`stock.ts`, the chat setting `stock_answers`, off by default,
+  switched on only by an owner or admin; the registry refuses turning it on)
+  are read only in a workspace with Stock when the shopper's words ask about
+  stock (`asksAboutStock`): the items on their product page, else those their
+  words name (`matchChatItems`), with only in stock or not and, if not, the
+  expected day of the orders on their way (`loadIncomingForItems`, the help
+  desk's rule) plus `stock_buffer_days`; never a count, supplier, cost,
+  reference or a day already passed. Keep
   `tests/db/helpdesk-chat.test.ts` passing.
   Comments on posts ride on the same connection, webhook and queue
   (`comments.ts`, `tickets.kind = 'comment'`, `comment_posts`): one
@@ -1184,7 +1192,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   facts only. Everything is capped (`message.ts`) and counted against the
   plan's AI allowance. The help
   desk reads Stock directly, as the member, for "when is this back?"
-  (`lib/stock/restock.ts`); the workspace home card does the same for its
+  (`lib/stock/restock.ts`; `loadIncomingForItems` takes any reader that names
+  the workspace, so website chat and the assistant share the rule; the
+  assistant's Stock tools, `lib/assistant/stock-tools.ts`, are read only with
+  no costs, through `loadStock` / `loadIncoming` in `lib/stock/data.ts`); the workspace home card does the same for its
   facts (`lib/stock/home-summary.ts`, good news only).
 - Michaels Marketplace (docs/michaels-connector.md): an optional connection
   (provider `michaels`, a pasted seller key in Vault, read only through
