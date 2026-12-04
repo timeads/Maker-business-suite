@@ -51,7 +51,8 @@ export function parsePayments(entity: PaymentEntity, response: PaymentsResponse)
     const payee =
       entity === "BillPayment"
         ? text(record.VendorRef?.name)
-        : text(record.EntityRef?.type).toLowerCase() === "vendor"
+        : // A vendor, or a payee the books didn't type; never a customer or employee.
+          ["vendor", ""].includes(text(record.EntityRef?.type).toLowerCase())
           ? text(record.EntityRef?.name)
           : "";
     const id = text(record.Id);

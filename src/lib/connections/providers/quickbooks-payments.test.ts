@@ -46,7 +46,7 @@ describe("payments to suppliers in QuickBooks", () => {
     ]);
   });
 
-  it("reads a purchase only when it was made out to a vendor, and never a refund", () => {
+  it("reads a purchase made out to a vendor (or a payee with no type), never a customer, employee or refund", () => {
     const rows = parsePayments("Purchase", {
       QueryResponse: {
         Purchase: [
@@ -70,11 +70,19 @@ describe("payments to suppliers in QuickBooks", () => {
             EntityRef: { name: "Dye Works", type: "Vendor" },
           },
           { Id: "10", TxnDate: "2026-11-05", TotalAmt: 40 },
+          { Id: "11", TxnDate: "2026-11-06", TotalAmt: 25, EntityRef: { name: "Hill Mill" } },
+          {
+            Id: "12",
+            TxnDate: "2026-11-06",
+            TotalAmt: 25,
+            EntityRef: { name: "A Helper", type: "Employee" },
+          },
         ],
       },
     });
     expect(rows.map((row) => [row.external_id, row.payee, row.amount])).toEqual([
       ["7", "Dye Works", 88.1],
+      ["11", "Hill Mill", 25],
     ]);
     expect(parsePayments("Purchase", {})).toEqual([]);
     expect(parsePayments("Purchase", { QueryResponse: { Purchase: "nope" } })).toEqual([]);

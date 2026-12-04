@@ -12,6 +12,7 @@ import { withDebtRule } from "../dashboard/debt/books";
 import { DEBT_KEY, DEBT_MODULE, parseDebtSettings } from "../dashboard/debt/settings";
 import { REVENUE_KEY, REVENUE_MODULE, parseRevenueSettings } from "../dashboard/lines";
 import { moduleOpen } from "../module-access";
+import { checkBookPayments, type SupplierForCheck } from "../stock/book-payments-check";
 import { withTenant } from "../supabase/admin";
 import type { SyncStore } from "./types";
 
@@ -81,6 +82,52 @@ export function rpcSyncStore(
       // Counts only (filed, no supplier of that name, already typed in…), so
       // a quiet balance can be told apart from payments that matched nobody.
       console.log(`book payments for ${scope.tenantId}: ${rows.length} read`, JSON.stringify(data));
+      if ((data as { off?: boolean } | null)?.off) return;
+      // Supplier by supplier: what matched, what was too early, and payees
+      // that are almost a supplier's name. Never stops the sync.
+      try {
+        const suppliers = await withTenant(
+          scope.tenantId,
+          async (tenant) => {
+            const [{ data: list }, { data: firsts }] = await Promise.all([
+              tenant.select("suppliers", "id, name, books_name, archived_at").limit(1000),
+              tenant
+                .select("supplier_ledger", "supplier_id, entry_date")
+                .in("type", ["invoice", "statement"])
+                .order("entry_date", { ascending: true })
+                .limit(5000),
+            ]);
+            const from = new Map<string, string>();
+            for (const row of (firsts ?? []) as unknown as {
+              supplier_id: string;
+              entry_date: string;
+            }[]) {
+              if (!from.has(row.supplier_id)) from.set(row.supplier_id, row.entry_date);
+            }
+            return (
+              (list ?? []) as unknown as {
+                id: string;
+                name: string;
+                books_name: string | null;
+                archived_at: string | null;
+              }[]
+            )
+              .filter((s) => !s.archived_at)
+              .map((s): SupplierForCheck => ({
+                name: s.name,
+                booksName: s.books_name,
+                accountFrom: from.get(s.id) ?? null,
+              }));
+          },
+          admin,
+        );
+        for (const check of checkBookPayments(rows, suppliers)) {
+          if (check.matched === 0 && check.nearMisses.length === 0) continue;
+          console.log(`book payments check for ${scope.tenantId}:`, JSON.stringify(check));
+        }
+      } catch (err) {
+        console.warn("book payments check skipped:", err instanceof Error ? err.message : err);
+      }
     },
     async bookPaymentsWanted() {
       const { data, error } = await admin.rpc("book_payments_wanted", {
