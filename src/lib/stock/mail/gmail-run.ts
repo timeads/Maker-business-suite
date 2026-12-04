@@ -74,6 +74,75 @@ type Found = {
 
 class LookStopped extends Error {}
 
+/** Why a message a search found was not read. */
+export type PassedOver = {
+  kind: "sender" | "subject" | "payee";
+  /** The source's sender, as typed in the settings. */
+  from: string;
+  /** For "sender": the domain the message really came from. */
+  domain: string;
+};
+
+/**
+ * What a read passed over, one line per source and reason, so a read that
+ * finds mail but files nothing says why instead of looking like a quiet day.
+ */
+export function passedOverNotes(passed: PassedOver[]): Skipped[] {
+  const groups = new Map<string, { item: PassedOver; count: number; domains: Set<string> }>();
+  for (const item of passed) {
+    const key = `${item.kind}|${item.from}`;
+    const group = groups.get(key) ?? { item, count: 0, domains: new Set<string>() };
+    group.count += 1;
+    if (item.domain) group.domains.add(item.domain);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ item, count, domains }) => {
+    const n = `${count} message${count === 1 ? "" : "s"}`;
+    if (item.kind === "sender") {
+      const seen = [...domains].slice(0, 3).join(", ");
+      return {
+        what: `${n} found for ${item.from}`,
+        reason: `they came from ${seen || "another address"}, not ${item.from}, so they weren't read. If that's really the supplier, change the sender on this source`,
+      };
+    }
+    if (item.kind === "subject") {
+      return {
+        what: `${n} from ${item.from}`,
+        reason:
+          "their subject didn't carry any of this source's subject words, so they weren't read",
+      };
+    }
+    return {
+      what: `${n} from ${item.from}`,
+      reason: "they didn't name any supplier this bank source lists, so they weren't read",
+    };
+  });
+}
+
+/**
+ * Sources a read can't search, said in words: a supplier source whose
+ * supplier has gone, or a bank source with no supplier words.
+ */
+export function unsearchableNotes(ws: Workspace): Skipped[] {
+  const notes: Skipped[] = [];
+  const gone = ws.dropped?.suppliers ?? [];
+  for (const from of gone) {
+    notes.push({
+      what: `mail from ${from}`,
+      reason:
+        "the supplier this source points at isn't in Stock any more, so it wasn't searched. Pick the supplier again in settings",
+    });
+  }
+  for (const bank of ws.sources.bank) {
+    if (bank.payees.length > 0) continue;
+    notes.push({
+      what: `bank notices from ${bank.from}`,
+      reason: "this bank source doesn't list any supplier's words yet, so it wasn't searched",
+    });
+  }
+  return notes;
+}
+
 /** The files of a message worth reading, with what was left out and why. */
 export async function pickFiles(
   fetched: FetchedMessage,
@@ -140,14 +209,26 @@ export async function readFound(
   found: Found,
   mailbox: Mailbox,
   deps: LookDeps,
-  opts: { readId?: string | null; confirm?: boolean } = {},
+  opts: {
+    readId?: string | null;
+    confirm?: boolean;
+    /** Told why a found message was passed over, so a read can say so. */
+    onPassed?: (why: PassedOver) => void;
+  } = {},
 ): Promise<IntakeResult | null> {
   const fetched = await mailbox.get(found.id);
   const { source } = found;
-  if (
-    !senderMatches(fetched.fromHeader, source.source.from) ||
-    !subjectMatches(fetched.subject, source.source.subject_words)
-  ) {
+  if (!senderMatches(fetched.fromHeader, source.source.from)) {
+    const address = senderAddress(fetched.fromHeader);
+    opts.onPassed?.({
+      kind: "sender",
+      from: source.source.from,
+      domain: address ? address.slice(address.lastIndexOf("@") + 1) : "",
+    });
+    return null;
+  }
+  if (!subjectMatches(fetched.subject, source.source.subject_words)) {
+    opts.onPassed?.({ kind: "subject", from: source.source.from, domain: "" });
     return null;
   }
   const key = messageKey(fetched.rfcMessageId, `gmail:${fetched.id}`);
@@ -191,6 +272,9 @@ export async function readFound(
           toCheck: 0,
           tokens: 0,
         };
+      }
+      if (!("several" in payee)) {
+        opts.onPassed?.({ kind: "payee", from: source.source.from, domain: "" });
       }
       if ("several" in payee) {
         await noteUnread(
@@ -328,9 +412,20 @@ export async function runClaimedRead(read: ClaimedRead, deps: LookDeps): Promise
     );
     const days = firstLook ? CATCH_UP_DAYS : DAILY_LOOKBACK_DAYS;
 
+    const looks = looksFor(ws, days);
+    skipped.push(...unsearchableNotes(ws));
+    if (looks.length === 0) {
+      throw new LookStopped(
+        skipped.length > 0
+          ? "Nothing could be searched: every email source points at a supplier that's gone or has no supplier words. Check the sources in Settings → Stock → Balances & bills by email."
+          : "There are no email sources to search yet. Add one in Settings → Stock → Balances & bills by email.",
+      );
+    }
+
     const found: Found[] = [];
     const known = new Set<string>();
-    for (const look of looksFor(ws, days)) {
+    const passed: PassedOver[] = [];
+    for (const look of looks) {
       const page = await mailbox.list(look.query, MAX_MESSAGES_PER_SOURCE);
       if (page.more) {
         counts.capped = true;
@@ -371,7 +466,10 @@ export async function runClaimedRead(read: ClaimedRead, deps: LookDeps): Promise
         });
         break;
       }
-      const result = await readFound(ws, item, mailbox, deps, { readId: read.id });
+      const result = await readFound(ws, item, mailbox, deps, {
+        readId: read.id,
+        onPassed: (why) => passed.push(why),
+      });
       if (!result || result.outcome === "repeated") continue;
       if (result.tokens > 0) {
         counts.read += 1;
@@ -384,6 +482,10 @@ export async function runClaimedRead(read: ClaimedRead, deps: LookDeps): Promise
       counts.to_check += result.toCheck;
       skipped.push(...result.skipped);
     }
+    skipped.push(...passedOverNotes(passed));
+    console.log(
+      `email read ${read.id}: ${looks.length} searched, ${counts.seen} found, ${fresh.length} new, ${passed.length} passed over`,
+    );
   } catch (err) {
     status = "failed";
     if (err instanceof LookStopped || err instanceof GmailReadError) error = err.message;

@@ -31,6 +31,8 @@ export type Workspace = {
   supplierIds: Set<string>;
   /** What Google granted the Gmail connection, if there is one that works. */
   gmailScopes: string[];
+  /** Sources set aside because their supplier is gone (their senders), so a read can say so. */
+  dropped?: { suppliers: string[] };
 };
 
 export type Reader = (message: MailMessage, hint: ReadHint) => Promise<ReadResult>;
@@ -82,6 +84,11 @@ export async function loadWorkspace(
           })),
         },
         supplierIds,
+        dropped: {
+          suppliers: sources.suppliers
+            .filter((s) => !supplierIds.has(s.supplier_id))
+            .map((s) => s.from),
+        },
         gmailScopes: conn?.status === "active" ? (conn.scopes ?? []) : [],
       };
     },

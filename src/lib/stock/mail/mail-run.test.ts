@@ -383,6 +383,48 @@ describe("a look at Gmail", () => {
     );
   });
 
+  it("says so when a source's supplier is gone, and fails plainly when nothing can be searched", async () => {
+    const GONE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const body = {
+      ...CONFIG,
+      suppliers: [{ ...CONFIG.suppliers[0], supplier_id: GONE }],
+      bank: [{ ...CONFIG.bank[0], payees: [] }],
+    };
+    const { admin, calls } = fakeAdmin({
+      tables: {
+        configs: [{ tenant_id: TENANT, module: "stock", key: "email_sources", body }],
+      },
+    });
+    const { mailbox, log } = fakeMailbox([fetched({ id: "18f0000000000001" })]);
+    const { read } = fakeReader();
+    expect(await runClaimedRead(READ, deps(admin, mailbox, read))).toMatch(/^failed/);
+    expect(log.lists).toEqual([]);
+    const finish = of(calls, "finish_stock_email_read")[0];
+    expect(finish.p_error).toMatch(/Nothing could be searched/);
+    const reasons = (finish.p_skipped as { reason: string }[]).map((s) => s.reason).join(" ");
+    expect(reasons).toMatch(/isn't in Stock any more/);
+    expect(reasons).toMatch(/doesn't list any supplier's words/);
+  });
+
+  it("says why mail a search found from another address wasn't read", async () => {
+    const { admin, calls } = fakeAdmin();
+    const { mailbox } = fakeMailbox([
+      fetched({ id: "18f0000000000001", fromHeader: "Hill Mill <billing@mill.example.net>" }),
+    ]);
+    const { read, seen } = fakeReader();
+    // The made-up mailbox matches "billing@mill.example" inside the longer address, as Gmail can.
+    expect(await runClaimedRead(READ, deps(admin, mailbox, read))).toMatch(/^done: 0 read/);
+    expect(seen).toEqual([]);
+    const skipped = of(calls, "finish_stock_email_read")[0].p_skipped as {
+      what: string;
+      reason: string;
+    }[];
+    expect(skipped).toContainEqual({
+      what: "1 message found for billing@mill.example",
+      reason: expect.stringMatching(/came from mill\.example\.net, not billing@mill\.example/),
+    });
+  });
+
   it("stops when the month's Claude allowance is used up", async () => {
     const { admin, calls } = fakeAdmin({ allowanceUsed: 5_000_000 });
     const { mailbox, log } = fakeMailbox([fetched({ id: "18f0000000000001" })]);

@@ -71,7 +71,17 @@ export function rpcSyncStore(
     noteShopOrderLines: (orders) =>
       noteShopOrderLines(admin, scope.tenantId, scope.provider, orders),
     saveSnapshots: (rows) => call("save_financial_snapshots", { p_snapshots: rows }),
-    importBookPayments: (rows) => call("import_book_payments", { p_rows: rows }),
+    async importBookPayments(rows) {
+      const { data, error } = await admin.rpc("import_book_payments", {
+        p_tenant_id: scope.tenantId,
+        p_provider: scope.provider,
+        p_rows: rows,
+      });
+      if (error) throw new Error(`import_book_payments failed: ${error.message}`);
+      // Counts only (filed, no supplier of that name, already typed in…), so
+      // a quiet balance can be told apart from payments that matched nobody.
+      console.log(`book payments for ${scope.tenantId}: ${rows.length} read`, JSON.stringify(data));
+    },
     async bookPaymentsWanted() {
       const { data, error } = await admin.rpc("book_payments_wanted", {
         p_tenant_id: scope.tenantId,
