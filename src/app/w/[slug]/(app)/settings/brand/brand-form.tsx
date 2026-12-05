@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getBrowserClient } from "@/lib/supabase/browser";
+import { finishUpload, startUpload } from "../../social/actions";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
@@ -22,6 +25,7 @@ type Way = "ask" | "guide" | "hand";
 
 /** A library picture that could be a logo: its storage path, a name and where to see it. */
 export type LogoChoice = { path: string; title: string; url: string };
+export type IconChoice = LogoChoice;
 const WAYS: { id: Way; title: string; about: string }[] = [
   {
     id: "ask",
@@ -572,11 +576,14 @@ export function AppearanceForm({
   look,
   hasKit,
   canEdit,
+  iconChoices = [],
 }: {
   slug: string;
   look: Appearance;
   hasKit: boolean;
   canEdit: boolean;
+  /** Pictures that could be the browser tab's icon. */
+  iconChoices?: IconChoice[];
 }) {
   const [state, action] = useActionState<BrandState, FormData>(saveAppearance.bind(null, slug), {});
   return (
@@ -645,6 +652,7 @@ export function AppearanceForm({
             ))}
           </div>
         </fieldset>
+        <TabIconChoice slug={slug} initial={look.favicon} choices={iconChoices} canEdit={canEdit} />
         <PhoneBarChoice chosen={look.phone_bar} />
       </fieldset>
       <FormMessage>{state.error}</FormMessage>
@@ -699,6 +707,121 @@ function PhoneBarChoice({ chosen }: { chosen: string[] }) {
           ? "Nothing ticked: the bar shows Home and your first three tools."
           : `${ticked.length} of ${PHONE_BAR_MAX} ticked.`}
       </p>
+    </fieldset>
+  );
+}
+
+/**
+ * The browser tab's icon: the brand logo, or a picture from the photos. A new
+ * picture goes up through the photo library's own checks (tagged "favicon")
+ * and is then picked here; it is saved with the rest of the form.
+ */
+function TabIconChoice({
+  slug,
+  initial,
+  choices,
+  canEdit,
+}: {
+  slug: string;
+  initial: string | null;
+  choices: IconChoice[];
+  canEdit: boolean;
+}) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState(initial ?? "");
+  const [added, setAdded] = useState<IconChoice[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const listed = [...added.filter((a) => !choices.some((c) => c.path === a.path)), ...choices];
+  const picked = listed.find((choice) => choice.path === value);
+
+  async function upload(file: File | undefined) {
+    if (!file || busy) return;
+    setBusy(true);
+    setNote(null);
+    const started = await startUpload(slug, [{ type: file.type, size: file.size }]);
+    if ("error" in started) {
+      setBusy(false);
+      setNote(started.error);
+      return;
+    }
+    const ticket = started.tickets[0];
+    const { error } = await getBrowserClient()
+      .storage.from("social")
+      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    const title = file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Tab icon";
+    const result = error
+      ? { error: "That picture didn't upload. Check your connection and try again." }
+      : await finishUpload(slug, [{ path: ticket.path, title }], null, "favicon");
+    setBusy(false);
+    if (input.current) input.current.value = "";
+    if ("error" in result) {
+      setNote(result.error);
+      return;
+    }
+    setAdded((now) => [{ path: ticket.path, title, url: URL.createObjectURL(file) }, ...now]);
+    setValue(ticket.path);
+    setNote("Uploaded. Press “Save appearance” to use it.");
+    router.refresh();
+  }
+
+  return (
+    <fieldset className="border-border flex flex-col gap-2 border-t pt-4">
+      <legend className="text-sm font-semibold">Browser tab icon</legend>
+      <p className="text-muted-foreground text-xs">
+        The little picture on the browser tab. It starts as your brand logo; a square picture works
+        best. Pictures tagged with a word like logo, icon or favicon are listed here.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Select
+          name="favicon"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          className="w-72"
+        >
+          <option value="">Use my brand logo</option>
+          {listed.map((choice) => (
+            <option key={choice.path} value={choice.path}>
+              {choice.title}
+            </option>
+          ))}
+        </Select>
+        {picked?.url && (
+          // eslint-disable-next-line @next/next/no-img-element -- a picture from the workspace's own photos
+          <img
+            src={picked.url}
+            alt=""
+            className="bg-card size-9 shrink-0 rounded-sm border object-contain p-0.5"
+          />
+        )}
+        {canEdit && (
+          <>
+            <input
+              ref={input}
+              type="file"
+              accept="image/png,image/jpeg"
+              className="sr-only"
+              id="tab-icon-file"
+              onChange={(event) => upload(event.target.files?.[0])}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
+              {busy ? "Uploading…" : "Upload a new picture"}
+            </Button>
+          </>
+        )}
+      </div>
+      {note && (
+        <p className="text-muted-foreground text-xs" aria-live="polite">
+          {note}
+        </p>
+      )}
     </fieldset>
   );
 }

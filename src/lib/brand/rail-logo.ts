@@ -8,7 +8,7 @@ const TAGS = [LOGO_TAG, LOGO_LIGHT_TAG].flatMap((tag) => [
   tag[0].toUpperCase() + tag.slice(1),
 ]);
 
-const publicUrl = (path: string) =>
+export const publicUrl = (path: string) =>
   `${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "")}/storage/v1/object/public/social/${path}`;
 
 /** The logo for a white background (circle or square) and for the rail's own dark one. */
@@ -52,4 +52,32 @@ export async function loadRailLogo(
   } catch {
     return null;
   }
+}
+
+/**
+ * The browser tab's icon: the picture chosen in Settings → Look while it is
+ * still in the workspace's photos, else the brand logo for a light
+ * background. Allowed to fail, like the rail's logo: no icon is the app's own.
+ */
+export async function loadTabIcon(
+  supabase: SupabaseClient,
+  tenantId: string,
+  chosen: string | null,
+  logo: RailLogo | null,
+): Promise<string | null> {
+  if (chosen) {
+    try {
+      const { data } = await supabase
+        .from("social_assets")
+        .select("storage_path")
+        .eq("tenant_id", tenantId)
+        .eq("storage_path", chosen)
+        .like("mime_type", "image/%")
+        .maybeSingle();
+      if (data) return publicUrl(chosen);
+    } catch {
+      // Fall back to the logo below.
+    }
+  }
+  return logo?.onLight ?? null;
 }

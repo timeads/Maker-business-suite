@@ -391,8 +391,22 @@ export async function saveAppearance(
 ): Promise<BrandState> {
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
+  // The tab icon must be a picture in this workspace's photos; anything else means "the logo".
+  const wantedIcon = text(formData, "favicon", 200);
+  let favicon: string | null = null;
+  if (wantedIcon) {
+    const { data: found } = await ctx.supabase
+      .from("social_assets")
+      .select("storage_path")
+      .eq("tenant_id", ctx.tenant.id)
+      .like("mime_type", "image/%")
+      .eq("storage_path", wantedIcon)
+      .maybeSingle();
+    favicon = found ? wantedIcon : null;
+  }
   const parsed = appearanceSchema.safeParse({
     version: 1,
+    favicon,
     mode: text(formData, "mode", 10),
     brand_colors: formData.get("brand_colors") === "on",
     rail_logo: text(formData, "rail_logo", 10) || "plain",

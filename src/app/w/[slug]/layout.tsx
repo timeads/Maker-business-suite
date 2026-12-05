@@ -16,7 +16,7 @@ import {
   parseAppearance,
 } from "@/lib/brand/appearance";
 import { loadBrands, pickBrand } from "@/lib/brand/brands";
-import { loadRailLogo } from "@/lib/brand/rail-logo";
+import { loadRailLogo, loadTabIcon } from "@/lib/brand/rail-logo";
 import { BRAND_MODULE, KIT_KEY, parseBrandKit } from "@/lib/brand/kit";
 import { googleMailConfigured } from "@/lib/connections/providers/google-mail";
 import { getEntitlements } from "@/lib/entitlements";
@@ -119,8 +119,11 @@ export default async function WorkspaceLayout({
   const mainKit = parseBrandKit(setting(pickBrand(brands)?.kit_key ?? KIT_KEY));
   const kit = look.brand_colors ? mainKit : null;
   // The main brand's logo on the rail's round mark, in place of the letters.
-  const railLogo =
-    look.rail_logo === "letters" ? null : await loadRailLogo(supabase, ctx.tenant.id, mainKit);
+  // The main brand's logo, for the rail's mark and (unless another picture
+  // was chosen) the browser tab's icon.
+  const brandLogo = await loadRailLogo(supabase, ctx.tenant.id, mainKit);
+  const railLogo = look.rail_logo === "letters" ? null : brandLogo;
+  const tabIcon = await loadTabIcon(supabase, ctx.tenant.id, look.favicon, brandLogo);
   // Brand colours for a known mode are set here. For "match my device" the
   // light set is used: the text shades differ between modes and the server
   // can't know which the device will pick.
@@ -132,6 +135,8 @@ export default async function WorkspaceLayout({
       data-theme={look.mode}
       style={brandVars as React.CSSProperties}
     >
+      {/* React puts this in the page's head: the workspace's own tab icon. */}
+      {tabIcon && <link rel="icon" href={tabIcon} />}
       <NavProvider
         slug={ctx.tenant.slug}
         tools={tools}

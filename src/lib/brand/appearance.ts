@@ -24,6 +24,11 @@ export const appearanceSchema = z.object({
    * circle, in a white rounded square, or the workspace's letters instead.
    */
   rail_logo: z.enum(["plain", "circle", "square", "letters"]).default("plain"),
+  /**
+   * The browser tab's icon: a picture in the workspace's photos (its storage
+   * path), or null for the brand kit's logo.
+   */
+  favicon: z.string().min(1).max(200).nullable().default(null),
   phone_bar: z.array(z.string().min(1).max(40)).max(PHONE_BAR_MAX).default([]),
 });
 export type Appearance = z.infer<typeof appearanceSchema>;
@@ -32,6 +37,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   mode: "light",
   brand_colors: false,
   rail_logo: "plain",
+  favicon: null,
   phone_bar: [],
 };
 

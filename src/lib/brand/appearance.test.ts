@@ -25,6 +25,7 @@ describe("a workspace's own look", () => {
       mode: "dark",
       brand_colors: true,
       rail_logo: "plain",
+      favicon: null,
       phone_bar: [],
     });
   });
