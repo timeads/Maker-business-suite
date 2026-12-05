@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Boxes,
   CalendarDays,
   Check,
   Ellipsis,
@@ -14,6 +13,7 @@ import {
   Lock,
   Megaphone,
   MessagesSquare,
+  Package,
   Plug,
   Plus,
   Settings,
@@ -37,7 +37,7 @@ const ICONS: Record<ToolKey, typeof Home> = {
   helpdesk: Inbox,
   bookings: CalendarDays,
   social: Megaphone,
-  stock: Boxes,
+  stock: Package,
   shipping: Truck,
   connections: Plug,
   settings: Settings,
