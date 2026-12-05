@@ -253,6 +253,10 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
     };
   }
 
+  if (outcome.error) {
+    // The run's own words (written for people, no secrets), so the log says why.
+    console.error(`michaels look ${look.id}: ${outcome.error}`);
+  }
   let closed: { send_blocked: string; failed_in_row: number };
   try {
     closed = await finish(outcome);
