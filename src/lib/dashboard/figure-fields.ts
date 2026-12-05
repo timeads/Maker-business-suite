@@ -250,8 +250,14 @@ export const DEBT_FIELDS: FigureGroup[] = [
   {
     title: "Where extra money goes",
     about:
-      "The plan pays every debt its minimum. What's freed as each one is paid off goes to the next, in this order.",
+      "The plan pays every debt its minimum. On top of that goes the extra you put in each month, and what's freed as each debt is paid off, in this order.",
     fields: [
+      {
+        kind: "money",
+        key: "monthly_extra_cents",
+        label: "Extra I put toward debts each month",
+        help: "On top of the minimums. While the emergency fund is short of its target, its share or set amount comes out of this first. Set a single month differently on the Payoff plan's “Month by month”.",
+      },
       {
         kind: "choice",
         // Stands for `strategy_from` and `strategy` together (`fromOrder`).
@@ -281,7 +287,7 @@ export const DEBT_FIELDS: FigureGroup[] = [
   {
     title: "Emergency fund",
     about:
-      "Until the fund reaches its target, part of the freed payments goes into it first. Once every debt the plan pays down is gone, all of it does.",
+      "Until the fund reaches its target, part of the monthly extra and freed payments goes into it first. Once every debt the plan pays down is gone, all of it does.",
     fields: [
       {
         kind: "choice",
@@ -307,12 +313,12 @@ export const DEBT_FIELDS: FigureGroup[] = [
         key: "emergency_current_cents",
         label: "With no account ticked below: what's in the fund now",
       },
-      pct("emergency_split_pct", "Share of freed payments into the fund", undefined, 0),
+      pct("emergency_split_pct", "Share of the extra into the fund", undefined, 0),
       {
         kind: "money",
         key: "emergency_monthly_cents",
         label: "Or a set amount a month",
-        help: "Leave at 0 to use the share above.",
+        help: "Comes out of the monthly extra (and freed payments), so keep the extra at least this much. Leave at 0 to use the share above.",
       },
     ],
   },

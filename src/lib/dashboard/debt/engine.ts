@@ -225,6 +225,13 @@ export type PlanInput = {
   /** Amounts set by hand, by `YYYY-MM`. */
   overrides: ReadonlyMap<string, PlanOverride>;
   /**
+   * What the business puts toward the plan every month on top of the
+   * payments freed as debts are paid off (the setting's
+   * `monthly_extra_cents`). It is part of the pool, so the emergency fund
+   * takes its share or set amount from it first, until the target is reached.
+   */
+  monthlyExtra?: number;
+  /**
    * A what-if's extra a month for the debts, on top of everything else
    * (never part of the saved plan). Once no pool debt is left it is set
    * aside in the fund instead.
@@ -375,6 +382,7 @@ export type RunOptions = {
  *    line the larger of its minimum and its share of the balance), a fixed
  *    debt its payment, a share-of-revenue debt its payment or its share of
  *    average revenue.
+ *    The pool is the freed payments plus the extra put in each month.
  * 5. The extra goes to the pool debts in the chosen order, the first still
  *    owing first, anything left over on to the next. The extra is the pool
  *    less the fund's share, or, in a month set by hand, the total set less
@@ -431,7 +439,7 @@ export function runPlan(input: PlanInput, options: RunOptions): PlanRun {
     if (index >= minMonths && !owing) break;
     const month = addMonth(input.start, index);
     const override = onlyMinimums ? undefined : input.overrides.get(month);
-    const pool = freed;
+    const pool = freed + (onlyMinimums ? 0 : clean(input.monthlyExtra ?? 0));
     const setTotal = override?.pool ?? null;
     const setEmergency = override?.emergency ?? null;
     const hasPoolDebt = debts.some((d) => d.balance > 0 && d.plan === "pool");

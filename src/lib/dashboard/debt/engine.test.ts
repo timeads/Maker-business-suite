@@ -219,6 +219,27 @@ describe("the schedule", () => {
     expect(flat.months.every((m) => m.extra === 0)).toBe(true);
   });
 
+  it("adds the extra put in each month to the pool, the fund's set amount first", () => {
+    const withExtra = { ...only([A, B], 0), monthlyExtra: 10_000 };
+    expect(runPlan(withExtra, { strategy: "snowball" }).payoffs).toEqual(
+      runPlan(only([A, B], 10_000), { strategy: "snowball" }).payoffs,
+    );
+    const fund = runPlan(
+      {
+        ...withExtra,
+        months: 2,
+        emergency: { target: 15_000, current: 0, splitPct: 0, monthly: 8_000 },
+      },
+      { strategy: "snowball" },
+    );
+    expect(fund.months.slice(0, 2).map((m) => [m.emergencyIn, m.extra])).toEqual([
+      [8_000, 2_000],
+      [7_000, 3_000],
+    ]);
+    const flat = runPlan(withExtra, { strategy: "snowball", minimumsOnly: true });
+    expect(flat.months.every((m) => m.extra === 0 && m.emergencyIn === 0)).toBe(true);
+  });
+
   it("goes in the chosen order, not the debts' places, unless the order is your own", () => {
     // B has place 1 but the larger balance: snowball pays A first, your own order B.
     expect(runPlan(only([A, B], 10_000), { strategy: "snowball" }).months[0].targetId).toBe("a");

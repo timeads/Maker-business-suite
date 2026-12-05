@@ -38,6 +38,12 @@ export const debtSettingsSchema = z
     strategy_from: z.enum(["recommended", "person"]).default("recommended"),
     /** The order a person chose ("Use this order"); followed only when `strategy_from` is person. */
     strategy: z.enum(STRATEGIES).default("avalanche"),
+    /**
+     * What goes toward the plan every month on top of the minimums and the
+     * payments freed as debts are paid off. The emergency fund takes its
+     * share or set amount from it first, until it reaches its target.
+     */
+    monthly_extra_cents: cents.default(0),
     /** Hybrid: balances at or under this are cleared first. */
     hybrid_threshold_cents: cents.default(100_000),
     /** A share-of-revenue debt with no payment typed in takes this whole percent of average revenue. */

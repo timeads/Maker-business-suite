@@ -414,6 +414,7 @@ export async function loadDebtView(
       monthly: settings.emergency_monthly_cents,
     },
     overrides,
+    monthlyExtra: settings.monthly_extra_cents,
     strategy: settings.strategy,
     hybridThreshold: settings.hybrid_threshold_cents,
   };

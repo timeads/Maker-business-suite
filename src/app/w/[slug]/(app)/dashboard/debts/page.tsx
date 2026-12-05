@@ -245,6 +245,7 @@ export default async function PayoffPlanPage({
                 from: view.strategyFrom,
                 splitPct: settings.emergency_split_pct,
                 monthlyToFund: settings.emergency_monthly_cents,
+                monthlyExtra: settings.monthly_extra_cents,
                 handSet: handSetCount,
                 money,
               })}
@@ -279,7 +280,7 @@ export default async function PayoffPlanPage({
                   thisMonth.extra === 0
                     ? thisMonth.short
                       ? "The total set by hand is below the minimums"
-                      : "Nothing extra this month yet: it grows as debts are paid off"
+                      : "Nothing extra this month yet: set an extra each month in plan settings, and it grows as debts are paid off"
                     : undefined
                 }
               />
@@ -362,9 +363,10 @@ export default async function PayoffPlanPage({
           <CardHeader>
             <CardTitle as="h3">Month by month</CardTitle>
             <CardDescription>
-              Every debt the plan pays down gets its minimum; the extra on top is the payments freed
-              as debts are paid off (your profit stays in the business), less the emergency
-              fund&apos;s share until it&apos;s reached. Months you set by hand are marked.{" "}
+              Every debt the plan pays down gets its minimum; the extra on top is what you put in
+              each month (plan settings) plus the payments freed as debts are paid off, less the
+              emergency fund&apos;s share until it&apos;s reached. Months you set by hand are
+              marked.{" "}
               <Link
                 href={`${base}/dashboard/debts${all ? "" : "?months=all"}`}
                 className="underline underline-offset-4"
