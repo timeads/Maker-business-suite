@@ -10,8 +10,10 @@ import { runAlerts } from "./alerts";
 import { michaelsClientFor, type MichaelsClient } from "./client";
 import { MICHAELS_MODULE, MICHAELS_SETTINGS_KEY, parseMichaelsSettings, sendsNow } from "./config";
 import { keyExpiry } from "./mapping";
+import type { OrderDb, OrderShop, StoredOrder } from "./orders-run";
 import type { LiveFigures } from "./send";
 import { canReadLiveStock, readLiveStock } from "./shop-live";
+import { canCreateShopCustomers, canReadShopOrders, createShopOrders } from "./shop-orders";
 import {
   runMichaelsWatch,
   type RunDeps,
@@ -61,6 +63,7 @@ type ItemRow = {
   tracked: boolean;
   price: number | null;
   inventory_item_id: string | null;
+  external_id: string | null;
 };
 
 const chunks = <T>(rows: T[], size: number): T[][] => {
@@ -76,6 +79,8 @@ export type LookDeps = {
   clientFor?: (tenantId: string) => Promise<MichaelsClient>;
   /** For tests: the shop's live figures, instead of asking the shop. */
   readLive?: (tenantId: string, inventoryItemIds: string[]) => Promise<Map<string, LiveFigures>>;
+  /** For tests: the shop's orders, instead of asking the shop. Null: no shop. */
+  orderShop?: (tenantId: string) => Promise<OrderShop | null>;
   now?: () => Date;
 };
 
@@ -158,10 +163,11 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
               await all<ItemRow>(
                 scope,
                 "stock_items",
-                "id, title, variant_title, sku, on_hand, tracked, price, inventory_item_id",
+                "id, title, variant_title, sku, on_hand, tracked, price, inventory_item_id, external_id",
               )
             ).map((row): RunItem => ({
               inventory_item_id: row.inventory_item_id,
+              external_id: row.external_id,
               id: row.id,
               name: row.variant_title ? `${row.title} (${row.variant_title})` : row.title,
               sku: row.sku,
@@ -232,6 +238,15 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
       },
     };
     if (sendsNow(settings, now)) runDeps.send = sendDeps(look, deps, rpc);
+    if (settings.jobs.orders) {
+      const shop = await orderShop(look, deps);
+      runDeps.orderWork = {
+        timeZone: timezone,
+        shop: shop.shop,
+        noShop: shop.why,
+        db: orderDb(look, deps, rpc),
+      };
+    }
     outcome = await runMichaelsWatch(runDeps);
   } catch (err) {
     // Only words written for people go on the run; anything else stays in the log.
@@ -344,6 +359,189 @@ function sendDeps(
           p_rows: batch,
         });
       }
+    },
+  };
+}
+
+/**
+ * The shop, for order work: finding orders needs read_orders, making them
+ * write_orders (the database checks that too), and a customer record for the
+ * buyer's name write_customers (left out without it).
+ */
+async function orderShop(
+  look: ClaimedLook,
+  deps: LookDeps,
+): Promise<{ shop: OrderShop | null; why?: string }> {
+  if (deps.orderShop) {
+    const shop = await deps.orderShop(look.tenant_id);
+    return shop ? { shop } : { shop: null, why: "Your shop isn't connected." };
+  }
+  const conn = await withTenant(
+    look.tenant_id,
+    async (scope) => {
+      const { data } = await scope
+        .select("connections", "scopes, status")
+        .eq("provider", "shopify")
+        .maybeSingle();
+      return data as { scopes?: unknown; status?: string } | null;
+    },
+    deps.admin,
+  );
+  if (!conn || conn.status !== "active") {
+    return { shop: null, why: "Your shop isn't connected, so Michaels orders can't go into it." };
+  }
+  if (!canReadShopOrders(conn.scopes)) {
+    return {
+      shop: null,
+      why: "Your shop hasn't let us read its orders, so we can't tell which Michaels orders are in it.",
+    };
+  }
+  let stored: Awaited<ReturnType<typeof getProviderToken>> | null = null;
+  const token = async () =>
+    (stored ??= await getProviderToken(look.tenant_id, "shopify", deps.tokenDeps));
+  const api = createShopOrders();
+  const shop: OrderShop = {
+    search: async (n) => {
+      const t = await token();
+      return api.search(t.externalAccountId, t.token, n);
+    },
+    create: async (order, options) => {
+      const t = await token();
+      return api.create(t.externalAccountId, t.token, order, options);
+    },
+    fulfilments: async (id) => {
+      const t = await token();
+      return api.fulfilments(t.externalAccountId, t.token, id);
+    },
+  };
+  if (canCreateShopCustomers(conn.scopes)) {
+    shop.createCustomer = async (buyer) => {
+      const t = await token();
+      return api.createCustomer(t.externalAccountId, t.token, buyer);
+    };
+  }
+  return { shop };
+}
+
+/** The database's side of order work, every call naming the workspace. */
+function orderDb(
+  look: ClaimedLook,
+  deps: LookDeps,
+  rpc: <T>(fn: string, args: Record<string, unknown>) => Promise<T>,
+): OrderDb {
+  const t = look.tenant_id;
+  return {
+    async blocked() {
+      const ask = async (job: string) => {
+        try {
+          return await rpc<string | null>("michaels_orders_blocked", {
+            p_tenant_id: t,
+            p_job: job,
+          });
+        } catch (e) {
+          // The orders functions arrive with a migration a person runs by hand.
+          if (
+            e instanceof Error &&
+            /michaels_orders_blocked/.test(e.message) &&
+            /(does not exist|could not find)/i.test(e.message)
+          ) {
+            throw new Error(
+              "Order work is waiting on a database update. Nothing about orders was done.",
+            );
+          }
+          throw e;
+        }
+      };
+      return {
+        bring_in: await ask("bring_in"),
+        confirm: await ask("confirm"),
+        tracking: await ask("tracking"),
+      };
+    },
+    stored: (numbers) =>
+      withTenant(
+        t,
+        async (scope) => {
+          const out: StoredOrder[] = [];
+          for (const batch of chunks(numbers, 200)) {
+            const { data, error } = await scope
+              .select(
+                "michaels_orders",
+                "order_number, shop_order_id, import_state, import_tries, import_error",
+              )
+              .in("order_number", batch);
+            if (error) throw new Error(`Could not read michaels_orders: ${error.message}`);
+            out.push(...((data ?? []) as unknown as StoredOrder[]));
+          }
+          return out;
+        },
+        deps.admin,
+      ),
+    link: (n, id, name) =>
+      rpc<boolean>("link_michaels_order", {
+        p_tenant_id: t,
+        p_run_id: look.id,
+        p_order_number: n,
+        p_shop_order_id: id,
+        p_shop_order_name: name,
+      }),
+    beginImport: (n) =>
+      rpc<string | null>("begin_michaels_import", {
+        p_tenant_id: t,
+        p_run_id: look.id,
+        p_order_number: n,
+      }),
+    async finishImport(n, outcome, made, error) {
+      await rpc("finish_michaels_import", {
+        p_tenant_id: t,
+        p_order_number: n,
+        p_outcome: outcome,
+        p_shop_order_id: made?.id ?? null,
+        p_shop_order_name: made?.name ?? null,
+        p_error: error,
+      });
+    },
+    async noteConfirms(rows) {
+      await rpc("note_michaels_confirms", { p_tenant_id: t, p_run_id: look.id, p_rows: rows });
+    },
+    beginShipment: (row) =>
+      rpc<{ id?: string; blocked?: string; state?: string; tries?: number }>(
+        "begin_michaels_shipment",
+        {
+          p_tenant_id: t,
+          p_run_id: look.id,
+          p_order_number: row.orderNumber,
+          p_fulfillment_id: row.fulfillmentId,
+          p_carrier: row.carrier,
+          p_tracking: row.tracking,
+          p_items: row.items,
+        },
+      ),
+    async finishShipment(id, outcome, error) {
+      await rpc("finish_michaels_shipment", {
+        p_tenant_id: t,
+        p_shipment_id: id,
+        p_outcome: outcome,
+        p_error: error,
+      });
+    },
+    async shipmentSeen(row) {
+      await rpc("note_michaels_shipment_seen", {
+        p_tenant_id: t,
+        p_run_id: look.id,
+        p_order_number: row.orderNumber,
+        p_fulfillment_id: row.fulfillmentId,
+        p_carrier: row.carrier,
+        p_tracking: row.tracking,
+      });
+    },
+    async flag(seen, flags) {
+      await rpc("flag_michaels_orders", {
+        p_tenant_id: t,
+        p_run_id: look.id,
+        p_seen: seen,
+        p_flags: flags,
+      });
     },
   };
 }

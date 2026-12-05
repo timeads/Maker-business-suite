@@ -4,6 +4,7 @@ import {
   michaelsSettingsSchema,
   parseMichaelsSettings,
   michaelsSendingChanged,
+  ordersLiveNow,
   sendsNow,
 } from "./config";
 
@@ -14,8 +15,16 @@ describe("Michaels settings", () => {
       enabled: false,
       mode: "watch",
       live_from: null,
+      orders_from: null,
       units_held_back: 1,
-      jobs: { stock: true, prices: true, orders: true },
+      jobs: {
+        stock: true,
+        prices: true,
+        orders: true,
+        bring_in: false,
+        confirm: true,
+        tracking: false,
+      },
     });
   });
 
@@ -55,8 +64,16 @@ describe("Michaels settings", () => {
       enabled: true,
       mode: "watch",
       live_from: null,
+      orders_from: null,
       units_held_back: 1,
-      jobs: { stock: false, prices: true, orders: true },
+      jobs: {
+        stock: false,
+        prices: true,
+        orders: true,
+        bring_in: false,
+        confirm: true,
+        tracking: false,
+      },
     });
   });
 
@@ -81,5 +98,39 @@ describe("Michaels settings", () => {
     expect(michaelsSendingChanged({ ...live, jobs: { ...live.jobs, orders: false } }, live)).toBe(
       false,
     );
+  });
+
+  it("counts any change to order work as a person's alone, watching or live", () => {
+    const watch = parseMichaelsSettings({ version: 1, enabled: true });
+    const from = { ...watch, orders_from: "2027-03-01T15:00:00Z" };
+    expect(michaelsSendingChanged(from, watch)).toBe(true);
+    for (const job of ["bring_in", "confirm", "tracking"] as const) {
+      expect(
+        michaelsSendingChanged(
+          { ...watch, jobs: { ...watch.jobs, [job]: !watch.jobs[job] } },
+          watch,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("does order work only once switched on and past the orders start time", () => {
+    const now = new Date("2027-03-01T15:00:00Z");
+    const on = {
+      ...parseMichaelsSettings({ version: 1, enabled: true }),
+      orders_from: "2027-03-01T14:00:00Z",
+      jobs: { ...DEFAULT_MICHAELS_SETTINGS.jobs, bring_in: true },
+    };
+    expect(ordersLiveNow(on, now)).toBe(true);
+    expect(ordersLiveNow({ ...on, orders_from: "2027-03-01T15:01:00Z" }, now)).toBe(false);
+    expect(ordersLiveNow({ ...on, orders_from: null }, now)).toBe(false);
+    expect(ordersLiveNow({ ...on, enabled: false }, now)).toBe(false);
+    expect(ordersLiveNow({ ...on, jobs: { ...on.jobs, orders: false } }, now)).toBe(false);
+    expect(
+      ordersLiveNow(
+        { ...on, jobs: { ...on.jobs, bring_in: false, confirm: false, tracking: false } },
+        now,
+      ),
+    ).toBe(false);
   });
 });

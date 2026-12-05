@@ -164,11 +164,22 @@ describe("Michaels client", () => {
 });
 
 describe("writes are listed", () => {
-  it("lists only the stock and price sets", () => {
+  it("lists only the stock and price sets, confirming and marking shipped", () => {
     expect([...MICHAELS_WRITE_PATHS].sort()).toEqual([
       "/listing/inventory/update-inventory-by-seller-sku-number",
       "/listing/price/publish-by-seller-sku-number",
+      "/order/confirm",
+      "/order/shipped",
     ]);
+  });
+
+  it("never repeats marking an order shipped, even on a 5xx", async () => {
+    const { fn, calls } = fakeFetch({ status: 503, body: { code: "500" } });
+    const err = await client(fn)
+      .request("POST", "/order/shipped", { body: { orderNumber: "MADE-UP-1" }, retry: false })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MichaelsApiError);
+    expect(calls).toHaveLength(1);
   });
 
   it("sends a listed POST", async () => {
@@ -180,8 +191,9 @@ describe("writes are listed", () => {
   });
 
   it.each([
-    ["POST", "/order/confirm"],
+    ["POST", "/order/update-tracking-details"],
     ["POST", "/order/cancel-order"],
+    ["POST", "/order/returns/process-refund"],
     ["POST", "/listing"],
     ["PUT", "/listing/inventory/update-inventory-by-seller-sku-number"],
     ["DELETE", "/listing/price/publish-by-seller-sku-number"],

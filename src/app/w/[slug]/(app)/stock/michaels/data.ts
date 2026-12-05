@@ -232,19 +232,83 @@ export type OrderView = {
   promise_ship_at: string | null;
   grand_total: string | null;
   lines: OrderLineRecord[];
+  /** observed (not found in the shop), linked (another app's), imported (ours). */
+  state: "observed" | "linked" | "imported";
+  shop_order_id: string | null;
+  shop_order_name: string | null;
+  import_state: "claimed" | "failed" | "unsure" | null;
+  import_tries: number;
+  import_error: string | null;
+  import_by_hand: boolean;
+  confirmed_at: string | null;
+  confirm_error: string | null;
+  attention: string | null;
+  shipments: ShipmentView[];
+};
+
+export type ShipmentView = {
+  id: string;
+  carrier: string | null;
+  tracking_number: string | null;
+  state: "sending" | "sent" | "already" | "failed" | "unsure";
+  tries: number;
+  error: string | null;
+  created_at: string;
+};
+
+const ORDER_BASE = "id, order_number, status, currency, placed_at, promise_ship_at, grand_total";
+const ORDER_STAGE_TWO =
+  "state, shop_order_id, shop_order_name, import_state, import_tries, import_error, import_by_hand, confirmed_at, confirm_error, attention";
+
+const STAGE_TWO_EMPTY = {
+  state: "observed" as const,
+  shop_order_id: null,
+  shop_order_name: null,
+  import_state: null,
+  import_tries: 0,
+  import_error: null,
+  import_by_hand: false,
+  confirmed_at: null,
+  confirm_error: null,
+  attention: null,
 };
 
 /** Recent Michaels orders with their lines, and what's needed to say what each would become. */
 export async function loadOrders(supabase: SupabaseClient, tenantId: string) {
-  const { data: orderRows } = await supabase
-    .from("michaels_orders")
-    .select("id, order_number, status, currency, placed_at, promise_ship_at, grand_total")
-    .eq("tenant_id", tenantId)
-    .order("placed_at", { ascending: false, nullsFirst: false })
-    .limit(100);
-  const orders = (orderRows ?? []) as (Omit<OrderView, "lines" | "grand_total"> & {
-    grand_total: number | null;
-  })[];
+  const read = (columns: string) =>
+    supabase
+      .from("michaels_orders")
+      .select(columns)
+      .eq("tenant_id", tenantId)
+      .order("placed_at", { ascending: false, nullsFirst: false })
+      .limit(100);
+  // The orders columns arrive with a migration a person runs; until then,
+  // read what stage one had rather than show nothing.
+  const full = await read(`${ORDER_BASE}, ${ORDER_STAGE_TWO}`);
+  const error = full.error;
+  const orderRows = error ? (await read(ORDER_BASE)).data : full.data;
+  const orders = (
+    (orderRows ?? []) as unknown as (Partial<OrderView> &
+      Omit<OrderView, "lines" | "grand_total" | "shipments" | keyof typeof STAGE_TWO_EMPTY> & {
+        grand_total: number | null;
+      })[]
+  ).map((o) => ({ ...STAGE_TWO_EMPTY, ...o }));
+  const shipments = new Map<string, ShipmentView[]>();
+  if (!error && orders.length > 0) {
+    const { data } = await supabase
+      .from("michaels_shipments")
+      .select("id, order_id, carrier, tracking_number, state, tries, error, created_at")
+      .eq("tenant_id", tenantId)
+      .in(
+        "order_id",
+        orders.map((o) => o.id),
+      )
+      .order("created_at");
+    for (const row of (data ?? []) as (ShipmentView & { order_id: string })[]) {
+      const { order_id, ...ship } = row;
+      shipments.set(order_id, [...(shipments.get(order_id) ?? []), ship]);
+    }
+  }
   const lines = new Map<string, OrderLineRecord[]>();
   const ids = orders.map((order) => order.id);
   for (let i = 0; i < ids.length; i += 100) {
@@ -291,6 +355,7 @@ export async function loadOrders(supabase: SupabaseClient, tenantId: string) {
       ...order,
       grand_total: moneyText(order.grand_total),
       lines: lines.get(order.id) ?? [],
+      shipments: shipments.get(order.id) ?? [],
     })),
     listings,
     items: items.map((item) => ({ id: item.id, sku: item.sku, name: nameOf(item) })),

@@ -3,8 +3,11 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { buildOrderResolver, orderPreview } from "@/lib/michaels/orders";
+import { ordersLiveNow } from "@/lib/michaels/config";
 import { createClient } from "@/lib/supabase/server";
-import { loadMichaels, loadOrders } from "../data";
+import { canManage } from "@/lib/tenants";
+import { loadMichaels, loadOrders, type OrderView, type ShipmentView } from "../data";
+import { RetryImportButton, RetryShipmentButton } from "../forms";
 import { michaelsAccess } from "../gate";
 import { WatchingBanner } from "../watching";
 
@@ -21,6 +24,29 @@ const STATUS_WORDS: Record<string, { label: string; tone: BadgeTone; open: boole
   CANCELLED: { label: "Cancelled", tone: "closed", open: false },
 };
 
+const SHIP_WORDS: Record<ShipmentView["state"], { label: string; tone: BadgeTone }> = {
+  sending: { label: "Sending", tone: "waiting" },
+  sent: { label: "Sent to Michaels", tone: "good" },
+  already: { label: "Michaels had it already", tone: "closed" },
+  failed: { label: "Michaels didn't take it", tone: "bad" },
+  unsure: { label: "Not sure it went", tone: "waiting" },
+};
+
+/** Where the order stands with the shop, in words. */
+function shopBadge(order: OrderView): { label: string; tone: BadgeTone } | null {
+  if (order.shop_order_id) {
+    const name = order.shop_order_name ? ` as ${order.shop_order_name}` : "";
+    return order.state === "imported"
+      ? { label: `Brought into your shop${name}`, tone: "good" }
+      : { label: `In your shop${name}`, tone: "good" };
+  }
+  if (order.import_state === "unsure" || order.import_state === "claimed") {
+    return { label: "Not sure it was made", tone: "waiting" };
+  }
+  if (order.import_state === "failed") return { label: "Your shop turned it down", tone: "bad" };
+  return null;
+}
+
 export default async function MichaelsOrdersPage({
   params,
 }: {
@@ -29,7 +55,8 @@ export default async function MichaelsOrdersPage({
   const { slug } = await params;
   const access = await michaelsAccess(slug, `/w/${slug}/stock/michaels/orders`);
   if (!access.ok) return access.upsell;
-  const { tenant } = access;
+  const { tenant, role, entitlements } = access;
+  const manager = canManage(role) && entitlements.canWrite;
   const supabase = await createClient();
   const [{ settings }, { orders, listings, items }] = await Promise.all([
     loadMichaels(supabase, tenant),
@@ -51,7 +78,7 @@ export default async function MichaelsOrdersPage({
     <>
       <PageHeader
         title="Michaels orders"
-        description="Recent Michaels orders, and what bringing each into your shop would make."
+        description="Recent Michaels orders: which are in your shop, and what bringing the rest in would make."
         back={{ href: `/w/${tenant.slug}/stock`, label: "Stock" }}
       />
       <WatchingBanner settings={settings} timeZone={tenant.timezone} />
@@ -70,9 +97,18 @@ export default async function MichaelsOrdersPage({
       ) : (
         <>
           <p className="text-muted-foreground text-sm">
-            These are only shown. Nothing has been created in your shop, confirmed on Michaels or
-            marked as shipped, and we keep no buyer&apos;s name or address. Carry on handling
-            Michaels orders the way you do today.
+            {ordersLiveNow(settings, new Date())
+              ? [
+                  settings.jobs.bring_in &&
+                    "New open orders are brought into your shop as paid orders, once each.",
+                  settings.jobs.confirm && "Orders in your shop are confirmed on Michaels.",
+                  settings.jobs.tracking &&
+                    "Shipments from your shop are sent back to Michaels with their tracking.",
+                  "We keep no buyer's name or address.",
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+              : "Each look finds which orders are in your shop already. Nothing else is done: nothing is made in your shop, confirmed or marked shipped, and we keep no buyer's name or address. Switch order work on under Settings → Stock → Michaels."}
           </p>
           {orders.map((order) => {
             const status = STATUS_WORDS[order.status] ?? {
@@ -81,6 +117,12 @@ export default async function MichaelsOrdersPage({
               open: false,
             };
             const preview = orderPreview(order, resolve);
+            const shop = shopBadge(order);
+            const canRetry =
+              manager &&
+              status.open &&
+              !order.shop_order_id &&
+              (order.import_state !== null || (order.attention?.includes("Bring it in") ?? false));
             return (
               <Card key={order.id}>
                 <CardHeader>
@@ -90,7 +132,10 @@ export default async function MichaelsOrdersPage({
                     </CardTitle>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={status.tone}>{status.label}</Badge>
-                      {status.open &&
+                      {shop && <Badge tone={shop.tone}>{shop.label}</Badge>}
+                      {order.confirmed_at && <Badge tone="good">Confirmed</Badge>}
+                      {!shop &&
+                        status.open &&
                         (preview.wouldCreate ? (
                           <Badge tone="good">Would become a shop order</Badge>
                         ) : (
@@ -107,14 +152,59 @@ export default async function MichaelsOrdersPage({
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
-                  {status.open && preview.problems.length > 0 && (
+                  {order.attention && (
+                    <div className="border-ochre bg-ochre-soft text-ochre-text rounded-md border px-3 py-2 text-sm">
+                      {order.attention}
+                    </div>
+                  )}
+                  {order.confirm_error && !order.confirmed_at && (
+                    <p className="text-ochre-text text-sm">
+                      Michaels didn&apos;t take the confirm: {order.confirm_error}
+                    </p>
+                  )}
+                  {canRetry && (
+                    <div className="flex flex-col gap-1">
+                      <p className="text-muted-foreground text-xs">
+                        Look for this order in your shop first. If it isn&apos;t there, the next
+                        look brings it in (it searches your shop again before making anything).
+                      </p>
+                      <RetryImportButton
+                        slug={tenant.slug}
+                        orderNumber={order.order_number}
+                        label={order.import_state ? "Try again" : "Bring it in"}
+                      />
+                    </div>
+                  )}
+                  {order.shipments.length > 0 && (
+                    <ul className="flex flex-col gap-2 text-sm">
+                      {order.shipments.map((ship) => (
+                        <li key={ship.id} className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs break-all">
+                            {ship.carrier ?? "Parcel"} {ship.tracking_number ?? ""}
+                          </span>
+                          <Badge tone={SHIP_WORDS[ship.state].tone}>
+                            {SHIP_WORDS[ship.state].label}
+                          </Badge>
+                          {ship.error && ship.state !== "sent" && (
+                            <span className="text-muted-foreground text-xs">{ship.error}</span>
+                          )}
+                          {manager &&
+                            (ship.state === "unsure" ||
+                              (ship.state === "failed" && ship.tries >= 3)) && (
+                              <RetryShipmentButton slug={tenant.slug} shipmentId={ship.id} />
+                            )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {!shop && status.open && preview.problems.length > 0 && (
                     <ul className="text-brick list-disc pl-5 text-sm">
                       {preview.problems.map((problem) => (
                         <li key={problem}>{problem}</li>
                       ))}
                     </ul>
                   )}
-                  {status.open && preview.wouldCreate && (
+                  {!shop && status.open && preview.wouldCreate && (
                     <p className="text-muted-foreground text-sm">
                       Bringing it in would make one paid shop order of {preview.units} unit
                       {preview.units === 1 ? "" : "s"} (${preview.itemsTotal} of items), with no

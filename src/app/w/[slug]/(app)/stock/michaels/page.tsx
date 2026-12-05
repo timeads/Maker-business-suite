@@ -122,6 +122,7 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
   const { settings, lastFinished, openRun, health, key } = michaels;
   const counts = michaels.runs.find((run) => run.counts.listings)?.counts ?? {};
   const listings = counts.listings ?? null;
+  const ordersIn = michaels.runs.find((run) => run.counts.orders_in)?.counts.orders_in ?? null;
   const healthWords = HEALTH[health.level];
   const keyInfo = keyWords(key);
   const blocked = lastFinished?.send_blocked === "unmatched";
@@ -148,12 +149,22 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
     {
       label: "Orders seen",
       value: counts.orders ? String(counts.orders.seen) : "–",
-      note: counts.orders
-        ? counts.orders.need_pairing > 0
-          ? `${counts.orders.need_pairing} with a SKU we don't know`
-          : "All with known SKUs"
-        : "Orders aren't being read",
-      bad: (counts.orders?.need_pairing ?? 0) > 0,
+      note: ordersIn
+        ? ordersIn.needs_a_person > 0
+          ? `${ordersIn.needs_a_person} need a look`
+          : [
+              ordersIn.created > 0 && `${ordersIn.created} brought in`,
+              ordersIn.shipped > 0 && `${ordersIn.shipped} tracking sent`,
+              ordersIn.confirmed > 0 && `${ordersIn.confirmed} confirmed`,
+            ]
+              .filter(Boolean)
+              .join(", ") || "Nothing waiting on you"
+        : counts.orders
+          ? counts.orders.need_pairing > 0
+            ? `${counts.orders.need_pairing} with a SKU we don't know`
+            : "All with known SKUs"
+          : "Orders aren't being read",
+      bad: ordersIn ? ordersIn.needs_a_person > 0 : (counts.orders?.need_pairing ?? 0) > 0,
       href: `${base}/orders`,
     },
     { label: "API key", value: keyInfo.label, note: keyInfo.note, bad: keyInfo.tone === "bad" },

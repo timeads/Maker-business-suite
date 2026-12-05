@@ -626,13 +626,13 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "stock",
     name: "Michaels Marketplace",
     description:
-      "Whether the workspace's Michaels seller account is looked at about once an hour (enabled), how many units of every item are held back from Michaels (units_held_back), which things each look works out (jobs: stock, prices, and what recent Michaels orders would become in the shop), and how it runs (mode: watch sends nothing; live sends the stock and prices to Michaels from the live_from time). Only a person may switch sending on, move its start or change what it sends, under Settings → Stock → Michaels: a proposal must leave mode and live_from exactly as they are, and while the workspace is live it may not change units_held_back or the stock and prices jobs either.",
+      "Whether the workspace's Michaels seller account is looked at about once an hour (enabled), how many units of every item are held back from Michaels (units_held_back), which things each look works out (jobs: stock, prices, and what recent Michaels orders would become in the shop), how it runs (mode: watch sends nothing; live sends the stock and prices to Michaels from the live_from time), and Michaels orders (orders_from: when the suite takes over orders; jobs.bring_in makes new orders in the shop, jobs.confirm confirms them on Michaels, jobs.tracking sends shipments back). Only a person may switch sending on, move its start or change what it sends, under Settings → Stock → Michaels: a proposal must leave mode, live_from, orders_from and the bring_in, confirm and tracking jobs exactly as they are, and while the workspace is live it may not change units_held_back or the stock and prices jobs either.",
     schema: michaelsSettingsSchema,
     defaultBody: () => DEFAULT_MICHAELS_SETTINGS,
     // What is sent to a marketplace is a person's switch, never a proposal.
     refuse: (next, current) =>
       michaelsSendingChanged(next as MichaelsSettings, current as MichaelsSettings)
-        ? "Sending stock and prices to Michaels is switched on, timed and shaped only by a person, under Settings → Stock → Michaels. Propose the change again with mode and live_from exactly as they are now (and, while live, units_held_back and the stock and prices jobs too), and tell the person where to change those."
+        ? "Sending stock and prices to Michaels, and bringing its orders into the shop, is switched on, timed and shaped only by a person, under Settings → Stock → Michaels. Propose the change again with mode, live_from, orders_from and the bring_in, confirm and tracking jobs exactly as they are now (and, while live, units_held_back and the stock and prices jobs too), and tell the person where to change those."
         : null,
   },
   {

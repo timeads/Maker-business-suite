@@ -13,19 +13,26 @@ import type { MichaelsEnvelope } from "./types";
  *    (reads)
  * The API key is sent as a header and never logged or put in an error message.
  *
- * WRITES ARE LISTED. This stage sends stock and prices and nothing else: a
- * POST to any path but the two below is refused here, before a request is
+ * WRITES ARE LISTED. Stock and prices, confirming an order, and marking one
+ * shipped: a POST to any other path is refused here, before a request is
  * built, and so is every PUT and DELETE. The list is a constant with no
- * setting, flag or env var behind it; a later stage that sends orders adds
- * its paths on purpose, with its own review. Whether a workspace may send at
- * all is the database's answer (`begin_michaels_send`), asked before any of
+ * setting, flag or env var behind it; a later stage (cancellations, returns)
+ * adds its paths on purpose, with its own review. Whether a workspace may
+ * send at all is the database's answer (`begin_michaels_send`,
+ * `michaels_orders_blocked`, `begin_michaels_shipment`), asked before any of
  * these is called.
  */
 
-/** The only writes Michaels may be asked for. Absolute sets: repeating one is harmless. */
+/**
+ * The only writes Michaels may be asked for. The stock and price sets are
+ * absolute, so repeating one is harmless; confirming twice only fails; marking
+ * shipped is never repeated by the client (a lost answer could ship twice).
+ */
 export const MICHAELS_WRITE_PATHS: ReadonlySet<string> = new Set([
   "/listing/inventory/update-inventory-by-seller-sku-number",
   "/listing/price/publish-by-seller-sku-number",
+  "/order/confirm",
+  "/order/shipped",
 ]);
 
 /** How many SKUs go in one batch call. */
@@ -85,7 +92,7 @@ export class MichaelsWriteRefusedError extends Error {
     readonly method: string,
     readonly path: string,
   ) {
-    super(`Michaels ${method} ${path} was refused: only stock and prices may be sent.`);
+    super(`Michaels ${method} ${path} was refused: it isn't one of the writes this app makes.`);
     this.name = "MichaelsWriteRefusedError";
   }
 }

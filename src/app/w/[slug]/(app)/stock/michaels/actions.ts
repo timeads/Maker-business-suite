@@ -39,8 +39,8 @@ const done = (slug: string) => {
 };
 
 /**
- * Saves the connector's switches. The mode is not read from the form: this
- * stage only watches, and the schema has no other mode to save.
+ * Saves the connector's switches: the mode and its start time, the orders
+ * start time and the three order switches, and what each look works out.
  */
 export async function saveMichaelsSettings(
   slug: string,
@@ -51,30 +51,48 @@ export async function saveMichaelsSettings(
   if ("error" in ctx) return { error: ctx.error };
   const held = String(formData.get("units_held_back") ?? "").trim();
   const mode = formData.get("mode") === "live" ? "live" : "watch";
+  /** A "YYYY-MM-DDTHH:mm" from the form, on the workspace's clock, as an ISO time. */
+  const typedTime = (name: string): string | null | undefined => {
+    const typed = String(formData.get(name) ?? "").trim();
+    if (typed === "") return null;
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(typed);
+    const at = m
+      ? zonedTimeToUtc(m[1], Number(m[2]) * 60 + Number(m[3]), ctx.tenant.timezone)
+      : null;
+    return at ? at.toISOString() : undefined;
+  };
   let liveFrom: string | null = null;
   if (mode === "live") {
-    const typed = String(formData.get("live_from") ?? "").trim();
-    if (typed === "") {
-      liveFrom = new Date().toISOString();
-    } else {
-      const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(typed);
-      const at = m
-        ? zonedTimeToUtc(m[1], Number(m[2]) * 60 + Number(m[3]), ctx.tenant.timezone)
-        : null;
-      if (!at) return { error: "Pick a day and time to start sending from." };
-      liveFrom = at.toISOString();
-    }
+    const at = typedTime("live_from");
+    if (at === undefined) return { error: "Pick a day and time to start sending from." };
+    liveFrom = at ?? new Date().toISOString();
+  }
+  const bringIn = formData.get("job_bring_in") === "on";
+  const confirm = formData.get("job_confirm") === "on";
+  const tracking = formData.get("job_tracking") === "on";
+  const ordersFrom = typedTime("orders_from");
+  if (ordersFrom === undefined)
+    return { error: "Pick a day and time for Michaels orders to start." };
+  if ((bringIn || tracking) && ordersFrom === null) {
+    return {
+      error:
+        "Pick the day and time the suite takes over Michaels orders. Orders placed before it are left to the app that has them now.",
+    };
   }
   const parsed = michaelsSettingsSchema.safeParse({
     version: 1,
     enabled: formData.get("enabled") === "on",
     mode,
     live_from: liveFrom,
+    orders_from: ordersFrom,
     units_held_back: /^\d{1,4}$/.test(held) ? Number.parseInt(held, 10) : Number.NaN,
     jobs: {
       stock: formData.get("job_stock") === "on",
       prices: formData.get("job_prices") === "on",
       orders: formData.get("job_orders") === "on",
+      bring_in: bringIn,
+      confirm,
+      tracking,
     },
   });
   if (!parsed.success) {
@@ -88,11 +106,21 @@ export async function saveMichaelsSettings(
   });
   if (error) return { error: OOPS };
   done(slug);
+  const s = parsed.data;
+  const orderWork =
+    s.jobs.orders && s.orders_from && (s.jobs.bring_in || s.jobs.confirm || s.jobs.tracking);
   return {
-    message: !parsed.data.enabled
+    message: !s.enabled
       ? "Saved. Michaels is switched off, so nothing is being read or sent."
-      : parsed.data.mode === "live"
-        ? "Saved. From the time you picked, each look sends Michaels your stock and prices."
+      : s.mode === "live" || orderWork
+        ? `Saved. From the times you picked, each look ${[
+            s.mode === "live" && "sends Michaels your stock and prices",
+            orderWork && s.jobs.bring_in && "brings new Michaels orders into your shop",
+            orderWork && s.jobs.confirm && "confirms them on Michaels",
+            orderWork && s.jobs.tracking && "sends their tracking back",
+          ]
+            .filter(Boolean)
+            .join(", ")}.`
         : "Saved. We'll look at Michaels about once an hour, and send nothing.",
   };
 }
@@ -167,4 +195,59 @@ export async function lookNow(slug: string, _prev: MichaelsState): Promise<Micha
   }
   done(slug);
   return { message: "Looking now. This page updates when it's done, usually within a minute." };
+}
+
+/**
+ * "Try again" / "Bring it in" for one order: the next look may bring it into
+ * the shop (it still searches the shop first). The person is asked to check
+ * the shop before pressing.
+ */
+export async function retryOrderImport(
+  slug: string,
+  orderNumber: string,
+  _prev: MichaelsState,
+): Promise<MichaelsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!orderNumber || orderNumber.length > 120) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("retry_michaels_import", {
+    p_tenant_id: ctx.tenant.id,
+    p_order_number: orderNumber,
+  });
+  if (error) {
+    const said = error.message ?? "";
+    return {
+      error: said.includes("in_shop")
+        ? "That order is in your shop already."
+        : said.includes("no_order")
+          ? "We don't have that order any more."
+          : OOPS,
+    };
+  }
+  done(slug);
+  return { message: "The next look brings it in, if your shop doesn't have it by then." };
+}
+
+/** "Send it again" for one shipment Michaels didn't take, or we weren't sure it did. */
+export async function retryShipment(
+  slug: string,
+  shipmentId: string,
+  _prev: MichaelsState,
+): Promise<MichaelsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!/^[0-9a-f-]{36}$/i.test(shipmentId)) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("retry_michaels_shipment", {
+    p_tenant_id: ctx.tenant.id,
+    p_shipment_id: shipmentId,
+  });
+  if (error) {
+    return {
+      error: (error.message ?? "").includes("no_shipment")
+        ? "That shipment isn't waiting on anyone any more."
+        : OOPS,
+    };
+  }
+  done(slug);
+  return { message: "The next look sends it, unless Michaels already shows its tracking." };
 }

@@ -23,13 +23,15 @@ export default async function MichaelsSettingsPage({
   const michaels = await loadMichaels(await createClient(), tenant);
   const { settings } = michaels;
   const zoneName = zoneLabel(tenant.timezone, new Date()) || tenant.timezone;
-  let liveFromLocal = "";
-  if (settings.live_from) {
-    const c = localClock(new Date(settings.live_from), tenant.timezone);
+  const local = (iso: string | null) => {
+    if (!iso) return "";
+    const c = localClock(new Date(iso), tenant.timezone);
     const hh = String(Math.floor(c.minute / 60)).padStart(2, "0");
     const mm = String(c.minute % 60).padStart(2, "0");
-    liveFromLocal = `${c.day}T${hh}:${mm}`;
-  }
+    return `${c.day}T${hh}:${mm}`;
+  };
+  const liveFromLocal = local(settings.live_from);
+  const ordersFromLocal = local(settings.orders_from);
 
   return (
     <>
@@ -54,6 +56,7 @@ export default async function MichaelsSettingsPage({
               slug={tenant.slug}
               settings={settings}
               liveFromLocal={liveFromLocal}
+              ordersFromLocal={ordersFromLocal}
               zoneName={zoneName}
             />
           ) : (
@@ -65,6 +68,19 @@ export default async function MichaelsSettingsPage({
                 {settings.mode === "live" && settings.live_from
                   ? `Sends stock and prices from ${liveFromLocal.replace("T", " at ")} ${zoneName}`
                   : "Watch only: nothing is sent"}
+              </dd>
+              <dt className="text-muted-foreground">Michaels orders</dt>
+              <dd>
+                {settings.orders_from &&
+                (settings.jobs.bring_in || settings.jobs.confirm || settings.jobs.tracking)
+                  ? `From ${ordersFromLocal.replace("T", " at ")} ${zoneName}: ${[
+                      settings.jobs.bring_in && "brought into your shop",
+                      settings.jobs.confirm && "confirmed on Michaels",
+                      settings.jobs.tracking && "tracking sent back",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}`
+                  : "Watched only"}
               </dd>
               <dt className="text-muted-foreground">Units held back</dt>
               <dd>{settings.units_held_back}</dd>

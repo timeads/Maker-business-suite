@@ -8,6 +8,8 @@ import { SaveButton } from "@/components/ui/save-button";
 import {
   lookNow,
   pairListing,
+  retryOrderImport,
+  retryShipment,
   saveMichaelsSettings,
   unpairListing,
   type MichaelsState,
@@ -81,6 +83,7 @@ export function MichaelsSettingsForm({
   slug,
   settings,
   liveFromLocal,
+  ordersFromLocal,
   zoneName,
 }: {
   slug: string;
@@ -88,10 +91,19 @@ export function MichaelsSettingsForm({
     enabled: boolean;
     mode: "watch" | "live";
     units_held_back: number;
-    jobs: { stock: boolean; prices: boolean; orders: boolean };
+    jobs: {
+      stock: boolean;
+      prices: boolean;
+      orders: boolean;
+      bring_in: boolean;
+      confirm: boolean;
+      tracking: boolean;
+    };
   };
   /** The cut-over time on the workspace's clock ("YYYY-MM-DDTHH:mm"), or "". */
   liveFromLocal: string;
+  /** The orders start time on the workspace's clock, or "". */
+  ordersFromLocal: string;
   /** The workspace's clock, as a short name ("ET"). */
   zoneName: string;
 }) {
@@ -147,8 +159,8 @@ export function MichaelsSettingsForm({
             <span className="text-muted-foreground block text-xs">
               From the time below, each look reads your shop&apos;s live count and sends Michaels
               what changed: your count less the units held back, and your shop&apos;s price. Orders
-              are still only watched. If another app sends stock to Michaels today, switch its
-              sending off at the same time, or the two will undo each other.
+              follow their own switches below. If another app sends stock to Michaels today, switch
+              its sending off at the same time, or the two will undo each other.
             </span>
           </span>
         </label>
@@ -208,11 +220,95 @@ export function MichaelsSettingsForm({
         )}
       </fieldset>
 
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-sm font-semibold">Michaels orders</legend>
+        <p className="text-muted-foreground text-xs">
+          Each look already finds every recent Michaels order in your shop, whichever app brought it
+          in. These switches let the suite do the rest, from the time below. If another app brings
+          Michaels orders into your shop today, switch its order import and tracking off at that
+          same time, so nothing is made or sent twice.
+        </p>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="michaels-orders-from">Take over Michaels orders from ({zoneName})</Label>
+          <Input
+            id="michaels-orders-from"
+            name="orders_from"
+            type="datetime-local"
+            defaultValue={ordersFromLocal}
+            className="w-60"
+          />
+          <p className="text-muted-foreground text-xs">
+            Orders placed before this stay with the app that has them now, and so do their
+            shipments. Empty, the suite only watches.
+          </p>
+        </div>
+        {check(
+          "job_bring_in",
+          settings.jobs.bring_in,
+          "Bring new orders into your shop",
+          "Each open order placed since the time above is made in your shop as a paid order, once, with Michaels' price, shipping and tax. Your shop needs to allow new orders (write_orders).",
+        )}
+        {check(
+          "job_confirm",
+          settings.jobs.confirm,
+          "Confirm them on Michaels",
+          "Once an order is in your shop, Michaels is told you've accepted it.",
+        )}
+        {check(
+          "job_tracking",
+          settings.jobs.tracking,
+          "Send tracking back to Michaels",
+          "When an order ships from your shop (UPS, USPS or FedEx), Michaels gets the tracking number and the items in that parcel.",
+        )}
+      </fieldset>
+
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
       <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save
       </SaveButton>
+    </form>
+  );
+}
+
+/** "Try again" or "Bring it in" for one Michaels order. */
+export function RetryImportButton({
+  slug,
+  orderNumber,
+  label,
+}: {
+  slug: string;
+  orderNumber: string;
+  label: string;
+}) {
+  const [state, action] = useActionState<MichaelsState, FormData>(
+    retryOrderImport.bind(null, slug, orderNumber),
+    {},
+  );
+  return (
+    <form action={action} className="flex flex-col gap-1">
+      <SubmitButton variant="outline" size="sm" pendingText="Saving…" className="w-fit">
+        {label}
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+    </form>
+  );
+}
+
+/** "Send it again" for one shipment. */
+export function RetryShipmentButton({ slug, shipmentId }: { slug: string; shipmentId: string }) {
+  const [state, action] = useActionState<MichaelsState, FormData>(
+    retryShipment.bind(null, slug, shipmentId),
+    {},
+  );
+  return (
+    <form action={action} className="flex flex-col gap-1">
+      <SubmitButton variant="outline" size="sm" pendingText="Saving…" className="w-fit">
+        Send it again
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
     </form>
   );
 }

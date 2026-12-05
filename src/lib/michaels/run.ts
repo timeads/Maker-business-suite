@@ -21,8 +21,9 @@ import {
   type MatchSummary,
 } from "./mapping";
 import { buildOrderResolver, orderPreview, orderRecord, type OrderRecord } from "./orders";
+import { runOrderWork, type OrderWorkCounts, type OrderWorkDeps } from "./orders-run";
 import { planSends, type LiveFigures, type SendCounts } from "./send";
-import { OPEN_ORDER_STATUSES, RECENT_DONE_ORDER_STATUSES } from "./types";
+import { OPEN_ORDER_STATUSES, RECENT_DONE_ORDER_STATUSES, type MichaelsOrder } from "./types";
 import { wouldSend, type ItemFacts, type JobCounts, type WouldChange } from "./would-send";
 
 /**
@@ -30,17 +31,25 @@ import { wouldSend, type ItemFacts, type JobCounts, type WouldChange } from "./w
  * and match it to the shop's items; work out the stock and prices that would
  * be sent and how they differ from what Michaels shows; when the workspace is
  * live (`send` is given) and the database agrees, read the shop's live counts
- * and send what changed; read recent orders and what bringing them in WOULD
- * make (orders are only watched). Each part's failure is noted and the others
- * still run, except a key Michaels won't accept, which stops the look.
+ * and send what changed; read recent orders, find them in the shop, and when
+ * the workspace has switched order work on (`orderWork`), bring new ones in,
+ * confirm them and send tracking back (orders-run.ts). Each part's failure is
+ * noted and the others still run, except a key Michaels won't accept, which
+ * stops the look.
  *
  * Everything this function can do to the outside world is in `RunDeps`. The
- * only writes to Michaels are the stock and price sets, and only after
- * `send.begin()` (the database's answer) said nothing blocks them. Nothing
- * here writes to the shop.
+ * writes to Michaels are the stock and price sets (after `send.begin()`, the
+ * database's answer) and confirming and marking orders shipped; the one
+ * write to the shop is making an order. Each order write waits for the
+ * database's own answer first.
  */
 
-export type RunItem = ItemFacts & { sku: string | null; inventory_item_id?: string | null };
+export type RunItem = ItemFacts & {
+  sku: string | null;
+  inventory_item_id?: string | null;
+  /** The shop's id for the variant (its number), for making orders. */
+  external_id?: string | null;
+};
 
 export type ListingRecord = {
   michaels_sku_number: string;
@@ -98,6 +107,8 @@ export type RunDeps = {
   recordListings(rows: ListingRecord[], complete: boolean): Promise<void>;
   recordOrders(orders: OrderRecord[]): Promise<void>;
   send?: SendDeps;
+  /** The shop and the database for order work; absent when the shop can't be asked. */
+  orderWork?: Omit<OrderWorkDeps, "client" | "settings" | "now">;
 };
 
 export type RunCounts = {
@@ -120,6 +131,8 @@ export type RunCounts = {
     first_page: 0 | 1 | null;
     shape: string;
   } | null;
+  /** What the order work did: linked, brought in, confirmed, tracking sent. */
+  orders_in?: OrderWorkCounts | null;
   job_errors: Record<string, string>;
 };
 
@@ -178,6 +191,7 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
   const items = (await job("items", () => deps.loadItems())) ?? [];
   const itemsById = new Map(items.map((item) => [item.id, item]));
   let matchedListings: ListingRecord[] = [];
+  let fetchedOrders: MichaelsOrder[] = [];
   let knownFigures = new Map<string, StoredFigures>();
 
   await job("listings", async () => {
@@ -399,6 +413,9 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
       }
       const records = [...byNumber.values()];
       await deps.recordOrders(records);
+      fetchedOrders = [...done.orders, ...open.orders].filter((o) =>
+        byNumber.has(String(o.orderNumber)),
+      );
       const resolve = buildOrderResolver(matchedListings, items);
       const openStatuses = new Set<string>(OPEN_ORDER_STATUSES);
       const openRecords = records.filter((r) => openStatuses.has(r.status));
@@ -419,6 +436,29 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
           `Michaels sent orders in a shape the connector couldn't read (${sample.slice(0, 120)}).`,
         );
       }
+    });
+  }
+
+  if (deps.orderWork && fetchedOrders.length > 0) {
+    const work = deps.orderWork;
+    await job("orders_in", async () => {
+      const resolveItem = buildOrderResolver(matchedListings, items);
+      const variantFor = (sellerSku: string | null, skuNumber: string | null) => {
+        const external = itemsById.get(resolveItem(sellerSku, skuNumber) ?? "")?.external_id;
+        return external ? `gid://shopify/ProductVariant/${external}` : null;
+      };
+      const shopSkuFor = (sellerSku: string | null, skuNumber: string | null) =>
+        itemsById.get(resolveItem(sellerSku, skuNumber) ?? "")?.sku ?? null;
+      // Each order once, its latest view.
+      const unique = new Map(fetchedOrders.map((o) => [String(o.orderNumber), o]));
+      const result = await runOrderWork(
+        { ...work, client, settings, now },
+        [...unique.values()],
+        variantFor,
+        shopSkuFor,
+      );
+      counts.orders_in = result.counts;
+      if (result.problems.length > 0) throw new Error(result.problems.join(" "));
     });
   }
 

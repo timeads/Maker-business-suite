@@ -807,9 +807,9 @@ describe("orders, as seen", () => {
     ]);
   });
 
-  it("has no way to mark an order as brought in", async () => {
+  it("keeps nothing about the buyer", async () => {
     await expect(
-      db.query("update public.michaels_orders set state = 'imported' where tenant_id = $1", [
+      db.query("update public.michaels_orders set state = 'shipped' where tenant_id = $1", [
         tenantA,
       ]),
     ).rejects.toThrow(/check/);
@@ -817,7 +817,7 @@ describe("orders, as seen", () => {
       "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'michaels_orders'",
     );
     const names = columns.rows.map((c) => c.column_name);
-    // Nothing about the buyer, and nothing that links to an order in the shop.
+    // Nothing about the buyer: the name and address go to the shop in memory only.
     for (const never of [
       "first_name",
       "last_name",
@@ -825,10 +825,9 @@ describe("orders, as seen", () => {
       "phone",
       "email",
       "address1",
+      "address2",
       "city",
       "zip",
-      "shop_order_id",
-      "imported_at",
     ]) {
       expect(names).not.toContain(never);
     }
@@ -849,6 +848,395 @@ describe("orders, as seen", () => {
       ),
     ).toEqual({ status: "FULFILLED", lines: 1 });
     await finish(run);
+  });
+});
+
+describe("orders into the shop, confirms and tracking", () => {
+  const FROM_PAST = "2026-11-01T00:00:00Z";
+  const settings = (over: Record<string, unknown> = {}, jobs: Record<string, unknown> = {}) =>
+    as(alice, "select public.save_config($1, 'michaels', 'settings', $2::jsonb)", [
+      tenantA,
+      JSON.stringify({
+        version: 1,
+        enabled: true,
+        mode: "watch",
+        units_held_back: 1,
+        orders_from: FROM_PAST,
+        jobs: { orders: true, bring_in: true, confirm: true, tracking: true, ...jobs },
+        ...over,
+      }),
+    ]);
+  const shopConnect = (scopes: string[]) =>
+    service(
+      "select public.save_connection($1, 'shopify', $2, 'Shop', $3::text[], $4::jsonb, $5, '{}'::jsonb)",
+      [
+        tenantA,
+        "a-shop.myshopify.com",
+        scopes,
+        JSON.stringify({ access_token: "made-up" }),
+        alice.id,
+      ],
+    );
+  const blocked = async (job: string) =>
+    (
+      await service<{ r: string | null }>("select public.michaels_orders_blocked($1, $2) as r", [
+        tenantA,
+        job,
+      ])
+    )[0].r;
+  const begin = async (number: string) =>
+    (
+      await service<{ r: string | null }>("select public.begin_michaels_import($1, $2, $3) as r", [
+        tenantA,
+        run,
+        number,
+      ])
+    )[0].r;
+  const finishImport = (
+    number: string,
+    outcome: string,
+    id: string | null,
+    error: string | null = null,
+  ) =>
+    service("select public.finish_michaels_import($1, $2, $3, $4, $5, $6)", [
+      tenantA,
+      number,
+      outcome,
+      id,
+      id ? "#1001" : null,
+      error,
+    ]);
+  const stateOf = (number: string) =>
+    one<{
+      state: string;
+      import_state: string | null;
+      import_tries: number;
+      shop_order_id: string | null;
+      import_by_hand: boolean;
+    }>(
+      "select state, import_state, import_tries, shop_order_id, import_by_hand from public.michaels_orders where tenant_id = $1 and order_number = $2",
+      [tenantA, number],
+    );
+  const beginShip = async (number: string, fulfilment: string, tracking = "1Z999AA10123456784") =>
+    (
+      await service<{ r: { id?: string; blocked?: string; state?: string } }>(
+        "select public.begin_michaels_shipment($1, $2, $3, $4, 'UPS', $5, $6::jsonb) as r",
+        [
+          tenantA,
+          run,
+          number,
+          fulfilment,
+          tracking,
+          JSON.stringify([{ order_item_id: "x", quantity: 1 }]),
+        ],
+      )
+    )[0].r;
+  const finishShip = (id: string, outcome: string) =>
+    service("select public.finish_michaels_shipment($1, $2, $3, 'words')", [tenantA, id, outcome]);
+  const orderRow = (number: string, placed: string, status = "PENDING_CONFIRMATION") => ({
+    order_number: number,
+    status,
+    placed_at: placed,
+    lines: [{ order_item_id: `${number}-L`, seller_sku: "SKU-1", quantity: 1, unit_price: "1.00" }],
+  });
+  let run: string;
+
+  beforeAll(async () => {
+    await db.query(
+      "update public.michaels_listings set stock_item_id = $2 where tenant_id = $1 and stock_item_id is null",
+      [tenantA, itemA],
+    );
+    await switchOn(alice, tenantA);
+    await age(tenantA, 61);
+    run = (await claim()).filter((c) => c.tenant_id === tenantA)[0].id;
+    await service("select public.record_michaels_orders($1, $2, $3::jsonb)", [
+      tenantA,
+      run,
+      JSON.stringify([
+        orderRow("NEW-1", "2026-11-20T00:00:00Z"),
+        orderRow("NEW-2", "2026-11-20T00:00:00Z"),
+        orderRow("NEW-3", "2026-11-20T00:00:00Z"),
+        orderRow("OLD-1", "2026-10-20T00:00:00Z"),
+        orderRow("DONE-1", "2026-11-20T00:00:00Z", "FULFILLED"),
+        orderRow("THEIRS-1", "2026-11-20T00:00:00Z", "READY_TO_SHIP"),
+      ]),
+    ]);
+  });
+  afterAll(async () => {
+    await finish(run);
+    await switchOn(alice, tenantA);
+  });
+
+  it("stays shut until switched on, past the start time, and allowed by the shop", async () => {
+    // Stage one's settings: no orders start time.
+    expect(await blocked("bring_in")).toBe("watch_only");
+    await settings({ orders_from: new Date(Date.now() + 3_600_000).toISOString() });
+    expect(await blocked("confirm")).toBe("watch_only");
+    await settings({}, { bring_in: false });
+    expect(await blocked("bring_in")).toBe("switched_off");
+    expect(await blocked("confirm")).toBeNull();
+    await settings({}, { orders: false });
+    expect(await blocked("tracking")).toBe("switched_off");
+    await settings();
+    expect(await blocked("bring_in")).toBe("no_permission");
+    await shopConnect(["read_orders"]);
+    expect(await blocked("bring_in")).toBe("no_permission");
+    await shopConnect(["read_orders", "write_orders"]);
+    expect(await blocked("bring_in")).toBeNull();
+    expect(await blocked("tracking")).toBeNull();
+    await settings({ enabled: false });
+    expect(await blocked("tracking")).toBe("watch_only");
+    await settings();
+    await expect(blocked("everything")).rejects.toThrow(/Unknown job/);
+  });
+
+  it("STOPS orders too with more than a tenth of listings unmatched", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      "select id from public.michaels_listings where tenant_id = $1 order by id",
+      [tenantA],
+    );
+    const half = rows.slice(0, Math.ceil(rows.length / 2)).map((r) => r.id);
+    await db.query("update public.michaels_listings set stock_item_id = null where id = any($1)", [
+      half,
+    ]);
+    expect(await blocked("bring_in")).toBe("unmatched");
+    expect(await begin("NEW-1")).toBe("unmatched");
+    await db.query("update public.michaels_listings set stock_item_id = $2 where id = any($1)", [
+      half,
+      itemA,
+    ]);
+  });
+
+  it("claims an order once, and a second claim is refused until it is written down", async () => {
+    expect(await begin("NEW-1")).toBeNull();
+    expect(await stateOf("NEW-1")).toMatchObject({ import_state: "claimed", import_tries: 1 });
+    expect(await begin("NEW-1")).toBe("claimed");
+    await finishImport("NEW-1", "done", "gid://shopify/Order/101");
+    expect(await stateOf("NEW-1")).toMatchObject({
+      state: "imported",
+      import_state: null,
+      shop_order_id: "gid://shopify/Order/101",
+    });
+    expect(await begin("NEW-1")).toBe("in_shop");
+    await expect(finishImport("NEW-1", "done", "gid://shopify/Order/102")).rejects.toThrow(
+      /not being brought in/,
+    );
+  });
+
+  it("never claims again by itself after no clear answer", async () => {
+    expect(await begin("NEW-2")).toBeNull();
+    await finishImport("NEW-2", "unsure", null, "timed out");
+    expect(await stateOf("NEW-2")).toMatchObject({ import_state: "unsure" });
+    expect(await begin("NEW-2")).toBe("unsure");
+  });
+
+  it("tries a refusal again, three times in all", async () => {
+    for (let i = 0; i < 3; i++) {
+      expect(await begin("NEW-3")).toBeNull();
+      await finishImport("NEW-3", "failed", null, "bad address");
+    }
+    expect(await begin("NEW-3")).toBe("tries");
+    expect(await stateOf("NEW-3")).toMatchObject({ import_state: "failed", import_tries: 3 });
+  });
+
+  it("leaves orders from before the start time, and finished ones, alone", async () => {
+    expect(await begin("OLD-1")).toBe("before_start");
+    expect(await begin("DONE-1")).toBe("not_open");
+    await expect(begin("NOBODY")).rejects.toThrow(/No such order/);
+  });
+
+  it("lets owners and admins press Try again, which also brings in an older order", async () => {
+    await expect(
+      as(carol, "select public.retry_michaels_import($1, 'NEW-2')", [tenantA]),
+    ).rejects.toThrow(/Only owners and admins/);
+    await expect(
+      as(bob, "select public.retry_michaels_import($1, 'NEW-2')", [tenantA]),
+    ).rejects.toThrow(/Only owners and admins/);
+    await expect(
+      as(alice, "select public.retry_michaels_import($1, 'NEW-1')", [tenantA]),
+    ).rejects.toThrow(/in_shop/);
+    await as(alice, "select public.retry_michaels_import($1, 'NEW-2')", [tenantA]);
+    await as(alice, "select public.retry_michaels_import($1, 'OLD-1')", [tenantA]);
+    expect(await stateOf("OLD-1")).toMatchObject({ import_by_hand: true, import_tries: 0 });
+    expect(await begin("OLD-1")).toBeNull();
+    await finishImport("OLD-1", "failed", null, "no");
+    expect(await begin("NEW-2")).toBeNull();
+    await finishImport("NEW-2", "done", "gid://shopify/Order/103");
+    const audit = await service<{ action: string }>(
+      "select action from public.audit_log where tenant_id = $1 and action = 'michaels.import_retry'",
+      [tenantA],
+    );
+    expect(audit).toHaveLength(2);
+  });
+
+  it("links an order another app brought in, and the order it claimed as its own", async () => {
+    const link = async (number: string, id: string) =>
+      (
+        await service<{ r: boolean }>(
+          "select public.link_michaels_order($1, $2, $3, $4, '#9') as r",
+          [tenantA, run, number, id],
+        )
+      )[0].r;
+    expect(await link("THEIRS-1", "gid://shopify/Order/200")).toBe(true);
+    expect(await stateOf("THEIRS-1")).toMatchObject({
+      state: "linked",
+      shop_order_id: "gid://shopify/Order/200",
+    });
+    // Already linked: changes nothing.
+    expect(await link("THEIRS-1", "gid://shopify/Order/201")).toBe(false);
+    // OLD-1 was tried by us and turned down; found in the shop later, it is ours.
+    expect(await link("OLD-1", "gid://shopify/Order/202")).toBe(true);
+    expect(await stateOf("OLD-1")).toMatchObject({ state: "imported", import_state: null });
+    await expect(link("NEW-3", "not-an-id")).rejects.toThrow(/Bad shop order/);
+  });
+
+  it("writes down confirms only for orders in the shop", async () => {
+    const [{ n }] = await service<{ n: number }>(
+      "select public.note_michaels_confirms($1, $2, $3::jsonb) as n",
+      [
+        tenantA,
+        run,
+        JSON.stringify([
+          { order_number: "NEW-1", error: null },
+          { order_number: "THEIRS-1", error: "BAD: nope" },
+          { order_number: "NEW-3", error: null },
+        ]),
+      ],
+    );
+    expect(n).toBe(2);
+    expect(
+      await service(
+        "select order_number, confirmed_at is not null as confirmed, confirm_error from public.michaels_orders where tenant_id = $1 and order_number in ('NEW-1', 'THEIRS-1', 'NEW-3') order by order_number",
+        [tenantA],
+      ),
+    ).toEqual([
+      { order_number: "NEW-1", confirmed: true, confirm_error: null },
+      { order_number: "NEW-3", confirmed: false, confirm_error: null },
+      { order_number: "THEIRS-1", confirmed: false, confirm_error: "BAD: nope" },
+    ]);
+  });
+
+  it("tells Michaels about a shipment once, and a refusal at most three times", async () => {
+    expect(await beginShip("NEW-3", "gid://shopify/Fulfillment/1")).toEqual({
+      blocked: "no_order",
+    });
+    const first = await beginShip("NEW-1", "gid://shopify/Fulfillment/1");
+    expect(first.id).toBeTruthy();
+    expect(await beginShip("NEW-1", "gid://shopify/Fulfillment/1")).toMatchObject({
+      blocked: "known",
+      state: "sending",
+    });
+    await finishShip(first.id!, "sent");
+    expect(await beginShip("NEW-1", "gid://shopify/Fulfillment/1")).toMatchObject({
+      blocked: "known",
+      state: "sent",
+    });
+    await expect(finishShip(first.id!, "sent")).rejects.toThrow(/not being sent/);
+
+    let id = "";
+    for (let i = 0; i < 3; i++) {
+      const b = await beginShip("NEW-1", "gid://shopify/Fulfillment/2");
+      expect(b.id).toBeTruthy();
+      id = b.id!;
+      await finishShip(id, "failed");
+    }
+    expect(await beginShip("NEW-1", "gid://shopify/Fulfillment/2")).toMatchObject({
+      blocked: "known",
+      state: "failed",
+    });
+    // A person's "Send it again" gives it one more go.
+    await expect(
+      as(carol, "select public.retry_michaels_shipment($1, $2)", [tenantA, id]),
+    ).rejects.toThrow(/Only owners and admins/);
+    await as(alice, "select public.retry_michaels_shipment($1, $2)", [tenantA, id]);
+    expect((await beginShip("NEW-1", "gid://shopify/Fulfillment/2")).id).toBe(id);
+    await finishShip(id, "unsure");
+    expect(await beginShip("NEW-1", "gid://shopify/Fulfillment/2")).toMatchObject({
+      blocked: "known",
+      state: "unsure",
+    });
+    await expect(beginShip("NEW-1", "gid://shopify/Fulfillment/3", "ABC#1")).rejects.toThrow(
+      /Bad shipment/,
+    );
+  });
+
+  it("writes down a tracking number Michaels already shows, and settles one we were unsure of", async () => {
+    const seen = (fulfilment: string) =>
+      service("select public.note_michaels_shipment_seen($1, $2, 'NEW-1', $3, 'UPS', '1Z1')", [
+        tenantA,
+        run,
+        fulfilment,
+      ]);
+    await seen("gid://shopify/Fulfillment/4");
+    await seen("gid://shopify/Fulfillment/2");
+    expect(
+      await service(
+        "select shop_fulfillment_id, state from public.michaels_shipments where tenant_id = $1 and shop_fulfillment_id in ('gid://shopify/Fulfillment/2', 'gid://shopify/Fulfillment/4') order by 1",
+        [tenantA],
+      ),
+    ).toEqual([
+      { shop_fulfillment_id: "gid://shopify/Fulfillment/2", state: "sent" },
+      { shop_fulfillment_id: "gid://shopify/Fulfillment/4", state: "already" },
+    ]);
+  });
+
+  it("sends no tracking while tracking is switched off", async () => {
+    await settings({}, { tracking: false });
+    expect(await beginShip("NEW-1", "gid://shopify/Fulfillment/5")).toEqual({
+      blocked: "switched_off",
+    });
+    await settings();
+  });
+
+  it("keeps what needs a person from the latest look only", async () => {
+    const flag = (seen: string[], flags: unknown[]) =>
+      service("select public.flag_michaels_orders($1, $2, $3::text[], $4::jsonb)", [
+        tenantA,
+        run,
+        seen,
+        JSON.stringify(flags),
+      ]);
+    await flag(["NEW-2", "NEW-3"], [{ order_number: "NEW-3", words: "Look at this" }]);
+    const attention = () =>
+      service<{ order_number: string; attention: string | null }>(
+        "select order_number, attention from public.michaels_orders where tenant_id = $1 and attention is not null order by 1",
+        [tenantA],
+      );
+    expect(await attention()).toEqual([{ order_number: "NEW-3", attention: "Look at this" }]);
+    await flag(["NEW-3"], []);
+    expect(await attention()).toEqual([]);
+  });
+
+  it("shows shipments to the workspace's team only, and lets only the worker write them", async () => {
+    expect(
+      (await as<{ tenant_id: string }>(carol, "select tenant_id from public.michaels_shipments"))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(await as(bob, "select 1 from public.michaels_shipments")).toEqual([]);
+    await expect(
+      asAnon(db, (tx) => tx.query("select 1 from public.michaels_shipments")),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(alice, "insert into public.michaels_shipments (tenant_id) values ($1)", [tenantA]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(as(alice, "delete from public.michaels_shipments")).rejects.toThrow(
+      /permission denied/,
+    );
+    for (const call of [
+      "select public.michaels_orders_blocked($1, 'confirm')",
+      "select public.begin_michaels_import($1, gen_random_uuid(), 'NEW-1')",
+      "select public.flag_michaels_orders($1, gen_random_uuid(), '{}', '[]')",
+    ]) {
+      await expect(as(alice, call, [tenantA])).rejects.toThrow(/permission denied/);
+    }
+    // Nor can one workspace's worker call reach another's look.
+    await expect(
+      service("select public.begin_michaels_import($1, $2, 'NEW-1')", [tenantB, run]),
+    ).rejects.toThrow(/not underway/);
+    const rls = await one<{ relrowsecurity: boolean }>(
+      "select relrowsecurity from pg_class where relname = 'michaels_shipments'",
+    );
+    expect(rls.relrowsecurity).toBe(true);
   });
 });
 

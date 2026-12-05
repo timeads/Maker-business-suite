@@ -1200,10 +1200,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
 - Michaels Marketplace (docs/michaels-connector.md): an optional connection
   (provider `michaels`, a pasted seller key in Vault, read only through
   `getMichaelsAccess()`), gated by the `michaels` entitlement key and shown
-  under Stock → Michaels once connected. It WATCHES orders and SENDS ONLY
-  STOCK AND PRICES, never anything to the shop. `lib/michaels/client.ts`
-  refuses every write but the two POSTs in `MICHAELS_WRITE_PATHS` (a
-  constant, no setting behind it; `client.test.ts` holds callers to it).
+  under Stock → Michaels once connected. It sends stock and prices, and
+  (third stage, docs §1b) brings orders into the shop, confirms them and
+  sends tracking back. `lib/michaels/client.ts` refuses every write but the
+  four POSTs in `MICHAELS_WRITE_PATHS` (a constant, no setting behind it;
+  `client.test.ts` holds callers to it).
   Sending is a person's switch (`michaels` / `settings`: `mode` "live" and a
   `live_from` time, Settings → Stock → Michaels; the assistant may not
   propose it, `michaelsSendingChanged`), and before every send the worker
@@ -1214,9 +1215,21 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   went. What to send is `planSends` (`send.ts`, pure: the shop's LIVE
   "available" at its one active location (`shop-live.ts`, read-only) less
   the units held back, the shop's price to the cent; only changes, plus an
-  hourly / daily re-send). Every order is still `observed`. Keep
-  `client.test.ts`, `send.test.ts` and `tests/db/michaels.test.ts` passing;
-  the orders stage adds its paths on purpose. All Michaels HTTP goes through
+  hourly / daily re-send). Orders (`orders-run.ts`, ported from TuftStock):
+  every look finds each recent order in the shop (`isShopOrderFor`: source
+  identifier, `michaels:<number>` tag or note) and links it, a read in any
+  mode; the rest is gated by `orders_from` and the `bring_in` / `confirm` /
+  `tracking` switches (all a person's, `michaelsSendingChanged`) and asked
+  of the database each time (`michaels_orders_blocked`, `write_orders` for
+  bringing in). An order is made once (`begin_michaels_import` →
+  `orderCreate` once → `finish_michaels_import`: failed tried three times,
+  unsure never by itself; `retry_michaels_import` is a manager's press),
+  all lines matched or nothing (`buildShopOrderInput`); the buyer's name
+  and address go to the shop in memory only. Tracking goes once per shop
+  fulfilment (`michaels_shipments`, `begin_` / `finish_michaels_shipment`,
+  UPS/USPS/FedEx only), never for one Michaels already shows. Keep
+  `client.test.ts`, `send.test.ts`, `orders-in.test.ts`, `orders-run.test.ts`
+  and `tests/db/michaels.test.ts` passing. All Michaels HTTP goes through
   that one client (throttled, reads retried, ids kept as text by `json.ts`).
   The worker claims a look about once an hour per workspace
   (`claim_michaels_runs`; a look that never finishes is marked failed, not

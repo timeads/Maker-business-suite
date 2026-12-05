@@ -207,7 +207,9 @@ describe("runMichaelsWatch", () => {
       "/listing/price/P2": () => ({ skuPrices: [{ skuNumber: "P2", price: 7.5 }] }),
     });
     const { d, written } = deps(client, {
-      settings: settings({ jobs: { stock: true, prices: true, orders: false } }),
+      settings: settings({
+        jobs: { ...DEFAULT_MICHAELS_SETTINGS.jobs, stock: true, prices: true, orders: false },
+      }),
     });
     const out = await runMichaelsWatch(d);
     expect(out.counts.listings?.figure_reads).toBe(4);
@@ -237,7 +239,9 @@ describe("runMichaelsWatch", () => {
       "/listing/price/P1": () => null,
     });
     const { d, written } = deps(client, {
-      settings: settings({ jobs: { stock: true, prices: true, orders: false } }),
+      settings: settings({
+        jobs: { ...DEFAULT_MICHAELS_SETTINGS.jobs, stock: true, prices: true, orders: false },
+      }),
       loadFigures: async () => [
         {
           michaels_sku_number: "P1",
@@ -313,7 +317,9 @@ describe("runMichaelsWatch", () => {
   it("does only the jobs that are switched on", async () => {
     const { client, calls } = fakeMichaels({ "/listing/all-listings": () => CATALOG });
     const { d } = deps(client, {
-      settings: settings({ jobs: { stock: false, prices: false, orders: false } }),
+      settings: settings({
+        jobs: { ...DEFAULT_MICHAELS_SETTINGS.jobs, stock: false, prices: false, orders: false },
+      }),
     });
     const out = await runMichaelsWatch(d);
     expect(out.status).toBe("done");

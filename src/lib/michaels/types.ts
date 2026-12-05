@@ -71,14 +71,35 @@ export interface MichaelsOrderLine {
   status?: string | null;
 }
 
+/** A shipment Michaels already has on an order. */
+export interface MichaelsShipment {
+  orderShipmentId?: string | null;
+  shipmentId?: string | null;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+}
+
 /**
- * An order as /order/query returns it. The reply also carries the buyer's
- * name, phone and address; they are deliberately not typed here, because this
- * stage never reads or stores them.
+ * An order as /order/query returns it. The buyer's name, phone and address
+ * are read only to bring the order into the shop, in memory: `orderRecord`
+ * leaves them out, so they are never stored.
  */
 export interface MichaelsOrder {
   orderNumber: string;
   status: string;
+  userId?: NumLike | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  address1?: string | null;
+  address2?: string | null;
+  suite?: string | null;
+  postBox?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zipCode?: string | null;
+  countryCode?: string | null;
+  shipments?: MichaelsShipment[] | null;
   currency?: string | null;
   itemsSubtotal?: NumLike | null;
   shippingHandlingCharge?: NumLike | null;
@@ -90,6 +111,9 @@ export interface MichaelsOrder {
   updatedTime?: NumLike | null;
   orderLines?: MichaelsOrderLine[] | null;
 }
+
+/** The carriers /order/shipped takes. */
+export type MichaelsShipCarrier = "UPS" | "USPS" | "FEDEX";
 
 /** /order/query returns a page; the docs don't pin the wrapper key, so accept several. */
 export interface MichaelsOrderPage {

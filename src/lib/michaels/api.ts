@@ -7,12 +7,13 @@ import type {
   MichaelsOrder,
   MichaelsOrderPage,
   MichaelsPriceReply,
+  MichaelsShipCarrier,
 } from "./types";
 
 /**
  * Typed wrappers for the Michaels endpoints this stage uses, ported from
- * TuftStock. Reads, plus the two absolute sets for stock and prices (the
- * client refuses any other write). A client is
+ * TuftStock. Reads, the two absolute sets for stock and prices, confirming
+ * orders and marking them shipped (the client refuses any other write). A client is
  * always made from one workspace's access (client.ts), so every call here is
  * that workspace's and nobody else's.
  */
@@ -223,4 +224,51 @@ export async function setPriceBySellerSku(
     failures.push(...batchFailures(data));
   }
   return failures;
+}
+
+/**
+ * Confirms orders (only works while they wait for confirmation; a second
+ * confirm just fails). Returns the orders Michaels turned down, by number.
+ */
+export async function confirmOrders(
+  c: MichaelsClient,
+  orderNumbers: string[],
+): Promise<{ orderNumber: string; error: string }[]> {
+  const failures: { orderNumber: string; error: string }[] = [];
+  for (let i = 0; i < orderNumbers.length; i += MICHAELS_BATCH_SIZE) {
+    const batch = orderNumbers.slice(i, i + MICHAELS_BATCH_SIZE);
+    const data = await c.request<unknown>("POST", "/order/confirm", {
+      body: { orderNumbers: batch },
+      retry: false,
+    });
+    for (const f of Array.isArray(data) ? data : []) {
+      const row = f as { orderNumber?: unknown; errorCode?: unknown; errorMessage?: unknown };
+      if (!row || typeof row !== "object" || !row.errorCode) continue;
+      failures.push({
+        orderNumber: String(row.orderNumber ?? ""),
+        error:
+          `${String(row.errorCode)}${row.errorMessage ? `: ${String(row.errorMessage)}` : ""}`.slice(
+            0,
+            300,
+          ),
+      });
+    }
+  }
+  return failures;
+}
+
+/** Tells Michaels one shipment went. Never repeated: a lost answer after Michaels took it would ship twice. */
+export function markShipped(
+  c: MichaelsClient,
+  orderNumber: string,
+  shipment: {
+    trackingNumber: string;
+    carrier: MichaelsShipCarrier;
+    shipmentItemList: { orderItemId: string; quantity: number }[];
+  },
+): Promise<unknown> {
+  return c.request<unknown>("POST", "/order/shipped", {
+    body: { orderNumber, shipmentsList: [shipment] },
+    retry: false,
+  });
 }
