@@ -5,6 +5,7 @@ import { BillingBanner } from "@/components/shell/billing-banner";
 import { HubRail } from "@/components/shell/hub-rail";
 import { MenuPanel } from "@/components/shell/menu-panel";
 import { NavProvider } from "@/components/shell/nav-context";
+import { TabIcon } from "@/components/shell/tab-icon";
 import { isPlatformAdmin } from "@/lib/admin/platform";
 import { loadAttention } from "@/lib/attention";
 import { requireUser } from "@/lib/auth";
@@ -135,8 +136,8 @@ export default async function WorkspaceLayout({
       data-theme={look.mode}
       style={brandVars as React.CSSProperties}
     >
-      {/* React puts this in the page's head: the workspace's own tab icon. */}
-      {tabIcon && <link rel="icon" href={tabIcon} />}
+      {/* The workspace's own tab icon, set in the page's head once it loads. */}
+      {tabIcon && <TabIcon href={tabIcon} />}
       <NavProvider
         slug={ctx.tenant.slug}
         tools={tools}

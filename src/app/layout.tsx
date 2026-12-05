@@ -5,6 +5,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Maker Business Suite", template: "%s · Maker Business Suite" },
   description: "Money, customers, bookings and social for small maker businesses, in one place.",
+  // The app's own icon; a workspace puts its own picture over it (TabIcon).
+  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
