@@ -47,6 +47,8 @@ export type Debt = {
   planBalanceFrom: "covered" | "account" | "typed" | null;
   /** The books show this liability in credit by this much (owed is then nothing); else 0. */
   credit: number;
+  /** Paid off, and its payment still goes to the other debts (a person's tick). */
+  stillPaying?: boolean;
   /** On a plan once folded (`foldDebts`): the debts it pays. */
   group?: DebtGroup;
 };
@@ -114,6 +116,7 @@ export function toPlanDebt(d: Debt): PlanDebt {
     revolvingBp: d.revolvingBp,
     priority: d.priority,
     active: d.status === "active",
+    stillPaying: d.stillPaying === true,
   };
 }
 

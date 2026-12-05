@@ -134,7 +134,7 @@ describe("the recommended order", () => {
           priority: 1,
         }),
         // Paid off already: its 200.00 is the extra each month.
-        pool({ id: "d", name: "Old Loan", balance: 0, payment: 20_000 }),
+        pool({ id: "d", name: "Old Loan", balance: 0, payment: 20_000, stillPaying: true }),
       ],
       start: "2026-12",
       averageRevenue: 0,
@@ -190,6 +190,7 @@ describe("following the recommended order", () => {
         // Already paid off: its payment is in the pool from the start.
         id: "c",
         name: "Done Loan",
+        stillPaying: true,
         balance: 0,
         rateBp: 800,
         minimum: 15_000,

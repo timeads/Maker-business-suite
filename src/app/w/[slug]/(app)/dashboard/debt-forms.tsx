@@ -20,6 +20,7 @@ import {
   chooseBookLiability,
   chooseEmergencyAccounts,
   hideBookLiability,
+  setDebtStillPaying,
   noteBalance,
   removeBalance,
   chooseStrategy,
@@ -864,6 +865,46 @@ export function HideLiabilityButton({
       >
         {pending ? "…" : hidden ? "Show again" : "Hide"}
       </Button>
+      {say(said)}
+    </span>
+  );
+}
+
+/**
+ * "I still put this payment toward my debts", on a debt already paid off.
+ * Unticked, the plan doesn't count its payment as money for the others.
+ */
+export function StillPayingTick({
+  slug,
+  debtId,
+  on,
+  name,
+  amount,
+}: {
+  slug: string;
+  debtId: string;
+  on: boolean;
+  name: string;
+  /** Its usual payment in words, or null when it has none. */
+  amount: string | null;
+}) {
+  const [said, setSaid] = useState<DebtActionState>({});
+  const [pending, start] = useTransition();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 text-xs">
+      <label className="inline-flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={pending}
+          aria-label={`I still put ${name}'s payment toward my debts`}
+          onChange={(e) => {
+            const next = e.target.checked;
+            start(async () => setSaid(await setDebtStillPaying(slug, debtId, next)));
+          }}
+        />
+        I still put {amount ? `its ${amount} a month` : "this payment"} toward my debts
+      </label>
       {say(said)}
     </span>
   );

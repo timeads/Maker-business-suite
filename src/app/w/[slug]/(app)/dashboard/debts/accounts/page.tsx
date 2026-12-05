@@ -33,6 +33,7 @@ import {
   HideLiabilityButton,
   ReadBooksButton,
   RowButton,
+  StillPayingTick,
   UncoverButton,
   type DebtFormValues,
   type DebtPlanFormValues,
@@ -433,12 +434,24 @@ export default async function DebtsPage({ params }: { params: Promise<{ slug: st
                           <Badge tone="good">Nothing owed</Badge>
                         )}
                       </span>
+                      {canEdit && d.plan !== "revenue_share" && (d.payment ?? d.minimum) > 0 && (
+                        <span className="w-full">
+                          <StillPayingTick
+                            slug={tenant.slug}
+                            debtId={d.id}
+                            on={d.stillPaying === true}
+                            name={d.name}
+                            amount={money(d.payment ?? d.minimum)}
+                          />
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
                 <p className="text-muted-foreground mt-2 text-xs">
                   Your books still list these with nothing owed. If one is used again, it comes back
-                  up with the rest after the next sync.
+                  up with the rest after the next sync. The plan only sends a paid-off debt&apos;s
+                  payment on to your other debts when you tick that the money still goes to them.
                 </p>
               </details>
             )}

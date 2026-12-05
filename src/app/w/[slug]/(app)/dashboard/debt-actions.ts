@@ -277,6 +277,33 @@ export async function chooseBookLiability(
 }
 
 /**
+ * "I still put this payment toward my debts", on a debt already paid off:
+ * only when ticked does the plan send its payment on to the other debts
+ * from the first month (`runPlan`).
+ */
+export async function setDebtStillPaying(
+  slug: string,
+  debtId: string,
+  on: boolean,
+): Promise<DebtActionState> {
+  const ctx = await debtContext(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!z.string().uuid().safeParse(debtId).success) return { error: "Which debt is this?" };
+  const { error } = await ctx.supabase.rpc("set_money_debt_still_paying", {
+    p_tenant_id: ctx.tenant.id,
+    p_debt_id: debtId,
+    p_on: on === true,
+  });
+  if (error) return { error: "We couldn't change that. Try again in a moment." };
+  refresh(slug);
+  return {
+    message: on
+      ? "Done. The plan sends its payment on to your other debts."
+      : "Done. The plan no longer counts its payment.",
+  };
+}
+
+/**
  * "Hide" / "Show again" for one of the books' other liabilities on Money →
  * Debts. Only the list changes: whether it counts as a debt never does.
  */

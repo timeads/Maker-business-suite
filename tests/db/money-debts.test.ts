@@ -274,6 +274,30 @@ describe("owners and admins", () => {
     await saveDebt(alice, tenantA, CARD, cardA);
   });
 
+  it("tick whether a paid-off debt's payment still goes to the debts, off by default", async () => {
+    const read = async () =>
+      (
+        await as<{ still_paying: boolean }>(
+          alice,
+          "select still_paying from public.money_debts where id = $1",
+          [loanA],
+        )
+      )[0].still_paying;
+    expect(await read()).toBe(false);
+    await as(dan, "select public.set_money_debt_still_paying($1, $2, true)", [tenantA, loanA]);
+    expect(await read()).toBe(true);
+    await as(alice, "select public.set_money_debt_still_paying($1, $2, false)", [tenantA, loanA]);
+    expect(await read()).toBe(false);
+    await expect(
+      as(alice, "select public.set_money_debt_still_paying($1, $2, null)", [tenantA, loanA]),
+    ).rejects.toThrow(/still goes to your debts/);
+    await expect(
+      as(alice, "select public.set_money_debt_still_paying($1, gen_random_uuid(), true)", [
+        tenantA,
+      ]),
+    ).rejects.toThrow(/isn't here/);
+  });
+
   it("keep months set by hand, and put one back to worked out", async () => {
     await as(alice, "select public.set_money_debt_plan_months($1, $2::jsonb)", [
       tenantA,
@@ -377,6 +401,7 @@ describe("a plain member", () => {
       ["select public.set_money_debt_plan_months($1, '[]'::jsonb)", [tenantA]],
       ["select public.save_money_debt_scenario($1, 'q', '{}'::jsonb, '{}'::jsonb)", [tenantA]],
       ["select public.save_config($1, 'dashboard', 'debt', '{}'::jsonb)", [tenantA]],
+      ["select public.set_money_debt_still_paying($1, $2, true)", [tenantA, loanA]],
     ];
     for (const [sql, params] of tries) {
       await expect(as(carol, sql, params), sql).rejects.toThrow(/Only owners and admins/);
@@ -396,6 +421,12 @@ describe("a plain member", () => {
 
 describe("across workspaces", () => {
   it("an owner of another workspace reads and writes nothing of this one's", async () => {
+    await expect(
+      as(bob, "select public.set_money_debt_still_paying($1, $2, true)", [tenantA, loanA]),
+    ).rejects.toThrow(/Only owners and admins/);
+    await expect(
+      as(bob, "select public.set_money_debt_still_paying($1, $2, true)", [tenantB, loanA]),
+    ).rejects.toThrow(/isn't here/);
     for (const table of DEBT_TABLES) {
       const rows = await as<{ tenant_id: string }>(bob, `select tenant_id from public.${table}`);
       expect(

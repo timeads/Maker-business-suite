@@ -193,6 +193,12 @@ export type PlanDebt = {
   priority: number | null;
   /** Counted in the plan (the dashboard's active, waiting and auto). */
   active: boolean;
+  /**
+   * Already paid off when the plan starts and its payment still goes to the
+   * debts (a person's tick, `money_debts.still_paying`): only then does it
+   * free that payment for the others from the first month.
+   */
+  stillPaying?: boolean;
 };
 
 /**
@@ -370,7 +376,8 @@ export type RunOptions = {
  *
  * Each month, in this order:
  * 1. The pool is the payments freed by debts already paid off (a debt paid
- *    off before the plan starts frees its usual payment; one cleared during
+ *    off before the plan starts frees its usual payment only when ticked as
+ *    still paying, `stillPaying`; one cleared during
  *    the plan frees what the plan was paying it: a pool debt's minimum, a
  *    fixed debt's payment; a share of revenue never frees anything).
  * 2. The emergency fund takes its share of the pool first: a fixed amount
@@ -419,11 +426,19 @@ export function runPlan(input: PlanInput, options: RunOptions): PlanRun {
   const revenueShare = shareOf(clean(input.averageRevenue), clean(input.revenueSharePct), 100);
 
   // Debts already paid off when the plan starts free their usual payments
-  // at once; a share-of-revenue debt's never joins the extra.
+  // at once only when a person ticked that the money still goes to the
+  // debts (paid off long ago, it has usually gone back into the business);
+  // a share-of-revenue debt's never joins the extra.
   let freed = onlyMinimums
     ? 0
     : input.debts
-        .filter((d) => d.active && clean(d.balance) <= 0 && d.plan !== "revenue_share")
+        .filter(
+          (d) =>
+            d.active &&
+            d.stillPaying === true &&
+            clean(d.balance) <= 0 &&
+            d.plan !== "revenue_share",
+        )
         .reduce((s, d) => s + basePayment(d), 0);
   let emergencyBalance = clean(input.emergency.current);
   const target = clean(input.emergency.target);

@@ -155,14 +155,21 @@ const FIXTURES: Record<string, PlanInput> = {
     emergency: { target: 300_000, current: 0, splitPct: 0, monthly: 20_000 },
   }),
   "a consolidated plan beside cards of its own": base({
-    debts: [...folded, debt({ id: "gone", balance: 0, payment: 30_000 })],
+    debts: [...folded, debt({ id: "gone", balance: 0, payment: 30_000, stillPaying: true })],
     emergency: { target: 200_000, current: 0, splitPct: 50, monthly: 0 },
   }),
   "a debt paid off early in the plan, one already paid off": base({
     debts: [
       debt({ id: "tiny", name: "Store card", balance: 9_000, rateBp: 2_999, minimum: 4_000 }),
       debt({ id: "big", name: "Equipment loan", balance: 2_400_000, rateBp: 900, minimum: 60_000 }),
-      debt({ id: "was", name: "Paid card", balance: 0, minimum: 5_000, payment: 12_000 }),
+      debt({
+        id: "was",
+        name: "Paid card",
+        balance: 0,
+        minimum: 5_000,
+        payment: 12_000,
+        stillPaying: true,
+      }),
     ],
     emergency: { target: 100_000, current: 100_000, splitPct: 20, monthly: 0 },
   }),

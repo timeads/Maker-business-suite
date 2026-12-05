@@ -100,7 +100,7 @@ const only = (debts: DebtInput[], extra: number): PlanInput => ({
   overrides: new Map(),
   debts: [
     ...debts.map(pool),
-    ...(extra > 0 ? [debt({ id: "done", balance: 0, payment: extra })] : []),
+    ...(extra > 0 ? [debt({ id: "done", balance: 0, payment: extra, stillPaying: true })] : []),
   ],
 });
 
@@ -304,10 +304,16 @@ const PLAN: PlanInput = {
     debt({ id: "p1", balance: 50_000, minimum: 2_000, priority: 1 }),
     debt({ id: "p2", balance: 100_000, minimum: 3_000, priority: 2 }),
     debt({ id: "share", plan: "revenue_share", balance: 20_000 }),
-    // Already paid off: its payment is in the pool from the first month.
-    debt({ id: "done", balance: 0, payment: 5_000 }),
+    // Paid off before the plan, ticked as still paying: in the pool from the first month.
+    debt({ id: "done", balance: 0, payment: 5_000, stillPaying: true }),
     // Paid off but a share of revenue: never joins the pool.
-    debt({ id: "done-share", plan: "revenue_share", balance: 0, payment: 9_000 }),
+    debt({
+      id: "done-share",
+      plan: "revenue_share",
+      balance: 0,
+      payment: 9_000,
+      stillPaying: true,
+    }),
     // Not in the plan at all.
     debt({ id: "paused", balance: 70_000, minimum: 1_000, active: false }),
   ],
@@ -321,6 +327,42 @@ describe("the plan", () => {
   it("starts the pool with payments already freed, never a share-of-revenue debt's", () => {
     expect(plan[0].pool).toBe(5_000);
     expect(plan[0].balances).not.toHaveProperty("paused");
+  });
+
+  it("frees a debt paid off before the plan only when it is ticked as still paying", () => {
+    const ticked = (stillPaying: boolean | undefined) =>
+      runPlan(
+        {
+          ...PLAN,
+          debts: [
+            debt({ id: "p1", balance: 50_000, minimum: 2_000, priority: 1 }),
+            debt({ id: "long-ago", balance: 0, payment: 6_500, stillPaying }),
+          ],
+          emergency: { target: 0, current: 0, splitPct: 0, monthly: 0 },
+          monthlyExtra: 0,
+        },
+        own,
+      );
+    expect(ticked(true).months[0].pool).toBe(6_500);
+    expect(ticked(false).months[0].pool).toBe(0);
+    expect(ticked(undefined).months[0].pool).toBe(0);
+    expect(ticked(false).months[0].balances.p1).toBe(48_000);
+  });
+
+  it("still frees a debt paid off during the plan, ticked or not", () => {
+    const run = runPlan(
+      {
+        ...PLAN,
+        debts: [
+          debt({ id: "small", balance: 2_000, minimum: 2_000, priority: 1 }),
+          debt({ id: "big", balance: 50_000, minimum: 1_000, priority: 2 }),
+        ],
+        emergency: { target: 0, current: 0, splitPct: 0, monthly: 0 },
+        monthlyExtra: 0,
+      },
+      own,
+    );
+    expect(run.months.slice(0, 2).map((m) => m.pool)).toEqual([0, 2_000]);
   });
 
   it("sets the fund's share aside first; every pool debt pays its minimum, the extra goes in order", () => {
@@ -380,7 +422,7 @@ describe("the plan", () => {
         ...PLAN,
         months: 2,
         debts: [
-          debt({ id: "done", balance: 0, payment: 5_000 }),
+          debt({ id: "done", balance: 0, payment: 5_000, stillPaying: true }),
           debt({ id: "fx", plan: "fixed", balance: 50_000, payment: 1_000 }),
         ],
       },
@@ -457,7 +499,7 @@ describe("the plan in every order", () => {
     months: 60,
     strategy: "avalanche" as const,
     debts: [
-      debt({ id: "done", balance: 0, payment: 20_000 }),
+      debt({ id: "done", balance: 0, payment: 20_000, stillPaying: true }),
       debt({
         id: "c1",
         name: "Card one",

@@ -291,7 +291,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   the headline, this month, milestones, cards, the chart and both tables,
   after the debt, budget rows (`plannedPayments`), the home line, the
   summary, the what-if's baseline and the spreadsheet all come from it;
-  never add a second calculation of the plan. The four order cards are
+  never add a second calculation of the plan. A debt already paid off when
+  the plan starts frees its payment only when a person ticked "I still put
+  this payment toward my debts" (`money_debts.still_paying`,
+  `set_money_debt_still_paying`, owners and admins; off by default); one
+  paid off during the plan always does. The four order cards are
   `runPlan` in each order (`result.runs`), so "Your plan" is the headline;
   `debt/consistency.test.ts` holds every place to the same
   months and cents. A month set by hand (`money_debt_plan_months.pool_cents`)

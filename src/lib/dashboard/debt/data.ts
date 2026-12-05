@@ -75,6 +75,9 @@ export async function loadDebts(supabase: SupabaseClient, tenantId: string): Pro
   return (await loadDebtBook(supabase, tenantId)).debts;
 }
 
+const DEBT_COLUMNS =
+  "id, name, kind, plan, status, rate_bp, minimum_cents, payment_cents, revolving_bp, due_day, priority, opening_cents, books_account, note, source, book_account_id, consolidated, covered_by, balance_from, plan_account_id";
+
 /**
  * Every debt with its latest balance, as stored (covered debts and plans
  * apart), and folded (`foldDebts`): what every page and figure counts.
@@ -84,18 +87,18 @@ export async function loadDebtBook(
   supabase: SupabaseClient,
   tenantId: string,
 ): Promise<DebtFold & { stored: Debt[] }> {
-  const [debts, current, accounts] = await Promise.all([
+  const readDebts = (columns: string) =>
     supabase
       .from("money_debts")
-      .select(
-        "id, name, kind, plan, status, rate_bp, minimum_cents, payment_cents, revolving_bp, due_day, priority, opening_cents, books_account, note, source, book_account_id, consolidated, covered_by, balance_from, plan_account_id",
-      )
+      .select(columns)
       .eq("tenant_id", tenantId)
       // "Not a debt": out of every list and figure.
       .is("left_out_at", null)
       .order("priority", { ascending: true, nullsFirst: false })
       .order("name")
-      .limit(200),
+      .limit(200);
+  const [withTick, current, accounts] = await Promise.all([
+    readDebts(`${DEBT_COLUMNS}, still_paying`),
     supabase.rpc("money_debt_current", { p_tenant_id: tenantId }),
     supabase
       .from("money_book_accounts")
@@ -103,6 +106,8 @@ export async function loadDebtBook(
       .eq("tenant_id", tenantId)
       .limit(1000),
   ]);
+  // Until the "still paying" update has run, read without it (nothing ticked).
+  const debts = withTick.error ? await readDebts(DEBT_COLUMNS) : withTick;
   if (debts.error) throw new Error(`Could not load the debts: ${debts.error.message}`);
   if (current.error) throw new Error(`Could not load the balances: ${current.error.message}`);
   if (accounts.error)
@@ -123,48 +128,51 @@ export async function loadDebtBook(
     }),
   );
   const bookOf = new Map(books.map((a) => [a.id, a]));
-  const stored: Debt[] = ((debts.data as Record<string, unknown>[] | null) ?? []).map((row) => {
-    const balance = latest.get(String(row.id));
-    const bookAccountId = (row.book_account_id as string | null) ?? null;
-    const account = bookAccountId ? bookOf.get(bookAccountId) : undefined;
-    const consolidated = row.consolidated === true;
-    const from = row.balance_from;
-    return {
-      id: String(row.id),
-      name: String(row.name),
-      kind: String(row.kind),
-      plan: row.plan as Debt["plan"],
-      status: row.status as Debt["status"],
-      rateBp: num(row.rate_bp),
-      minimum: num(row.minimum_cents),
-      payment: numOrNull(row.payment_cents),
-      revolvingBp: numOrNull(row.revolving_bp),
-      dueDay: numOrNull(row.due_day),
-      priority: numOrNull(row.priority),
-      opening: numOrNull(row.opening_cents),
-      booksAccount: (row.books_account as string | null) ?? null,
-      note: (row.note as string | null) ?? null,
-      source: row.source === "books" ? "books" : "person",
-      bookAccountId,
-      needsRate: row.rate_bp === null || row.rate_bp === undefined,
-      balance: balance ? num(balance.balance_cents) : null,
-      balanceAsOf: balance ? String(balance.as_of) : null,
-      balanceFrom: balance ? (balance.source as "person" | "books") : null,
-      consolidated,
-      coveredBy: consolidated ? null : ((row.covered_by as string | null) ?? null),
-      planAccountId: consolidated ? ((row.plan_account_id as string | null) ?? null) : null,
-      planBalanceFrom: consolidated
-        ? from === "account" || from === "typed"
-          ? from
-          : "covered"
-        : null,
-      // In credit in the books: nothing owed (the debt's balance is kept at 0).
-      credit:
-        row.source === "books" && account && !account.gone && account.balance < 0
-          ? -account.balance
-          : 0,
-    };
-  });
+  const stored: Debt[] = ((debts.data as unknown as Record<string, unknown>[] | null) ?? []).map(
+    (row) => {
+      const balance = latest.get(String(row.id));
+      const bookAccountId = (row.book_account_id as string | null) ?? null;
+      const account = bookAccountId ? bookOf.get(bookAccountId) : undefined;
+      const consolidated = row.consolidated === true;
+      const from = row.balance_from;
+      return {
+        id: String(row.id),
+        name: String(row.name),
+        kind: String(row.kind),
+        plan: row.plan as Debt["plan"],
+        status: row.status as Debt["status"],
+        rateBp: num(row.rate_bp),
+        minimum: num(row.minimum_cents),
+        payment: numOrNull(row.payment_cents),
+        revolvingBp: numOrNull(row.revolving_bp),
+        dueDay: numOrNull(row.due_day),
+        priority: numOrNull(row.priority),
+        opening: numOrNull(row.opening_cents),
+        booksAccount: (row.books_account as string | null) ?? null,
+        note: (row.note as string | null) ?? null,
+        source: row.source === "books" ? "books" : "person",
+        bookAccountId,
+        needsRate: row.rate_bp === null || row.rate_bp === undefined,
+        balance: balance ? num(balance.balance_cents) : null,
+        balanceAsOf: balance ? String(balance.as_of) : null,
+        balanceFrom: balance ? (balance.source as "person" | "books") : null,
+        consolidated,
+        stillPaying: row.still_paying === true,
+        coveredBy: consolidated ? null : ((row.covered_by as string | null) ?? null),
+        planAccountId: consolidated ? ((row.plan_account_id as string | null) ?? null) : null,
+        planBalanceFrom: consolidated
+          ? from === "account" || from === "typed"
+            ? from
+            : "covered"
+          : null,
+        // In credit in the books: nothing owed (the debt's balance is kept at 0).
+        credit:
+          row.source === "books" && account && !account.gone && account.balance < 0
+            ? -account.balance
+            : 0,
+      };
+    },
+  );
   return { ...foldDebts(stored, books), stored };
 }
 

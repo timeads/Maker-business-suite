@@ -34,7 +34,7 @@ const BASE: PlanInput & { strategy: Strategy } = {
   overrides: new Map(),
   strategy: "avalanche",
   debts: [
-    debt({ id: "freed", name: "Old", balance: 0, payment: 30_000 }),
+    debt({ id: "freed", name: "Old", balance: 0, payment: 30_000, stillPaying: true }),
     debt({
       id: CARD,
       name: "Card <one>",
