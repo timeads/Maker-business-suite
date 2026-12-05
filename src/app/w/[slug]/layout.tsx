@@ -1,14 +1,14 @@
 import { CHANNELS_KEY, parseChannelSettings } from "@/lib/helpdesk/social/channels";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { BillingBanner } from "@/components/shell/billing-banner";
 import { HubRail } from "@/components/shell/hub-rail";
 import { MenuPanel } from "@/components/shell/menu-panel";
 import { NavProvider } from "@/components/shell/nav-context";
-import { TabIcon } from "@/components/shell/tab-icon";
 import { isPlatformAdmin } from "@/lib/admin/platform";
 import { loadAttention } from "@/lib/attention";
-import { requireUser } from "@/lib/auth";
+import { getUser, requireUser } from "@/lib/auth";
 import { daysFromNow } from "@/lib/bookings/slots";
 import {
   APPEARANCE_KEY,
@@ -26,6 +26,43 @@ import { MANUAL_KEY, parseManual } from "@/lib/helpdesk/manual/config";
 import { PANEL_COOKIE, buildNav } from "@/lib/nav/model";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext, listMyTenants } from "@/lib/tenants";
+
+/**
+ * The browser tab's icon: the picture chosen in Settings → Look, else the main
+ * brand's logo. Given to Next as the page's icon so it replaces the app's own
+ * (set in the root layout) wherever a workspace page is open. Allowed to fail:
+ * the app's own icon stays.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  try {
+    const { slug } = await params;
+    const user = await getUser();
+    if (!user) return {};
+    const ctx = await getTenantContext(slug, user.id);
+    if (!ctx) return {};
+    const supabase = await createClient();
+    const [{ data: brandRows }, brands] = await Promise.all([
+      supabase
+        .from("configs")
+        .select("key, body")
+        .eq("tenant_id", ctx.tenant.id)
+        .eq("module", BRAND_MODULE),
+      loadBrands(supabase, ctx.tenant.id),
+    ]);
+    const setting = (key: string) => (brandRows ?? []).find((row) => row.key === key)?.body;
+    const look = parseAppearance(setting(APPEARANCE_KEY));
+    const mainKit = parseBrandKit(setting(pickBrand(brands)?.kit_key ?? KIT_KEY));
+    const logo = await loadRailLogo(supabase, ctx.tenant.id, mainKit);
+    const icon = await loadTabIcon(supabase, ctx.tenant.id, look.favicon, logo);
+    return icon ? { icons: { icon, apple: icon } } : {};
+  } catch {
+    return {};
+  }
+}
 
 export default async function WorkspaceLayout({
   children,
@@ -124,7 +161,6 @@ export default async function WorkspaceLayout({
   // was chosen) the browser tab's icon.
   const brandLogo = await loadRailLogo(supabase, ctx.tenant.id, mainKit);
   const railLogo = look.rail_logo === "letters" ? null : brandLogo;
-  const tabIcon = await loadTabIcon(supabase, ctx.tenant.id, look.favicon, brandLogo);
   // Brand colours for a known mode are set here. For "match my device" the
   // light set is used: the text shades differ between modes and the server
   // can't know which the device will pick.
@@ -136,8 +172,6 @@ export default async function WorkspaceLayout({
       data-theme={look.mode}
       style={brandVars as React.CSSProperties}
     >
-      {/* The workspace's own tab icon, set in the page's head once it loads. */}
-      {tabIcon && <TabIcon href={tabIcon} />}
       <NavProvider
         slug={ctx.tenant.slug}
         tools={tools}
