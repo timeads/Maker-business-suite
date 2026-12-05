@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SectionHeading } from "@/components/settings/section-heading";
+import { localClock, zoneLabel } from "@/lib/bookings/slots";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { loadMichaels } from "../../../stock/michaels/data";
@@ -21,15 +22,23 @@ export default async function MichaelsSettingsPage({
   const { tenant, role, entitlements } = access;
   const michaels = await loadMichaels(await createClient(), tenant);
   const { settings } = michaels;
+  const zoneName = zoneLabel(tenant.timezone, new Date()) || tenant.timezone;
+  let liveFromLocal = "";
+  if (settings.live_from) {
+    const c = localClock(new Date(settings.live_from), tenant.timezone);
+    const hh = String(Math.floor(c.minute / 60)).padStart(2, "0");
+    const mm = String(c.minute % 60).padStart(2, "0");
+    liveFromLocal = `${c.day}T${hh}:${mm}`;
+  }
 
   return (
     <>
       <SectionHeading
         back={{ href: `/w/${tenant.slug}/stock/michaels`, label: "Michaels" }}
         title="Michaels Marketplace"
-        description="Whether we look at Michaels, and what each look works out."
+        description="Whether we look at Michaels, what each look works out, and whether stock and prices are sent."
       />
-      <WatchingBanner />
+      <WatchingBanner settings={settings} timeZone={tenant.timezone} />
       <Card>
         <CardHeader>
           <CardTitle>Settings</CardTitle>
@@ -41,13 +50,22 @@ export default async function MichaelsSettingsPage({
         </CardHeader>
         <CardContent>
           {canManage(role) && entitlements.canWrite ? (
-            <MichaelsSettingsForm slug={tenant.slug} settings={settings} />
+            <MichaelsSettingsForm
+              slug={tenant.slug}
+              settings={settings}
+              liveFromLocal={liveFromLocal}
+              zoneName={zoneName}
+            />
           ) : (
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
               <dt className="text-muted-foreground">Looking at Michaels</dt>
               <dd>{settings.enabled ? "On, about once an hour" : "Off"}</dd>
               <dt className="text-muted-foreground">How it runs</dt>
-              <dd>Watch only: nothing is sent</dd>
+              <dd>
+                {settings.mode === "live" && settings.live_from
+                  ? `Sends stock and prices from ${liveFromLocal.replace("T", " at ")} ${zoneName}`
+                  : "Watch only: nothing is sent"}
+              </dd>
               <dt className="text-muted-foreground">Units held back</dt>
               <dd>{settings.units_held_back}</dd>
               <dt className="text-muted-foreground">Each look works out</dt>

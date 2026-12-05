@@ -159,6 +159,48 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
     { label: "API key", value: keyInfo.label, note: keyInfo.note, bad: keyInfo.tone === "bad" },
   ];
   const errors = Object.entries(lastFinished?.counts.job_errors ?? {});
+  const lastSent = michaels.runs.find((run) => run.counts.sent)?.counts.sent ?? null;
+  const sending: { tone: "open" | "good" | "waiting" | "bad"; label: string; note: string } =
+    settings.mode !== "live"
+      ? {
+          tone: "open",
+          label: "Watching only",
+          note: "Nothing is sent to Michaels or to your shop.",
+        }
+      : !lastSent
+        ? {
+            tone: "waiting",
+            label: "Live, not sent yet",
+            note: "Stock and prices go at the first look after the start time.",
+          }
+        : lastSent.blocked === "unmatched"
+          ? {
+              tone: "bad",
+              label: "Stopped",
+              note: "More than a tenth of your listings have no item, so nothing was sent. Pair them under Listings.",
+            }
+          : lastSent.blocked
+            ? {
+                tone: "waiting",
+                label: "Waiting",
+                note: "The last look didn't send: it isn't time yet, or there was nothing to go by.",
+              }
+            : {
+                tone:
+                  (lastSent.stock?.failed ?? 0) + (lastSent.prices?.failed ?? 0) > 0
+                    ? "bad"
+                    : "good",
+                label: "Sending",
+                note: `Last look sent ${lastSent.stock?.sent ?? 0} stock ${
+                  (lastSent.stock?.sent ?? 0) === 1 ? "change" : "changes"
+                } and ${lastSent.prices?.sent ?? 0} price ${
+                  (lastSent.prices?.sent ?? 0) === 1 ? "change" : "changes"
+                }${
+                  (lastSent.stock?.failed ?? 0) + (lastSent.prices?.failed ?? 0) > 0
+                    ? `; Michaels turned down ${(lastSent.stock?.failed ?? 0) + (lastSent.prices?.failed ?? 0)}`
+                    : ""
+                }.`,
+              };
 
   return (
     <>
@@ -169,7 +211,7 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
       >
         {canLook && <LookNowButton slug={tenant.slug} busy={openRun !== null} />}
       </PageHeader>
-      <WatchingBanner />
+      <WatchingBanner settings={settings} timeZone={tenant.timezone} />
 
       {michaels.status === "needs_reconnect" && (
         <FormMessage>
@@ -181,9 +223,7 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
         <Card>
           <CardHeader>
             <CardTitle>Michaels is connected but switched off</CardTitle>
-            <CardDescription>
-              Nothing is read until it is switched on. Even then it only watches.
-            </CardDescription>
+            <CardDescription>Nothing is read or sent until it is switched on.</CardDescription>
           </CardHeader>
           <CardContent>
             {manager ? (
@@ -246,10 +286,8 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
               </dd>
               <dt className="text-muted-foreground">Sending</dt>
               <dd className="flex flex-wrap items-center gap-2">
-                <Badge tone="open">Watching only</Badge>
-                <span className="text-muted-foreground text-xs">
-                  Nothing is sent to Michaels or to your shop.
-                </span>
+                <Badge tone={sending.tone}>{sending.label}</Badge>
+                <span className="text-muted-foreground text-xs">{sending.note}</span>
               </dd>
             </dl>
           </CardContent>

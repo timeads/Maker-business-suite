@@ -54,7 +54,7 @@ export default async function MichaelsOrdersPage({
         description="Recent Michaels orders, and what bringing each into your shop would make."
         back={{ href: `/w/${tenant.slug}/stock`, label: "Stock" }}
       />
-      <WatchingBanner />
+      <WatchingBanner settings={settings} timeZone={tenant.timezone} />
 
       {orders.length === 0 ? (
         <Card>

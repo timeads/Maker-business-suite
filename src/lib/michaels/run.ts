@@ -1,4 +1,12 @@
-import { allListings, listingInventory, listingPrices, queryOrdersByStatus } from "./api";
+import {
+  allListings,
+  listingInventory,
+  listingPrices,
+  queryOrdersByStatus,
+  setInventoryBySellerSku,
+  setPriceBySellerSku,
+  type MichaelsBatchFailure,
+} from "./api";
 import { MichaelsApiError, type MichaelsClient } from "./client";
 import type { MichaelsSettings } from "./config";
 import {
@@ -13,23 +21,26 @@ import {
   type MatchSummary,
 } from "./mapping";
 import { buildOrderResolver, orderPreview, orderRecord, type OrderRecord } from "./orders";
+import { planSends, type LiveFigures, type SendCounts } from "./send";
 import { OPEN_ORDER_STATUSES, RECENT_DONE_ORDER_STATUSES } from "./types";
 import { wouldSend, type ItemFacts, type JobCounts, type WouldChange } from "./would-send";
 
 /**
- * One look at Michaels for one workspace, watch-only. In order: read the whole
- * catalog and match it to the shop's items; work out the stock and prices that
- * WOULD be sent and how they differ from what Michaels shows; read recent
- * orders and what bringing them in WOULD make. Each part's failure is noted
- * and the others still run, except a key Michaels won't accept, which stops
- * the look.
+ * One look at Michaels for one workspace. In order: read the whole catalog
+ * and match it to the shop's items; work out the stock and prices that would
+ * be sent and how they differ from what Michaels shows; when the workspace is
+ * live (`send` is given) and the database agrees, read the shop's live counts
+ * and send what changed; read recent orders and what bringing them in WOULD
+ * make (orders are only watched). Each part's failure is noted and the others
+ * still run, except a key Michaels won't accept, which stops the look.
  *
- * Everything this function can do to the outside world is in `RunDeps`: a
- * client that only reads, and three ways of writing to OUR database. There is
- * no way here to write to Michaels or to the shop.
+ * Everything this function can do to the outside world is in `RunDeps`. The
+ * only writes to Michaels are the stock and price sets, and only after
+ * `send.begin()` (the database's answer) said nothing blocks them. Nothing
+ * here writes to the shop.
  */
 
-export type RunItem = ItemFacts & { sku: string | null };
+export type RunItem = ItemFacts & { sku: string | null; inventory_item_id?: string | null };
 
 export type ListingRecord = {
   michaels_sku_number: string;
@@ -53,6 +64,27 @@ export type StoredFigures = {
   michaels_qty: number | null;
   michaels_price: string | null;
   figures_at: string | null;
+  last_qty_sent?: number | null;
+  last_qty_sent_at?: string | null;
+  last_price_sent?: string | null;
+  last_price_sent_at?: string | null;
+};
+
+/** One send's outcome, for the database: a value that went, or why it didn't. */
+export type SentRecord = {
+  seller_sku: string;
+  kind: "stock" | "price";
+  value: string;
+  error: string | null;
+};
+
+/** The way out to Michaels, given only to a look for a live workspace. */
+export type SendDeps = {
+  /** Asks the database whether anything may be sent now; null means yes. */
+  begin(): Promise<string | null>;
+  /** The shop's live counts and prices, by inventory item id. */
+  readLive(inventoryItemIds: string[]): Promise<Map<string, LiveFigures>>;
+  record(rows: SentRecord[]): Promise<void>;
 };
 
 export type RunDeps = {
@@ -65,6 +97,7 @@ export type RunDeps = {
   loadFigures(): Promise<StoredFigures[]>;
   recordListings(rows: ListingRecord[], complete: boolean): Promise<void>;
   recordOrders(orders: OrderRecord[]): Promise<void>;
+  send?: SendDeps;
 };
 
 export type RunCounts = {
@@ -73,6 +106,12 @@ export type RunCounts = {
   prices: JobCounts | null;
   changes: number;
   more_changes: boolean;
+  /** What a live look sent. Null when it didn't try (watching, or nothing read). */
+  sent?: {
+    blocked: string | null;
+    stock: SendCounts | null;
+    prices: SendCounts | null;
+  } | null;
   orders: {
     seen: number;
     by_status: Record<string, number>;
@@ -109,6 +148,7 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
     prices: null,
     changes: 0,
     more_changes: false,
+    sent: null,
     orders: null,
     job_errors: {},
   };
@@ -137,11 +177,8 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
 
   const items = (await job("items", () => deps.loadItems())) ?? [];
   const itemsById = new Map(items.map((item) => [item.id, item]));
-  let matchedListings: {
-    michaels_sku_number: string;
-    seller_sku: string | null;
-    stock_item_id: string | null;
-  }[] = [];
+  let matchedListings: ListingRecord[] = [];
+  let knownFigures = new Map<string, StoredFigures>();
 
   await job("listings", async () => {
     const [pairings, stored, catalog] = [
@@ -161,6 +198,7 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
       fresh.set(row.michaelsSkuNumber, { qty: row.michaelsQty, price: row.michaelsPrice });
     }
     const known = new Map(stored.map((f) => [f.michaels_sku_number, f]));
+    knownFigures = known;
     const wantQty = settings.jobs.stock;
     const wantPrice = settings.jobs.prices;
     const lacking = new Map<string, number>();
@@ -251,6 +289,94 @@ export async function runMichaelsWatch(deps: RunDeps): Promise<RunOutcome> {
       counts.more_changes = result.more;
     }
   });
+
+  if (deps.send && counts.listings && (settings.jobs.stock || settings.jobs.prices)) {
+    const send = deps.send;
+    await job("send", async () => {
+      const blocked = await send.begin();
+      counts.sent = { blocked, stock: null, prices: null };
+      if (blocked !== null) return;
+      const live = await send.readLive(
+        items.map((i) => i.inventory_item_id ?? "").filter((id) => id !== ""),
+      );
+      const byItem = new Map<string, LiveFigures>();
+      for (const item of items) {
+        const figures = item.inventory_item_id ? live.get(item.inventory_item_id) : undefined;
+        if (figures) byItem.set(item.id, figures);
+      }
+      const plan = planSends(
+        matchedListings.map((r) => {
+          const k = knownFigures.get(r.michaels_sku_number);
+          return {
+            sellerSku: r.seller_sku,
+            listingStatus: r.listing_status,
+            itemId: r.stock_item_id,
+            michaelsQty: r.michaels_qty ?? k?.michaels_qty ?? null,
+            michaelsPrice: r.michaels_price ?? k?.michaels_price ?? null,
+            lastQtySent: k?.last_qty_sent ?? null,
+            lastQtySentAt: k?.last_qty_sent_at ?? null,
+            lastPriceSent: k?.last_price_sent ?? null,
+            lastPriceSentAt: k?.last_price_sent_at ?? null,
+          };
+        }),
+        byItem,
+        settings,
+        now,
+      );
+      counts.sent = { blocked: null, stock: plan.counts.stock, prices: plan.counts.prices };
+      const words = (f: MichaelsBatchFailure) =>
+        `${f.errorCode ?? "refused"}${f.errorMessage ? `: ${f.errorMessage}` : ""}`.slice(0, 300);
+      const records: SentRecord[] = [];
+      const problems: string[] = [];
+      const go = async <T extends { sellerSkuNumber: string }>(
+        kind: "stock" | "price",
+        rows: T[],
+        value: (row: T) => string,
+        call: (rows: T[]) => Promise<MichaelsBatchFailure[]>,
+        tally: SendCounts | null,
+      ) => {
+        if (!tally || rows.length === 0) return;
+        try {
+          const failed = new Map(
+            (await call(rows)).map((f) => [f.sellerSkuNumber ?? "", words(f)]),
+          );
+          for (const row of rows) {
+            const error = failed.get(row.sellerSkuNumber) ?? null;
+            records.push({ seller_sku: row.sellerSkuNumber, kind, value: value(row), error });
+            if (error) tally.failed += 1;
+            else tally.sent += 1;
+          }
+        } catch (e) {
+          if (e instanceof MichaelsApiError && e.isPermissionError) {
+            problems.push(
+              `This API key isn't allowed to change ${kind === "stock" ? "stock" : "prices"} on Michaels. Give it Full Access to ${kind === "stock" ? "Inventory" : "Price"} in the Michaels Developer Account Center.`,
+            );
+          } else {
+            if (e instanceof MichaelsApiError && e.isAuthError) throw e;
+            problems.push(e instanceof Error ? e.message.slice(0, 300) : "It didn't go");
+          }
+          // Anything not answered for counts as failed; what went before stays recorded.
+          tally.failed += rows.length - tally.sent;
+        }
+      };
+      await go(
+        "stock",
+        plan.stock,
+        (r) => String(r.availableQuantity),
+        (rows) => setInventoryBySellerSku(client, rows),
+        plan.counts.stock,
+      );
+      await go(
+        "price",
+        plan.prices,
+        (r) => r.price,
+        (rows) => setPriceBySellerSku(client, rows),
+        plan.counts.prices,
+      );
+      if (records.length > 0) await send.record(records);
+      if (problems.length > 0) throw new Error(problems.join(" "));
+    });
+  }
 
   if (settings.jobs.orders) {
     await job("orders", async () => {

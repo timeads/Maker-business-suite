@@ -142,7 +142,9 @@ import {
   DEFAULT_MICHAELS_SETTINGS,
   MICHAELS_MODULE,
   MICHAELS_SETTINGS_KEY,
+  michaelsSendingChanged,
   michaelsSettingsSchema,
+  type MichaelsSettings,
 } from "../michaels/config";
 import type { ModuleKey } from "../modules";
 import {
@@ -624,9 +626,14 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "stock",
     name: "Michaels Marketplace",
     description:
-      "Whether the workspace's Michaels seller account is looked at about once an hour (enabled), how many units of every item are held back from Michaels (units_held_back), and which things each look works out: the stock and the prices that would be sent, and what recent Michaels orders would become in the shop (jobs). The only mode is watch: nothing is ever sent to Michaels or to the shop, and there is no setting that changes that.",
+      "Whether the workspace's Michaels seller account is looked at about once an hour (enabled), how many units of every item are held back from Michaels (units_held_back), which things each look works out (jobs: stock, prices, and what recent Michaels orders would become in the shop), and how it runs (mode: watch sends nothing; live sends the stock and prices to Michaels from the live_from time). Only a person may switch sending on, move its start or change what it sends, under Settings → Stock → Michaels: a proposal must leave mode and live_from exactly as they are, and while the workspace is live it may not change units_held_back or the stock and prices jobs either.",
     schema: michaelsSettingsSchema,
     defaultBody: () => DEFAULT_MICHAELS_SETTINGS,
+    // What is sent to a marketplace is a person's switch, never a proposal.
+    refuse: (next, current) =>
+      michaelsSendingChanged(next as MichaelsSettings, current as MichaelsSettings)
+        ? "Sending stock and prices to Michaels is switched on, timed and shaped only by a person, under Settings → Stock → Michaels. Propose the change again with mode and live_from exactly as they are now (and, while live, units_held_back and the stock and prices jobs too), and tell the person where to change those."
+        : null,
   },
   {
     module: SHIPPING_MODULE,

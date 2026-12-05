@@ -13,7 +13,7 @@
  *  - keep places on Eventbrite in step, and book the orders Eventbrite tells us about
  *  - publish scheduled social posts
  *  - ask UPS where incoming stock orders are, a few parcels at a time
- *  - look at Michaels for workspaces that sell there (reads only: nothing is sent)
+ *  - look at Michaels for workspaces that sell there (sends stock and prices only once live)
  *  - read supplier emails into supplier balances (Gmail looks, and bills forwarded in)
  *  - write up finished help desk conversations into the workspace's manual
  *  - draft each brand's coming month of social posts for review (the monthly run)
@@ -1097,8 +1097,9 @@ async function drainBlogReads(): Promise<number> {
  * switched the connector on: about once an hour each, or when a manager
  * presses "Look now". The database decides who is due and hands each look to
  * one worker; a look that never finishes is marked failed, not run again.
- * Watch-only: a look reads Michaels and writes down what it WOULD send. It
- * sends nothing to Michaels and nothing to the shop.
+ * A look reads Michaels and writes down what it would send; for a workspace
+ * that switched sending on, and only once the database agrees, it sends the
+ * stock and prices. It sends nothing to the shop.
  */
 async function drainMichaelsLooks(): Promise<number> {
   const admin = getAdminClient();

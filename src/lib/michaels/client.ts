@@ -13,14 +13,23 @@ import type { MichaelsEnvelope } from "./types";
  *    (reads)
  * The API key is sent as a header and never logged or put in an error message.
  *
- * THIS STAGE CANNOT WRITE. Anything but a GET is refused here, before a
- * request is built, while MICHAELS_WRITES_ENABLED is false, and nothing in the
- * codebase sets it. A later stage that sends stock, prices or orders changes
- * that constant on purpose, with its own review.
+ * WRITES ARE LISTED. This stage sends stock and prices and nothing else: a
+ * POST to any path but the two below is refused here, before a request is
+ * built, and so is every PUT and DELETE. The list is a constant with no
+ * setting, flag or env var behind it; a later stage that sends orders adds
+ * its paths on purpose, with its own review. Whether a workspace may send at
+ * all is the database's answer (`begin_michaels_send`), asked before any of
+ * these is called.
  */
 
-/** Stays false in this stage. There is deliberately no setting, flag or env var behind it. */
-export const MICHAELS_WRITES_ENABLED: boolean = false;
+/** The only writes Michaels may be asked for. Absolute sets: repeating one is harmless. */
+export const MICHAELS_WRITE_PATHS: ReadonlySet<string> = new Set([
+  "/listing/inventory/update-inventory-by-seller-sku-number",
+  "/listing/price/publish-by-seller-sku-number",
+]);
+
+/** How many SKUs go in one batch call. */
+export const MICHAELS_BATCH_SIZE = 50;
 
 export const MICHAELS_BASE_URL = {
   production: "https://www.michaels.com/api/mkp/v1",
@@ -70,13 +79,13 @@ export class MichaelsApiError extends Error {
   }
 }
 
-/** A write was asked for in a stage that only watches. Nothing was sent. */
+/** A write that isn't on the list was asked for. Nothing was sent. */
 export class MichaelsWriteRefusedError extends Error {
   constructor(
     readonly method: string,
     readonly path: string,
   ) {
-    super(`Michaels ${method} ${path} was refused: this stage only reads, nothing is sent.`);
+    super(`Michaels ${method} ${path} was refused: only stock and prices may be sent.`);
     this.name = "MichaelsWriteRefusedError";
   }
 }
@@ -210,7 +219,7 @@ export function createMichaelsClient(
   return {
     request<T>(method: MichaelsMethod, path: string, req: MichaelsRequest = {}) {
       // The guard: refused before anything is queued, built or fetched.
-      if (method !== "GET" && !MICHAELS_WRITES_ENABLED) {
+      if (method !== "GET" && !(method === "POST" && MICHAELS_WRITE_PATHS.has(path))) {
         return Promise.reject(new MichaelsWriteRefusedError(method, path));
       }
       const p = queue.then(() => run<T>(method, path, req));

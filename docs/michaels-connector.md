@@ -1,6 +1,6 @@
 # Michaels Marketplace connector
 
-An optional connection for any workspace that sells on Michaels Marketplace. It is being built in stages. **The first stage is in the suite and only watches: it cannot write to Michaels or to the shop.**
+An optional connection for any workspace that sells on Michaels Marketplace. It is being built in stages. **Two stages are in the suite: watching (§1) and sending stock and prices (§1a). Nothing writes to the shop, and orders, cancellations and returns are still only watched.**
 
 The connector is a port of the one that runs for real inside TuftStock (the owner's single-tenant app; `src/lib/michaels/` and `docs/08-michaels-connector.md` there). Everything known about Michaels' API comes from that working code and its notes. Nothing here was run against the real Michaels API from the suite: see "Not checked against the real Michaels" below.
 
@@ -30,7 +30,7 @@ If more than a tenth of the Michaels SKUs have no item, nothing may be sent. In 
 | The database                 | Every run is `watch_only` (a check); every order is `observed` (a check; there are no columns for a shop order); every finished run says why nothing could be sent.                                                                     |
 | The shop                     | Nothing in the connector talks to the shop at all. It reads `stock_items`, which the ordinary shop sync fills.                                                                                                                          |
 
-A later stage that sends must change the constant and those tests on purpose, and ask `michaels_send_blocked` before every send.
+That was the first stage. The second (§1a) replaced the constant with a list of two allowed writes and gave `michaels_send_blocked` a "free" answer for live workspaces; every send asks it first (`begin_michaels_send`). A later stage that sends orders adds its paths to the list on purpose, with its tests.
 
 ### What is read from Michaels, and how often
 
@@ -57,6 +57,22 @@ One look per workspace about once an hour while switched on, plus "Look now" (at
 - **Heads-ups go to Messages**, not email.
 - Not ported yet, because they belong to later stages: the listing builder, colours, part refunds, returns, cancellations, tracking, order creation.
 
+## 1a. Stock and prices out (second stage)
+
+Settings → Stock → Michaels → "How it runs" has two choices: **Watch only** (the default) and **Send stock and prices**, with a start time on the workspace's clock (empty means the next look). Only an owner or admin can choose; the assistant's proposals may not change the mode, the start time or, while live, the units held back and the stock and prices jobs (`michaelsSendingChanged`).
+
+From the start time, each look, after reading and matching the catalog:
+
+1. **Asks the database** (`begin_michaels_send`, under the look's row lock). `michaels_send_blocked` answers null ("free") only when the workspace is live, past `live_from`, connected and switched on, with listings to go by and no more than a tenth unmatched. Anything else and the look stays watch-only and sends nothing. Only after a null is the look marked as one that sends (`watch_only = false`).
+2. **Reads the shop's live count**: "available" at the shop's one active location, and the price, for every item (`src/lib/michaels/shop-live.ts`, read-only, needs `read_inventory` and `read_locations`). A shop with more than one active location is refused rather than guessed at.
+3. **Works out what to send** (`planSends`, pure, `send.ts`): the live count less the units held back, never below zero (an item the shop keeps no count of is left alone); the shop's price to the cent (missing or zero never sent). Only what differs from what was last sent or what Michaels shows, plus a re-send every hour for stock and every day for prices. Michaels sets both by seller SKU, so a SKU listed twice goes once; archived listings are skipped.
+4. **Sends** through the one client, in batches of 50, to the only two writes the client allows (`MICHAELS_WRITE_PATHS`): `POST /listing/inventory/update-inventory-by-seller-sku-number` and `POST /listing/price/publish-by-seller-sku-number`. Both are absolute sets, so a repeat is harmless. Every other write is refused before a request is built.
+5. **Writes down what went** (`record_michaels_sends`, only for a look that began sending): `last_qty_sent` / `last_price_sent` and their times on each listing, or Michaels' refusal for that SKU in `send_error`. The look's counts carry `sent` (due, sent, failed, skipped per job), and the Overview's "Sending" row shows it.
+
+The key needs **Full Access on Inventory and Price**. Without it the look says so in words and sends nothing more.
+
+**Cut over from another app.** If another app (TuftStock, for the owner's own shop) sends stock to Michaels today, switch its stock and price sending off at the start time chosen here, or the two will undo each other. Orders are still that app's job until the orders stage is built.
+
 ## 2. What the owner does to connect
 
 1. Sign in to the **Michaels Developer Account Center** (from the Michaels seller site: michaels.com/developer-api) and make an **API key**. For this stage give it **Read Only** on Listing, Inventory, Price and Order. Make a new key for the suite rather than sharing TuftStock's: keys are easy to make, and a separate one can be thrown away without touching TuftStock. Production keys need a request and Michaels' approval; sandbox keys don't.
@@ -74,7 +90,7 @@ Each needs wider permissions, from Michaels and from the shop. Workspaces that d
 
 | Stage                    | What it does                                                                                                              | Michaels key needs                 | Shop permissions it needs                                                                          |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Stock and prices out     | Sends the stock and price each look works out, only what changed, with a regular re-send                                  | Full Access on Inventory and Price | None new to write. A live read of "available" at the shipping location (stock and locations, read) |
+| ~~Stock and prices out~~ | Built (§1a)                                                                                                               | Full Access on Inventory and Price | None new to write. A live read of "available" at the shipping location (stock and locations, read) |
 | Orders in, tracking back | Creates each Michaels order in the shop as a paid order, once; confirms it on Michaels; sends tracking back when it ships | Full Access on Order               | **Create orders** (and a customer record for the buyer's name); read fulfilments                   |
 | Cancellations            | Copies a cancellation each way; awkward cases are flagged for a person                                                    | Full Access on Order               | **Cancel orders**, with restock                                                                    |
 | Returns and refunds      | Lists returns to approve or reject; records Michaels' refund on the shop order; puts returned stock back unless unticked  | Full Access on Returns             | **Refund with restock** (no money moves: Michaels refunded the buyer)                              |

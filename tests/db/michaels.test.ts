@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adoptionBlocked } from "../../src/lib/michaels/mapping";
 import { asAnon, asService, asUser, createTestDb, createUser } from "./harness";
 
@@ -234,28 +234,22 @@ describe("looks: claiming and finishing", () => {
     await expect(finish(stuck.id)).rejects.toThrow(/not underway/);
   });
 
-  it("records every run as watch-only and refuses any other kind", async () => {
+  it("records every run as watch-only until the database lets it send", async () => {
     const rows = await db.query<{ watch_only: boolean }>(
       "select distinct watch_only from public.michaels_runs",
     );
     expect(rows.rows).toEqual([{ watch_only: true }]);
-    await expect(
-      db.query("update public.michaels_runs set watch_only = false where tenant_id = $1", [
-        tenantA,
-      ]),
-    ).rejects.toThrow(/check/);
-    await expect(
-      db.query(
-        "insert into public.michaels_runs (tenant_id, status, watch_only, send_blocked) values ($1, 'done', false, 'watch_only')",
+    // A finished look that never sent says why, even if nobody wrote it.
+    const [{ send_blocked }] = (
+      await db.query<{ send_blocked: string }>(
+        "insert into public.michaels_runs (tenant_id, status) values ($1, 'done') returning send_blocked",
         [tenantB],
-      ),
-    ).rejects.toThrow(/check/);
-    // A finished look must say why nothing could be sent.
-    await expect(
-      db.query("insert into public.michaels_runs (tenant_id, status) values ($1, 'done')", [
-        tenantB,
-      ]),
-    ).rejects.toThrow(/check/);
+      )
+    ).rows;
+    expect(send_blocked).toBe("watch_only");
+    await db.query("delete from public.michaels_runs where tenant_id = $1 and status = 'done'", [
+      tenantB,
+    ]);
   });
 
   it("closes a waiting look when the workspace switches off, and queues no more", async () => {
@@ -458,16 +452,13 @@ describe("listings and the safety stop", () => {
     expect(await check(30, 0)).toBe("watch_only");
   });
 
-  it("never answers 'free to send' in this stage, however well everything matches", async () => {
+  it("never answers 'free to send' to a workspace that is only watching", async () => {
     expect(await blockedFor(tenantA)).toBe("watch_only");
     expect(await blockedFor(tenantB)).toBe("no_scan");
     const reasons = await db.query<{ send_blocked: string | null }>(
-      "select distinct send_blocked from public.michaels_runs where status in ('done', 'failed')",
+      "select distinct send_blocked from public.michaels_runs where status in ('done', 'failed') and watch_only",
     );
     expect(reasons.rows.every((r) => r.send_blocked !== null)).toBe(true);
-    await expect(
-      db.query("update public.michaels_runs set send_blocked = null where status = 'done'"),
-    ).rejects.toThrow(/check/);
   });
 
   it("counts an item that has since been deleted from the shop as unmatched", async () => {
@@ -512,6 +503,115 @@ describe("listings and the safety stop", () => {
       (await db.query("select 1 from public.michaels_listings where tenant_id = $1", [tenantA]))
         .rows,
     ).toHaveLength(3);
+  });
+});
+
+describe("sending stock and prices", () => {
+  const goLive = (liveFrom: string | null, mode = "live") =>
+    as(alice, "select public.save_config($1, 'michaels', 'settings', $2::jsonb)", [
+      tenantA,
+      JSON.stringify({ version: 1, enabled: true, mode, live_from: liveFrom, units_held_back: 1 }),
+    ]);
+  const open = async () => {
+    await age(tenantA, 61);
+    const [claimed] = (await claim()).filter((c) => c.tenant_id === tenantA);
+    return claimed.id;
+  };
+  const begin = async (run: string) =>
+    (
+      await service<{ r: string | null }>("select public.begin_michaels_send($1, $2) as r", [
+        tenantA,
+        run,
+      ])
+    )[0].r;
+  const sends = (run: string, rows: unknown[]) =>
+    service<{ n: number }>("select public.record_michaels_sends($1, $2, $3::jsonb) as n", [
+      tenantA,
+      run,
+      JSON.stringify(rows),
+    ]);
+
+  beforeAll(async () => {
+    // Earlier tests leave listings unmatched on purpose; match them here.
+    await db.query(
+      "update public.michaels_listings set stock_item_id = $2 where tenant_id = $1 and stock_item_id is null",
+      [tenantA, itemA],
+    );
+  });
+  afterAll(async () => {
+    await switchOn(alice, tenantA);
+  });
+
+  it("stays watch-only until live and past the cut-over time", async () => {
+    await goLive(new Date(Date.now() + 3_600_000).toISOString());
+    expect(await blockedFor(tenantA)).toBe("watch_only");
+    await goLive(new Date(Date.now() - 60_000).toISOString(), "watch");
+    expect(await blockedFor(tenantA)).toBe("watch_only");
+    await goLive(null);
+    expect(await blockedFor(tenantA)).toBe("watch_only");
+    await goLive(new Date(Date.now() - 60_000).toISOString());
+    expect(await blockedFor(tenantA)).toBeNull();
+  });
+
+  it("refuses to record a send for a look that didn't ask first", async () => {
+    const run = await open();
+    await expect(sends(run, [{ seller_sku: "SKU-1", kind: "stock", value: "2" }])).rejects.toThrow(
+      /not sending/,
+    );
+    await finish(run);
+  });
+
+  it("marks a look as sending only when the database agrees, and writes down what went", async () => {
+    const run = await open();
+    await record(tenantA, run, [listing(1, itemA), listing(2, itemA2)]);
+    expect(await begin(run)).toBeNull();
+    const [{ n }] = await sends(run, [
+      { seller_sku: "SKU-1", kind: "stock", value: "4", error: null },
+      { seller_sku: "SKU-1", kind: "price", value: "12.50", error: null },
+      { seller_sku: "SKU-2", kind: "stock", value: "7", error: "SKU_NOT_FOUND: made up" },
+    ]);
+    expect(n).toBe(2);
+    expect(
+      await one(
+        "select last_qty_sent, last_price_sent::text as price, send_error, last_qty_sent_at is not null as at from public.michaels_listings where tenant_id = $1 and seller_sku = 'SKU-1'",
+        [tenantA],
+      ),
+    ).toEqual({ last_qty_sent: 4, price: "12.50", send_error: null, at: true });
+    expect(
+      await one(
+        "select last_qty_sent, send_error from public.michaels_listings where tenant_id = $1 and seller_sku = 'SKU-2'",
+        [tenantA],
+      ),
+    ).toEqual({ last_qty_sent: null, send_error: "SKU_NOT_FOUND: made up" });
+    expect(await finish(run)).toMatchObject({ send_blocked: null });
+    expect(
+      await one("select watch_only, send_blocked from public.michaels_runs where id = $1", [run]),
+    ).toEqual({ watch_only: false, send_blocked: null });
+  });
+
+  it("STOPS a live workspace too, with more than a tenth unmatched", async () => {
+    const run = await open();
+    await record(tenantA, run, [listing(1, itemA), listing(2, null)]);
+    expect(await begin(run)).toBe("unmatched");
+    await expect(sends(run, [{ seller_sku: "SKU-1", kind: "stock", value: "1" }])).rejects.toThrow(
+      /not sending/,
+    );
+    expect(await finish(run)).toMatchObject({ send_blocked: "unmatched" });
+    await db.query(
+      "update public.michaels_listings set stock_item_id = $2 where tenant_id = $1 and seller_sku = 'SKU-2'",
+      [tenantA, itemA2],
+    );
+  });
+
+  it("lets only the worker begin and record sends", async () => {
+    const run = await open();
+    for (const sql of [
+      `select public.begin_michaels_send('${tenantA}', '${run}')`,
+      `select public.record_michaels_sends('${tenantA}', '${run}', '[]'::jsonb)`,
+    ]) {
+      await expect(as(alice, sql)).rejects.toThrow(/permission denied/);
+    }
+    await finish(run);
   });
 });
 

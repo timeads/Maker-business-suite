@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDay } from "../bookings/slots";
-import type { TokenDeps } from "../connections/tokens";
+import { getProviderToken, type TokenDeps } from "../connections/tokens";
 import { ReconnectRequiredError } from "../connections/types";
 import { postAlert } from "../messages/alerts";
 import { featureOpen } from "../module-access";
@@ -8,13 +8,16 @@ import { withTenant, type TenantScope } from "../supabase/admin";
 import { getMichaelsAccess } from "./access";
 import { runAlerts } from "./alerts";
 import { michaelsClientFor, type MichaelsClient } from "./client";
-import { MICHAELS_MODULE, MICHAELS_SETTINGS_KEY, parseMichaelsSettings } from "./config";
+import { MICHAELS_MODULE, MICHAELS_SETTINGS_KEY, parseMichaelsSettings, sendsNow } from "./config";
 import { keyExpiry } from "./mapping";
+import type { LiveFigures } from "./send";
+import { canReadLiveStock, readLiveStock } from "./shop-live";
 import {
   runMichaelsWatch,
   type RunDeps,
   type RunItem,
   type RunOutcome,
+  type SendDeps,
   type StoredFigures,
 } from "./run";
 
@@ -57,6 +60,7 @@ type ItemRow = {
   on_hand: number;
   tracked: boolean;
   price: number | null;
+  inventory_item_id: string | null;
 };
 
 const chunks = <T>(rows: T[], size: number): T[][] => {
@@ -70,6 +74,8 @@ export type LookDeps = {
   tokenDeps: TokenDeps;
   /** For tests: the client to read Michaels with, instead of the workspace's own. */
   clientFor?: (tenantId: string) => Promise<MichaelsClient>;
+  /** For tests: the shop's live figures, instead of asking the shop. */
+  readLive?: (tenantId: string, inventoryItemIds: string[]) => Promise<Map<string, LiveFigures>>;
   now?: () => Date;
 };
 
@@ -152,9 +158,10 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
               await all<ItemRow>(
                 scope,
                 "stock_items",
-                "id, title, variant_title, sku, on_hand, tracked, price",
+                "id, title, variant_title, sku, on_hand, tracked, price, inventory_item_id",
               )
             ).map((row): RunItem => ({
+              inventory_item_id: row.inventory_item_id,
               id: row.id,
               name: row.variant_title ? `${row.title} (${row.variant_title})` : row.title,
               sku: row.sku,
@@ -185,14 +192,19 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
                 michaels_qty: number | null;
                 michaels_price: number | null;
                 figures_at: string | null;
+                last_qty_sent: number | null;
+                last_qty_sent_at: string | null;
+                last_price_sent: number | null;
+                last_price_sent_at: string | null;
               }>(
                 scope,
                 "michaels_listings",
-                "michaels_sku_number, michaels_qty, michaels_price, figures_at",
+                "michaels_sku_number, michaels_qty, michaels_price, figures_at, last_qty_sent, last_qty_sent_at, last_price_sent, last_price_sent_at",
               )
             ).map((row): StoredFigures => ({
               ...row,
               michaels_price: row.michaels_price === null ? null : String(row.michaels_price),
+              last_price_sent: row.last_price_sent === null ? null : String(row.last_price_sent),
             })),
           admin,
         ),
@@ -219,6 +231,7 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
         }
       },
     };
+    if (sendsNow(settings, now)) runDeps.send = sendDeps(look, deps, rpc);
     outcome = await runMichaelsWatch(runDeps);
   } catch (err) {
     // Only words written for people go on the run; anything else stays in the log.
@@ -284,6 +297,51 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
     );
   }
   return outcome.status;
+}
+
+/**
+ * The way out for a live workspace. The database says first whether anything
+ * may go (`begin_michaels_send`); the shop's counts are read live, read-only.
+ */
+function sendDeps(
+  look: ClaimedLook,
+  deps: LookDeps,
+  rpc: <T>(fn: string, args: Record<string, unknown>) => Promise<T>,
+): SendDeps {
+  return {
+    begin: () =>
+      rpc<string | null>("begin_michaels_send", { p_tenant_id: look.tenant_id, p_run_id: look.id }),
+    async readLive(ids) {
+      if (deps.readLive) return deps.readLive(look.tenant_id, ids);
+      const scopes = await withTenant(
+        look.tenant_id,
+        async (scope) => {
+          const { data } = await scope
+            .select("connections", "scopes")
+            .eq("provider", "shopify")
+            .maybeSingle();
+          return (data as { scopes?: unknown } | null)?.scopes ?? null;
+        },
+        deps.admin,
+      );
+      if (!canReadLiveStock(scopes)) {
+        throw new Error(
+          "Your shop hasn't let us read its stock counts by location, so nothing was sent. Reconnect your shop under Connections to give that permission.",
+        );
+      }
+      const stored = await getProviderToken(look.tenant_id, "shopify", deps.tokenDeps);
+      return readLiveStock(stored.externalAccountId, stored.token, ids);
+    },
+    async record(rows) {
+      for (const batch of chunks(rows, 2000)) {
+        await rpc("record_michaels_sends", {
+          p_tenant_id: look.tenant_id,
+          p_run_id: look.id,
+          p_rows: batch,
+        });
+      }
+    },
+  };
 }
 
 /** A look that stopped for a reason worth telling the workspace. */

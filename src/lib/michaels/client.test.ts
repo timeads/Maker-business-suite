@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
-  MICHAELS_WRITES_ENABLED,
+  MICHAELS_WRITE_PATHS,
   MichaelsApiError,
   MichaelsWriteRefusedError,
   createMichaelsClient,
@@ -163,38 +163,49 @@ describe("Michaels client", () => {
   });
 });
 
-describe("this stage cannot write", () => {
-  it("keeps the writes constant false", () => {
-    expect(MICHAELS_WRITES_ENABLED).toBe(false);
+describe("writes are listed", () => {
+  it("lists only the stock and price sets", () => {
+    expect([...MICHAELS_WRITE_PATHS].sort()).toEqual([
+      "/listing/inventory/update-inventory-by-seller-sku-number",
+      "/listing/price/publish-by-seller-sku-number",
+    ]);
   });
 
-  it.each(["POST", "PUT", "DELETE"] as const)(
-    "refuses a %s before anything reaches the network",
-    async (method) => {
-      const { fn, calls } = fakeFetch({ body: { code: "200", data: { sent: true } } });
-      const err = await client(fn)
-        .request(method, "/listing/inventory/update-inventory-by-seller-sku-number", {
-          body: [{ sellerSkuNumber: "MADE-UP-1", availableQuantity: 3 }],
-          retry: true,
-        })
-        .catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(MichaelsWriteRefusedError);
-      expect(calls).toHaveLength(0);
-      expect(fn).not.toHaveBeenCalled();
-    },
-  );
+  it("sends a listed POST", async () => {
+    const { fn, calls } = fakeFetch({ body: { code: "200", data: [] } });
+    await client(fn).request("POST", "/listing/inventory/update-inventory-by-seller-sku-number", {
+      body: [{ sellerSkuNumber: "MADE-UP-1", availableQuantity: 3 }],
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ["POST", "/order/confirm"],
+    ["POST", "/order/cancel-order"],
+    ["POST", "/listing"],
+    ["PUT", "/listing/inventory/update-inventory-by-seller-sku-number"],
+    ["DELETE", "/listing/price/publish-by-seller-sku-number"],
+  ] as const)("refuses %s %s before anything reaches the network", async (method, path) => {
+    const { fn, calls } = fakeFetch({ body: { code: "200", data: { sent: true } } });
+    const err = await client(fn)
+      .request(method, path, { body: [{ sellerSkuNumber: "MADE-UP-1" }], retry: true })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MichaelsWriteRefusedError);
+    expect(calls).toHaveLength(0);
+    expect(fn).not.toHaveBeenCalled();
+  });
 
   it("refuses a method smuggled past the types as well", async () => {
     const { fn, calls } = fakeFetch({ body: { code: "200", data: null } });
     for (const method of ["PATCH", "post", "get", ""]) {
-      await expect(client(fn).request(method as never, "/order/confirm")).rejects.toBeInstanceOf(
-        MichaelsWriteRefusedError,
-      );
+      await expect(
+        client(fn).request(method as never, "/listing/price/publish-by-seller-sku-number"),
+      ).rejects.toBeInstanceOf(MichaelsWriteRefusedError);
     }
     expect(calls).toHaveLength(0);
   });
 
-  it("has no caller that asks for anything but a GET, and one place that fetches", () => {
+  it("has callers that write only to the listed paths, and one place that fetches", () => {
     const roots = [
       join(__dirname),
       join(__dirname, "..", "connections", "providers"),
@@ -210,25 +221,22 @@ describe("this stage cannot write", () => {
     for (const file of files) {
       const source = readFileSync(file, "utf8");
       if (file.startsWith(__dirname)) {
-        // Every call through the client names GET.
-        const asked = [...source.matchAll(/\.request(?:<[^>]*>)?\(\s*"([A-Z]+)"/g)].map(
-          (m) => m[1],
-        );
+        const asked = [
+          ...source.matchAll(/\.request(?:<[^>]*>)?\(\s*"([A-Z]+)",\s*"([^"]+)"/g),
+        ].map((m) => [m[1], m[2]]);
         expect(
-          asked.filter((m) => m !== "GET"),
+          asked.filter(([m, p]) => m !== "GET" && !(m === "POST" && MICHAELS_WRITE_PATHS.has(p))),
           file,
         ).toEqual([]);
-        // Only the client itself may reach the network.
+        // Every write is written out with its path, so the check above sees it.
+        const bare = [
+          ...source.matchAll(/\.request(?:<[^>]*>)?\(\s*"(POST|PUT|DELETE)",\s*[^"\s]/g),
+        ];
+        expect(bare, file).toEqual([]);
         if (!file.endsWith("client.ts")) {
           expect(/\bfetch\(/.test(source), `${file} calls fetch`).toBe(false);
         }
       }
-      // Nothing sets the constant anywhere but its one declaration.
-      const sets = source.match(/MICHAELS_WRITES_ENABLED(?::\s*boolean)?\s*=(?!=)[^;]*/g) ?? [];
-      expect(
-        sets.filter((s) => s !== "MICHAELS_WRITES_ENABLED: boolean = false"),
-        file,
-      ).toEqual([]);
     }
   });
 });

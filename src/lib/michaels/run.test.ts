@@ -322,3 +322,124 @@ describe("runMichaelsWatch", () => {
     expect(calls.map((c) => c.path)).toEqual(["/listing/all-listings"]);
   });
 });
+
+describe("a live look", () => {
+  const LIVE_ITEMS: RunItem[] = ITEMS.map((i) => ({
+    ...i,
+    inventory_item_id: `gid://inv/${i.id}`,
+  }));
+  const liveMichaels = (onWrite: (path: string, body: unknown) => unknown = () => []) => {
+    const writes: { path: string; body: unknown }[] = [];
+    const calls: { method: string; path: string }[] = [];
+    const client: MichaelsClient = {
+      request: async <T>(
+        method: string,
+        path: string,
+        req?: { query?: Record<string, unknown>; body?: unknown },
+      ) => {
+        calls.push({ method, path });
+        if (method === "POST") {
+          writes.push({ path, body: req?.body });
+          return onWrite(path, req?.body) as T;
+        }
+        if (path === "/listing/all-listings") return CATALOG as T;
+        if (path === "/order/query") return ORDERS(req?.query ?? {}) as T;
+        throw new Error(`no route for ${path}`);
+      },
+    };
+    return { client, writes, calls };
+  };
+  const sendDeps = (blocked: string | null) => {
+    const recorded: unknown[] = [];
+    const asked: string[][] = [];
+    return {
+      recorded,
+      asked,
+      send: {
+        begin: async () => blocked,
+        readLive: async (ids: string[]) => {
+          asked.push(ids);
+          return new Map([
+            ["gid://inv/i-cone", { available: 6, price: "20.00" }],
+            ["gid://inv/i-cloth", { available: 3, price: "7.50" }],
+          ]);
+        },
+        record: async (rows: unknown[]) => {
+          recorded.push(...rows);
+        },
+      },
+    };
+  };
+
+  it("sends nothing when the database says no, and says why", async () => {
+    const { client, writes } = liveMichaels();
+    const s = sendDeps("unmatched");
+    const { d } = deps(client, { loadItems: async () => LIVE_ITEMS, send: s.send });
+    const out = await runMichaelsWatch(d);
+    expect(writes).toEqual([]);
+    expect(s.asked).toEqual([]);
+    expect(out.counts.sent).toEqual({ blocked: "unmatched", stock: null, prices: null });
+  });
+
+  it("reads the shop's live counts and sends the changes, by seller SKU", async () => {
+    const { client, writes } = liveMichaels();
+    const s = sendDeps(null);
+    const { d } = deps(client, {
+      loadItems: async () => LIVE_ITEMS,
+      settings: settings({ mode: "live", live_from: "2026-10-01T00:00:00Z" }),
+      send: s.send,
+    });
+    const out = await runMichaelsWatch(d);
+    expect(out.status).toBe("done");
+    expect(s.asked[0].sort()).toEqual(["gid://inv/i-cloth", "gid://inv/i-cone"]);
+    expect(writes).toEqual([
+      {
+        path: "/listing/inventory/update-inventory-by-seller-sku-number",
+        body: [
+          { sellerSkuNumber: "CONE-01", availableQuantity: 5 },
+          { sellerSkuNumber: "CLOTH-01", availableQuantity: 2 },
+        ],
+      },
+      {
+        path: "/listing/price/publish-by-seller-sku-number",
+        body: [
+          { sellerSkuNumber: "CONE-01", price: 20 },
+          { sellerSkuNumber: "CLOTH-01", price: 7.5 },
+        ],
+      },
+    ]);
+    expect(s.recorded).toHaveLength(4);
+    expect(out.counts.sent?.stock).toMatchObject({ due: 2, sent: 2, failed: 0 });
+  });
+
+  it("writes down a SKU Michaels turned down, and still records the rest", async () => {
+    const { client } = liveMichaels((path) =>
+      path.includes("inventory")
+        ? [{ sellerSkuNumber: "CLOTH-01", errorCode: "SKU_NOT_FOUND", errorMessage: "made up" }]
+        : [],
+    );
+    const s = sendDeps(null);
+    const { d } = deps(client, { loadItems: async () => LIVE_ITEMS, send: s.send });
+    const out = await runMichaelsWatch(d);
+    expect(s.recorded).toContainEqual({
+      seller_sku: "CLOTH-01",
+      kind: "stock",
+      value: "2",
+      error: "SKU_NOT_FOUND: made up",
+    });
+    expect(out.counts.sent?.stock).toMatchObject({ sent: 1, failed: 1 });
+  });
+
+  it("says plainly when the key isn't allowed to change stock", async () => {
+    const { client } = liveMichaels(() => {
+      throw new MichaelsApiError("no", "MCU_DEVELOPER_API_DO_NOT_HAVE_PERMISSION", 200, "/x");
+    });
+    const s = sendDeps(null);
+    const { d } = deps(client, { loadItems: async () => LIVE_ITEMS, send: s.send });
+    const out = await runMichaelsWatch(d);
+    expect(out.status).toBe("failed");
+    expect(out.keyRejected).toBe(false);
+    expect(out.counts.job_errors.send).toMatch(/Full Access to Inventory/);
+    expect(out.counts.sent?.stock).toMatchObject({ sent: 0, failed: 2 });
+  });
+});

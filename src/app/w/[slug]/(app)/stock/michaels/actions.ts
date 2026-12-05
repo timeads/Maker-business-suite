@@ -8,6 +8,7 @@ import {
   MICHAELS_SETTINGS_KEY,
   michaelsSettingsSchema,
 } from "@/lib/michaels/config";
+import { zonedTimeToUtc } from "@/lib/bookings/slots";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 
@@ -49,10 +50,26 @@ export async function saveMichaelsSettings(
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
   const held = String(formData.get("units_held_back") ?? "").trim();
+  const mode = formData.get("mode") === "live" ? "live" : "watch";
+  let liveFrom: string | null = null;
+  if (mode === "live") {
+    const typed = String(formData.get("live_from") ?? "").trim();
+    if (typed === "") {
+      liveFrom = new Date().toISOString();
+    } else {
+      const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(typed);
+      const at = m
+        ? zonedTimeToUtc(m[1], Number(m[2]) * 60 + Number(m[3]), ctx.tenant.timezone)
+        : null;
+      if (!at) return { error: "Pick a day and time to start sending from." };
+      liveFrom = at.toISOString();
+    }
+  }
   const parsed = michaelsSettingsSchema.safeParse({
     version: 1,
     enabled: formData.get("enabled") === "on",
-    mode: "watch",
+    mode,
+    live_from: liveFrom,
     units_held_back: /^\d{1,4}$/.test(held) ? Number.parseInt(held, 10) : Number.NaN,
     jobs: {
       stock: formData.get("job_stock") === "on",
@@ -72,9 +89,11 @@ export async function saveMichaelsSettings(
   if (error) return { error: OOPS };
   done(slug);
   return {
-    message: parsed.data.enabled
-      ? "Saved. We'll look at Michaels about once an hour."
-      : "Saved. Michaels is switched off, so nothing is being read.",
+    message: !parsed.data.enabled
+      ? "Saved. Michaels is switched off, so nothing is being read or sent."
+      : parsed.data.mode === "live"
+        ? "Saved. From the time you picked, each look sends Michaels your stock and prices."
+        : "Saved. We'll look at Michaels about once an hour, and send nothing.",
   };
 }
 

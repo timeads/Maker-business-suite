@@ -60,7 +60,7 @@ export default async function MichaelsWouldSendPage({
         description="The stock and prices the last look would have sent. None of it was."
         back={{ href: `/w/${tenant.slug}/stock`, label: "Stock" }}
       />
-      <WatchingBanner />
+      <WatchingBanner settings={settings} timeZone={tenant.timezone} />
 
       {!latest ? (
         <Card>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -81,13 +80,20 @@ export function UnpairButton({ slug, sellerSku }: { slug: string; sellerSku: str
 export function MichaelsSettingsForm({
   slug,
   settings,
+  liveFromLocal,
+  zoneName,
 }: {
   slug: string;
   settings: {
     enabled: boolean;
+    mode: "watch" | "live";
     units_held_back: number;
     jobs: { stock: boolean; prices: boolean; orders: boolean };
   };
+  /** The cut-over time on the workspace's clock ("YYYY-MM-DDTHH:mm"), or "". */
+  liveFromLocal: string;
+  /** The workspace's clock, as a short name ("ET"). */
+  zoneName: string;
 }) {
   const [state, action] = useActionState<MichaelsState, FormData>(
     saveMichaelsSettings.bind(null, slug),
@@ -114,7 +120,13 @@ export function MichaelsSettingsForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-semibold">How it runs</legend>
         <label className="flex items-start gap-2 text-sm">
-          <input type="radio" defaultChecked className="mt-1" />
+          <input
+            type="radio"
+            name="mode"
+            value="watch"
+            defaultChecked={settings.mode !== "live"}
+            className="mt-1"
+          />
           <span>
             Watch only
             <span className="text-muted-foreground block text-xs">
@@ -122,16 +134,38 @@ export function MichaelsSettingsForm({
             </span>
           </span>
         </label>
-        <label className="text-muted-foreground flex items-start gap-2 text-sm">
-          <input type="radio" disabled className="mt-1" aria-describedby="live-later" />
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name="mode"
+            value="live"
+            defaultChecked={settings.mode === "live"}
+            className="mt-1"
+          />
           <span>
-            Go live <Badge tone="closed">Coming later</Badge>
-            <span id="live-later" className="block text-xs">
-              Send stock and prices to Michaels and bring orders into your shop, from a cut-over
-              time you choose. This isn&apos;t built yet, so it can&apos;t be picked.
+            Send stock and prices
+            <span className="text-muted-foreground block text-xs">
+              From the time below, each look reads your shop&apos;s live count and sends Michaels
+              what changed: your count less the units held back, and your shop&apos;s price. Orders
+              are still only watched. If another app sends stock to Michaels today, switch its
+              sending off at the same time, or the two will undo each other.
             </span>
           </span>
         </label>
+        <div className="ml-6 flex flex-col gap-1.5">
+          <Label htmlFor="michaels-live-from">Start sending from ({zoneName})</Label>
+          <Input
+            id="michaels-live-from"
+            name="live_from"
+            type="datetime-local"
+            defaultValue={liveFromLocal}
+            className="w-60"
+          />
+          <p className="text-muted-foreground text-xs">
+            Leave it empty to start at the next look. Nothing is sent while more than a tenth of
+            your Michaels listings aren&apos;t matched to an item.
+          </p>
+        </div>
       </fieldset>
 
       <div className="flex flex-col gap-1.5">
@@ -158,13 +192,13 @@ export function MichaelsSettingsForm({
           "job_stock",
           settings.jobs.stock,
           "Stock",
-          "The count each listing would be given: your shop's count, less the units held back.",
+          "The count each listing is given: your shop's count, less the units held back.",
         )}
         {check(
           "job_prices",
           settings.jobs.prices,
           "Prices",
-          "The price each listing would be given: exactly your shop's price.",
+          "The price each listing is given: exactly your shop's price.",
         )}
         {check(
           "job_orders",

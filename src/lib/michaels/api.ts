@@ -1,4 +1,4 @@
-import type { MichaelsClient } from "./client";
+import { MICHAELS_BATCH_SIZE, type MichaelsClient } from "./client";
 import { describeShape, extractOrders } from "./mapping";
 import type {
   MichaelsAllListingsPage,
@@ -11,7 +11,8 @@ import type {
 
 /**
  * Typed wrappers for the Michaels endpoints this stage uses, ported from
- * TuftStock. Every one is a GET: this stage reads and never sends. A client is
+ * TuftStock. Reads, plus the two absolute sets for stock and prices (the
+ * client refuses any other write). A client is
  * always made from one workspace's access (client.ts), so every call here is
  * that workspace's and nobody else's.
  */
@@ -165,4 +166,61 @@ export async function queryOrdersByStatus(
     shape: sample?.shape ?? "",
     firstPage: sample?.firstPage ?? null,
   };
+}
+
+/** One SKU a batch call turned down. Michaels says which by seller SKU. */
+export type MichaelsBatchFailure = {
+  sellerSkuNumber?: string | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+};
+
+function batches<T>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += MICHAELS_BATCH_SIZE) {
+    out.push(items.slice(i, i + MICHAELS_BATCH_SIZE));
+  }
+  return out;
+}
+
+/** A batch can go through as a whole while single SKUs in it fail. */
+export function batchFailures(data: unknown): MichaelsBatchFailure[] {
+  if (!Array.isArray(data)) return [];
+  return (data as MichaelsBatchFailure[]).filter((d) => d && typeof d === "object" && d.errorCode);
+}
+
+/** Sets the absolute stock of each seller SKU. Returns the SKUs Michaels turned down. */
+export async function setInventoryBySellerSku(
+  c: MichaelsClient,
+  items: { sellerSkuNumber: string; availableQuantity: number }[],
+): Promise<MichaelsBatchFailure[]> {
+  const failures: MichaelsBatchFailure[] = [];
+  for (const batch of batches(items)) {
+    // An absolute set, so repeating it is harmless: safe to retry.
+    const data = await c.request<unknown>(
+      "POST",
+      "/listing/inventory/update-inventory-by-seller-sku-number",
+      { body: batch, retry: true },
+    );
+    failures.push(...batchFailures(data));
+  }
+  return failures;
+}
+
+/** Sets the price (USD) of each seller SKU. Returns the SKUs Michaels turned down. */
+export async function setPriceBySellerSku(
+  c: MichaelsClient,
+  items: { sellerSkuNumber: string; price: string }[],
+): Promise<MichaelsBatchFailure[]> {
+  const failures: MichaelsBatchFailure[] = [];
+  for (const batch of batches(items)) {
+    // JSON needs a number; the text is already exact to the cent, so this is
+    // only how it is written, not arithmetic.
+    const data = await c.request<unknown>("POST", "/listing/price/publish-by-seller-sku-number", {
+      body: batch.map((b) => ({ sellerSkuNumber: b.sellerSkuNumber, price: Number(b.price) })),
+      retry: true,
+    });
+    failures.push(...batchFailures(data));
+  }
+  return failures;
 }

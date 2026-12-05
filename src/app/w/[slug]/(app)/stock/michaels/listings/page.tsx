@@ -119,7 +119,7 @@ export default async function MichaelsListingsPage({
         description="Each thing you sell on Michaels, and the item in your shop it is."
         back={{ href: `/w/${tenant.slug}/stock`, label: "Stock" }}
       />
-      <WatchingBanner />
+      <WatchingBanner settings={settings} timeZone={tenant.timezone} />
 
       {rows.length === 0 ? (
         <Card>

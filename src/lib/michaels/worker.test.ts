@@ -157,10 +157,10 @@ describe("runClaimedLook", () => {
     expect(of(calls, "record_michaels_listings")).toEqual([]);
   });
 
-  it("does nothing when the settings say off, or ask for a mode this stage doesn't have", async () => {
+  it("does nothing when the settings say off, or ask for a mode there isn't", async () => {
     for (const body of [
       { version: 1, enabled: false },
-      { version: 1, enabled: true, mode: "live" },
+      { version: 1, enabled: true, mode: "send" },
     ]) {
       const { admin, calls } = fakeAdmin({ tables: { configs: [{ body }] } });
       const status = await runClaimedLook(LOOK, {
@@ -173,6 +173,27 @@ describe("runClaimedLook", () => {
       expect(of(calls, "finish_michaels_run")[0].p_error).toBe(
         "Michaels is switched off in its settings.",
       );
+    }
+  });
+
+  it("asks the database before sending, and only once the cut-over time has passed", async () => {
+    const listing = [{ skuNumber: "S1", sellerSkuNumber: "CONE-01", status: "ACTIVE" }];
+    const live = { version: 1, enabled: true, mode: "live", units_held_back: 1 };
+    for (const [liveFrom, asks] of [
+      ["2026-10-21T13:00:00Z", true],
+      ["2026-10-21T15:00:00Z", false],
+    ] as const) {
+      const { admin, calls } = fakeAdmin({
+        tables: { configs: [{ body: { ...live, live_from: liveFrom } }] },
+        rpc: { begin_michaels_send: () => "unmatched" },
+      });
+      await runClaimedLook(LOOK, {
+        admin,
+        tokenDeps,
+        now,
+        clientFor: async () => catalog(listing),
+      });
+      expect(of(calls, "begin_michaels_send").length > 0).toBe(asks);
     }
   });
 
