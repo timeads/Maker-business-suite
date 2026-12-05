@@ -402,7 +402,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
       key: "shipping",
       when: "Now · Shipping",
       title: `${toShip} ${toShip === 1 ? "order is" : "orders are"} ready to send`,
-      href: `${base}/shipping/scan`,
+      href: `${base}/shipping`,
       action: "Start packing",
       main: true,
     });
