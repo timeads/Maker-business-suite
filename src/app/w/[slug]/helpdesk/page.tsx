@@ -1,3 +1,4 @@
+import { FullWindow } from "@/components/shell/full-window";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -1279,10 +1280,8 @@ export default async function HelpdeskPage({
   };
 
   return (
-    <main
-      data-full-window
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden pb-[57px] md:pb-0"
-    >
+    <main className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden pb-[57px] md:pb-0">
+      <FullWindow />
       <DeskKeys
         slug={tenant.slug}
         previous={neighbour(-1)}

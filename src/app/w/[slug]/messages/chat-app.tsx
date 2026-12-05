@@ -1,5 +1,6 @@
 "use client";
 
+import { FullWindow } from "@/components/shell/full-window";
 import Link from "next/link";
 import { Hash, PanelLeftClose, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import {
@@ -445,7 +446,8 @@ export function ChatApp({
   };
 
   return (
-    <main data-full-window className="flex min-h-0 min-w-0 flex-1 pb-[57px] md:pb-0">
+    <main className="flex min-h-0 min-w-0 flex-1 pb-[57px] md:pb-0">
+      <FullWindow />
       {/* Conversation list: Messages' own list, in the menu panel's place and look. */}
       <section
         aria-label="Conversations"

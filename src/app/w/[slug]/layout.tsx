@@ -188,7 +188,10 @@ export default async function WorkspaceLayout({
         />
         <MenuPanel />
         {/* A full-window page (help desk, Messages) fills what the banner leaves, never more. */}
-        <div className="flex min-w-0 flex-1 flex-col has-[[data-full-window]]:h-dvh has-[[data-full-window]]:overflow-hidden">
+        <div
+          id="workspace-column"
+          className="flex min-w-0 flex-1 flex-col data-[full-window]:h-dvh data-[full-window]:overflow-hidden"
+        >
           <BillingBanner
             entitlements={entitlements}
             billingHref={`/w/${ctx.tenant.slug}/settings/billing`}
