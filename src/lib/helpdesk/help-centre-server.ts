@@ -116,7 +116,7 @@ async function listArticles(
   admin: SupabaseClient,
 ): Promise<(PublicCard & { text: string })[]> {
   const { data, error } = await admin.rpc("help_centre_list", { p_tenant_id: tenantId });
-  if (error) throw new Error(`Could not read the help centre: ${error.message}`);
+  if (error) throw new Error(`Could not read the help center: ${error.message}`);
   return ((data ?? []) as ListRow[]).map((row) => ({
     slug: row.slug,
     title: row.title,

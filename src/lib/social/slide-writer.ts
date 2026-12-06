@@ -82,14 +82,14 @@ export type SlidesWriter = (input: SlidesInput) => Promise<SlidesResult>;
 
 // What each layout is for and which words it uses (the Content Hub's notes).
 const LAYOUT_NOTES: Record<LayoutId, string> = {
-  statement: "a big headline on colour. Hooks and single ideas. No photo.",
+  statement: "a big headline on color. Hooks and single ideas. No photo.",
   sale: "an offer. `badge` is the sticker (the discount, as given), headline, body, and the dates or code in `footer`. One photo optional.",
   product:
     "one framed photo. The headline names what is pictured, the body one line about it. Needs a photo.",
-  split: "a photo on the top half, words on colour below. Needs one photo.",
+  split: "a photo on the top half, words on color below. Needs one photo.",
   grid: "two to four photos together with a headline. Needs two to four photos.",
   photo: "one photo edge to edge with the words over it. Needs one photo.",
-  note: "a tip, a fact or a quote, centred.",
+  note: "a tip, a fact or a quote, centered.",
   closing:
     "the last slide. The headline says what to do next; `footer` is the web address, shown on a pill.",
   tag: "a price tag. The headline names the piece; `body` is three to five lines of 'Label: amount'; `badge` is the total. Only for a worked example the business gave the numbers for.",
@@ -100,14 +100,14 @@ const NEEDS_PHOTO = new Set<LayoutId>(["product", "split", "grid", "photo"]);
 
 const SYSTEM = `You write and design social media carousels for a small maker business. A person at the business reads every draft, edits the words and the slides, and decides whether and when it goes out. You never post anything yourself. Your whole answer is the structured output.
 
-For each slide you choose a layout from the brand's design system, one of the brand's colours and, where it helps, photos from the business's own library by their reference (P1, P2, …). The app builds each slide from your choices; the business can change everything afterwards.
+For each slide you choose a layout from the brand's design system, one of the brand's colors and, where it helps, photos from the business's own library by their reference (P1, P2, …). The app builds each slide from your choices; the business can change everything afterwards.
 
 Design:
 - The first slide is the hook: a headline that makes someone stop, in as few words as it takes.
 - With more than one slide, the last uses "closing" (when the brand has it) and says what to do next.
 - One idea per slide. Headlines under about eight words; body one or two short sentences, or empty. Kickers and footers a few words.
 - Vary the layouts, and break up word slides with photo slides when photos are offered.
-- Never give two slides in a row the same colour. Use at most three colours in one post; the calm colours suit text-heavy slides.
+- Never give two slides in a row the same color. Use at most three colors in one post; the calm colors suit text-heavy slides.
 - "accent" is a short handwritten aside, 20 characters at most, on two slides at most; leave it empty when the brand has no handwriting.
 - Only use a layout that needs a photo when you put a photo on it. Only use a reference from the list given; never write an address, a file name or any other id.
 
@@ -126,8 +126,8 @@ export function buildSlidesPrompt(input: SlidesInput): string {
     input.design.look ? `Look: ${inert(input.design.look)}` : "",
     "Layouts (words left empty aren't shown):",
     ...input.design.layouts.map((id) => `- ${id}: ${LAYOUT_NOTES[id]}`),
-    `Colours: ${input.design.colors.map(inert).join(", ")}`,
-    input.design.calm.length ? `Calm colours: ${input.design.calm.map(inert).join(", ")}` : "",
+    `Colors: ${input.design.colors.map(inert).join(", ")}`,
+    input.design.calm.length ? `Calm colors: ${input.design.calm.map(inert).join(", ")}` : "",
     input.design.hand ? "" : "This brand has no handwriting: leave accent empty.",
   ]
     .filter(Boolean)

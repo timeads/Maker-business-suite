@@ -41,7 +41,7 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
       <ManualTabs slug={tenant.slug} topicsLabel={config.topics_label} />
       <p className="text-sm">
         <Link href={`${base}/blog/compare`} className="text-link underline">
-          See your blog beside your help centre
+          See your blog beside your help center
         </Link>{" "}
         <span className="text-muted-foreground">
           — what’s on every blog of your shop now, and how it matches each article.
@@ -63,15 +63,15 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
                   href={`/w/${tenant.slug}/settings/helpdesk/help-centre#blog`}
                   className="underline"
                 >
-                  Settings → Help desk → Help centre
+                  Settings → Help desk → Help center
                 </Link>
               </>
             ) : blog.counts.due > 0 ? (
               `${blog.counts.due} ${blog.counts.due === 1 ? "article needs" : "articles need"} sending.`
             ) : blog.items.length === 0 ? (
-              "Nothing to send yet: only published help articles go to your blog. To see what's on your blog now, open “See your blog beside your help centre” above."
+              "Nothing to send yet: only published help articles go to your blog. To see what's on your blog now, open “See your blog beside your help center” above."
             ) : (
-              "Everything on your blog matches your help centre."
+              "Everything on your blog matches your help center."
             )}
           </CardDescription>
         </CardHeader>

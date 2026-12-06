@@ -3,7 +3,7 @@ import { code128 } from "../code128";
 import { barModule, blankRows, lumaBits, pageCuts, stampBars } from "./raster";
 
 describe("lumaBits", () => {
-  it("prints what is dark and leaves light grey white", () => {
+  it("prints what is dark and leaves light gray white", () => {
     const px = [0, 0, 0, 255, 255, 255, 255, 255, 0x33, 0x33, 0x33, 255, 0xbb, 0xbb, 0xbb, 255];
     expect([...lumaBits(px, 4, 1)]).toEqual([1, 0, 1, 0]);
   });
@@ -35,7 +35,7 @@ describe("stampBars", () => {
   const H = 120;
   const box = { x: 65.3, y: 10.2, width: 682.1, height: 93.4 };
 
-  it("lays every bar and gap down as a whole number of modules, centred, over whatever was drawn", () => {
+  it("lays every bar and gap down as a whole number of modules, centered, over whatever was drawn", () => {
     const code = code128("68762-TG")!;
     const bits = new Uint8Array(W * H);
     // A blurry barcode drawn by the browser sits there first.

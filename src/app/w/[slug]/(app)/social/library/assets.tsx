@@ -520,8 +520,8 @@ export function EditDesign({
   return (
     <div className="flex flex-col gap-2 border-t pt-4">
       <p className="text-muted-foreground text-xs">
-        This picture was made in the designer, so its words, colours and photos can still be
-        changed. Saving makes a new picture; a post that has already gone out keeps the old one.
+        This picture was made in the designer, so its words, colors and photos can still be changed.
+        Saving makes a new picture; a post that has already gone out keeps the old one.
       </p>
       <Button type="button" variant="outline" className="w-fit" disabled={opening} onClick={open}>
         <Paintbrush aria-hidden /> {opening ? "Opening…" : "Edit design"}
@@ -533,7 +533,7 @@ export function EditDesign({
           kit={kit}
           loadPhotos={() => listDesignPhotos(slug)}
           title="Edit this design"
-          description="Click any text to change it, drag to move it, or change the layout, colour and photos. The new picture is made when you save."
+          description="Click any text to change it, drag to move it, or change the layout, color and photos. The new picture is made when you save."
           saveLabel="Save the new picture"
           single
           onClose={() => setDesign(null)}

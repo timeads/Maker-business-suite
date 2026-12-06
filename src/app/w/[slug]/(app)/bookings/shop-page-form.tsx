@@ -85,7 +85,7 @@ export function ShopPageForm({ slug, settings }: { slug: string; settings: ShopP
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="shop-accent">Button colour</Label>
+          <Label htmlFor="shop-accent">Button color</Label>
           <Input
             id="shop-accent"
             name="accent"

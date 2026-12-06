@@ -68,7 +68,7 @@ describe("checkSlide", () => {
   it("passes a slide whose text has room", () => {
     const s = buildSlide(
       "statement",
-      { headline: "Yarn sale", body: "Every colour.", color: "royal" },
+      { headline: "Yarn sale", body: "Every color.", color: "royal" },
       "4:5",
       "s",
     );
@@ -161,7 +161,7 @@ describe("fitSlide", () => {
       {
         kicker: "New in the studio",
         headline: "A monogram rug made for Scott over three long days",
-        body: "Six colours, cut pile, and a lot of trimming to get the letters crisp.",
+        body: "Six colors, cut pile, and a lot of trimming to get the letters crisp.",
         photos: ["https://x/a.jpg"],
         color: "pepper",
       },

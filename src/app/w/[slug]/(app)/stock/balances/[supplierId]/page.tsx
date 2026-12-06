@@ -176,7 +176,7 @@ export default async function SupplierBalancePage({
             </p>
             {owed.direction === "credit" && (
               <p className="text-mint-ink text-xs">
-                You&apos;ve paid more than you&apos;ve been billed. This much is in your favour.
+                You&apos;ve paid more than you&apos;ve been billed. This much is in your favor.
               </p>
             )}
             <p className="text-muted-foreground font-read mt-1 text-xs">
@@ -496,7 +496,7 @@ export default async function SupplierBalancePage({
           How this works: {name}&apos;s most recent statement is taken as the true balance on its
           date. Invoices and payments dated after it are added and taken off to get today&apos;s
           figure, so an old slip can&apos;t linger: each new statement sets the whole account
-          straight. A balance marked <strong>credit</strong> is in your favour.
+          straight. A balance marked <strong>credit</strong> is in your favor.
           {history.rows.some((row) => row.counted && row.running === null) &&
             " No balance is shown before their first statement, because the starting figure isn't known."}
         </p>

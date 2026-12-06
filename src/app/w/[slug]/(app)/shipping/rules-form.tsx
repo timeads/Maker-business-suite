@@ -475,7 +475,7 @@ export function ShippingRulesForm({
                       aria-label="Why it's on hold"
                       className="min-w-0 flex-1 basis-48"
                       maxLength={300}
-                      placeholder="Why it waits, e.g. check the colour with the customer"
+                      placeholder="Why it waits, e.g. check the color with the customer"
                       value={editing.value.place_hold}
                       onChange={(event) =>
                         change({ value: { ...editing.value, place_hold: event.target.value } })

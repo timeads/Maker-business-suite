@@ -172,7 +172,7 @@ export function SupplierCards({
           )}
           {new Money(combined.credit).gt(0) && (
             <span className="text-xs text-[var(--tuft-mint)]">
-              Plus {money(combined.credit)} credit in your favour. A credit with one supplier
+              Plus {money(combined.credit)} credit in your favor. A credit with one supplier
               isn&apos;t taken off what you owe another.
             </span>
           )}

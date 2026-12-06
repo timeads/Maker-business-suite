@@ -289,7 +289,7 @@ export async function saveShopPage(
     const words: Record<string, string> = {
       product_tag: "The tag can use letters, numbers, spaces, dashes and underscores.",
       cutoff_hours: "The cut-off is a number of hours, from 0 to 336 (two weeks).",
-      accent: "The colour is six letters and numbers after a #, like #edc2ff.",
+      accent: "The color is six letters and numbers after a #, like #edc2ff.",
       contact_url: "The contact page needs a full address starting with https://.",
       contact_email: "That email address doesn't look right.",
       fallback_message: "Keep the message under 200 characters.",

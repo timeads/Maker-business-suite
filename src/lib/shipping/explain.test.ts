@@ -205,17 +205,17 @@ describe("holdExplained", () => {
   });
 
   it("says when a rule held it, and that a release sticks", () => {
-    const ruled = { ruleHold: "Check the colour" };
+    const ruled = { ruleHold: "Check the color" };
     expect(
       holdExplained(
-        { on_hold: true, hold_until: null, hold_reason: "Check the colour" },
+        { on_hold: true, hold_until: null, hold_reason: "Check the color" },
         ruled,
         "2026-11-27",
       ).at(-1),
     ).toBe("A rule held it. Once someone releases it, no rule holds it again.");
     expect(
       holdExplained({ on_hold: false, hold_until: null, hold_reason: "" }, ruled, "2026-11-27"),
-    ).toEqual(["A rule says to hold it: Check the colour."]);
+    ).toEqual(["A rule says to hold it: Check the color."]);
     expect(
       holdExplained(
         {

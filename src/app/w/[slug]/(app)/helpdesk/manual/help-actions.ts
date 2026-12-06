@@ -424,7 +424,7 @@ export async function saveHelpCentreSettings(
   if (error) return { error: "We couldn't save that. Try again in a moment." };
   revalidatePath(`/w/${slug}`, "layout");
   updateTag(helpCentreTag(slug));
-  return { message: parsed.data.on ? "Saved. Your help centre is on." : "Saved." };
+  return { message: parsed.data.on ? "Saved. Your help center is on." : "Saved." };
 }
 
 // ---------------------------------------------------------------------------
@@ -451,7 +451,7 @@ export async function sendToBlog(
     return { error: "Your shop hasn't given permission to write blog posts yet." };
   }
   if (!overview.config.blog) {
-    return { error: "Choose your blog first, under Settings → Help desk → Help centre." };
+    return { error: "Choose your blog first, under Settings → Help desk → Help center." };
   }
   let ids: string[];
   if (which === "due") {
@@ -459,7 +459,7 @@ export async function sendToBlog(
   } else if (UUID.test(which)) {
     const item = overview.items.find((each) => each.articleId === which);
     if (!item || (!item.published && !item.address)) {
-      return { error: "Publish this article on your help centre first." };
+      return { error: "Publish this article on your help center first." };
     }
     ids = [which];
   } else {

@@ -315,7 +315,7 @@ export async function saveArticle(
   if (error || !data) {
     return {
       error: error?.message.includes("Only owners and admins")
-        ? "This article is published on your help centre, so only an owner or admin can change it."
+        ? "This article is published on your help center, so only an owner or admin can change it."
         : TRY_AGAIN,
     };
   }

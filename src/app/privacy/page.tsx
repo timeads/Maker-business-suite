@@ -160,7 +160,7 @@ export default function PrivacyPage() {
             Nothing about its followers.
           </li>
           <li>
-            <strong>The public help centre.</strong> Visitors are not identified. To stop abuse of
+            <strong>The public help center.</strong> Visitors are not identified. To stop abuse of
             search and “Was this helpful?”, a short-lived scrambled fingerprint is counted; no
             address is stored and no cookie is set.
           </li>
@@ -361,7 +361,7 @@ export default function PrivacyPage() {
           </a>
           , including the Limited Use requirements. In particular: Gmail data is used only to
           provide the features described here; it is not used for advertising; it is not used to
-          develop or train generalised AI or machine-learning models; it is not sold; and no person
+          develop or train generalized AI or machine-learning models; it is not sold; and no person
           at {us} reads it unless the business asks us to for support, it is needed for security or
           to comply with the law.
         </p>
@@ -392,7 +392,7 @@ export default function PrivacyPage() {
           <li>
             Daily stock counts are kept for about 200 days; records of bill emails that were read
             (ids and facts, never the text) for about 400 days; finished run logs for 60 to 120
-            days; the help centre&apos;s abuse counters for 2 days.
+            days; the help center&apos;s abuse counters for 2 days.
           </li>
           <li>
             A help desk conversation moved to the Trash stays there until a manager deletes it for
@@ -459,7 +459,7 @@ export default function PrivacyPage() {
         <p>
           Some things are kept in your browser only and never sent to us: unsent help desk drafts,
           which label printer a computer uses, and a few display choices. Public pages (this one,
-          pricing, help, a business&apos;s help centre, booking and link pages) set no cookie for a
+          pricing, help, a business&apos;s help center, booking and link pages) set no cookie for a
           visitor who is not signed in.
         </p>
       </LegalSection>

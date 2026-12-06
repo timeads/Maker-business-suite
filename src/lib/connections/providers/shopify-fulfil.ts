@@ -20,7 +20,7 @@ const FULFILMENT_ORDERS = `query Open($id: ID!) {
     }
   }
 }`;
-const FULFIL = `mutation Fulfil($f: FulfillmentInput!) {
+const FULFIL = `mutation Fulfill($f: FulfillmentInput!) {
   fulfillmentCreate(fulfillment: $f) { fulfillment { id } userErrors { message } }
 }`;
 // Undoing a parcel: the fulfilments on an order (to find ours by tracking

@@ -55,7 +55,7 @@ export const SETUP_TOOLS: Anthropic.Tool[] = [
   {
     name: "helpdesk_setup_status",
     description:
-      "What's still left to set up in the help desk for this workspace (email arriving through forwarding, Instagram or Facebook switched on but blocked, and optional extras like your own address, the undo wait, saved replies, rules, Instagram and Facebook, the automatic reply, the manual, the help centre and the shop beside each conversation), each with why it matters, whether it's optional, whether only an owner or admin can do it, and the page (inside the workspace) where it's done. Use it when someone asks how to get started with the help desk, why email isn't arriving, or where to change something there. It never writes an automatic reply's words: those are typed by a person on their own page.",
+      "What's still left to set up in the help desk for this workspace (email arriving through forwarding, Instagram or Facebook switched on but blocked, and optional extras like your own address, the undo wait, saved replies, rules, Instagram and Facebook, the automatic reply, the manual, the help center and the shop beside each conversation), each with why it matters, whether it's optional, whether only an owner or admin can do it, and the page (inside the workspace) where it's done. Use it when someone asks how to get started with the help desk, why email isn't arriving, or where to change something there. It never writes an automatic reply's words: those are typed by a person on their own page.",
     input_schema: NO_INPUT,
   },
   {

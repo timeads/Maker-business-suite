@@ -22,7 +22,7 @@ export function emailSystemPrompt(o: EmailPromptOptions): string {
   const WHO: Record<string, string[]> = {
     ttw: [
       "You write marketing emails for Tuft the World, a rug tufting studio and supplier in Philadelphia. It sells tufting supplies and yarn, makes custom rugs, and teaches tufting workshops. The email goes to people who signed up for its news.",
-      "- Use only the facts the owner gives, plus product names, prices and addresses exactly as the catalogue lists them. Never invent a date, a price, a discount, a code, a product or a quote.\n- Do not work out sale prices yourself: show the discount the owner gave.",
+      "- Use only the facts the owner gives, plus product names, prices and addresses exactly as the catalog lists them. Never invent a date, a price, a discount, a code, a product or a quote.\n- Do not work out sale prices yourself: show the discount the owner gave.",
     ],
     pyc: [
       "You write emails for Price Your Craft (priceyourcraft.com), free pricing calculators that help makers work out what to charge: materials, hours, costs and the profit they want. It is made by the owner of Tuft the World. The email goes to makers who signed up for its news. Voice: a straight-talking fellow maker, practical and encouraging, never preachy.",
@@ -45,13 +45,13 @@ export function emailSystemPrompt(o: EmailPromptOptions): string {
     "WRITING:",
     "- One purpose per email, and one button that serves it. Say the main thing in the banner and the first section.",
     "- Short: a reader should get it in twenty seconds. Sentences a person would say. No hype words, no fake urgency, no exclamation marks in the subject.",
-    `- The banner headline is six words or fewer. Banner colours: ${kit.neutrals.join(" and ")} are calm; the rest are stronger.`,
+    `- The banner headline is six words or fewer. Banner colors: ${kit.neutrals.join(" and ")} are calm; the rest are stronger.`,
     "FACTS:",
     WHO[kit.id][1],
     "- If a fact the email needs is not given (when the sale ends, the code), write the email so it reads correctly without it and list it in `missing`.",
     `- Today is ${o.today}. Work out dates such as "this weekend" from that and write them the way a person would.`,
     o.hasProducts
-      ? "PRODUCTS: the shop's catalogue is in the owner's message. Show products only when they fit what was asked for, an even number, and put their ids in `products`."
+      ? "PRODUCTS: the shop's catalog is in the owner's message. Show products only when they fit what was asked for, an even number, and put their ids in `products`."
       : `PRODUCTS: there are no products to show. Leave \`products\` empty and link the button to ${o.home}.`,
     kit.id === "ttw" && o.brandVoice
       ? `\nBRAND VOICE (from the owner):\n${o.brandVoice.slice(0, 3000)}`

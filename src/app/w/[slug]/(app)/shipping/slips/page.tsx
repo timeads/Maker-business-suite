@@ -39,7 +39,7 @@ export default async function PackingSlipsPage({
           title={`${entries.length} packing slip${entries.length === 1 ? "" : "s"}`}
           description={
             run.parcel
-              ? `${run.parcel}, already labelled: ${entries.length === 1 ? "its slip" : "a slip for each box, listing what went in it, with that box's tracking number"}.`
+              ? `${run.parcel}, already labeled: ${entries.length === 1 ? "its slip" : "a slip for each box, listing what went in it, with that box's tracking number"}.`
               : run.together
                 ? `One slip for ${run.together}, going out together. Each line says which order it's from.`
                 : run.one

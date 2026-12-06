@@ -931,7 +931,7 @@ export function ItemsGrid({
       {editing && (
         <p className="text-muted-foreground font-read text-sm print:hidden">
           Type in a box and move on: it saves by itself, and the sums beside it catch up. An empty
-          box goes back to the supplier&apos;s own figure (shown in grey). The supplier and their
+          box goes back to the supplier&apos;s own figure (shown in gray). The supplier and their
           code for the item can be changed here too.
         </p>
       )}

@@ -187,7 +187,7 @@ export function SlipDesigner({
           {tick("show_logo", "Show your logo")}
           <p className="text-muted-foreground -mt-2 text-xs">
             {logoUrl
-              ? "Your logo is the picture tagged “logo” in Assets. A plain dark logo on white prints best: thermal printers have no grey."
+              ? "Your logo is the picture tagged “logo” in Assets. A plain dark logo on white prints best: thermal printers have no gray."
               : "No picture in Assets is tagged “logo” yet, so your name prints instead."}{" "}
             <Link
               href={`/w/${slug}/social/assets`}
@@ -317,7 +317,7 @@ export function SlipDesigner({
           </div>
           {layout.show_photo && (
             <p className="text-muted-foreground text-xs">
-              Photos print on paper, in grey. A slip sent straight to a Zebra goes without them.
+              Photos print on paper, in gray. A slip sent straight to a Zebra goes without them.
             </p>
           )}
         </fieldset>

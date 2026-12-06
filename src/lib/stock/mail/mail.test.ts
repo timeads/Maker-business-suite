@@ -293,7 +293,7 @@ describe("the reader's answer", () => {
     ).toBeNull();
   });
 
-  it("normalises an invoice number the way people type it", () => {
+  it("normalizes an invoice number the way people type it", () => {
     for (const ref of ["#10070", " 10070 ", "inv 10070", "Invoice #10070", "INV. 10070"]) {
       expect(normalizeInvoiceRef(ref)).toBe("10070");
     }
@@ -853,7 +853,7 @@ describe("words about what came in", () => {
   });
 });
 
-describe("reading a saved list of who to recognise", () => {
+describe("reading a saved list of who to recognize", () => {
   it("tells nothing saved apart from something it can't read", () => {
     expect(readEmailSources(undefined)).toEqual({
       sources: DEFAULT_EMAIL_SOURCES,

@@ -67,7 +67,7 @@ async function shopOrder(
         shipping_method: "Standard",
         shipping_paid: 12,
         weight_grams: 1361,
-        note: "Leave with the neighbour",
+        note: "Leave with the neighbor",
         paid: true,
         ...extra,
         items: [

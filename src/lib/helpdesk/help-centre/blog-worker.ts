@@ -169,7 +169,7 @@ async function sendOne(
 
   const blog = workspace.blog.blog;
   if (!blog) {
-    throw new Error("Choose your blog first, under Settings → Help desk → Help centre");
+    throw new Error("Choose your blog first, under Settings → Help desk → Help center");
   }
   workspace.blogId ??= await deps.writer.blogId(shop, token, blog);
   workspace.posts ??= [

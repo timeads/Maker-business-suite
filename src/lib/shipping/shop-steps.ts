@@ -27,7 +27,7 @@ export function undoWords(status: unknown, error?: string | null): StepWords | n
       return {
         tone: "bad",
         text: "Couldn't undo it in your shop: do that there",
-        detail: "Your shop has no fulfilment with this parcel's tracking number.",
+        detail: "Your shop has no fulfillment with this parcel's tracking number.",
       };
     case "not_allowed":
       return {

@@ -219,7 +219,7 @@ export function LogoContent({ block }: { block: LogoBlock }) {
   const suited = pickLogo(behind, logos, doc.brand);
   const choices: { value: string; label: string }[] = [
     { value: "", label: "The email's logo" },
-    ...(logos.badge ? [{ value: logos.badge, label: "Badge, in full colour" }] : []),
+    ...(logos.badge ? [{ value: logos.badge, label: "Badge, in full color" }] : []),
     ...(logos.dark ? [{ value: logos.dark, label: "Mark, for light backgrounds" }] : []),
     ...(logos.light ? [{ value: logos.light, label: "Mark, for dark backgrounds" }] : []),
     ...(block.src && ![logos.badge, logos.dark, logos.light].includes(block.src)

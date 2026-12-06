@@ -206,7 +206,7 @@ describe("stepping from one order to the next", () => {
     { id: "c", placed_at: "2026-11-03T10:00:00Z" },
   ];
 
-  it("finds the neighbours of an order in the list", () => {
+  it("finds the neighbors of an order in the list", () => {
     expect(queuePlace(rows, rows[1])).toEqual({ position: 2, total: 3, prev: "a", next: "c" });
     expect(queuePlace(rows, rows[0])).toEqual({ position: 1, total: 3, prev: null, next: "b" });
     expect(queuePlace(rows, rows[2])).toEqual({ position: 3, total: 3, prev: "b", next: null });

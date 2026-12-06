@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cn } from "./utils";
 
 describe("cn", () => {
-  it("keeps a named size beside a colour", () => {
+  it("keeps a named size beside a color", () => {
     expect(cn("text-figure tabular-nums", "text-brick")).toBe(
       "text-figure tabular-nums text-brick",
     );

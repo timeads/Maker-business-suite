@@ -38,7 +38,7 @@ For each invoice, account statement or payment in the email or its attached file
 - line_items_total: only when the invoice lists line amounts: their sum as printed or as the lines plainly show, same format; empty otherwise.
 - stated_balance: statements only: the balance the supplier says is owed, same format, with a leading minus sign when the account is in credit. Empty otherwise.
 - balance_date: statements only: the date the balance is stated as of, YYYY-MM-DD; empty when not given.
-- confidence: for reference, date and amount, "high" only when the value is printed clearly and labelled for what it is; "low" when it is a scan that is hard to read, when you chose between candidates, or when the label is missing.
+- confidence: for reference, date and amount, "high" only when the value is printed clearly and labeled for what it is; "low" when it is a scan that is hard to read, when you chose between candidates, or when the label is missing.
 
 A statement that also lists payments received gives one "statement" entry and one "payment" entry per payment listed. An invoice attached twice is one entry. If the email holds none of these, return an empty list.
 

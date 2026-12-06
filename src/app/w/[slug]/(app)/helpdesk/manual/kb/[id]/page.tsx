@@ -30,7 +30,7 @@ import { ArticleDetailsForm, PictureRow, PictureUploader } from "../../help-form
 const STATES = {
   internal: { tone: "closed", words: "For the team only" },
   draft: { tone: "waiting", words: "Help article · draft" },
-  published: { tone: "good", words: "Published on the help centre" },
+  published: { tone: "good", words: "Published on the help center" },
 } as const;
 
 type PictureRecord = {
@@ -146,15 +146,15 @@ export default async function ArticlePage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Help centre</CardTitle>
+          <CardTitle>Help center</CardTitle>
           <CardDescription>
             {article.publicState === "internal"
-              ? "This article is for the team. A help article is one customers can read on your help centre; making it one starts it as a draft, and nothing is public until it is published."
+              ? "This article is for the team. A help article is one customers can read on your help center; making it one starts it as a draft, and nothing is public until it is published."
               : article.publicState === "draft"
                 ? "A draft: customers can't see it yet. Read it as a customer would, then publish."
                 : centre.on
                   ? "Customers can read this. Changes you save show there straight away."
-                  : "Published, but your help centre is switched off, so nobody can see it yet. Switch it on in Settings."}
+                  : "Published, but your help center is switched off, so nobody can see it yet. Switch it on in Settings."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -218,7 +218,7 @@ export default async function ArticlePage({
               {article.publicState === "draft" && (
                 <>
                   <form action={setState("published")}>
-                    <Button type="submit">Publish to the help centre</Button>
+                    <Button type="submit">Publish to the help center</Button>
                   </form>
                   <form action={setState("internal")}>
                     <Button type="submit" variant="ghost">
@@ -239,13 +239,13 @@ export default async function ArticlePage({
                   href={`/w/${tenant.slug}/settings/helpdesk/help-centre`}
                   className="text-link text-sm underline"
                 >
-                  Help centre settings
+                  Help center settings
                 </Link>
               )}
             </div>
           ) : (
             <p className="text-muted-foreground text-sm">
-              An owner or admin decides what is published on the help centre.
+              An owner or admin decides what is published on the help center.
             </p>
           )}
 

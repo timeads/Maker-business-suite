@@ -27,7 +27,7 @@ export function BannerDialog({
         (await host.listPhotos()).map((photo) => ({ ...photo, tags: photo.tags ?? [] }))
       }
       title="Edit the banner"
-      description="Click any text to change it, drag to move it, or change the layout, colour and photo. The picture in the email is made again when you use it."
+      description="Click any text to change it, drag to move it, or change the layout, color and photo. The picture in the email is made again when you use it."
       saveLabel="Use this banner"
       single
       onClose={onClose}

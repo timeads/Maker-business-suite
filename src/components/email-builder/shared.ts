@@ -39,7 +39,7 @@ export const BLOCK_ICONS: Record<BlockType, LucideIcon> = {
 
 export const ALIGN_OPTIONS: { value: Align; label: string; Icon: LucideIcon }[] = [
   { value: "left", label: "Left", Icon: AlignLeft },
-  { value: "center", label: "Centre", Icon: AlignCenter },
+  { value: "center", label: "Center", Icon: AlignCenter },
   { value: "right", label: "Right", Icon: AlignRight },
 ];
 

@@ -80,7 +80,7 @@ export default async function ChatSettingsPage({ params }: { params: Promise<{ s
             <Badge tone={key ? "good" : "closed"}>{key ? "Ready" : "Not set up"}</Badge>
           </CardTitle>
           <CardDescription>
-            On a Shopify shop, the chat can recognise a customer who is signed in, so Claude can
+            On a Shopify shop, the chat can recognize a customer who is signed in, so Claude can
             tell them where their recent orders are (what&apos;s in them, whether they&apos;ve gone,
             the carrier and tracking number, or whether a pickup is ready). It never shows an
             address or payment details, and only ever that customer&apos;s own orders. Your theme

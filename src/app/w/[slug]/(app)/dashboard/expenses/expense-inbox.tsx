@@ -49,7 +49,7 @@ const KIND_WORDS: Record<string, string> = {
 };
 const PAYMENT_WORDS: Record<string, string> = {
   CreditCard: "Card",
-  Check: "Cheque",
+  Check: "Check",
   Cash: "Cash",
 };
 

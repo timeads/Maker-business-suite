@@ -37,7 +37,7 @@ const contrast = (a: string, b: string) => {
 };
 
 describe("schemeFor", () => {
-  it("pairs every palette colour with ink and an accent that read on it", () => {
+  it("pairs every palette color with ink and an accent that read on it", () => {
     for (const name of Object.keys(PALETTE)) {
       const s = schemeFor(name);
       expect(contrast(s.bg, s.ink), `${name} ink`).toBeGreaterThan(3.9);
@@ -45,7 +45,7 @@ describe("schemeFor", () => {
       expect(contrast(s.accent, s.onAccent), `${name} on accent`).toBeGreaterThan(3.9);
     }
   });
-  it("accepts a palette hex and gives off-palette colours a readable pairing", () => {
+  it("accepts a palette hex and gives off-palette colors a readable pairing", () => {
     expect(schemeFor("#0051FF")).toEqual(schemeFor("royal"));
     const odd = schemeFor("#101010");
     expect(contrast(odd.bg, odd.ink)).toBeGreaterThan(7);
@@ -53,7 +53,7 @@ describe("schemeFor", () => {
 });
 
 describe("paceColors", () => {
-  it("replaces a colour that repeats the one before it", () => {
+  it("replaces a color that repeats the one before it", () => {
     const out = paceColors(["royal", "royal", "royal", "natural"]);
     out.slice(1).forEach((c, i) => expect(c).not.toBe(out[i]));
     expect(out[0]).toBe("royal");
@@ -140,7 +140,7 @@ describe("relayout, recolor and photo changes", () => {
     })!;
     expect(contentOf(d.slides[0])).toMatchObject({ headline: "Big line", body: "Small line" });
   });
-  it("moves text and shapes to the colours that go with a new background", () => {
+  it("moves text and shapes to the colors that go with a new background", () => {
     const a = buildSlide("sale", { ...content, photos: [] }, "4:5", "s1");
     const b = recolor(a, "#ffe813");
     const s = schemeFor("canary");
@@ -166,7 +166,7 @@ describe("relayout, recolor and photo changes", () => {
 });
 
 describe("brand kits", () => {
-  it("pair every colour of every brand with text and an accent that read on it", () => {
+  it("pair every color of every brand with text and an accent that read on it", () => {
     for (const brand of BRAND_IDS) {
       const kit = BRANDS[brand];
       for (const name of Object.keys(kit.palette)) {
@@ -180,7 +180,7 @@ describe("brand kits", () => {
         expect(kit.palette[n], `${brand} ${n}`).toBeTruthy();
     }
   });
-  it("build every layout a brand offers, inside the slide, in that brand's colours", () => {
+  it("build every layout a brand offers, inside the slide, in that brand's colors", () => {
     for (const brand of BRAND_IDS) {
       for (const layout of BRANDS[brand].layouts) {
         const s = buildSlide(
@@ -197,7 +197,7 @@ describe("brand kits", () => {
         expect(s.brand).toBe(brand === "ttw" ? undefined : brand);
         const colors = new Set([...Object.values(BRANDS[brand].palette), "#ffffff"]);
         for (const l of s.layers) {
-          expect(colors.has(l.color), `${brand} ${layout} ${l.role} colour ${l.color}`).toBe(true);
+          expect(colors.has(l.color), `${brand} ${layout} ${l.role} color ${l.color}`).toBe(true);
           expect(l.x + l.w).toBeLessThanOrEqual(100.01);
           expect(l.y).toBeLessThanOrEqual(96);
         }
@@ -235,7 +235,7 @@ describe("brand kits", () => {
     expect(s.panel).toBeTruthy();
     expect(contentOf(s).body).toBe("Yarn: $64.00\nYour time: $420.00");
   });
-  it("swap colours that are not the brand's when pacing", () => {
+  it("swap colors that are not the brand's when pacing", () => {
     const out = paceColors(["charcoal", "mat", "mat"], "pyc");
     out.forEach((c, i) => {
       expect(BRANDS.pyc.palette[c]).toBeTruthy();
@@ -246,7 +246,7 @@ describe("brand kits", () => {
 
 describe("pickLogo", () => {
   const logos = { badge: "b", dark: "d", light: "l" };
-  it("prefers the badge on neutral colours and the transparent mark on brand colours", () => {
+  it("prefers the badge on neutral colors and the transparent mark on brand colors", () => {
     expect(pickLogo("natural", logos)).toBe("b");
     expect(pickLogo("charcoal", logos)).toBe("b");
     expect(pickLogo("canary", logos)).toBe("d");

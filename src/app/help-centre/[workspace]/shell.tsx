@@ -74,7 +74,7 @@ export function HelpShell({
               </a>
             </p>
           )}
-          <p className="text-muted-foreground text-xs">Help centre by Maker Business Suite</p>
+          <p className="text-muted-foreground text-xs">Help center by Maker Business Suite</p>
         </div>
       </footer>
     </div>

@@ -39,7 +39,7 @@ export function asksAboutStock(words: string): boolean {
 }
 
 const STOP = new Set(
-  "the and for you your with this that are was were when will back have has any can get got does what which there their them they its it's from into about also just more some size color colour stock again".split(
+  "the and for you your with this that are was were when will back have has any can get got does what which there their them they its it's from into about also just more some size color color stock again".split(
     " ",
   ),
 );

@@ -428,8 +428,8 @@ export function Composer({
           }
           description={
             designing.mode === "slides"
-              ? "Click any text to change it, drag to move it, or change the layout, colour and photos. The slides stay one design on this post until it's approved; that's when they become pictures."
-              : "Click any text to change it, drag to move it, or change the layout, colour and photos. The pictures are made when you save."
+              ? "Click any text to change it, drag to move it, or change the layout, color and photos. The slides stay one design on this post until it's approved; that's when they become pictures."
+              : "Click any text to change it, drag to move it, or change the layout, color and photos. The pictures are made when you save."
           }
           saveLabel={
             designing.replaces
@@ -483,7 +483,7 @@ export function Composer({
               id="brief"
               name="brief"
               maxLength={1000}
-              placeholder="What's the post about? e.g. new autumn colours, restock on Friday"
+              placeholder="What's the post about? e.g. new autumn colors, restock on Friday"
               className="sm:flex-1"
             />
             <Button
@@ -721,10 +721,10 @@ export function Composer({
             </div>
             <p className="text-muted-foreground text-xs">
               {kit ? (
-                "Words on a colour or a photo, in your brand's look: one slide or a whole swipe-through. They stay editable on the post until it's approved."
+                "Words on a color or a photo, in your brand's look: one slide or a whole swipe-through. They stay editable on the post until it's approved."
               ) : (
                 <>
-                  Designed pictures use your colours.{" "}
+                  Designed pictures use your colors.{" "}
                   <Link href={`/w/${slug}/settings/brand`} className="text-link hover:underline">
                     Set up your brand kit
                   </Link>{" "}

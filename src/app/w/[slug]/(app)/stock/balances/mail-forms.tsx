@@ -772,7 +772,7 @@ export function SourcesEditor({
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{!dirty ? state.message : undefined}</FormMessage>
       <SaveButton pendingText="Saving…" className="sm:w-fit">
-        Save who to recognise
+        Save who to recognize
       </SaveButton>
     </form>
   );

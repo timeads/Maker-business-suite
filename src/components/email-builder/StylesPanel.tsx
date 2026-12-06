@@ -65,7 +65,7 @@ const SIZES: { value: ButtonSize; label: string }[] = [
 ];
 const BUTTON_ALIGNS: { value: ButtonAlign; label: string }[] = [
   { value: "left", label: "Left" },
-  { value: "center", label: "Centre" },
+  { value: "center", label: "Center" },
   { value: "right", label: "Right" },
   { value: "full", label: "Full" },
 ];
@@ -86,13 +86,13 @@ function BackgroundStyles({ g, set }: Part) {
   return (
     <>
       <ColorField
-        label="Content colour"
+        label="Content color"
         brand={doc.brand}
         value={g.contentBg}
         onChange={(contentBg) => set({ contentBg })}
       />
       <ColorField
-        label="Background colour"
+        label="Background color"
         brand={doc.brand}
         value={g.pageBg}
         onChange={(pageBg) => set({ pageBg })}
@@ -101,7 +101,7 @@ function BackgroundStyles({ g, set }: Part) {
         label="Background picture"
         value={g.pageBgImage}
         onChange={(pageBgImage) => set({ pageBgImage })}
-        hint="Shown behind the email where the email program allows it. Many do not, so the background colour is what most readers see."
+        hint="Shown behind the email where the email program allows it. Many do not, so the background color is what most readers see."
       />
       <NumberField
         label="Space at the sides on a phone"
@@ -180,7 +180,7 @@ function TextStyles({ g, set }: Part) {
         />
       </div>
       <ColorField
-        label="Text colour"
+        label="Text color"
         brand={doc.brand}
         value={style.color}
         onChange={(color) => change({ color })}
@@ -220,7 +220,7 @@ function LinkStyles({ g, set }: Part) {
   return (
     <>
       <ColorField
-        label="Link colour"
+        label="Link color"
         brand={doc.brand}
         value={g.link.color}
         onChange={(color) => set({ link: { ...g.link, color } })}
@@ -265,13 +265,13 @@ function ButtonStyles({ g, set }: Part) {
         />
       )}
       <ColorField
-        label="Button colour"
+        label="Button color"
         brand={doc.brand}
         value={b.bg}
         onChange={(bg) => change({ bg })}
       />
       <ColorField
-        label="Button text colour"
+        label="Button text color"
         brand={doc.brand}
         value={b.color}
         onChange={(color) => change({ color })}
@@ -334,7 +334,7 @@ function DividerStyles({ g, set }: Part) {
   return (
     <>
       <ColorField
-        label="Line colour"
+        label="Line color"
         brand={doc.brand}
         value={d.color}
         onChange={(color) => set({ divider: { ...d, color } })}

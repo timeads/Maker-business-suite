@@ -53,30 +53,30 @@ export const HELP_TOPICS: HelpTopic[] = [
     slug: "brand-kit",
     group: "start",
     title: "Build your brand kit",
-    summary: "Your colours and the way you sound, used for everything Claude drafts.",
+    summary: "Your colors and the way you sound, used for everything Claude drafts.",
     intro:
       "The brand kit lives under Settings → Brand kit. Claude reads it before drafting a post, caption or email, and your email and picture designs are drawn from it.",
     steps: [
       "Choose how to start: answer five questions (“Build it with me”), upload your brand guide as a PDF or picture, or fill it in yourself.",
-      "If you asked Claude, look over what it suggests. Change any colour, word or note you like.",
-      "Check the preview on the right. Text colours are chosen for you so words stay readable on every background.",
+      "If you asked Claude, look over what it suggests. Change any color, word or note you like.",
+      "Check the preview on the right. Text colors are chosen for you so words stay readable on every background.",
       "Press “Save brand kit”. Nothing is saved until you do.",
     ],
     notes: [
-      "Include one dark and one light colour. The first colour in the list is your main one.",
-      "“Words you never use” is honoured in drafts, so it's a good place for words that aren't you.",
+      "Include one dark and one light color. The first color in the list is your main one.",
+      "“Words you never use” is honored in drafts, so it's a good place for words that aren't you.",
       "Only owners and admins can change the kit.",
     ],
   },
   {
     slug: "appearance",
     group: "start",
-    title: "Light, dark and your own colours",
+    title: "Light, dark and your own colors",
     summary: "Choose how the suite looks for everyone in your workspace.",
     steps: [
       "Open Settings → Look.",
       "Pick Light (a dark menu beside a light page), Dark, or Match my device.",
-      "Tick “Use my brand colours” to put your kit's colours on the menu and main buttons.",
+      "Tick “Use my brand colors” to put your kit's colors on the menu and main buttons.",
       "Press “Save appearance”.",
     ],
     notes: [
@@ -334,7 +334,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "One is sent only for a message a person really sent you. Never for a comment on a post, a like or reaction, a story mention, a newsletter, a bounce or another auto-reply, and never for anything in Spam or the Trash.",
       "Nobody gets one more than once per channel in the quiet period you set (a day, to begin with), and none is sent once someone on the team has answered.",
       "It doesn't count as your answer. The conversation stays open and waiting for a person, it shows in the thread as “Automatic reply”, and your reply times are measured from the first answer a person sends.",
-      "If Instagram or Facebook refuses it (another tool has the conversation, say), a quiet grey line on the conversation says so. It is not tried again.",
+      "If Instagram or Facebook refuses it (another tool has the conversation, say), a quiet gray line on the conversation says so. It is not tried again.",
       "Email is off until you tick it. The reply goes only to the person who wrote, never to others copied in.",
       "The assistant can switch a channel on or off or change your hours if you ask, but it can't write or change the message: those words are yours to type.",
     ],
@@ -398,16 +398,16 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     slug: "helpdesk-help-centre",
     group: "helpdesk",
-    title: "Publish a help centre your customers can read",
+    title: "Publish a help center your customers can read",
     summary:
       "Public pages for the help articles you choose to publish, with search and categories.",
     intro:
-      "A help centre is a set of pages anyone can read without signing in, at an address of its own on this site. Only help articles an owner or admin publishes appear there. Topics, team articles, drafts and anything a customer sent you never do.",
+      "A help center is a set of pages anyone can read without signing in, at an address of its own on this site. Only help articles an owner or admin publishes appear there. Topics, team articles, drafts and anything a customer sent you never do.",
     steps: [
-      "An owner or admin opens Settings → Help desk → Help centre, types the categories (one on each line), checks the contact line, and ticks “Help centre on”.",
+      "An owner or admin opens Settings → Help desk → Help center, types the categories (one on each line), checks the contact line, and ticks “Help center on”.",
       "In the manual's knowledge base, write an article (or open one) and press “Make this a help article”. It becomes a draft: customers can't see it yet.",
       "Give it a sentence for lists and search results, a category and, if you like, its own address. Add your own pictures and choose the heading each sits under.",
-      "Read it as a customer would, then press “Publish to the help centre”. The link is shown on the article.",
+      "Read it as a customer would, then press “Publish to the help center”. The link is shown on the article.",
       "To start from something the team already knows, open a topic and press “Make a help article from this topic”: its words are copied into a new draft for you to rewrite for customers. “Draft a help article with Claude” does the rewriting as a first draft.",
       "While answering a customer, the manual's button in the reply box offers “Insert link” for a published help article, as well as “Insert text”.",
     ],
@@ -417,7 +417,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "A help article made from a topic is a copy. Changing one later doesn't change the other, and customers' photos are never copied across.",
       "“Was this helpful?” counts a yes or a no from each visitor once a day; the totals show on the article. No names, no comments, no cookies.",
       "Tick “Ask search engines to leave it out” while you are still writing. People with the link can still read it.",
-      "Switch the help centre off and every page of it says “not found”, whatever is published. The same happens if the help desk leaves your plan.",
+      "Switch the help center off and every page of it says “not found”, whatever is published. The same happens if the help desk leaves your plan.",
       "Your logo is the picture tagged “logo” in Social → Assets.",
     ],
   },
@@ -454,7 +454,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "Print slips your way, then scan items as you pack.",
     steps: [
       "Under Settings → Shipping → Packing slip, design the slip: your logo and address at the top, what prints and in what order, what each item shows, and a thank-you message. The preview beside it is the slip itself, redrawn as you change things; what you see is what prints, on paper and on a Zebra.",
-      "Your logo is the picture tagged “logo” in Assets. A plain dark logo on white prints best, because thermal printers have no grey. Without one, your name prints instead.",
+      "Your logo is the picture tagged “logo” in Assets. A plain dark logo on white prints best, because thermal printers have no gray. Without one, your name prints instead.",
       "Tick orders in “To ship” and press “Packing slips” to print them.",
       "Open Scan & pack and scan a slip's barcode, or type the order number.",
       "Scan each item's code as it goes in the box.",
@@ -524,7 +524,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     intro:
       "A rule says “when an order looks like this, do that”. Rules are worked out for every waiting order, so the To ship list and each order's page already show the right box, signature and service. Owners and admins set them up under Settings → Shipping → Rules.",
     steps: [
-      "Open Settings → Shipping → Rules. Press “Add a rule” and give it a name you'll recognise, like “Machines need a signature”.",
+      "Open Settings → Shipping → Rules. Press “Add a rule” and give it a name you'll recognize, like “Machines need a signature”.",
       "Say when it applies. Add one or more conditions: how many items are in the order, the order total, product names, item codes (SKUs), the state or country it's going to, or the shipping your customer chose. Every condition has to be true.",
       "Say what it does. Tick any of: pack it in a box from your list, ask for a signature (or an adult's), send it by the cheapest service, the fastest, or one you name (like “UPS Ground”), or put it on hold with a note.",
       "Press “Save rule”. It applies to waiting orders straight away.",
@@ -786,7 +786,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
     notes: [
       "Got several numbers for one order? Paste them all into the box, one to a line. Each becomes its own parcel with the same carrier, date and label; one the order already has is left as it is.",
-      "Every parcel still travelling also has a card on the Stock front page under “Parcels on the way”, with “It's here” and, for UPS, “Check now” and “Ask UPS about all of them”. The order-by-order view is under Incoming, and the green “on the way” chip on Stock → Everything says the same when you hover it.",
+      "Every parcel still traveling also has a card on the Stock front page under “Parcels on the way”, with “It's here” and, for UPS, “Check now” and “Ask UPS about all of them”. The order-by-order view is under Incoming, and the green “on the way” chip on Stock → Everything says the same when you hover it.",
       "UPS's date takes the place of one you typed once UPS gives one. Your own “It's here” always stands.",
       "A delivered parcel still needs checking in: delivery doesn't change your counts.",
       "We stop asking once a parcel is delivered, once you mark it as here, when the order is closed, or after 45 days.",
@@ -830,7 +830,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Press “Add supplier”. Only the name is needed; the rest can wait.",
       "Contact is the person you deal with there. Email is the supplier's email: purchase orders are sent there. Add more than one with commas between them; the first is the main address and the others get a copy.",
-      "Lead time (d) is the days from ordering to having it on the shelf. Leave it empty to use your usual figure from Settings → Stock, shown in grey. A 0 is treated as empty.",
+      "Lead time (d) is the days from ordering to having it on the shelf. Leave it empty to use your usual figure from Settings → Stock, shown in gray. A 0 is treated as empty.",
       "MOQ is the smallest order they'll take. “MOQ applies” says how it's counted: “Per order” across the whole order, or “Each SKU” for every item on it.",
       "To change anything later, type in the box and move on (or press Enter). A tick shows it saved; if something's wrong, the box says what.",
       "Observed (d) is how long their orders have really taken to arrive, with the number of orders that's worked out from in brackets. Press “Use” to make it the lead time.",
@@ -899,7 +899,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
     notes: [
       "While “Change figures” is on, the Supplier column becomes a list to pick from, with a box under it for that supplier's own code for the item. Both save as soon as you change them.",
-      "An empty box in the table goes back to the supplier's own figure, shown in grey.",
+      "An empty box in the table goes back to the supplier's own figure, shown in gray.",
       "In the bar for ticked items an empty box means “leave it as it is”, so you can't wipe a figure by accident.",
       "A cost you type is your own figure for that item. Empty it and we go back to the average of your deliveries, or the cost in your shop.",
     ],
@@ -961,7 +961,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Settings → Stock → Balances & bills by email gives your workspace a private address. Forward a supplier's email to it and Claude reads it (and any PDF or picture attached) and files what it finds: an invoice, a statement's balance, a payment. Owners and admins set it up.",
     steps: [
       "Open Settings → Stock → Balances & bills by email (Stock → Balances has a link to it). Press “Switch on and get my address” and copy the address.",
-      "Under “Who to recognise”, add each supplier's sender: pick the supplier and type the address (or just the domain) their bills come from. Save.",
+      "Under “Who to recognize”, add each supplier's sender: pick the supplier and type the address (or just the domain) their bills come from. Save.",
       "Forward a bill to your address to try it. A minute or two later it's on that supplier's account, marked “From email”.",
       "To forward automatically from Gmail: add your bills address under Settings → Forwarding and POP/IMAP. Gmail sends a confirmation code to the address; it appears on that same settings page, and you type it into Gmail yourself. Then make a filter per supplier (From: their address → “Forward it to” your bills address).",
       "Look at the Balances page now and then: “to check” lists anything that was unclear, “Whose is this?” lists forwarded mail from a sender you haven't listed, and “Left out” says what wasn't filed and why.",
@@ -990,7 +990,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Connect QuickBooks under Connections, if you haven't.",
       "Under Settings → Stock, tick “Read payments to my suppliers from QuickBooks” and save.",
-      "From the next sync (a few times a day), bill payments, cheques and card charges made out to a supplier appear on that supplier's account, marked “from your books”.",
+      "From the next sync (a few times a day), bill payments, checks and card charges made out to a supplier appear on that supplier's account, marked “from your books”.",
     ],
     notes: [
       "A payment is matched by name: the vendor in QuickBooks has to be spelled the same as the supplier in Stock (capitals don't matter).",
@@ -1141,10 +1141,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     slug: "design-an-image",
     group: "social",
     title: "Design a picture in your brand",
-    summary: "Words on a colour or a photo, for posts and email banners.",
+    summary: "Words on a color or a photo, for posts and email banners.",
     steps: [
       "In a new post, press “Design an image”. In an email, add or open a banner.",
-      "Pick a layout and one of your brand colours. Click any text to change it, and drag to move it.",
+      "Pick a layout and one of your brand colors. Click any text to change it, and drag to move it.",
       "Add a photo from Assets if you want one behind or beside the words.",
       "Save. The picture is added to your post or email, and kept in Assets.",
     ],
@@ -1160,7 +1160,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "Start from a template or let Claude write a first draft.",
     steps: [
       "Open Social → Emails.",
-      "Describe the email and press “Write a first draft”, or pick a starter template. Both open in the builder in your colours.",
+      "Describe the email and press “Write a first draft”, or pick a starter template. Both open in the builder in your colors.",
       "Drag blocks to rearrange them, click text to edit it, and use Styles to change the look.",
       "Open Preview to see it on a computer and a phone, and to read the “before you send” list.",
       "Press “Copy HTML” and paste it into the tool you send email with.",

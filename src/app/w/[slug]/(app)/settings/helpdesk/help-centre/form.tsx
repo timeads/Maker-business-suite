@@ -39,7 +39,7 @@ export function HelpCentreSettingsForm({
             className="mt-0.5"
           />
           <span>
-            Help centre on
+            Help center on
             <span className={`${hint} block`}>
               While this is off, every page of it says “not found”, whatever is published.
             </span>

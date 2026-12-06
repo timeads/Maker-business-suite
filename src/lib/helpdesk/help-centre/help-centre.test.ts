@@ -36,7 +36,7 @@ const card = (slug: string, title: string, category: string | null = null): Publ
   updatedAt: "2026-11-03T12:00:00Z",
 });
 
-describe("the help centre's settings", () => {
+describe("the help center's settings", () => {
   it("is off until someone switches it on, and anything unreadable reads as off", () => {
     expect(parseHelpCentre(undefined).on).toBe(false);
     expect(parseHelpCentre({ version: 1 }).on).toBe(false);

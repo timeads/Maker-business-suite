@@ -50,7 +50,7 @@ export default async function SocialSettingsPage({
         },
         {
           name: "Brand kit",
-          about: "The colours and voice Claude drafts in, and your designs are drawn from.",
+          about: "The colors and voice Claude drafts in, and your designs are drawn from.",
           href: "settings/brand",
         },
         {

@@ -29,7 +29,7 @@ export const HELPDESK_STEPS: readonly SetupStep[] = [
   { id: "replies", title: "Answering quickly" },
   { id: "channels", title: "Instagram and Facebook" },
   { id: "automatic", title: "A reply while you're away" },
-  { id: "manual", title: "Your manual and help centre" },
+  { id: "manual", title: "Your manual and help center" },
   { id: "shop", title: "Your shop beside each conversation" },
   { id: "review", title: "Have a look" },
 ];
@@ -200,7 +200,7 @@ export function helpdeskSetupItems(facts: HelpdeskSetupFacts): SetupItem[] {
   if (!facts.helpCentre.on) {
     items.push({
       id: "help-centre",
-      title: "Open a help centre for customers",
+      title: "Open a help center for customers",
       why: "Public pages for the help articles you choose to publish, so people can find an answer before they write.",
       to: "settings/helpdesk/help-centre",
       action: "Have a look",

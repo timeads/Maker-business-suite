@@ -93,7 +93,7 @@ export default async function SocialSetupPage({ params }: { params: Promise<{ sl
       {/* 1. Brand */}
       <SetupStepCard
         {...stepProps("brand")}
-        description="Your colours, fonts and voice. Drafts, emails and slides all start from your main brand's kit."
+        description="Your colors, fonts and voice. Drafts, emails and slides all start from your main brand's kit."
       >
         <p className="text-sm">
           {facts.kitSaved ? "Your main brand's kit is saved." : "No brand kit saved yet."}

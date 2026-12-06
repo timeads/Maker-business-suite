@@ -406,7 +406,7 @@ export default async function TopicPage({
       {manager && canWrite && (
         <Card>
           <CardHeader>
-            <CardTitle>For your help centre</CardTitle>
+            <CardTitle>For your help center</CardTitle>
             <CardDescription>
               A topic is for the team and is never public. To tell customers the same thing, make a
               help article from it: the words are copied into a new draft for you to edit, and the

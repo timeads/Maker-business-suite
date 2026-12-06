@@ -50,7 +50,7 @@ export const STRATEGY_META: Record<
   avalanche: {
     label: "Avalanche",
     tagline: "Highest rate first",
-    pros: ["Pays the least interest", "The plan the arithmetic favours"],
+    pros: ["Pays the least interest", "The plan the arithmetic favors"],
     cons: ["The first payoff can take a while", "Asks for patience"],
   },
   snowball: {

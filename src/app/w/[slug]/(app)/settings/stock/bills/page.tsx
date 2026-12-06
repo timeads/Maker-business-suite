@@ -193,7 +193,7 @@ export default async function BillsByEmailPage({ params }: { params: Promise<{ s
 
       <Card>
         <CardHeader>
-          <CardTitle>2. Who to recognise</CardTitle>
+          <CardTitle>2. Who to recognize</CardTitle>
           <CardDescription>
             Tell us which address each supplier&apos;s bills come from, so a forwarded email lands
             on the right account. Mail from anyone not listed here isn&apos;t filed anywhere: it

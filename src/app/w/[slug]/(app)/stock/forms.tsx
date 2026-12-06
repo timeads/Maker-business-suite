@@ -866,7 +866,7 @@ export function StockSettingsForm({
           <span>
             Read payments to my suppliers from QuickBooks
             <span className="text-muted-foreground block text-xs">
-              A bill payment, cheque or card charge made out to a supplier of the same name is added
+              A bill payment, check or card charge made out to a supplier of the same name is added
               to that supplier&apos;s account under Balances, a few times a day. Only for suppliers
               whose account you&apos;ve started, and never one you&apos;ve already typed in. Nothing
               is ever changed in your books.

@@ -437,10 +437,10 @@ export async function voidParcel(
         }${
           byHand
             ? together
-              ? " Your shop is connected without permission to change orders, so cancel those fulfilments there too."
-              : " Your shop is connected without permission to change orders, so cancel the fulfilment there too."
+              ? " Your shop is connected without permission to change orders, so cancel those fulfillments there too."
+              : " Your shop is connected without permission to change orders, so cancel the fulfillment there too."
             : undos.length === 0
-              ? " Your shop still shows it as sent, so cancel the fulfilment there too."
+              ? " Your shop still shows it as sent, so cancel the fulfillment there too."
               : ""
         }`;
   return {

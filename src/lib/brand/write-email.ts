@@ -60,7 +60,7 @@ Write:
 - preview: 40 to 90 characters shown after the subject in the inbox. It adds to the subject and does not repeat it.
 - banner: the designed picture at the top of the email. It carries the email's main line, so say the main thing here and in the first section.
   - layout: one of the layouts listed in <banner_choices>. Use "sale" only when it is listed and the email is about an offer; otherwise "statement".
-  - color: the NAME of one colour from <banner_choices>, exactly as listed. The calm colours suit news; the stronger ones suit an offer or a launch.
+  - color: the NAME of one color from <banner_choices>, exactly as listed. The calm colors suit news; the stronger ones suit an offer or a launch.
   - kicker: a few words above the headline, or empty.
   - headline: the banner's main line, six words or fewer.
   - body: one short line under the headline, or empty.
@@ -68,7 +68,7 @@ Write:
 - sections: one to three. The first has an empty heading and opens the email; later ones have a short heading. Each body is two to four sentences of plain text; a blank line starts a new paragraph. No markdown, no HTML.
 - button: a label of two to four words, and the page it goes to. The page must be on the business's own website given below; if no more specific page is known, use the website's home page. If no website is given, leave both empty.
 - signoff: a short closing line and who it is from, or empty.
-- products: when <catalog> is given and the email is about things the shop sells, the references (like "P3") of the products to show, two to eight and an even number, the best fit first. Pick the ones the ask is about: for a sale on one kind of thing, show that kind, in a spread of its options. Use only references from <catalog>, never a name. When nothing in it fits, or no catalogue is given, leave it empty. The email shows each product's own photo, name and price, so do not repeat the products' names or prices in the sections; say what they have in common.
+- products: when <catalog> is given and the email is about things the shop sells, the references (like "P3") of the products to show, two to eight and an even number, the best fit first. Pick the ones the ask is about: for a sale on one kind of thing, show that kind, in a spread of its options. Use only references from <catalog>, never a name. When nothing in it fits, or no catalog is given, leave it empty. The email shows each product's own photo, name and price, so do not repeat the products' names or prices in the sections; say what they have in common.
 
 One purpose per email, and one button that serves it. Short: a reader should get it in twenty seconds. Sentences a person would say. No hype words and no fake urgency.
 
@@ -82,8 +82,8 @@ export function bannerChoices(kit: BrandKitConfig): string {
   const calm = design.neutrals.filter((name) => name in design.palette);
   return [
     `layouts: ${bannerLayouts(design).join(", ")}`,
-    `colours: ${Object.keys(design.palette).join(", ")}`,
-    calm.length ? `calm colours: ${calm.join(", ")}` : "",
+    `colors: ${Object.keys(design.palette).join(", ")}`,
+    calm.length ? `calm colors: ${calm.join(", ")}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -230,7 +230,7 @@ export function logoForHeader(doc: EmailDoc, logos: EmailExtras["logos"]): strin
  * never decides a design.
  */
 export const EMAIL_LOOKS = {
-  banner: { name: "Bold banner", about: "A designed banner in a strong colour leads the email." },
+  banner: { name: "Bold banner", about: "A designed banner in a strong color leads the email." },
   photo: { name: "Photo first", about: "A big photo up top, then your words." },
   shop: { name: "Shop window", about: "Your products right under a quiet banner." },
   calm: { name: "Calm and simple", about: "A soft banner and plenty of room to read." },

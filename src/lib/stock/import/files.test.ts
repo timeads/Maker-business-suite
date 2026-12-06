@@ -48,8 +48,8 @@ describe("finding the item a row is about", () => {
   });
   it("says what it looked for when nothing matches", () => {
     expect(find("NOPE", "", "")).toEqual({ why: "No item in your shop has the SKU “NOPE”" });
-    expect(find("", "Felt", "Grey")).toEqual({
-      why: "No item in your shop is called “Felt — Grey”",
+    expect(find("", "Felt", "Gray")).toEqual({
+      why: "No item in your shop is called “Felt — Gray”",
     });
     expect(find("", "", "")).toEqual({
       why: "This row has no SKU and no product name to find the item by",

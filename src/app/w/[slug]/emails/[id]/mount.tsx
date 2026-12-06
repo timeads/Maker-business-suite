@@ -55,7 +55,7 @@ export function BuilderMount({
       // The picture is drawn here in the browser, sent straight to the workspace's storage with a
       // one-time link, and registered (with its design) by the server, which gives back its address.
       makeBanner: async (design) => {
-        if (!kit) throw new Error("Set up your brand kit first, so the banner is in your colours.");
+        if (!kit) throw new Error("Set up your brand kit first, so the banner is in your colors.");
         const [picture] = await saveDesignAsPictures(slug, design, kit, {
           jpeg: false,
           title: `Banner: ${designTitle(design, "email")}`,

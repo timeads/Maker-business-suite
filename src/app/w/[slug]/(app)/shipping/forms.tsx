@@ -405,7 +405,7 @@ export function voidShopWords(inShop: VoidInShop | undefined): string {
   return `${
     inShop.canUndo
       ? " The order will be marked unfulfilled in your shop again, so you can send it another way."
-      : " Your shop still shows it as sent, and it's connected without permission to change that, so cancel the fulfilment there yourself."
+      : " Your shop still shows it as sent, and it's connected without permission to change that, so cancel the fulfillment there yourself."
   }${
     inShop.emailed
       ? " Your customer has already been emailed this tracking number. They aren't emailed again about the change."

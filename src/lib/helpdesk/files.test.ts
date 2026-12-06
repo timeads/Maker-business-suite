@@ -123,7 +123,7 @@ describe("names and claims, tidied", () => {
 });
 
 describe("deciding what is kept", () => {
-  it("keeps what it recognises under its real type, and notes the rest", () => {
+  it("keeps what it recognizes under its real type, and notes the rest", () => {
     const plan = planFiles(
       [
         file("IMG_0209.jpeg", "image/jpeg", JPEG),

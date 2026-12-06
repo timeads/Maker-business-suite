@@ -46,7 +46,7 @@ const coloursOf = (slide: ReturnType<typeof kitSlide>) =>
   ].filter((hex): hex is string => Boolean(hex));
 
 describe("designs in a workspace's own kit", () => {
-  it("draws every layout the kit offers in the kit's colours and no one else's", () => {
+  it("draws every layout the kit offers in the kit's colors and no one else's", () => {
     for (const feel of ["playful", "minimal", "classic", "bold", "earthy"] as const) {
       const k = toDesignKit(config(feel));
       for (const layout of k.layouts) {
@@ -95,7 +95,7 @@ describe("designs in a workspace's own kit", () => {
     ]);
   });
 
-  it("keeps words, photos and the kit's colours when a slide is changed", () => {
+  it("keeps words, photos and the kit's colors when a slide is changed", () => {
     const slide = kitSlide(kit, "statement", { headline: "Hello", color: "rust" }, "4:5", "s1");
     const split = withPhotoIn(kit, slide, photo("a"), "4:5");
     expect(split.id).toBe("s1");

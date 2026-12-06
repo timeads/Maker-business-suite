@@ -248,7 +248,7 @@ describe("filing comments", () => {
       ["comment", "inbound", "c-1"],
     ]);
 
-    const otherPost = await comment(tenantA, "instagram", "person-1", "post-2", "Lovely colours?");
+    const otherPost = await comment(tenantA, "instagram", "person-1", "post-2", "Lovely colors?");
     expect(otherPost.result).toBe("created");
     expect(otherPost.ticket_id).not.toBe(first.ticket_id);
     const otherPerson = await comment(tenantA, "instagram", "person-2", "post-1", "Same question?");
@@ -312,7 +312,7 @@ describe("filing comments", () => {
       tenantA,
       first.post_id,
       "https://www.instagram.com/p/MADEUP123/",
-      `  New   colours\nthis week  ${"x".repeat(400)}`,
+      `  New   colors\nthis week  ${"x".repeat(400)}`,
     ]);
     const [post] = await q<{ permalink: string; excerpt: string; checked_at: string | null }>(
       amy,
@@ -320,7 +320,7 @@ describe("filing comments", () => {
       [first.post_id],
     );
     expect(post.permalink).toBe("https://www.instagram.com/p/MADEUP123/");
-    expect(post.excerpt.startsWith("New colours this week x")).toBe(true);
+    expect(post.excerpt.startsWith("New colors this week x")).toBe(true);
     expect(post.excerpt.length).toBe(280);
     expect(post.checked_at).not.toBeNull();
     // Asked once: a second answer changes nothing.

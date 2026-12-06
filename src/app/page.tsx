@@ -90,7 +90,7 @@ const TOOLS = [
   {
     icon: Megaphone,
     name: "Social & emails",
-    line: "A month of posts, in your voice and your colours.",
+    line: "A month of posts, in your voice and your colors.",
     points: [
       "Photos and videos in one library, tagged so the right one is found",
       "Plan, schedule and post to Facebook and Instagram",
@@ -320,8 +320,8 @@ export default function HomePage() {
                   Claude drafts. You decide what goes out.
                 </h3>
                 <p className="text-on-teal-2 mt-2 max-w-xl text-sm">
-                  A reply to a customer, a caption, a whole email in your colours, a first go at
-                  your brand kit. Every draft lands in front of you to edit. Sending is always your
+                  A reply to a customer, a caption, a whole email in your colors, a first go at your
+                  brand kit. Every draft lands in front of you to edit. Sending is always your
                   button to press.
                 </p>
               </div>

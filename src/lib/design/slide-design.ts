@@ -50,7 +50,7 @@ export const BRAND_COLORS: { name: string; hex: string }[] = [
   { name: "Ochre", hex: "#c78c2b" },
   { name: "Green", hex: "#b4eaba" },
   { name: "Blush", hex: "#edc2ff" },
-  { name: "Grey", hex: "#b4b098" },
+  { name: "Gray", hex: "#b4b098" },
   { name: "White", hex: "#ffffff" },
 ];
 
@@ -1039,7 +1039,7 @@ function diffDesigns(before: SlideDesign | null, after: SlideDesign | null): Sli
       return;
     }
     if (b.bg !== s.bg)
-      changes.push({ slide: n, change: "background colour", before: b.bg, after: s.bg });
+      changes.push({ slide: n, change: "background color", before: b.bg, after: s.bg });
     if (b.image !== s.image)
       changes.push({ slide: n, change: "photo", before: b.image, after: s.image });
     if (s.image && round(b.imageDim) !== round(s.imageDim))

@@ -90,7 +90,7 @@ describe("matching photos to words by their tags", () => {
 
 describe("hasLogo", () => {
   const row = (tags: string[], mime_type = "image/png") => ({ id: "a", tags, mime_type });
-  it("finds a logo in any capitalisation, as the slip and email header do", () => {
+  it("finds a logo in any capitalization, as the slip and email header do", () => {
     expect(hasLogo([row(["logo"])])).toBe(true);
     expect(hasLogo([row(["Logo"])])).toBe(true);
     expect(hasLogo([row(["shop", "LOGO"])])).toBe(true);

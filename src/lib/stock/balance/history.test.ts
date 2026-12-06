@@ -206,7 +206,7 @@ describe("accountHistory: which payments cleared which bills", () => {
     expect(history.payments[0]).toMatchObject({ rest: "200.00" });
   });
 
-  it("a statement that says more is owed re-opens the newest bills, never more than the ageing", () => {
+  it("a statement that says more is owed re-opens the newest bills, never more than the aging", () => {
     const { aging, history } = story([
       entry("a", "INVOICE", "2026-10-01", "100.00"),
       entry("p", "PAYMENT", "2026-10-05", "100.00"),

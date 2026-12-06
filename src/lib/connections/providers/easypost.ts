@@ -26,7 +26,7 @@ export function createEasyPostAdapter(fetchImpl: Fetch = fetch): ProviderAdapter
         name: "api_key",
         label: "EasyPost API key",
         placeholder: "Paste your key",
-        help: "In EasyPost, open Account Settings, then API Keys, and copy a key. A production key buys real postage; a test key buys pretend labels you can practise with.",
+        help: "In EasyPost, open Account Settings, then API Keys, and copy a key. A production key buys real postage; a test key buys pretend labels you can practice with.",
         secret: true,
       },
     ],

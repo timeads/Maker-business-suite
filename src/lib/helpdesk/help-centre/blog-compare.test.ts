@@ -62,7 +62,7 @@ describe("a post's words and what it carries", () => {
   });
 });
 
-describe("the help centre beside the shop's blogs", () => {
+describe("the help center beside the shop's blogs", () => {
   it("pairs by the post it went to, then its address on the chosen blog, then one title", () => {
     const posts = [
       post({ shop_article_id: "p1", handle: "old-frames", title: "Frames" }),

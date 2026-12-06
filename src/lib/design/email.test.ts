@@ -5,13 +5,13 @@ import { FORMATS, normalizeDesign } from "./slide-design";
 
 const raw = {
   subject: "Yarn sale this weekend",
-  preview: "20% off every colour, in store and online.",
+  preview: "20% off every color, in store and online.",
   banner: {
     layout: "sale",
     color: "canary",
     kicker: "This weekend",
     headline: "The big yarn sale",
-    body: "Every colour we stock.",
+    body: "Every color we stock.",
     badge: "20% off",
   },
   bannerImage: "https://cdn.example.com/banner.png",
@@ -71,7 +71,7 @@ describe("the email banner", () => {
         {
           kicker: "This weekend",
           headline: "The big yarn sale",
-          body: "Every colour we stock.",
+          body: "Every color we stock.",
           badge: "20% off",
           color: "canary",
         },
@@ -156,7 +156,7 @@ describe("a banner edited by hand", () => {
     {
       kicker: "This weekend",
       headline: "Yarn sale, two days only",
-      body: "Every colour.",
+      body: "Every color.",
       badge: "20% off",
       color: "pepper",
     },
@@ -178,7 +178,7 @@ describe("a banner edited by hand", () => {
     expect(bannerWords(design)).toEqual({
       kicker: "This weekend",
       headline: "Yarn sale, two days only",
-      body: "Every colour.",
+      body: "Every color.",
       badge: "20% off",
     });
   });
@@ -192,7 +192,7 @@ describe("a banner edited by hand", () => {
 });
 
 describe("emails for each brand and platform", () => {
-  it("defaults to Tuft the World on Shopify, and keeps a brand's own colours", () => {
+  it("defaults to Tuft the World on Shopify, and keeps a brand's own colors", () => {
     expect(normalizeEmail(raw)).toMatchObject({ brand: "ttw", platform: "shopify" });
     const pyc = normalizeEmail({
       brand: "pyc",

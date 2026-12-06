@@ -211,7 +211,7 @@ describe("the packing slip sheet", () => {
 });
 
 describe("the slip layout config", () => {
-  it("starts out like the photo: centred, logo, address, no codes", () => {
+  it("starts out like the photo: centered, logo, address, no codes", () => {
     expect(DEFAULT_SLIP_LAYOUT).toMatchObject({
       show_logo: true,
       logo_size: "medium",

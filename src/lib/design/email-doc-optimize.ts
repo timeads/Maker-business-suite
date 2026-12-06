@@ -243,7 +243,7 @@ export function optimize(doc: EmailDoc): Suggestion[] {
             level: "warn",
             title: "The banner picture has not been made yet.",
             detail:
-              "Until it is made the banner goes out as plain words on a colour. Select the banner and use Edit design.",
+              "Until it is made the banner goes out as plain words on a color. Select the banner and use Edit design.",
             ...about,
           });
         else if (!block.alt.trim())
@@ -358,14 +358,14 @@ export function optimize(doc: EmailDoc): Suggestion[] {
             id: `contrast-button:${block.styles.color ? block.id : "all"}`,
             rule: "contrast-button",
             level: "warn",
-            title: "The words on the button are hard to read against its colour.",
+            title: "The words on the button are hard to read against its color.",
             detail: `They stand out ${ratio(c)}; at least ${ratio(MIN_CONTRAST)} is needed to be read comfortably.`,
             ...about,
             // The words' colour comes from the block when it has its own, otherwise from the email's button style.
             fix: block.styles.color
               ? [{ type: "updateBlockStyles", id: block.id, patch: { color: better } }]
               : [{ type: "setGlobalStyles", patch: { button: { ...g.button, color: better } } }],
-            fixLabel: "Use a colour that reads",
+            fixLabel: "Use a color that reads",
           });
         }
         if (buttonLook(doc, block, "mobile").fontSize < MIN_PHONE_TEXT)
@@ -406,7 +406,7 @@ export function optimize(doc: EmailDoc): Suggestion[] {
             fix: [
               { type: "updateBlockStyles", id: block.id, patch: { color: readable(doc, behind) } },
             ],
-            fixLabel: "Use a colour that reads",
+            fixLabel: "Use a color that reads",
           });
         }
         const small = textLook(doc, block, section, "mobile");

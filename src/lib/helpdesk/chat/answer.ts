@@ -102,7 +102,7 @@ export function ordersBlock(orders: ChatOrder[] | null | undefined): string {
       `Payment: ${order.paid ?? "not known"}`,
       order.pickup
         ? `In-store pickup: ${order.pickupState === "collected" ? "collected" : order.pickupState === "ready" ? "ready to collect" : "not ready yet"}`
-        : `Fulfilment: ${order.fulfilment ?? "not sent yet"}`,
+        : `Fulfillment: ${order.fulfilment ?? "not sent yet"}`,
       "Items:",
       ...order.items.map(
         (item) => `- ${item.quantity} × ${item.title}${item.variant ? ` (${item.variant})` : ""}`,

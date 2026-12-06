@@ -43,7 +43,7 @@ const active = {
   selected_modules: [],
 };
 
-describe("which addresses are a help centre page", () => {
+describe("which addresses are a help center page", () => {
   it("a workspace's home and one article, and nothing else", () => {
     expect(helpCentreRoute("/help-centre/wild-thread")).toEqual({
       workspace: "wild-thread",

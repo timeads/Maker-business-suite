@@ -16,7 +16,7 @@ const kit = brandKitSchema.parse({
 });
 
 describe("emails in a workspace's own brand", () => {
-  it("gives each colour a job", () => {
+  it("gives each color a job", () => {
     expect(emailRoles(kit)).toEqual({
       primary: "#9cc4d9",
       dark: "#1f3d2b",
@@ -25,7 +25,7 @@ describe("emails in a workspace's own brand", () => {
     });
   });
 
-  it("recolours the starters and leaves nothing of the built-in brand behind", () => {
+  it("recolors the starters and leaves nothing of the built-in brand behind", () => {
     const templates = workspaceTemplates(kit);
     expect(templates).toHaveLength(4);
     const text = JSON.stringify(templates);

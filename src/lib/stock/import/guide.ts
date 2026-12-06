@@ -27,7 +27,7 @@ export const IMPORT_ORDER: ImportKind[] = [
 const ITEM_COLUMNS = [
   { name: "sku", needed: true, about: "The item's SKU in your shop" },
   { name: "product", about: "The product's name, used when there is no SKU to go by" },
-  { name: "option", about: "The option's name (size, colour), with product" },
+  { name: "option", about: "The option's name (size, color), with product" },
 ];
 
 export const IMPORT_GUIDE: Record<ImportKind, ImportGuide> = {

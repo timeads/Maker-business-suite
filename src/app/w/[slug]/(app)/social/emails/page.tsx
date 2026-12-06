@@ -88,7 +88,7 @@ export default async function EmailsPage({
               <CardHeader>
                 <CardTitle>Write it with Claude</CardTitle>
                 <CardDescription>
-                  A first draft in your voice and colours. It opens in the builder for you to edit;
+                  A first draft in your voice and colors. It opens in the builder for you to edit;
                   nothing is sent.
                 </CardDescription>
               </CardHeader>
@@ -100,7 +100,7 @@ export default async function EmailsPage({
               <CardHeader>
                 <CardTitle>Or start from a template</CardTitle>
                 <CardDescription>
-                  Each starter comes in your colours. Drag blocks around once it opens.
+                  Each starter comes in your colors. Drag blocks around once it opens.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -121,7 +121,7 @@ export default async function EmailsPage({
             <CardHeader>
               <CardTitle>Set up your brand kit first</CardTitle>
               <CardDescription>
-                Emails are drawn in your colours, so we need to know them.
+                Emails are drawn in your colors, so we need to know them.
                 {!canManage(role) && " Ask an owner or admin to set it up."}
               </CardDescription>
             </CardHeader>

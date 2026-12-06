@@ -85,7 +85,7 @@ export function readChatForm(get: (name: string) => string | null): ReadChatForm
       greeting: "Keep the greeting to 300 characters.",
       assistant_name: "Keep the assistant's name to 40 characters.",
       away_message: "Keep the away message to 300 characters.",
-      color: "Pick a colour, or leave it to your brand kit's.",
+      color: "Pick a color, or leave it to your brand kit's.",
       handoff_minutes: "The wait before email is a whole number of minutes, from 1 to 60.",
       max_ai_replies: "Claude's answers in one chat is a whole number from 1 to 50.",
       stock_buffer_days:

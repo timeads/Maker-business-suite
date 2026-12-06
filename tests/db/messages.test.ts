@@ -192,7 +192,7 @@ describe("workspace isolation", () => {
     }
     const mine = await asUser(db, alice, (tx) => tx.query("select id from public.chat_messages"));
     expect(mine.rows.length).toBeGreaterThan(0);
-    await expect(post(bob, channel, "hello neighbours")).rejects.toThrow(/Conversation not found/);
+    await expect(post(bob, channel, "hello neighbors")).rejects.toThrow(/Conversation not found/);
     await expect(overview(bob, tenantA)).rejects.toThrow(/Workspace not found/);
     await expect(
       asUser(db, bob, (tx) => tx.query("select * from public.chat_people($1)", [tenantA])),

@@ -50,7 +50,7 @@ const words = {
 };
 
 describe("the payoff chart's lines", () => {
-  it("gives the largest debt the first colour, and each its own dash and marker", () => {
+  it("gives the largest debt the first color, and each its own dash and marker", () => {
     const chart = payoffChart(
       projectionOf([debt("Small", [500, 0, 0], "2027-02"), debt("Big", [9000, 8000, 7000])]),
       words,

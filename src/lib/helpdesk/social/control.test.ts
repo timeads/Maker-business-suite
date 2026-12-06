@@ -628,7 +628,7 @@ describe("what the team is told about who is answering", () => {
     expect(words).not.toContain(THEIRS);
   });
 
-  it("names Meta's own inboxes, which it can recognise", () => {
+  it("names Meta's own inboxes, which it can recognize", () => {
     expect(controlWords({ state: "other", appId: PAGE_INBOX, at }, "facebook", time)).toContain(
       "Meta Business Suite's inbox was answering this conversation on Facebook",
     );

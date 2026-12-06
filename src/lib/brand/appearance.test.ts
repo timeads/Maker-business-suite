@@ -30,7 +30,7 @@ describe("a workspace's own look", () => {
     });
   });
 
-  it("mixes colours", () => {
+  it("mixes colors", () => {
     expect(mix("#000000", "#ffffff", 0.5)).toBe("#808080");
     expect(mix("#102030", "#102030", 0.7)).toBe("#102030");
   });
@@ -87,7 +87,7 @@ describe("a workspace's own look", () => {
       ],
     ],
     [
-      "two greys",
+      "two grays",
       [
         ["ink", "#222222"],
         ["paper", "#fafafa"],
@@ -118,7 +118,7 @@ describe("a workspace's own look", () => {
     });
   }
 
-  it("uses the brand's dark colour for the menu and its accent for the button", () => {
+  it("uses the brand's dark color for the menu and its accent for the button", () => {
     const vars = brandThemeVars(kit(palettes[0][1]));
     expect(vars["--tuft-teal"]).toBe("#1f3d2b");
     // Rust is this palette's accent, but a red button reads as a warning: the next colour is used.

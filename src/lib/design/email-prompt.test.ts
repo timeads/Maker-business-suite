@@ -14,8 +14,8 @@ describe("emailSystemPrompt", () => {
   it("builds for every brand, each introduced as itself with its own rule about facts", () => {
     const ttw = emailSystemPrompt({ ...base, brand: "ttw", hasProducts: true });
     expect(ttw).toMatch(/^You write marketing emails for Tuft the World/);
-    expect(ttw).toContain("exactly as the catalogue lists them");
-    expect(ttw).toContain("PRODUCTS: the shop's catalogue");
+    expect(ttw).toContain("exactly as the catalog lists them");
+    expect(ttw).toContain("PRODUCTS: the shop's catalog");
     const pyc = emailSystemPrompt({
       ...base,
       brand: "pyc",

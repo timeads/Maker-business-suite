@@ -12,7 +12,7 @@ const raw = {
   colors: [
     { name: "Deep Forest", hex: "#1F3D2B" },
     { name: "deep forest", hex: "F6EFE2" },
-    { name: "not a colour", hex: "greenish" },
+    { name: "not a color", hex: "greenish" },
     { name: "Rust", hex: "#b53" },
   ],
 };

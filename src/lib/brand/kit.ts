@@ -23,7 +23,7 @@ export const FEEL_LABELS: Record<Feel, string> = {
   playful: "Playful: bright, hand-drawn, a bit of fun",
   minimal: "Minimal: calm, lots of space, quiet type",
   classic: "Classic: bookish, traditional, timeless",
-  bold: "Bold: big type, strong colour, confident",
+  bold: "Bold: big type, strong color, confident",
   earthy: "Earthy: natural tones, soft, handmade",
 };
 
@@ -80,7 +80,7 @@ export const brandKitSchema = z.object({
     .min(2)
     .max(10)
     .refine((colors) => new Set(colors.map((c) => c.name)).size === colors.length, {
-      message: "Each colour needs its own name",
+      message: "Each color needs its own name",
     }),
   logo_on_light: logoPath,
   logo_on_dark: logoPath,

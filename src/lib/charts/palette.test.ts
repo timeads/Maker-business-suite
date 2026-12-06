@@ -50,7 +50,7 @@ describe("the categorical chart palette", () => {
         }
       });
 
-      it("keeps each colour a colour (chroma) in a readable lightness band", () => {
+      it("keeps each color a color (chroma) in a readable lightness band", () => {
         const [lo, hi] = mode === "light" ? [0.43, 0.78] : [0.48, 0.7];
         for (const colour of palette) {
           const { l, c } = lightnessChroma(colour);
@@ -60,7 +60,7 @@ describe("the categorical chart palette", () => {
         }
       });
 
-      it("tells neighbours apart with colour-blindness and without", () => {
+      it("tells neighbors apart with colour-blindness and without", () => {
         for (let i = 0; i < palette.length - 1; i++) {
           const [a, b] = [palette[i], palette[i + 1]];
           expect(difference(a, b), `${a} / ${b}`).toBeGreaterThanOrEqual(15);
@@ -69,7 +69,7 @@ describe("the categorical chart palette", () => {
         }
       });
 
-      it("never repeats a colour, and every pair differs at least a little to the eye", () => {
+      it("never repeats a color, and every pair differs at least a little to the eye", () => {
         for (let i = 0; i < palette.length; i++) {
           for (let j = i + 1; j < palette.length; j++) {
             expect(
@@ -82,7 +82,7 @@ describe("the categorical chart palette", () => {
     });
   }
 
-  it("gives every slot its own dash and marker pair, so colour is never the only cue", () => {
+  it("gives every slot its own dash and marker pair, so color is never the only cue", () => {
     const pairs = new Set(DASHES.map((dash, i) => `${dash}|${MARKERS[i]}`));
     expect(DASHES).toHaveLength(SLOTS);
     expect(new Set(DASHES).size).toBe(SLOTS);

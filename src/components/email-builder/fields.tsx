@@ -195,7 +195,7 @@ export function ColorField({
       <label htmlFor={id} className="block text-xs font-medium">
         {label}
       </label>
-      <div className="flex flex-wrap gap-1" role="group" aria-label={`${label}: brand colours`}>
+      <div className="flex flex-wrap gap-1" role="group" aria-label={`${label}: brand colors`}>
         {onClear && (
           <button
             type="button"
@@ -441,7 +441,7 @@ export function BorderField({
       </div>
       {value.style !== "none" && (
         <ColorField
-          label={`${label} colour`}
+          label={`${label} color`}
           brand={brand}
           value={value.color}
           onChange={(color) => onChange({ ...value, color })}

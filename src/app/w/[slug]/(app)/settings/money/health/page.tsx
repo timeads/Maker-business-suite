@@ -48,7 +48,7 @@ export default async function HealthSettingsPage({
         <CardHeader>
           <CardTitle>Thresholds</CardTitle>
           <CardDescription>
-            These colour the cash health tiles on Money and write its notes. Pick the “Cash and
+            These color the cash health tiles on Money and write its notes. Pick the “Cash and
             health” layout to see them on{" "}
             <Link href={`${base}/dashboard`} className="underline underline-offset-4">
               Money

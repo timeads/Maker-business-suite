@@ -180,7 +180,7 @@ export function arrivalWords(supplier: string, facts: ArrivalFacts): string[] {
     out.push(
       mail.listed
         ? `Emails from ${supplier} that are ${how} are read by Claude and filed here, marked “from email”. A read there's any doubt about is marked “to check”; it counts in the balance meanwhile, so look it over. The email itself isn't kept.`
-        : `Bills by email is on, but ${supplier}'s sender isn't on your list yet, so their mail isn't recognised. Add it under Bills by email.`,
+        : `Bills by email is on, but ${supplier}'s sender isn't on your list yet, so their mail isn't recognized. Add it under Bills by email.`,
     );
   }
   out.push(

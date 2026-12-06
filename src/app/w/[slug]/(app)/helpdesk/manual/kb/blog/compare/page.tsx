@@ -14,7 +14,7 @@ import { canManage } from "@/lib/tenants";
 import { ReadBlogButton } from "../../../blog-forms";
 import { ManualTabs } from "../../../tabs";
 
-export const metadata: Metadata = { title: "Your blog beside your help centre" };
+export const metadata: Metadata = { title: "Your blog beside your help center" };
 
 /**
  * Every help article beside the post on the shop's blogs it matches (the one
@@ -66,7 +66,7 @@ export default async function BlogComparePage({ params }: { params: Promise<{ sl
   return (
     <>
       <PageHeader
-        title="Your blog beside your help centre"
+        title="Your blog beside your help center"
         description="What's on your shop's blogs now, matched to your help articles. Reading your blog changes nothing on your shop."
       />
       <ManualTabs slug={tenant.slug} topicsLabel={config.topics_label} />

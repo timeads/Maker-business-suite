@@ -86,8 +86,8 @@ export default async function BrandKitPage({
         }
         description={
           <>
-            Your colours and the way you sound, kept in one place. Claude reads this before it
-            drafts a post, a caption or an email for you, and your designs are drawn from it.
+            Your colors and the way you sound, kept in one place. Claude reads this before it drafts
+            a post, a caption or an email for you, and your designs are drawn from it.
             {!kit && " It takes about two minutes, and you can change it any time."}
           </>
         }

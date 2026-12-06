@@ -532,7 +532,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
           <CardHeader>
             <CardTitle>Set up your brand kit</CardTitle>
             <CardDescription>
-              Your colours and the way you sound. Claude follows it whenever it drafts a post or an
+              Your colors and the way you sound. Claude follows it whenever it drafts a post or an
               email for you. Build one in two minutes, or upload the guide you already have.
             </CardDescription>
           </CardHeader>

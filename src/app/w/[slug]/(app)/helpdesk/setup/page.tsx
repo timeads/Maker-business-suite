@@ -210,11 +210,11 @@ export default async function HelpdeskSetupPage({ params }: { params: Promise<{ 
       >
         <ul className="flex flex-col gap-1 text-sm">
           <li>{facts.manual.saved ? "The manual is set up." : "The manual isn't set up yet."}</li>
-          <li>{facts.helpCentre.on ? "The help centre is open." : "The help centre is closed."}</li>
+          <li>{facts.helpCentre.on ? "The help center is open." : "The help center is closed."}</li>
         </ul>
         <div className="flex flex-wrap gap-2">
           {link("helpdesk/manual", "Open the manual")}
-          {manager && link("settings/helpdesk/help-centre", "Help centre settings", "ghost")}
+          {manager && link("settings/helpdesk/help-centre", "Help center settings", "ghost")}
         </div>
         {stepItems("manual")}
       </SetupStepCard>

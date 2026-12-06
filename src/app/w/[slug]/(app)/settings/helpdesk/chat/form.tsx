@@ -103,7 +103,7 @@ export function ChatSettingsForm({
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="chat-color">Colour</Label>
+          <Label htmlFor="chat-color">Color</Label>
           <div className="flex items-center gap-2 text-sm">
             <Input
               id="chat-color"
@@ -114,7 +114,7 @@ export function ChatSettingsForm({
               className="w-32"
             />
             <span className="text-muted-foreground text-xs">
-              Leave empty to use your brand kit&apos;s main colour.
+              Leave empty to use your brand kit&apos;s main color.
             </span>
           </div>
         </div>

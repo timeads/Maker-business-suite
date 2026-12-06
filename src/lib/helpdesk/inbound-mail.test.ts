@@ -69,11 +69,11 @@ describe("the words of an incoming email", () => {
 
   it("a reply with quoted history keeps its own words on top and folds the rest", () => {
     const text =
-      "Yes please, the blue one.\n\nOn Mon, 3 Nov 2026 at 10:02, Wild Thread <support@x.test>\nwrote:\n> Which colour would you like?\n> We have blue and green.\n";
+      "Yes please, the blue one.\n\nOn Mon, 3 Nov 2026 at 10:02, Wild Thread <support@x.test>\nwrote:\n> Which color would you like?\n> We have blue and green.\n";
     const body = chooseBody({ TextBody: text, StrippedTextReply: "Yes please, the blue one." });
     const shown = splitQuote(body);
     expect(shown.own).toBe("Yes please, the blue one.");
-    expect(shown.quoted).toContain("Which colour would you like?");
+    expect(shown.quoted).toContain("Which color would you like?");
   });
 
   it("a forward with only a signature above it is shown whole, never as just the signature", () => {

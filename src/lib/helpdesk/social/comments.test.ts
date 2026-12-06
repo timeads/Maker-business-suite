@@ -405,7 +405,7 @@ describe("the post a comment is on", () => {
   });
 
   it("keeps the start of the caption as one plain line", () => {
-    expect(postExcerpt("  New   colours\n\nthis week ")).toBe("New colours this week");
+    expect(postExcerpt("  New   colors\n\nthis week ")).toBe("New colors this week");
     const long = postExcerpt("word ".repeat(200));
     expect([...long]).toHaveLength(POST_EXCERPT_MAX);
     expect(long.endsWith("…")).toBe(true);
@@ -846,14 +846,14 @@ describe("answering through Meta", () => {
   it("reads a post's address and caption, and asks for nothing else", async () => {
     const fb = fakeMeta([
       ok({
-        message: "New colours this week",
+        message: "New colors this week",
         permalink_url: "https://www.facebook.com/1/posts/2",
         id: POST,
       }),
     ]);
     expect(await readPost("facebook", token, POST, fb.impl)).toEqual({
       permalink: "https://www.facebook.com/1/posts/2",
-      caption: "New colours this week",
+      caption: "New colors this week",
     });
     expect(new URL(fb.calls[0].url).searchParams.get("fields")).toBe("message,permalink_url");
 

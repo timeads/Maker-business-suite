@@ -26,7 +26,7 @@ const block = (
 /** A finished email: nothing to find in it. */
 const good = (blocks: Block[] = []): EmailDoc => ({
   ...defaultDoc("ttw"),
-  meta: { subject: "Yarn sale this weekend", previewText: "20% off every colour." },
+  meta: { subject: "Yarn sale this weekend", previewText: "20% off every color." },
   sections: [
     {
       ...newSection("Body", [
@@ -225,7 +225,7 @@ describe("optimize", () => {
       expect(find(pale, "contrast-text")).toMatchObject({
         level: "warn",
         blockId: "p",
-        fixLabel: "Use a colour that reads",
+        fixLabel: "Use a color that reads",
       });
       expect(findBlock(fixed(pale, "contrast-text"), "p")?.block.styles.color).toBe("#213838");
       expect(rules(fixed(pale, "contrast-text"))).toEqual([]);
@@ -271,7 +271,7 @@ describe("optimize", () => {
         findBlock(fixed(mid, "contrast-text"), "p")?.block.styles.color,
       );
     });
-    it("on buttons must stand out from the button, fixed for all buttons or for the one that has its own colour", () => {
+    it("on buttons must stand out from the button, fixed for all buttons or for the one that has its own color", () => {
       const all = globals(good(), {
         type: "setGlobalStyles",
         patch: { button: { ...g.button, bg: "#ffe813", color: "#ffffff" } },

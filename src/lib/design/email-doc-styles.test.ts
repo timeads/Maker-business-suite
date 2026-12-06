@@ -554,7 +554,7 @@ describe("sizes and spacing that differ on a phone", () => {
 
 describe("each style for the whole email", () => {
   const g = defaultGlobalStyles("ttw");
-  it("background: colours, a picture with the colour behind it, and the phone's side padding", () => {
+  it("background: colors, a picture with the color behind it, and the phone's side padding", () => {
     const html = renderDocHtml(
       globals(base(), {
         contentBg: "#fafafa",
@@ -574,7 +574,7 @@ describe("each style for the whole email", () => {
       renderDocHtml(globals(base(), { pageBgImage: "http://insecure.example/bg.jpg" })),
     ).not.toContain("insecure.example");
   });
-  it("text: font, letter spacing, alignment, bold, italic and colour, each of which a block can override where it has its own", () => {
+  it("text: font, letter spacing, alignment, bold, italic and color, each of which a block can override where it has its own", () => {
     const doc = globals(base([para("p"), para("own")]), {
       text: {
         ...g.text,
@@ -618,7 +618,7 @@ describe("each style for the whole email", () => {
       "<h2 style=\"margin:0;font-family:'Courier New', Courier, monospace;font-size:24px;line-height:1.2;font-weight:normal;font-style:italic;color:#213838;text-align:center;\">Title</h2>",
     );
   });
-  it("link: colour, underline and bold", () => {
+  it("link: color, underline and bold", () => {
     const doc = base([para("p", 'See <a href="https://tufttheworld.com/x">this</a>')]);
     expect(renderDocHtml(doc)).toContain(
       '<a href="https://tufttheworld.com/x" style="color:#0051ff;text-decoration:underline;">this</a>',
@@ -629,7 +629,7 @@ describe("each style for the whole email", () => {
       '<a href="https://tufttheworld.com/x" style="color:#ff6229;text-decoration:none;font-weight:bold;">this</a>',
     );
   });
-  it("button: shape, colours, border, font, bold, italic, underline and letter spacing, with a block's own text colour and size on top", () => {
+  it("button: shape, colors, border, font, bold, italic, underline and letter spacing, with a block's own text color and size on top", () => {
     const doc = globals(base([button("btn"), button("own")]), {
       button: {
         ...g.button,
@@ -671,7 +671,7 @@ describe("each style for the whole email", () => {
         renderDocHtml(globals(base(), { button: { ...g.button, shape, radius: 40 } })),
       ).toContain(`border-radius:${radius}px;">Go</a>`);
   });
-  it("divider: colour, thickness, style and the space around it, which a block can replace", () => {
+  it("divider: color, thickness, style and the space around it, which a block can replace", () => {
     const doc = globals(
       base([
         { ...newBlock("divider"), id: "d" },

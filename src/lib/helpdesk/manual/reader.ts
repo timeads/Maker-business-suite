@@ -75,7 +75,7 @@ Report:
 - facets: the labels the manual sorts topics by, each as {facet, value}, using only the facet ids you are given. Use the business's own names for things as the team writes them. Leave out a facet the conversation doesn't settle.
 - case_summary: one sentence for the topic's record of cases: the product, the problem and what was done. Empty when not useful.
 - outcome: a few words on how it ended, for example "Fixed by cleaning the blade", "Sent a replacement spring", "Unresolved".
-- photos: the attached pictures that would help someone on the team recognise or fix the same thing, each by the reference shown just before it (for example P1) with a short caption saying what the picture shows. Leave out a picture that shows nothing useful, and never make up a reference. A caption describes the thing, never the person.
+- photos: the attached pictures that would help someone on the team recognize or fix the same thing, each by the reference shown just before it (for example P1) with a short caption saying what the picture shows. Leave out a picture that shows nothing useful, and never make up a reference. A caption describes the thing, never the person.
 - additions: what this conversation adds, as short plain points, each under one of the section headings you are given (use the headings exactly). One fact or one step per point, in the team's own approach, written so it stands on its own. No Markdown, no numbering, no greetings.
 
 Privacy: the manual is about the problem, never about the person. Do not include anyone's name, email address, phone number, postal address, order number, tracking number or anything else that would identify the customer. Say "the customer" if you must refer to them.

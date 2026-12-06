@@ -360,7 +360,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     module: HELPDESK_MODULE,
     key: DESK_SETTINGS_KEY,
     feature: "helpdesk",
-    name: "Help desk behaviour",
+    name: "Help desk behavior",
     description:
       "How the help desk behaves: the business's own support addresses (never copied in by Reply all), how many seconds a sent email waits so it can be undone (0, 5, 10 or 20), what happens after closing a conversation (next, list or stay), and whether the first conversation opens by itself.",
     schema: deskSettingsSchema,
@@ -397,7 +397,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "helpdesk",
     name: "Website chat",
     description:
-      "The chat bubble on the business's own site (Settings → Help desk → Website chat): on or off, who answers first (ai: off for the team only, draft for Claude's suggested reply that a person sends, auto for Claude answering shoppers by itself from the published help articles), the bubble's title, greeting, assistant_name (the name over Claude's answers) and away_message, its colour (#rrggbb, or empty for the brand kit's) and corner (right or left), the chat hours (weekday 0 is Sunday, start_minute and end_minute past midnight on the workspace's clocks), handoff_minutes (1 to 60: a chat nobody answered in that time carries on by email), max_ai_replies (1 to 50), stock_answers (Claude may tell shoppers whether something is in stock and roughly when more is expected, from the orders on their way), stock_buffer_days (0 to 30 days added to a delivery's expected day) and origins (other https sites the bubble may run on). Letting Claude answer by itself, or speak about stock, is the owner's decision alone: a proposal that sets ai to auto or stock_answers to true when it isn't already is refused, as is one that changes the title, greeting, assistant_name or away_message, which shoppers read. You can propose the switch, draft or off, the colour, corner, hours, handoff_minutes, max_ai_replies, stock_buffer_days, turning stock_answers off, and origins.",
+      "The chat bubble on the business's own site (Settings → Help desk → Website chat): on or off, who answers first (ai: off for the team only, draft for Claude's suggested reply that a person sends, auto for Claude answering shoppers by itself from the published help articles), the bubble's title, greeting, assistant_name (the name over Claude's answers) and away_message, its color (#rrggbb, or empty for the brand kit's) and corner (right or left), the chat hours (weekday 0 is Sunday, start_minute and end_minute past midnight on the workspace's clocks), handoff_minutes (1 to 60: a chat nobody answered in that time carries on by email), max_ai_replies (1 to 50), stock_answers (Claude may tell shoppers whether something is in stock and roughly when more is expected, from the orders on their way), stock_buffer_days (0 to 30 days added to a delivery's expected day) and origins (other https sites the bubble may run on). Letting Claude answer by itself, or speak about stock, is the owner's decision alone: a proposal that sets ai to auto or stock_answers to true when it isn't already is refused, as is one that changes the title, greeting, assistant_name or away_message, which shoppers read. You can propose the switch, draft or off, the color, corner, hours, handoff_minutes, max_ai_replies, stock_buffer_days, turning stock_answers off, and origins.",
     schema: chatConfigSchema,
     defaultBody: () => DEFAULT_CHAT,
     refuse: (next, current) => {
@@ -444,9 +444,9 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     module: HELPDESK_MODULE,
     key: HELP_CENTRE_KEY,
     feature: "helpdesk",
-    name: "Help centre",
+    name: "Help center",
     description:
-      "The public help centre customers can read: whether it is on (while off, every page answers not found), its title and the line under it, the categories articles are grouped by in order (id and label, up to twelve), the sentence beside the contact address (contact_line), the address customers write to (contact_email, empty for the workspace's own support address) and whether search engines are asked to leave it out (noindex). Which articles are published is not a setting: an owner or admin publishes each one.",
+      "The public help center customers can read: whether it is on (while off, every page answers not found), its title and the line under it, the categories articles are grouped by in order (id and label, up to twelve), the sentence beside the contact address (contact_line), the address customers write to (contact_email, empty for the workspace's own support address) and whether search engines are asked to leave it out (noindex). Which articles are published is not a setting: an owner or admin publishes each one.",
     schema: helpCentreConfigSchema,
     defaultBody: () => DEFAULT_HELP_CENTRE,
   },
@@ -556,7 +556,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "bookings",
     name: "Shop product page",
     description:
-      "The date picker on the business's own shop product pages, for workshops sold through the shop: the shop tag that marks a workshop product (product_tag), how many hours before the start bookings stop (cutoff_hours), the button colour (accent, a # and six hex digits), where a shopper is sent when the dates can't be shown (contact_url, https only, and contact_email), the business's own words for that message (fallback_message) and, for a theme whose buy button the usual rule misses, a CSS selector for what to hide (hide_selector). The cut-off, contact details and message take effect at once; a changed tag, colour or selector needs the snippets pasted into the shop theme again.",
+      "The date picker on the business's own shop product pages, for workshops sold through the shop: the shop tag that marks a workshop product (product_tag), how many hours before the start bookings stop (cutoff_hours), the button color (accent, a # and six hex digits), where a shopper is sent when the dates can't be shown (contact_url, https only, and contact_email), the business's own words for that message (fallback_message) and, for a theme whose buy button the usual rule misses, a CSS selector for what to hide (hide_selector). The cut-off, contact details and message take effect at once; a changed tag, color or selector needs the snippets pasted into the shop theme again.",
     schema: shopPageSchema,
     defaultBody: () => DEFAULT_SHOP_PAGE,
   },
@@ -661,7 +661,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "shipping",
     name: "Packing slip layout",
     description:
-      "How a packing slip looks, on paper and on a Zebra alike: the top (the workspace's logo and its size, centred or on the left, the store name and when it is written out, the ship-from address), which sections it shows and in what order (ship-to address, shipping method and box, items, order note, thank-you message, order barcode), what each item shows (SKU, product barcode, photo, price), the text size, the thank-you message and the footer line.",
+      "How a packing slip looks, on paper and on a Zebra alike: the top (the workspace's logo and its size, centered or on the left, the store name and when it is written out, the ship-from address), which sections it shows and in what order (ship-to address, shipping method and box, items, order note, thank-you message, order barcode), what each item shows (SKU, product barcode, photo, price), the text size, the thank-you message and the footer line.",
     schema: slipLayoutSchema,
     defaultBody: () => DEFAULT_SLIP_LAYOUT,
   },
@@ -711,7 +711,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "social",
     name: "Brand kit",
     description:
-      "The brand's name, tagline, what it makes, its named colours (hex, main colour first, one dark and one light), its overall feel, and how it sounds: voice notes, words it likes and words it never uses. Drafts of posts and emails follow it.",
+      "The brand's name, tagline, what it makes, its named colors (hex, main color first, one dark and one light), its overall feel, and how it sounds: voice notes, words it likes and words it never uses. Drafts of posts and emails follow it.",
     schema: brandKitSchema,
     // Font files are uploaded by a person; a proposal keeps the kit's fonts exactly as they are.
     refuse: (next, current) =>
@@ -734,7 +734,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "social",
     name: "Appearance",
     description:
-      "How the workspace looks to its team: mode is light (dark menu, light page), dark, or device (follows each person's device); brand_colors puts the brand kit's colours on the menu and main buttons.",
+      "How the workspace looks to its team: mode is light (dark menu, light page), dark, or device (follows each person's device); brand_colors puts the brand kit's colors on the menu and main buttons.",
     schema: appearanceSchema,
     defaultBody: () => DEFAULT_APPEARANCE,
   },

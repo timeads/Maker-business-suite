@@ -86,7 +86,7 @@ describe("telling the shop a parcel has gone", () => {
     });
   });
 
-  it("puts every box's tracking number on the one fulfilment", async () => {
+  it("puts every box's tracking number on the one fulfillment", async () => {
     const { sender, sent } = shop({ fulfillmentOrders: { nodes: open } });
     await sender.send("wild-thread.myshopify.com", token, {
       ...shipment,
@@ -180,7 +180,7 @@ describe("undoing a parcel in the shop", () => {
     data: { fulfillmentCancel: { fulfillment: { id: "f1", status: "CANCELLED" }, userErrors: [] } },
   };
 
-  it("cancels the fulfilment whose id was kept, without looking anything up", async () => {
+  it("cancels the fulfillment whose id was kept, without looking anything up", async () => {
     const { sender, sent } = scripted({ fulfillmentCancel: cancelled });
     await expect(
       sender.cancel("wild-thread.myshopify.com", token, {
@@ -229,7 +229,7 @@ describe("undoing a parcel in the shop", () => {
     expect(sent[1].variables).toEqual({ id: "ours" });
   });
 
-  it("says so, and cancels nothing, when the shop has no fulfilment of ours", async () => {
+  it("says so, and cancels nothing, when the shop has no fulfillment of ours", async () => {
     const { sender, sent } = scripted({
       "fulfillments(first: 20)": {
         data: { order: { fulfillments: [{ id: "other", status: "SUCCESS", trackingInfo: [] }] } },
@@ -297,7 +297,7 @@ describe("telling the shop about a pickup", () => {
   const orders = (nodes: unknown[]) => ({ data: { order: { fulfillmentOrders: { nodes } } } });
   const pickup = { id: "fo1", status: "OPEN", deliveryMethod: { methodType: "PICK_UP" } };
 
-  it("marks the pickup fulfilment orders ready, and only those", async () => {
+  it("marks the pickup fulfillment orders ready, and only those", async () => {
     const { sender, sent } = scripted({
       "deliveryMethod { methodType }": orders([
         pickup,
@@ -364,7 +364,7 @@ describe("telling the shop about a pickup", () => {
     ).rejects.toBeInstanceOf(ShopPermissionError);
   });
 
-  it("marks a collected order fulfilled: every open fulfilment order whole, no tracking, no email", async () => {
+  it("marks a collected order fulfilled: every open fulfillment order whole, no tracking, no email", async () => {
     const { sender, sent } = scripted({
       "fulfillmentOrders(first: 10)": orders([
         { id: "fo1", status: "OPEN", lineItems: { nodes: [] } },

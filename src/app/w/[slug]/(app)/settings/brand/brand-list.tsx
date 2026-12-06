@@ -45,8 +45,8 @@ export function BrandList({
         </h3>
         <p className="text-muted-foreground text-sm">
           {many
-            ? "Each brand has its own colours, voice and social accounts. Posts, slides and emails are drawn in the brand you pick for them; the main brand is the one picked unless you choose another."
-            : "If you run another shop or site, give it a brand of its own: its own colours and voice, and its own Instagram and Facebook accounts."}
+            ? "Each brand has its own colors, voice and social accounts. Posts, slides and emails are drawn in the brand you pick for them; the main brand is the one picked unless you choose another."
+            : "If you run another shop or site, give it a brand of its own: its own colors and voice, and its own Instagram and Facebook accounts."}
         </p>
       </div>
       {many && (

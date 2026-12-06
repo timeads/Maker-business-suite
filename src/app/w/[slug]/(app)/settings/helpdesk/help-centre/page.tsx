@@ -17,7 +17,7 @@ import { ShopPermissionNote } from "../../../connections/shop-permission-note";
 import { ShopBlogSettingsForm } from "../../../helpdesk/manual/blog-forms";
 import { HelpCentreSettingsForm } from "./form";
 
-export const metadata: Metadata = { title: "Help centre settings" };
+export const metadata: Metadata = { title: "Help center settings" };
 
 /** Settings → Help desk → Help centre: whether customers can read it, and what it says about itself. */
 export default async function HelpCentreSettingsPage({
@@ -56,12 +56,12 @@ export default async function HelpCentreSettingsPage({
     <>
       <SectionHeading
         back={{ href: `/w/${tenant.slug}/helpdesk/manual/kb`, label: "the knowledge base" }}
-        title="Help centre"
+        title="Help center"
         description="Pages your customers can read without signing in, made from the help articles you publish."
       />
       <Card>
         <CardHeader>
-          <CardTitle>Your help centre</CardTitle>
+          <CardTitle>Your help center</CardTitle>
           <CardDescription>
             {config.on ? (
               <>
@@ -96,7 +96,7 @@ export default async function HelpCentreSettingsPage({
             <p className="text-muted-foreground text-sm">
               {canManage(role)
                 ? "This workspace is read-only just now, so these can't be changed."
-                : "Owners and admins switch the help centre on and choose what it says."}
+                : "Owners and admins switch the help center on and choose what it says."}
             </p>
           )}
         </CardContent>

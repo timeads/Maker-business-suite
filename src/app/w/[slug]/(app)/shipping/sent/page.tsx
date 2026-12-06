@@ -535,7 +535,7 @@ export default async function SentParcelsPage({
         </Section>
       )}
 
-      <Section title="Every parcel" description="Newest first. Undone parcels are greyed out.">
+      <Section title="Every parcel" description="Newest first. Undone parcels are grayed out.">
         <Card>
           <CardContent className="pt-5">
             {parcels.length === 0 ? (

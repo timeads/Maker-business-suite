@@ -79,7 +79,7 @@ beforeAll(async () => {
   ).rows[0].id;
 });
 
-describe("without the setting (today's behaviour)", () => {
+describe("without the setting (today's behavior)", () => {
   it("anyone on the team can still schedule, and who did is kept", async () => {
     const [{ id }] = await schedule(member, tenantA, null);
     const saved = await row(id);

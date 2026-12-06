@@ -178,7 +178,7 @@ describe("a packing slip as ZPL", () => {
       ...order,
       items: Array.from({ length: 60 }, (_, i) => ({
         line_id: String(i),
-        title: `Hand-dyed merino yarn, colour number ${i + 1}`,
+        title: `Hand-dyed merino yarn, color number ${i + 1}`,
         variant: "100 g skein",
         sku: `YARN-${i + 1}`,
         price: 9,

@@ -84,14 +84,14 @@ describe("the shop's products for an email", () => {
   it("keeps only our own references, once each, an even number, at most eight", () => {
     const items = shortlistCatalog(
       Array.from({ length: 12 }, (_, i) =>
-        row({ external_id: String(i), variant_title: `Colour ${i}` }),
+        row({ external_id: String(i), variant_title: `Color ${i}` }),
       ),
       "yarn",
       "USD",
     );
     expect(
       tidyPicks(["P1", "p1", "P2", "P99", "Wool yarn", "P3"], items).map((p) => p.title),
-    ).toEqual(["Wool yarn – Colour 0", "Wool yarn – Colour 1"]);
+    ).toEqual(["Wool yarn – Color 0", "Wool yarn – Color 1"]);
     expect(tidyPicks(["P4"], items)).toHaveLength(1);
     expect(
       tidyPicks(

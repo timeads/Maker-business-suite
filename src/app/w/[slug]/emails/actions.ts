@@ -159,8 +159,7 @@ export async function createEmail(
   if ("error" in ctx) return { error: ctx.error };
   const brandId = brandOf(formData);
   const kit = await loadKit(ctx, brandId);
-  if (!kit)
-    return { error: "Set up your brand kit first, so the email comes out in your colours." };
+  if (!kit) return { error: "Set up your brand kit first, so the email comes out in your colors." };
   const templateId = String(formData.get("template") ?? "") || null;
   const template = workspaceTemplates(kit).find((t) => t.id === templateId);
   const logos = logosFrom(await loadPictures(ctx), kit);

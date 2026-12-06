@@ -20,7 +20,7 @@ export function ChatIdentityForm({ slug, hasSecret }: { slug: string; hasSecret:
         if (
           hasSecret &&
           !window.confirm(
-            "Make a new secret? The one in your theme stops working straight away, so signed-in customers won't be recognised until you paste the new snippet.",
+            "Make a new secret? The one in your theme stops working straight away, so signed-in customers won't be recognized until you paste the new snippet.",
           )
         ) {
           event.preventDefault();

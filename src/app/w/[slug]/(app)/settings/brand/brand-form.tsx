@@ -41,7 +41,7 @@ const WAYS: { id: Way; title: string; about: string }[] = [
   {
     id: "hand",
     title: "I'll fill it in myself",
-    about: "Type your colours and voice straight in.",
+    about: "Type your colors and voice straight in.",
   },
 ];
 
@@ -112,10 +112,7 @@ export function BrandKit({
                 <textarea name="personality" rows={2} maxLength={600} className={textarea} />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Colours you use or love"
-                  hint="Names or codes. Leave blank if unsure."
-                >
+                <Field label="Colors you use or love" hint="Names or codes. Leave blank if unsure.">
                   <Input
                     name="colours"
                     maxLength={300}
@@ -163,7 +160,7 @@ export function BrandKit({
                     } else if (file && file.size > GUIDE_MAX_BYTES) {
                       const mb = Math.ceil(file.size / (1024 * 1024));
                       setTooBig(
-                        `That file is ${mb} MB and guides can be up to 20 MB. Try saving just the colour and voice pages, or paste what it says.`,
+                        `That file is ${mb} MB and guides can be up to 20 MB. Try saving just the color and voice pages, or paste what it says.`,
                       );
                       event.currentTarget.value = "";
                     } else {
@@ -326,9 +323,9 @@ function Editor({
         </Field>
 
         <div className="flex flex-col gap-2">
-          <Label>Colours</Label>
+          <Label>Colors</Label>
           <p className="text-muted-foreground text-xs">
-            The first is your main colour. Include one dark and one light so words stay readable.
+            The first is your main color. Include one dark and one light so words stay readable.
           </p>
           <ul className="flex flex-col gap-2">
             {colors.map((color) => (
@@ -342,7 +339,7 @@ function Editor({
                 />
                 <Input
                   name="color_hex"
-                  aria-label="Colour code"
+                  aria-label="Color code"
                   value={color.hex}
                   onChange={(e) => change(color.id, { hex: e.target.value })}
                   maxLength={7}
@@ -350,7 +347,7 @@ function Editor({
                 />
                 <Input
                   name="color_name"
-                  aria-label="Colour name"
+                  aria-label="Color name"
                   value={color.name}
                   onChange={(e) => change(color.id, { name: e.target.value })}
                   maxLength={20}
@@ -383,7 +380,7 @@ function Editor({
                 ])
               }
             >
-              Add a colour
+              Add a color
             </Button>
           )}
         </div>
@@ -447,7 +444,7 @@ function Editor({
         <div className="flex flex-col gap-2">
           <Label>Your fonts</Label>
           <p className="text-muted-foreground text-xs">
-            Upload the font files you hold a licence for (web and email use). Banners and slides are
+            Upload the font files you hold a license for (web and email use). Banners and slides are
             drawn in them, and emails use them where the reader&rsquo;s email program allows.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -521,11 +518,11 @@ function Editor({
               ))}
             </ul>
             <p className="text-muted-foreground text-xs">
-              We pick the text colour for each background so it always stays readable.
+              We pick the text color for each background so it always stays readable.
             </p>
           </>
         ) : (
-          <p className="text-muted-foreground text-sm">Add two colours to see a preview.</p>
+          <p className="text-muted-foreground text-sm">Add two colors to see a preview.</p>
         )}
       </aside>
     </form>
@@ -776,7 +773,7 @@ export function AppearanceForm({
             className="mt-0.5"
           />
           <span>
-            Use my brand colours for the menu and the main buttons
+            Use my brand colors for the menu and the main buttons
             <span className="text-muted-foreground block text-xs">
               {hasKit
                 ? "Taken from your brand kit below. We adjust shades where needed so words stay readable."

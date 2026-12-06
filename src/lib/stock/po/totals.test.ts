@@ -97,7 +97,7 @@ describe("PO totals (docs/02)", () => {
 });
 
 describe("adjustments as stored", () => {
-  it("keeps labelled amounts and drops anything else", () => {
+  it("keeps labeled amounts and drops anything else", () => {
     expect(
       parseAdjustments([
         { label: " Pallet fee ", amount: "25.00" },

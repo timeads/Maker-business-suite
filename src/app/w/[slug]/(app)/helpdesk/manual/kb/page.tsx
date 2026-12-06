@@ -63,7 +63,7 @@ export default async function KnowledgeBasePage({
     <>
       <PageHeader
         title={config.name}
-        description="Articles the team writes: how things work, policies, answers worth keeping. One can be made a help article for customers to read on your help centre."
+        description="Articles the team writes: how things work, policies, answers worth keeping. One can be made a help article for customers to read on your help center."
       >
         {entitlements.canWrite && (
           <Button asChild>
@@ -184,7 +184,7 @@ export default async function KnowledgeBasePage({
                   ))}
                   {blogStates.has(article.id) && <BlogBadge state={blogStates.get(article.id)!} />}
                   {article.publicState === "published" ? (
-                    <Badge tone="good">On the help centre</Badge>
+                    <Badge tone="good">On the help center</Badge>
                   ) : article.publicState === "draft" ? (
                     <Badge tone="waiting">Help article · draft</Badge>
                   ) : (

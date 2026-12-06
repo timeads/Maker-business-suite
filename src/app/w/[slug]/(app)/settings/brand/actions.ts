@@ -67,7 +67,7 @@ async function readGuide(formData: FormData): Promise<BrandGuide | { error: stri
   if (file instanceof File && file.size > 0) {
     if (file.size > MAX_GUIDE_BYTES)
       return {
-        error: "Brand guides can be up to 20 MB. Try saving just the colour and voice pages.",
+        error: "Brand guides can be up to 20 MB. Try saving just the color and voice pages.",
       };
     const kind =
       file.type === "application/pdf"
@@ -166,7 +166,7 @@ export async function suggestKit(
     if (input.from === "guide" && (status === 400 || status === 413)) {
       return {
         error:
-          "That guide is too long for Claude to read in one go (it reads up to 100 pages). Try saving just the colour and voice pages, or paste what it says.",
+          "That guide is too long for Claude to read in one go (it reads up to 100 pages). Try saving just the color and voice pages, or paste what it says.",
       };
     }
     return {
@@ -240,13 +240,13 @@ export async function saveKit(
     const hex = tidyHex(raw);
     if (!hex)
       return {
-        error: `"${raw}" isn't a colour we can read. Use the picker or a code like #1f3d2b.`,
+        error: `"${raw}" isn't a color we can read. Use the picker or a code like #1f3d2b.`,
       };
     colors.push({ name: tidyColorName(names[index] ?? "", index), hex });
   }
-  if (colors.length < 2) return { error: "A kit needs at least two colours: one dark, one light." };
+  if (colors.length < 2) return { error: "A kit needs at least two colors: one dark, one light." };
   if (new Set(colors.map((c) => c.name)).size !== colors.length) {
-    return { error: "Give each colour its own name." };
+    return { error: "Give each color its own name." };
   }
 
   // A kit's own logo must be a picture in this workspace's Assets; anything else is left off.

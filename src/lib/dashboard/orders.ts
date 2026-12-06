@@ -27,7 +27,7 @@ export const PAYMENT_WORDS: Record<string, string> = {
   PARTIALLY_REFUNDED: "Partly refunded",
   PARTIALLY_PAID: "Partly paid",
   PENDING: "Waiting for payment",
-  AUTHORIZED: "Authorised",
+  AUTHORIZED: "Authorized",
   REFUNDED: "Refunded",
   VOIDED: "Voided",
 };

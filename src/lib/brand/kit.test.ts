@@ -9,7 +9,7 @@ const config = brandKitSchema.parse({
   site: "wildthread.example",
   tagline: "Rugs with a pulse",
   about: "Hand-tufted rugs and weekend workshops.",
-  voice: "Short sentences. Dry humour. Never salesy.",
+  voice: "Short sentences. Dry humor. Never salesy.",
   words_to_use: ["studio", "by hand"],
   words_to_avoid: ["luxury"],
   feel: "earthy",
@@ -22,7 +22,7 @@ const config = brandKitSchema.parse({
 });
 
 describe("a workspace's brand kit", () => {
-  it("tidies colours and refuses kits that can't work", () => {
+  it("tidies colors and refuses kits that can't work", () => {
     expect(config.colors[0]).toEqual({ name: "forest", hex: "#1f3d2b" });
     const bad = (colors: object[]) =>
       brandKitSchema.safeParse({ version: 1, name: "X", colors }).success;
@@ -44,7 +44,7 @@ describe("a workspace's brand kit", () => {
     );
   });
 
-  it("works out readable text and an accent for every colour", () => {
+  it("works out readable text and an accent for every color", () => {
     const kit = toDesignKit(config);
     expect(kit.dark).toBe("forest");
     expect(kit.light).toBe("cream");
@@ -79,7 +79,7 @@ describe("a workspace's brand kit", () => {
     expect(brandBrief(null)).toBe("");
   });
 
-  it("cleans up what people type for colours", () => {
+  it("cleans up what people type for colors", () => {
     expect(tidyHex("#ABC")).toBe("#aabbcc");
     expect(tidyHex("1f3d2b")).toBe("#1f3d2b");
     expect(tidyHex("teal")).toBeNull();

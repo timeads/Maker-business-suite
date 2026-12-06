@@ -159,7 +159,7 @@ export function SectionSettings({ id }: { id: string }) {
                 The band across the whole width, behind this section.
               </p>
               <ColorField
-                label="Section colour"
+                label="Section color"
                 brand={doc.brand}
                 value={s.background}
                 onChange={(background) => set({ background })}
@@ -169,7 +169,7 @@ export function SectionSettings({ id }: { id: string }) {
                 label="Section picture"
                 value={s.image ?? ""}
                 onChange={(image) => set({ image: image || undefined })}
-                hint="Many email programs leave background pictures out, so choose a colour as well."
+                hint="Many email programs leave background pictures out, so choose a color as well."
               />
             </AccordionContent>
           </AccordionItem>
@@ -180,7 +180,7 @@ export function SectionSettings({ id }: { id: string }) {
                 The column in the middle that holds this section&apos;s content.
               </p>
               <ColorField
-                label="Content colour"
+                label="Content color"
                 brand={doc.brand}
                 value={s.contentBg}
                 onChange={(contentBg) => set({ contentBg })}
@@ -192,7 +192,7 @@ export function SectionSettings({ id }: { id: string }) {
             <AccordionTrigger className="py-3 text-sm">Text</AccordionTrigger>
             <AccordionContent className="space-y-4">
               <ColorField
-                label="Text colour"
+                label="Text color"
                 brand={doc.brand}
                 value={s.textColor}
                 onChange={(textColor) => set({ textColor })}
@@ -210,7 +210,7 @@ export function SectionSettings({ id }: { id: string }) {
             <AccordionTrigger className="py-3 text-sm">Link</AccordionTrigger>
             <AccordionContent>
               <ColorField
-                label="Link colour"
+                label="Link color"
                 brand={doc.brand}
                 value={s.linkColor}
                 onChange={(linkColor) => set({ linkColor })}

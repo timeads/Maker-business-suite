@@ -293,7 +293,7 @@ export function BlockContent({ block }: { block: Block }) {
     case "divider":
       return (
         <Note>
-          A thin line with space around it. Its colour, thickness and style are set for the whole
+          A thin line with space around it. Its color, thickness and style are set for the whole
           email, under Styles on the left, then Divider.
         </Note>
       );
@@ -426,8 +426,8 @@ function BannerDesignButton({ id }: { id: string }) {
       </Button>
       <Note>
         {kit
-          ? "The banner is a picture made in your brand's colours and lettering. Edit design changes its words, colours, layout or photo."
-          : "The banner is a picture made in your brand's colours. Set up your brand kit under Settings to design one."}
+          ? "The banner is a picture made in your brand's colors and lettering. Edit design changes its words, colors, layout or photo."
+          : "The banner is a picture made in your brand's colors. Set up your brand kit under Settings to design one."}
       </Note>
     </>
   );

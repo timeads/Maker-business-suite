@@ -56,7 +56,7 @@ export default async function LookPage({ params }: { params: Promise<{ slug: str
     <>
       <SectionHeading
         title="Look"
-        description="How this workspace looks for everyone in it: light or dark, your own colours on the menu and buttons, the browser tab's icon, and which tools sit on a phone's bottom bar."
+        description="How this workspace looks for everyone in it: light or dark, your own colors on the menu and buttons, the browser tab's icon, and which tools sit on a phone's bottom bar."
       />
       <AppearanceForm
         slug={slug}

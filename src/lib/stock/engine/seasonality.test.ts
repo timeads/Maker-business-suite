@@ -105,7 +105,7 @@ describe("forecast + runout", () => {
     expect(forecastUnits(1, idx, nov1, 5)).toBeCloseTo(10, 5);
   });
 
-  it("deseasonalise divides out the current month's factor", () => {
+  it("deseasonalize divides out the current month's factor", () => {
     const nov = new Date(Date.UTC(2026, 10, 15));
     expect(deseasonalise(2, idx, nov)).toBeCloseTo(1, 5); // 2/day in Nov (2×) = 1/day baseline
   });

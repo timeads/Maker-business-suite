@@ -108,7 +108,7 @@ describe("which line a sale belongs to", () => {
 });
 
 describe("revenue settings", () => {
-  it("starts as today's behaviour: net sales, purchase date, no lines", () => {
+  it("starts as today's behavior: net sales, purchase date, no lines", () => {
     expect(parseRevenueSettings(undefined)).toEqual(DEFAULT_REVENUE_SETTINGS);
     expect(parseRevenueSettings({ version: 1 })).toEqual(DEFAULT_REVENUE_SETTINGS);
     expect(parseRevenueSettings({ version: 2 })).toEqual(DEFAULT_REVENUE_SETTINGS);

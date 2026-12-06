@@ -245,7 +245,7 @@ describe("the bench's sums and the auto-print tick", () => {
 describe("matching an item by its SKU or the option's barcode", () => {
   const lines: PackLine[] = [
     { line_id: "a", title: "Yarn", variant: "Royal", sku: "Y-ROYAL", barcode: "0012345", left: 1 },
-    { line_id: "b", title: "Yarn", variant: "Grey", sku: "Y-GREY", barcode: "0012346", left: 2 },
+    { line_id: "b", title: "Yarn", variant: "Gray", sku: "Y-GREY", barcode: "0012346", left: 2 },
   ];
 
   it("takes either code, whatever its case, and counts up on a second scan", () => {

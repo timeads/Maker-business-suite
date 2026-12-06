@@ -57,7 +57,7 @@ export default async function ShopPageSettings({ params }: { params: Promise<{ s
           <CardDescription>
             Times are shown on your workspace&apos;s clock ({tenant.timezone}). The cut-off, your
             contact details and the message take effect as soon as you save. If you change the tag,
-            the colour or what to hide, paste the snippets below into your theme again.
+            the color or what to hide, paste the snippets below into your theme again.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -134,7 +134,7 @@ export default async function ShopPageSettings({ params }: { params: Promise<{ s
           <CardDescription>
             A list of every open date of the workshops you sell in your shop, soonest first, each
             with a button to its product page. Full, closed, private and too-soon dates are left
-            out. It uses the colour and the contact details above.
+            out. It uses the color and the contact details above.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

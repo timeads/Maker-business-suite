@@ -511,7 +511,7 @@ export function readShippingImport(text: string, timeZone: string): ShippingImpo
     return {
       ok: false,
       error:
-        "We don't recognise that file. It should be Redo's shipping export (with Order, Tracking Number and Rate columns) or the labels export from your earlier app (with id, order_name, tracking_numbers and cost).",
+        "We don't recognize that file. It should be Redo's shipping export (with Order, Tracking Number and Rate columns) or the labels export from your earlier app (with id, order_name, tracking_numbers and cost).",
     };
   }
   if (file.rows.length > MAX_SHIPPING_IMPORT_ROWS) {

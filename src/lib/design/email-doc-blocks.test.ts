@@ -322,7 +322,7 @@ describe("an unsubscribe link in text", () => {
 });
 
 describe("templates", () => {
-  it("each brand has four starters, in its own colours, that need no pictures from anywhere", () => {
+  it("each brand has four starters, in its own colors, that need no pictures from anywhere", () => {
     for (const brand of BRAND_IDS) {
       const starters = builtInTemplates(brand);
       expect(starters.map((t) => t.name)).toEqual([

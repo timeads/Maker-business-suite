@@ -158,7 +158,7 @@ describe("layoutLayer and drawSlide", () => {
 });
 
 describe("readableInk", () => {
-  it("is white over photos and dark colours, ink over light ones", () => {
+  it("is white over photos and dark colors, ink over light ones", () => {
     expect(readableInk("#f8f6f3", true)).toBe("#ffffff");
     expect(readableInk("#213838", false)).toBe("#ffffff");
     expect(readableInk("#f8f6f3", false)).toBe("#213838");
@@ -191,7 +191,7 @@ describe("summarizeEdits", () => {
     expect(s.platform_captions?.LinkedIn.after).toBe("casual");
     const kinds = s.slides!.map((c) => c.change);
     expect(kinds).toContain("slide removed");
-    expect(kinds).toContain("background colour");
+    expect(kinds).toContain("background color");
     expect(kinds).toContain("text");
     expect(kinds.some((k) => k.startsWith("style of"))).toBe(true);
     expect(kinds.some((k) => k.startsWith("position of"))).toBe(true);

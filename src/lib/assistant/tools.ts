@@ -53,7 +53,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "list_configs",
     description:
-      "Lists the settings in this workspace that can be read and changed: what each one controls and whether it has been customised. Call this first when asked to change how something looks or behaves.",
+      "Lists the settings in this workspace that can be read and changed: what each one controls and whether it has been customized. Call this first when asked to change how something looks or behaves.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {

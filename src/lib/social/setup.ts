@@ -63,7 +63,7 @@ export function socialSetupItems(facts: SocialSetupFacts): SetupItem[] {
     items.push({
       id: "brand.kit",
       title: "Save your brand kit",
-      why: "Drafts, emails and slides are written in your voice and drawn in your colours from it. Without one they come out plain.",
+      why: "Drafts, emails and slides are written in your voice and drawn in your colors from it. Without one they come out plain.",
       to: "settings/brand",
       action: "Make your kit",
       facts: "never",

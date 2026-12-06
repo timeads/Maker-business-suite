@@ -167,7 +167,7 @@ function ColorRow({
         type="color"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        title="Another colour"
+        title="Another color"
         className="border-border h-6 w-8 cursor-pointer rounded border bg-transparent p-0"
       />
     </div>
@@ -771,7 +771,7 @@ export function SlideStudio({
                 </label>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={`${ids}ink`}>Colour</Label>
+                <Label htmlFor={`${ids}ink`}>Color</Label>
                 <ColorRow
                   kit={kit}
                   id={`${ids}ink`}
@@ -819,7 +819,7 @@ export function SlideStudio({
               </div>
               {layer.plate && layer.plate !== "none" && (
                 <div className="space-y-1.5">
-                  <Label htmlFor={`${ids}platecolor`}>Shape colour</Label>
+                  <Label htmlFor={`${ids}platecolor`}>Shape color</Label>
                   <ColorRow
                     kit={kit}
                     id={`${ids}platecolor`}
@@ -888,7 +888,7 @@ export function SlideStudio({
                 </p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={`${ids}bg`}>Colour</Label>
+                <Label htmlFor={`${ids}bg`}>Color</Label>
                 <ColorRow
                   kit={kit}
                   id={`${ids}bg`}

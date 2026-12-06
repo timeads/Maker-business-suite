@@ -35,7 +35,7 @@ export const LAYOUTS: { id: LayoutId; name: string; use: string; photos: number 
   {
     id: "statement",
     name: "Statement",
-    use: "A big headline on colour with the hand-drawn grid. Hooks and single ideas.",
+    use: "A big headline on color with the hand-drawn grid. Hooks and single ideas.",
     photos: 0,
   },
   {
@@ -53,7 +53,7 @@ export const LAYOUTS: { id: LayoutId; name: string; use: string; photos: number 
   {
     id: "split",
     name: "Split",
-    use: "Photo on the top half, text on a colour block below.",
+    use: "Photo on the top half, text on a color block below.",
     photos: 1,
   },
   {
@@ -66,7 +66,7 @@ export const LAYOUTS: { id: LayoutId; name: string; use: string; photos: number 
   {
     id: "note",
     name: "Note",
-    use: "A tip or a quote, centred, with a handwritten aside.",
+    use: "A tip or a quote, centered, with a handwritten aside.",
     photos: 0,
   },
   {

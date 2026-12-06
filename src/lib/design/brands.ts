@@ -72,7 +72,7 @@ const TTW: BrandKit = {
   id: "ttw",
   name: "Tuft the World",
   site: "tufttheworld.com",
-  look: "Playful and bold: bright yarn colours, an elegant display serif, hand-drawn scribbles, a grid and a wave.",
+  look: "Playful and bold: bright yarn colors, an elegant display serif, hand-drawn scribbles, a grid and a wave.",
   palette: {
     charcoal: "#213838",
     natural: "#f5edeb",
@@ -177,7 +177,7 @@ const HISTORY: BrandKit = {
   id: "history",
   name: "A History of Tufted Rugs",
   site: "historyoftuftedrugs.com",
-  look: "A museum catalogue: quiet stone and near-black grounds, deep cloth colours, heavy narrow headlines, a bookish serif, plain rules and captions.",
+  look: "A museum catalog: quiet stone and near-black grounds, deep cloth colors, heavy narrow headlines, a bookish serif, plain rules and captions.",
   palette: {
     stone: "#e6e9e4",
     board: "#1e2421",

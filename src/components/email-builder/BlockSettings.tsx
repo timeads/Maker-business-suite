@@ -61,7 +61,7 @@ function BlockStylesTab({ block, columns }: { block: Block; columns: number }) {
   return (
     <div className="space-y-5">
       <ColorField
-        label="Background colour"
+        label="Background color"
         brand={doc.brand}
         value={s.background}
         onChange={(background) => set({ background })}
@@ -72,7 +72,7 @@ function BlockStylesTab({ block, columns }: { block: Block; columns: number }) {
       )}
       {HAS_COLOR.includes(block.type) && (
         <ColorField
-          label="Text colour"
+          label="Text color"
           brand={doc.brand}
           value={s.color}
           onChange={(color) => set({ color })}

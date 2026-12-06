@@ -490,13 +490,13 @@ describe("reduceDoc", () => {
 
 const raw = {
   subject: "Yarn sale this weekend",
-  preview: "20% off every colour, in store and online.",
+  preview: "20% off every color, in store and online.",
   banner: {
     layout: "sale",
     color: "canary",
     kicker: "This weekend",
     headline: "The big yarn sale",
-    body: "Every colour we stock.",
+    body: "Every color we stock.",
     badge: "20% off",
   },
   bannerImage: "https://cdn.example.com/banner.png",
@@ -548,7 +548,7 @@ describe("normalizeDoc", () => {
       title: "Yarn sale this weekend",
       meta: {
         subject: "Yarn sale this weekend",
-        previewText: "20% off every colour, in store and online.",
+        previewText: "20% off every color, in store and online.",
       },
     });
     expect(doc.sections.map((s) => s.name)).toEqual(["Header", "Body", "Footer"]);
