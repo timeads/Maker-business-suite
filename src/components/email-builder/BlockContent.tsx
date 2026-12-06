@@ -76,7 +76,9 @@ function ShopProductFinder({
         </Button>
       </form>
       {found && found.length === 0 && (
-        <Note>Nothing in your shop matches those words. Try a word from the product's name.</Note>
+        <Note>
+          Nothing in your shop matches those words. Try a word from the product&rsquo;s name.
+        </Note>
       )}
       {found && found.length > 0 && (
         <ul className="max-h-64 space-y-1 overflow-y-auto">
