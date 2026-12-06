@@ -131,6 +131,8 @@ export default async function PayoffPlanPage({
   const thisMonth = plan.months[0];
   const atYear = plan.months[11]?.emergencyBalance ?? null;
   const shown = plan.months.slice(0, scheduleLength(plan.months, all));
+  const nameOf = new Map(plan.debts.map((d) => [d.id, d.name]));
+  const extraOrder = plan.order.map((id) => nameOf.get(id) ?? "").filter(Boolean);
   const withExtra = shown.some((m) => m.extra > 0);
   const withFund = shown.some((m) => m.emergencyIn > 0);
   const handSetCount = [...view.overrides.values()].filter(
@@ -305,7 +307,11 @@ export default async function PayoffPlanPage({
             <CardHeader>
               <CardTitle as="h3">Payoff milestones</CardTitle>
               <CardDescription>
-                When each debt is cleared, and where what it frees goes next.
+                The order your debts finish in, and where what each one frees goes next. This
+                isn&apos;t where the extra goes
+                {extraOrder.length > 0 ? `: that goes to ${extraOrder.join(", then ")}` : ""}. A
+                debt with a payment of its own (a plan, a fixed loan, a share of sales) can finish
+                early on that payment alone.
               </CardDescription>
             </CardHeader>
             <CardContent>

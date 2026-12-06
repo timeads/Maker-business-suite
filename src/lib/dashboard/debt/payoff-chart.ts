@@ -190,7 +190,8 @@ export type TooltipRow = {
 /**
  * What the tooltip lists at a month: every debt line shown (in the legend's
  * order), then "Other debts", the total of every debt, and the fund. A line
- * switched off in the legend is left out; the total always counts every debt.
+ * switched off in the legend is left out, and so is a debt paid off before
+ * that month; the total always counts every debt.
  */
 export function tooltipRows(
   chart: PayoffChart,
@@ -206,8 +207,12 @@ export function tooltipRows(
     kind: l.kind,
   });
   const shown = chart.lines.filter((l) => !hidden.has(l.id));
+  // A debt paid off before this month is left out, so the list shrinks as
+  // debts go; the month it's paid off it still says so.
+  const gone = (l: ChartLine) =>
+    l.kind !== "fund" && index > 0 && l.values[index] <= 0 && l.values[index - 1] <= 0;
   return [
-    ...shown.filter((l) => l.kind !== "fund").map(row),
+    ...shown.filter((l) => l.kind !== "fund" && !gone(l)).map(row),
     {
       id: "total",
       name: "All your debts",

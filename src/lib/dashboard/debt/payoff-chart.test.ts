@@ -115,6 +115,12 @@ describe("the payoff chart's lines", () => {
       ["All your debts", "$95.00"],
       ["Emergency fund", "$1.00"],
     ]);
+    // Paid off the month before: left out, so the list shrinks as debts go.
+    expect(tooltipRows(chart, 2).map((r) => r.name)).toEqual([
+      "Big",
+      "All your debts",
+      "Emergency fund",
+    ]);
     expect(tooltipRows(chart, 7)).toEqual([]);
   });
 
