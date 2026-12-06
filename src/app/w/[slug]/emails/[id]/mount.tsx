@@ -7,6 +7,7 @@ import type { EmailDoc, EmailTemplate } from "@/lib/design";
 import type { BrandKit } from "@/lib/design/brands";
 import { designTitle, saveDesignAsPictures } from "../../(app)/social/designed";
 import {
+  findShopProducts,
   listPhotos,
   loadSavedSections,
   loadTemplates,
@@ -48,6 +49,7 @@ export function BuilderMount({
       loadTemplates: () => loadTemplates(slug),
       storeTemplates: (list) => storeTemplates(slug, list),
       listPhotos: () => listPhotos(slug),
+      findProducts: (words) => findShopProducts(slug, words),
       logos: { badge: null, dark: logos.onLight, light: logos.onDark ?? logos.onLight },
       kit,
       // The picture is drawn here in the browser, sent straight to the workspace's storage with a

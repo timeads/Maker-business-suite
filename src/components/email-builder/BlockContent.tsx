@@ -6,7 +6,16 @@ import { useState } from "react";
 import { ImageIcon, Paintbrush, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "./ui";
-import { alignOf, safeHref, safeUrl, sanitizeHtml, type Block, type CodeBlock } from "@/lib/design";
+import {
+  alignOf,
+  safeHref,
+  safeUrl,
+  sanitizeHtml,
+  type Block,
+  type CodeBlock,
+  type ProductsBlock,
+} from "@/lib/design";
+import type { EmailProduct } from "@/lib/design/email";
 import { useBuilder } from "./context";
 import { useHost } from "./host";
 import { PhotoPicker } from "./PhotoPicker";
@@ -20,6 +29,83 @@ const linkHint = (value: string) =>
   value && !safeHref(value)
     ? "Links must start with https:// (or mailto: for an email address)."
     : undefined;
+
+/** Looks the shop's products up by name and adds one to the block, with its own photo, price and page. */
+function ShopProductFinder({
+  block,
+  onAdd,
+}: {
+  block: ProductsBlock;
+  onAdd: (product: EmailProduct) => void;
+}) {
+  const host = useHost();
+  const [words, setWords] = useState("");
+  const [found, setFound] = useState<EmailProduct[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!host.findProducts) return null;
+  const find = host.findProducts;
+  const look = async () => {
+    if (!words.trim()) return;
+    setBusy(true);
+    try {
+      setFound(await find(words.trim()));
+    } catch {
+      setFound([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const have = new Set(block.items.map((p) => p.url));
+  return (
+    <div className="space-y-2">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void look();
+        }}
+      >
+        <TextField
+          label="Add from your shop"
+          value={words}
+          onChange={setWords}
+          placeholder="Yarn, tufting gun…"
+        />
+        <Button type="submit" variant="outline" size="sm" className="self-end" disabled={busy}>
+          {busy ? "Looking…" : "Find"}
+        </Button>
+      </form>
+      {found && found.length === 0 && (
+        <Note>Nothing in your shop matches those words. Try a word from the product's name.</Note>
+      )}
+      {found && found.length > 0 && (
+        <ul className="max-h-64 space-y-1 overflow-y-auto">
+          {found.map((p) => (
+            <li key={p.url} className="flex items-center gap-2 text-sm">
+              <img
+                src={p.image}
+                alt=""
+                className="border-border h-10 w-10 shrink-0 rounded border object-cover"
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {p.title} <span className="text-muted-foreground">{p.price}</span>
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={have.has(p.url)}
+                onClick={() => onAdd(p)}
+              >
+                {have.has(p.url) ? "Added" : "Add"}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /**
  * HTML pasted in by the owner. The box keeps what was typed while it is being typed, but the
@@ -271,6 +357,7 @@ export function BlockContent({ block }: { block: Block }) {
               </Button>
             </div>
           ))}
+          <ShopProductFinder block={block} onAdd={(p) => patch({ items: [...block.items, p] })} />
           <Note>Products sit two to a row. Each links to its page in the shop.</Note>
         </div>
       );

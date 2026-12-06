@@ -43,6 +43,7 @@ const written = {
   ],
   button: { label: "See the rugs", url: "https://evil.example/phish" },
   signoff: "Ana, Wild Thread",
+  products: [],
 };
 
 describe("writing an email with Claude", () => {
@@ -180,6 +181,52 @@ describe("writing an email with Claude", () => {
       photo: { url: "javascript:alert(1)", alt: "x" },
     });
     expect(JSON.stringify(unsafe)).not.toContain('"type":"image"');
+  });
+
+  it("shows the shop's products in place of a library photo, under the opening section", () => {
+    const products = [
+      {
+        title: "Wool yarn – Dusty Rose",
+        price: "$14.00",
+        image: "https://cdn.shopify.com/s/files/rose.jpg?width=600",
+        url: "https://wildthread.com/products/wool?variant=1",
+      },
+      {
+        title: "Wool yarn – Moss",
+        price: "$14.00",
+        image: "https://cdn.shopify.com/s/files/moss.jpg?width=600",
+        url: "https://wildthread.com/products/wool?variant=2",
+      },
+    ];
+    const doc = emailFromWriting(kit, written, {
+      products,
+      photo: { url: "https://example.supabase.co/photo.jpg", alt: "x" },
+    });
+    const body = doc.sections.find((s) => s.name === "Body")!;
+    const types = body.rows.map((r) => r.columns[0].blocks[0].type);
+    expect(types.indexOf("products")).toBe(types.indexOf("paragraph") + 1);
+    expect(types).not.toContain("image");
+    expect(renderDocHtml(normalizeDoc(doc))).toContain("Wool yarn – Dusty Rose");
+  });
+
+  it("hands Claude the catalogue by reference only, as material", () => {
+    const prompt = buildEmailPrompt({
+      kit,
+      ask: "Yarn sale",
+      today: "Monday",
+      catalog: [
+        {
+          ref: "P1",
+          title: "Wool yarn – Moss",
+          price: "$14.00",
+          image: "https://cdn.shopify.com/a",
+          url: "https://wildthread.com/p",
+        },
+      ],
+    });
+    expect(prompt).toMatch(/<catalog>\nP1: Wool yarn – Moss \(\$14\.00\)\n<\/catalog>/);
+    expect(prompt).not.toContain("cdn.shopify.com");
+    expect(buildEmailPrompt({ kit, ask: "News", today: "Monday" })).not.toContain("<catalog>");
   });
 
   it("leaves the button out when the business has no website", () => {

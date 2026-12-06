@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 import type { EmailDoc, EmailTemplate, LinkResult, SavedSection } from "@/lib/design";
 import type { BrandKit } from "@/lib/design/brands";
+import type { EmailProduct } from "@/lib/design/email";
 import type { SlideDesign } from "@/lib/design/slide-design";
 
 /**
@@ -20,6 +21,8 @@ export type BuilderHost = {
   storeTemplates(list: EmailTemplate[]): Promise<void>;
   /** The workspace's library photos, for the photo picker. */
   listPhotos(): Promise<{ id: string; url: string; title: string; tags?: string[] }[]>;
+  /** The shop's products whose names match the words, with their own photos, prices and pages. */
+  findProducts?(words: string): Promise<EmailProduct[]>;
   /**
    * The workspace's kit, which banners are drawn with: its colours, layouts and lettering.
    * Null until a brand kit is set up; banners can't be designed until then.

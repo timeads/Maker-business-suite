@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { newWorkspaceEmail, workspaceTemplates } from "@/lib/brand/email";
+import {
+  shortlistCatalog,
+  tidyPicks,
+  type CatalogItem,
+  type CatalogRow,
+} from "@/lib/brand/email-catalog";
 import { emailFromWriting, logoForHeader, writeEmail } from "@/lib/brand/write-email";
 import { loadBrandKit } from "@/lib/brand/brands";
 import type { BrandKitConfig } from "@/lib/brand/kit";
@@ -96,6 +102,33 @@ async function loadPictures(ctx: Ctx): Promise<Picture[]> {
   }));
 }
 
+const CATALOG_COLUMNS =
+  "external_id, title, variant_title, price, image_url, variant_image_url, product_url, product_status, hidden, tags";
+
+/**
+ * The shop's products that match what the email is about, from what the shop sync keeps (read as
+ * the member; no cost is read). Never stops an email: a shop that isn't connected has none.
+ */
+async function loadCatalog(ctx: Ctx, ask: string): Promise<CatalogItem[]> {
+  const rows: CatalogRow[] = [];
+  try {
+    for (let from = 0; from < 10_000; from += 1000) {
+      const { data, error } = await ctx.supabase
+        .from("stock_items")
+        .select(CATALOG_COLUMNS)
+        .eq("tenant_id", ctx.tenant.id)
+        .order("title")
+        .range(from, from + 999);
+      if (error || !data) break;
+      rows.push(...(data as unknown as CatalogRow[]));
+      if (data.length < 1000) break;
+    }
+  } catch {
+    return [];
+  }
+  return shortlistCatalog(rows, ask, ctx.tenant.currency || "USD");
+}
+
 /** A brand's logos: the ones its kit names, else the assets tagged `logo` and `logo-light`. */
 const logosFrom = (pictures: Picture[], kit: KitLogos | null) => {
   const found = brandLogoAssets(pictures, kit, (picture) => picture.path);
@@ -182,9 +215,11 @@ export async function writeEmailWithClaude(
 
   let id: string;
   try {
+    const catalog = await loadCatalog(ctx, ask);
     const draft = await writeEmail({
       kit,
       ask,
+      catalog,
       today: new Intl.DateTimeFormat("en-US", {
         timeZone: ctx.tenant.timezone,
         weekday: "long",
@@ -221,6 +256,7 @@ export async function writeEmailWithClaude(
       p_email_id: null,
       p_doc: emailFromWriting(kit, draft.written, {
         photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
+        products: tidyPicks(draft.written.products, catalog),
         logos: logosFrom(pictures, kit),
       }),
       p_prompt: ask,
@@ -324,6 +360,17 @@ export async function storeTemplates(slug: string, list: EmailTemplate[]): Promi
   const ctx = await context(slug);
   if ("error" in ctx) throw new Error(String(ctx.error));
   await storeShared(ctx, "templates", normalizeTemplates(list));
+}
+
+/** The shop's products whose names match the words, for the builder's products block. */
+export async function findShopProducts(
+  slug: string,
+  words: string,
+): Promise<{ title: string; price: string; image: string; url: string }[]> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return [];
+  const items = await loadCatalog(ctx, String(words ?? "").slice(0, 200));
+  return items.slice(0, 24).map(({ title, price, image, url }) => ({ title, price, image, url }));
 }
 
 /** The workspace's library photos, for the builder's photo picker and the banner designer. */
