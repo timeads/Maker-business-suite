@@ -5,8 +5,9 @@
  *
  * A design is drawn with the kit it is given: a workspace's own kit (from `toDesignKit`) or a
  * built-in brand id. The typefaces are the ones the app ships, chosen by the kit's display
- * settings; nothing is fetched from anywhere else.
+ * settings, with a workspace's own uploaded ones (from the `brand-fonts` bucket only) in front.
  */
+import { fontFormat, withFace, type BrandFace } from "./brand-fonts";
 import { kitFor, type BrandKit } from "./brands";
 import { checkSlide, fitSlide, type Issue, type Measure } from "./slide-check";
 import {
@@ -53,11 +54,14 @@ export function serifHeadlines(kit: KitLike): boolean {
 
 /** Which of the app's typefaces each kind of slide text is drawn in, for a kit. */
 export function fontResolverFor(kit?: KitLike): FontResolver {
-  const headline = serifHeadlines(kit) ? HEADLINE : SANS;
+  // A workspace's own uploaded typefaces go first; the app's stay behind them as stand-ins.
+  const own = kitFor(kit).fonts;
+  const headline = withFace(own?.heading, serifHeadlines(kit) ? HEADLINE : SANS);
+  const reading = withFace(own?.body, READ);
   const stacks: Partial<Record<SlideFont, string>> = {
     display: headline,
-    body: READ,
-    read: READ,
+    body: reading,
+    read: reading,
     label: SANS,
     ui: SANS,
     hand: ASIDE,
@@ -105,9 +109,40 @@ function loadFaces(): Promise<void> {
  * Make sure every typeface a slide uses is loaded before it is measured or drawn, so a picture
  * never comes out in a stand-in face.
  */
+const ownFaces = new Map<string, Promise<void>>();
+
+/** Register a workspace's uploaded typefaces once per visit. One that fails leaves the app's in its place. */
+function loadOwnFaces(kit: KitLike): Promise<unknown> {
+  if (typeof FontFace === "undefined" || !document.fonts?.add) return Promise.resolve();
+  const fonts = kitFor(kit).fonts;
+  const wanted = [fonts?.heading, fonts?.body].filter((f): f is BrandFace => Boolean(f));
+  return Promise.all(
+    wanted.map((face) => {
+      const key = `${face.family}|${face.url}`;
+      let pending = ownFaces.get(key);
+      if (!pending) {
+        pending = new FontFace(
+          face.family,
+          `url("${face.url}") format("${fontFormat(face.url)}")`,
+          {
+            weight: "100 900",
+          },
+        )
+          .load()
+          .then((loaded) => {
+            document.fonts.add(loaded);
+          })
+          .catch(() => undefined);
+        ownFaces.set(key, pending);
+      }
+      return pending;
+    }),
+  );
+}
+
 export async function ensureSlideFonts(slide: Slide, kit?: KitLike): Promise<void> {
   if (typeof document === "undefined" || !document.fonts?.load) return;
-  await loadFaces();
+  await Promise.all([loadFaces(), loadOwnFaces(kit)]);
   const resolve = fontResolverFor(kit);
   const wanted = new Set(slide.layers.map((l) => canvasFont(l, 40, resolve)));
   await Promise.all([...wanted].map((font) => document.fonts.load(font).catch(() => undefined)));

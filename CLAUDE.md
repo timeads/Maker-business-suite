@@ -1462,6 +1462,18 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   save. `brandBrief()` puts the kit into drafting prompts as data;
   `toDesignKit()` turns it into the kit the email and slide designs draw
   with, choosing text colours by contrast. We never fetch a brand's website.
+  A kit can carry the brand's own typefaces (`fonts`: heading and body,
+  each a name, a file and a serif or sans stand-in): an owner or admin
+  uploads the file (`uploadBrandFont`, kept only when its first bytes say
+  WOFF2, WOFF, TrueType or OpenType) into the public `brand-fonts` bucket at
+  `<workspace>/font-<random>.<kind>`; the server is its only writer, and a
+  proposal can't change the fonts. `lib/design/brand-fonts.ts` is the one
+  place: faces are only loaded from that bucket's addresses (`safeFace`),
+  slides and banners draw in them (`fontResolverFor`), and emails put them
+  in front of a safe typeface (`fontStack`, `@font-face` with
+  `mso-font-alt`, and an Outlook-only style on the `bfh`/`bfb` classes) so
+  Gmail and Outlook show the safe one; the builder's Text styles can turn
+  them off for one email.
   How a workspace looks is a second config (`brand` / `appearance`): light,
   dark or the device's choice, set as `data-theme` on the workspace wrapper
   (`.tuft-scope` in `globals.css`), and optionally the kit's colours on the

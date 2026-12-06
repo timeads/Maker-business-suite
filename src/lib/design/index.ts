@@ -12,3 +12,4 @@ export * from "./html-sanitize";
 export * from "./link-check";
 export * from "./email-doc-optimize";
 export * from "./email-templates";
+export * from "./brand-fonts";

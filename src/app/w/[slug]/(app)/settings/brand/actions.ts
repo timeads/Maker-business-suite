@@ -15,6 +15,7 @@ import {
   tidyHex,
   type BrandKitConfig,
 } from "@/lib/brand/kit";
+import { FONT_MIME, brandFontUrl, sniffFont } from "@/lib/design/brand-fonts";
 import { getEntitlements } from "@/lib/entitlements";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -184,6 +185,45 @@ const list = (value: string) =>
     ),
   ].slice(0, 15);
 
+const MAX_FONT_BYTES = 4 * 1024 * 1024;
+
+export type FontUpload = { error?: string; path?: string; url?: string; name?: string };
+
+/**
+ * Keeps one font file for the kit. Only what its own first bytes say is a font (WOFF2, WOFF,
+ * TrueType or OpenType) is kept, under a random name in the workspace's folder of the public
+ * `brand-fonts` bucket. Nothing changes in the kit until it is saved.
+ */
+export async function uploadBrandFont(slug: string, formData: FormData): Promise<FontUpload> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const file = formData.get("font");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a font file first." };
+  if (file.size > MAX_FONT_BYTES) {
+    return { error: "A font file can be up to 4 MB. A .woff2 file is usually much smaller." };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = sniffFont(bytes);
+  if (!kind) {
+    return { error: "That doesn't look like a font file. Upload a .woff2, .woff, .ttf or .otf." };
+  }
+  const random = crypto.randomUUID().replace(/-/g, "").slice(0, 24);
+  const path = `${ctx.tenant.id}/font-${random}.${kind}`;
+  const { error } = await getAdminClient()
+    .storage.from("brand-fonts")
+    .upload(path, bytes, { contentType: FONT_MIME[kind], upsert: false });
+  if (error) return { error: "That font didn't upload. Please try again." };
+  // The file's own name, tidied, as a starting name the person can change.
+  const name = file.name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/[^A-Za-z0-9 ]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  return { path, url: brandFontUrl(path), name: name || "My font" };
+}
+
 /** Saves the kit a person has looked over. */
 export async function saveKit(
   slug: string,
@@ -242,6 +282,10 @@ export async function saveKit(
     colors,
     logo_on_light: logoOnLight,
     logo_on_dark: logoOnDark,
+    fonts: {
+      heading: fontFrom(formData, "heading", ctx.tenant.id),
+      body: fontFrom(formData, "body", ctx.tenant.id),
+    },
   });
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? "");
@@ -251,7 +295,9 @@ export async function saveKit(
           ? "Give your brand a name."
           : field === "site"
             ? "Write your website like yourshop.com."
-            : "Something in the kit isn't quite right. Check the fields and try again.",
+            : field === "fonts"
+              ? "Give each font a name using letters and numbers."
+              : "Something in the kit isn't quite right. Check the fields and try again.",
     };
   }
   const brandId = String(formData.get("brand_id") ?? "");
@@ -264,6 +310,19 @@ export async function saveKit(
   if (error) return { error: "We couldn't save that. Please try again." };
   revalidatePath(`/w/${slug}`, "layout");
   return { saved: true };
+}
+
+/** One of the kit's fonts from the form: only a file in this workspace's own folder, with a usable name. */
+function fontFrom(formData: FormData, role: "heading" | "body", tenantId: string) {
+  const path = String(formData.get(`font_${role}_path`) ?? "");
+  if (!path || !path.startsWith(`${tenantId}/`)) return null;
+  const name = String(formData.get(`font_${role}_name`) ?? "")
+    .replace(/[^A-Za-z0-9 ]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  const fallback = formData.get(`font_${role}_fallback`) === "serif" ? "serif" : "sans";
+  return { name: name || (role === "heading" ? "Heading font" : "Body font"), path, fallback };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

@@ -24,6 +24,7 @@ import {
   type TextStyle,
 } from "@/lib/design";
 import { useBuilder } from "./context";
+import { useHost } from "./host";
 import {
   AlignField,
   BorderField,
@@ -113,6 +114,25 @@ function BackgroundStyles({ g, set }: Part) {
   );
 }
 
+/** The brand kit's own typefaces, on or off for this email. */
+function BrandFontsField({ g, set }: Part) {
+  const own = useHost().kit?.fonts;
+  if (!own && !g.brandFonts) return null;
+  const names = [own?.heading?.family, own?.body?.family].filter(Boolean).join(" and ");
+  return (
+    <div className="space-y-1">
+      <CheckField
+        label={names ? `Use my brand fonts (${names})` : "Use my brand fonts"}
+        checked={Boolean(g.brandFonts)}
+        onChange={(on) => set({ brandFonts: on && own ? own : undefined })}
+      />
+      <p className="text-muted-foreground text-[11px]">
+        Apple Mail and iPhones show them. Gmail and Outlook show the font picked below instead.
+      </p>
+    </div>
+  );
+}
+
 function TextStyles({ g, set }: Part) {
   const { doc } = useBuilder();
   const [kind, setKind] = useState<TextKind>("p");
@@ -130,8 +150,9 @@ function TextStyles({ g, set }: Part) {
         onChange={setKind}
       />
       <p className="text-muted-foreground text-[11px]">{KIND_NAMES[kind]}</p>
+      <BrandFontsField g={g} set={set} />
       <SelectField
-        label="Font"
+        label={g.brandFonts ? "Font where yours can't show" : "Font"}
         value={style.font}
         options={FONT_OPTIONS}
         onChange={(font) => change({ font })}

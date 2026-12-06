@@ -13,7 +13,8 @@ import { FEELS, FEEL_LABELS, tidyHex, toDesignKit, type BrandKitConfig } from "@
 import { cn } from "@/lib/utils";
 import type { Appearance } from "@/lib/brand/appearance";
 import { PHONE_BAR_MAX, PHONE_TOOLS } from "@/lib/nav/phone-bar";
-import { saveAppearance, saveKit, suggestKit, type BrandState } from "./actions";
+import { brandFontUrl, fontFaceCss } from "@/lib/design/brand-fonts";
+import { saveAppearance, saveKit, suggestKit, uploadBrandFont, type BrandState } from "./actions";
 
 /** Twin of MAX_GUIDE_BYTES in actions.ts: checked here so a big file never reaches the server. */
 const GUIDE_MAX_BYTES = 20 * 1024 * 1024;
@@ -194,11 +195,12 @@ export function BrandKit({
           slug={slug}
           initial={
             suggested.draft
-              ? // A suggestion never names logos: keep the ones already chosen.
+              ? // A suggestion never names logos or fonts: keep the ones already chosen.
                 {
                   ...suggested.draft,
                   logo_on_light: kit?.logo_on_light ?? null,
                   logo_on_dark: kit?.logo_on_dark ?? null,
+                  fonts: kit?.fonts ?? { heading: null, body: null },
                 }
               : (kit ?? starter)
           }
@@ -442,6 +444,30 @@ function Editor({
           />
         </div>
 
+        <div className="flex flex-col gap-2">
+          <Label>Your fonts</Label>
+          <p className="text-muted-foreground text-xs">
+            Upload the font files you hold a licence for (web and email use). Banners and slides are
+            drawn in them, and emails use them where the reader&rsquo;s email program allows.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FontPick
+              slug={slug}
+              role="heading"
+              label="Headings"
+              initial={initial.fonts?.heading ?? null}
+              canEdit={canEdit}
+            />
+            <FontPick
+              slug={slug}
+              role="body"
+              label="Body text"
+              initial={initial.fonts?.body ?? null}
+              canEdit={canEdit}
+            />
+          </div>
+        </div>
+
         <FormMessage>{state.error}</FormMessage>
         {state.saved && (
           <FormMessage kind="success">
@@ -568,6 +594,138 @@ function LogoPick({
         )}
       </div>
     </Field>
+  );
+}
+
+type KitFont = BrandKitConfig["fonts"]["heading"];
+
+/** One of the kit's typefaces: an uploaded file, the name it goes by and what stands in for it. */
+function FontPick({
+  slug,
+  role,
+  label,
+  initial,
+  canEdit,
+}: {
+  slug: string;
+  role: "heading" | "body";
+  label: string;
+  initial: KitFont;
+  canEdit: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [font, setFont] = useState<KitFont>(initial);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const url = font ? brandFontUrl(font.path) : "";
+  // The sample is set in the file just uploaded, under a name of its own so nothing else changes.
+  const sample = `Kit ${role} preview`;
+
+  async function upload(file: File | undefined) {
+    if (!file || busy) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setNote("A font file can be up to 4 MB. A .woff2 file is usually much smaller.");
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    const form = new FormData();
+    form.set("font", file);
+    const result = await uploadBrandFont(slug, form);
+    setBusy(false);
+    if (input.current) input.current.value = "";
+    if (result.error || !result.path) {
+      setNote(result.error ?? "That font didn't upload. Please try again.");
+      return;
+    }
+    setFont({
+      name: font?.name || result.name || "My font",
+      path: result.path,
+      fallback: font?.fallback ?? (role === "heading" ? "serif" : "sans"),
+    });
+    setNote("Uploaded. Press “Save brand kit” to use it.");
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-sm border p-3">
+      <legend className="px-1 text-sm font-semibold">{label}</legend>
+      {font && (
+        <>
+          <input type="hidden" name={`font_${role}_path`} value={font.path} />
+          {url && (
+            <style>
+              {fontFaceCss({
+                heading: { family: sample, url, fallback: font.fallback },
+                body: null,
+              })}
+            </style>
+          )}
+          <p
+            className="truncate text-2xl leading-tight"
+            style={{
+              fontFamily: `'${sample}', ${font.fallback === "serif" ? "Georgia, serif" : "Arial, sans-serif"}`,
+            }}
+          >
+            {role === "heading" ? "Made by hand" : "Soft wool, bright colors, made to last."}
+          </p>
+          <Field label="Font name">
+            <Input
+              name={`font_${role}_name`}
+              maxLength={60}
+              value={font.name}
+              onChange={(e) => setFont({ ...font, name: e.target.value })}
+            />
+          </Field>
+          <Field
+            label="Where it can't show, use"
+            hint="Gmail and Outlook don't load your own fonts, so emails there use this."
+          >
+            <Select
+              name={`font_${role}_fallback`}
+              value={font.fallback}
+              onChange={(e) =>
+                setFont({ ...font, fallback: e.target.value === "serif" ? "serif" : "sans" })
+              }
+            >
+              <option value="serif">A serif, like Georgia</option>
+              <option value="sans">A sans serif, like Arial</option>
+            </Select>
+          </Field>
+        </>
+      )}
+      {!font && (
+        <p className="text-muted-foreground text-xs">
+          None yet, so the app&rsquo;s own fonts are used.
+        </p>
+      )}
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept=".woff2,.woff,.ttf,.otf"
+            className="sr-only"
+            id={`font-${role}`}
+            onChange={(e) => upload(e.target.files?.[0])}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+          >
+            {busy ? "Uploading…" : font ? "Upload a different file" : "Upload a font file"}
+          </Button>
+          {font && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setFont(null)}>
+              Remove
+            </Button>
+          )}
+        </div>
+      )}
+      {note && <p className="text-muted-foreground text-xs">{note}</p>}
+    </fieldset>
   );
 }
 

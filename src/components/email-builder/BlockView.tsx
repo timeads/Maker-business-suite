@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   FONTS,
+  fontStack,
   SOCIAL_NETWORKS,
   bannerWords,
   borderCss,
@@ -290,7 +291,7 @@ export function BlockView({
             // The banner's own text colour, so the stand-in already looks like the brand.
             color: block.design.slides[0].layers[0]?.color ?? readableInk(bg, false),
             padding: "40px 32px",
-            fontFamily: FONTS[g.text.h1.font].stack,
+            fontFamily: fontStack(doc, g.text.h1.font, "heading"),
           }}
         >
           <div style={{ fontSize: 30, lineHeight: 1.1 }}>{words.headline || "Banner"}</div>
@@ -327,7 +328,7 @@ export function BlockView({
               <p
                 style={{
                   margin: "10px 0 2px 0",
-                  fontFamily: FONTS[g.text.h3.font].stack,
+                  fontFamily: fontStack(doc, g.text.h3.font, "heading"),
                   fontSize: 17,
                   lineHeight: 1.3,
                   color: ink,
@@ -339,7 +340,7 @@ export function BlockView({
                 <p
                   style={{
                     margin: 0,
-                    fontFamily: FONTS.arial.stack,
+                    fontFamily: fontStack(doc, "arial", "body"),
                     fontSize: 14,
                     fontWeight: "bold",
                     color: linkLook(doc, section).color,
@@ -370,7 +371,7 @@ export function BlockView({
             overflow: "hidden",
             isolation: "isolate",
             contain: "paint",
-            fontFamily: FONTS[g.text.p.font].stack,
+            fontFamily: fontStack(doc, g.text.p.font, "body"),
             fontSize: 16,
             color: ink,
           }}
@@ -415,7 +416,7 @@ export function BlockView({
       const color = block.styles.color ?? linkLook(doc, section).color;
       const align = block.styles.align ?? "center";
       const font = {
-        fontFamily: FONTS[g.text.p.font].stack,
+        fontFamily: fontStack(doc, g.text.p.font, "body"),
         fontSize: block.styles.size ?? 14,
         lineHeight: 1.6,
         color,
@@ -499,7 +500,7 @@ export function BlockView({
             style={{
               paddingTop: 8,
               textAlign: "center",
-              fontFamily: FONTS[g.text.p.font].stack,
+              fontFamily: fontStack(doc, g.text.p.font, "body"),
               fontSize: 14,
               lineHeight: 1.5,
               color: linkLook(doc, section).color,
@@ -518,7 +519,7 @@ export function BlockView({
           style={{
             borderTop: `1px solid ${g.divider.color}`,
             paddingTop: 18,
-            fontFamily: FONTS.arial.stack,
+            fontFamily: fontStack(doc, "arial", "body"),
             fontSize: block.styles.size ?? 12,
             lineHeight: 1.6,
             color,

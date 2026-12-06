@@ -713,6 +713,12 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     description:
       "The brand's name, tagline, what it makes, its named colours (hex, main colour first, one dark and one light), its overall feel, and how it sounds: voice notes, words it likes and words it never uses. Drafts of posts and emails follow it.",
     schema: brandKitSchema,
+    // Font files are uploaded by a person; a proposal keeps the kit's fonts exactly as they are.
+    refuse: (next, current) =>
+      JSON.stringify((next as { fonts?: unknown })?.fonts ?? { heading: null, body: null }) ===
+      JSON.stringify((current as { fonts?: unknown })?.fonts ?? { heading: null, body: null })
+        ? null
+        : "Fonts are uploaded under Settings → Brand kit, so a proposal can't change them.",
     defaultBody: () => ({
       version: 1,
       name: "Your brand",

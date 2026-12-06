@@ -9,6 +9,7 @@ import { UNSUBSCRIBE_PLACEHOLDER } from "./email";
 import {
   CONTENT_WIDTH,
   FONTS,
+  fontStack,
   SOCIAL_NETWORKS,
   UNSUBSCRIBE_TAG,
   bannerWords,
@@ -31,6 +32,7 @@ import {
   type Section,
   type TextLook,
 } from "./email-doc";
+import { FALLBACK_STACK, fontFaceCss, type BrandFaces } from "./brand-fonts";
 import { normalizeDoc } from "./email-doc-read";
 import { sanitizeHtml } from "./html-sanitize";
 import { readableInk } from "./slide-design";
@@ -194,7 +196,7 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
       if (links.length === 0) return "";
       align = block.styles.align ?? "center";
       const color = block.styles.color ?? linkLook(doc, section).color;
-      const font = `font-family:${FONTS[g.text.p.font].stack};font-size:${block.styles.size ?? 14}px;line-height:1.6;`;
+      const font = `font-family:${fontStack(doc, g.text.p.font, "body")};font-size:${block.styles.size ?? 14}px;line-height:1.6;`;
       if (block.look === "links") {
         // Names as plain links, with a dot between: nothing here needs a picture to load.
         body =
@@ -242,7 +244,7 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
         `<a href="${esc(block.url)}" title="${esc(words)}" style="display:block;width:72px;line-height:72px;font-family:${FONTS.arial.stack};font-size:30px;color:#ffffff;text-decoration:none;text-align:center;">&#9654;</a></td></tr></table></div>` +
         `<!--[if gte mso 9]></v:textbox></v:rect><![endif]--></td></tr>` +
         // The words under it are the link for anyone whose email program hides pictures.
-        `<tr><td align="center" style="padding-top:8px;font-family:${FONTS[g.text.p.font].stack};font-size:14px;line-height:1.5;"><a href="${esc(block.url)}" style="color:${linkLook(doc, section).color};text-decoration:underline;">${esc(words)}</a></td></tr></table>`;
+        `<tr><td align="center" style="padding-top:8px;font-family:${fontStack(doc, g.text.p.font, "body")};font-size:14px;line-height:1.5;"><a href="${esc(block.url)}" style="color:${linkLook(doc, section).color};text-decoration:underline;">${esc(words)}</a></td></tr></table>`;
       break;
     }
     case "code": {
@@ -270,11 +272,11 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
         body =
           `${TABLE} style="background:${esc(bg)};"><tr><td style="padding:40px 32px;">` +
           (words.kicker
-            ? `<p style="margin:0 0 10px 0;font-family:${FONTS.arial.stack};font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${ink};">${esc(words.kicker)}</p>`
+            ? `<p style="margin:0 0 10px 0;font-family:${fontStack(doc, "arial", "body")};font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${ink};">${esc(words.kicker)}</p>`
             : "") +
-          `<h1 style="margin:0;font-family:${FONTS[h1.font].stack};font-size:38px;line-height:1.1;font-weight:${h1.bold ? "bold" : "normal"};color:${ink};">${esc(words.headline)}</h1>` +
+          `<h1 style="margin:0;font-family:${fontStack(doc, h1.font, "heading")};font-size:38px;line-height:1.1;font-weight:${h1.bold ? "bold" : "normal"};color:${ink};">${esc(words.headline)}</h1>` +
           (words.body
-            ? `<p style="margin:14px 0 0 0;font-family:${FONTS.arial.stack};font-size:16px;line-height:1.5;color:${ink};">${esc(words.body)}</p>`
+            ? `<p style="margin:14px 0 0 0;font-family:${fontStack(doc, "arial", "body")};font-size:16px;line-height:1.5;color:${ink};">${esc(words.body)}</p>`
             : "") +
           "</td></tr></table>";
       }
@@ -289,9 +291,9 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
           ? '<td width="50%" style="padding:0 8px 16px 8px;"></td>'
           : `<td width="50%" valign="top" style="padding:0 8px 16px 8px;"><a href="${esc(p.url)}" style="text-decoration:none;color:${ink};">` +
             `<img src="${esc(p.image)}" alt="${esc(p.title)}" width="${photo}" style="display:block;width:100%;max-width:${photo}px;height:auto;border:0;border-radius:6px;">` +
-            `<p style="margin:10px 0 2px 0;font-family:${FONTS[g.text.h3.font].stack};font-size:17px;line-height:1.3;color:${ink};">${esc(p.title)}</p>` +
+            `<p style="margin:10px 0 2px 0;font-family:${fontStack(doc, g.text.h3.font, "heading")};font-size:17px;line-height:1.3;color:${ink};">${esc(p.title)}</p>` +
             (p.price
-              ? `<p style="margin:0;font-family:${FONTS.arial.stack};font-size:14px;font-weight:bold;color:${linkLook(doc, section).color};">${esc(p.price)}</p>`
+              ? `<p style="margin:0;font-family:${fontStack(doc, "arial", "body")};font-size:14px;font-weight:bold;color:${linkLook(doc, section).color};">${esc(p.price)}</p>`
               : "") +
             "</a></td>";
       const rows: string[] = [];
@@ -308,7 +310,7 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
       const color = block.styles.color ?? SMALL_PRINT;
       align = block.styles.align ?? "center";
       body =
-        `${TABLE}><tr><td align="center" style="border-top:1px solid ${g.divider.color};padding-top:18px;font-family:${FONTS.arial.stack};font-size:${block.styles.size ?? 12}px;line-height:1.6;color:${color};text-align:${align};">` +
+        `${TABLE}><tr><td align="center" style="border-top:1px solid ${g.divider.color};padding-top:18px;font-family:${fontStack(doc, "arial", "body")};font-size:${block.styles.size ?? 12}px;line-height:1.6;color:${color};text-align:${align};">` +
         `<a href="${esc(block.site)}" style="color:${section.styles.textColor ?? g.text.p.color};font-weight:bold;text-decoration:none;">${esc(block.siteLabel)}</a><br>` +
         (block.why ? `${esc(block.why)}<br>` : "") +
         `<a href="${unsubscribe}" style="color:${color};text-decoration:underline;">Unsubscribe</a></td></tr></table>`;
@@ -397,14 +399,49 @@ export function renderBlockHtml(
  * The document is checked again on the way through, so only safe text and https: addresses
  * can reach the HTML whatever was typed.
  */
+/**
+ * Outlook on Windows ignores web fonts and, seeing one first in a stack, would fall back to Times
+ * New Roman. Every element set in a brand typeface gets a class, and a style only Outlook reads
+ * gives those the safe typeface instead.
+ */
+function markBrandFonts(
+  html: string,
+  faces: BrandFaces | undefined,
+): { html: string; mso: string } {
+  if (!faces) return { html, mso: "" };
+  const marks = (["heading", "body"] as const)
+    .map((role) => ({ face: faces[role], cls: role === "heading" ? "bfh" : "bfb" }))
+    .filter((m) => m.face);
+  if (marks.length === 0) return { html, mso: "" };
+  const marked = html.replace(
+    /<([a-z][a-z0-9]*)\b([^>]*)>/gi,
+    (tag, name: string, attrs: string) => {
+      const mark = marks.find((m) => attrs.includes(`font-family:'${m.face!.family}'`));
+      if (!mark) return tag;
+      return /\sclass="/.test(attrs)
+        ? tag.replace(/\sclass="([^"]*)"/, ` class="$1 ${mark.cls}"`)
+        : `<${name} class="${mark.cls}"${attrs}>`;
+    },
+  );
+  const mso = marks
+    .map((m) => `.${m.cls}{font-family:${FALLBACK_STACK[m.face!.fallback]}!important;}`)
+    .join("");
+  return { html: marked, mso: `<!--[if mso]><style>${mso}</style><![endif]-->` };
+}
+
 export function renderDocHtml(input: EmailDoc, opts: { lang?: string } = {}): string {
   const doc = normalizeDoc(input);
   const g = doc.globalStyles;
   const phone = new PhoneRules();
-  const sections = doc.sections
-    .map((s) => sectionHtml(doc, phone, s))
-    .filter(Boolean)
-    .join("\n");
+  const fonts = markBrandFonts(
+    doc.sections
+      .map((s) => sectionHtml(doc, phone, s))
+      .filter(Boolean)
+      .join("\n"),
+    g.brandFonts,
+  );
+  const sections = fonts.html;
+  const faces = fontFaceCss(g.brandFonts);
   // A background picture is an extra: many email programs leave it out, and the colour is what shows then.
   const picture = g.pageBgImage
     ? `background-image:url('${esc(g.pageBgImage)}');background-size:cover;background-position:center top;`
@@ -415,7 +452,7 @@ export function renderDocHtml(input: EmailDoc, opts: { lang?: string } = {}): st
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(doc.meta.subject || doc.title)}</title>
-<style>@media (max-width:600px){.${STACK}{display:block!important;width:100%!important;max-width:100%!important;}${phone.css()}}</style>
+${faces ? `<style>${faces}</style>\n${fonts.mso}\n` : ""}<style>@media (max-width:600px){.${STACK}{display:block!important;width:100%!important;max-width:100%!important;}${phone.css()}}</style>
 </head>
 <body style="margin:0;padding:0;background:${g.pageBg};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${g.pageBg};">${esc(doc.meta.previewText)}</div>

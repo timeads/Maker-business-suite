@@ -14,6 +14,8 @@ function luminance(hex: string): number {
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
 
+import type { BrandFaces } from "./brand-fonts";
+
 export type BrandId = "ttw" | "pyc" | "history";
 export type LayoutId =
   "statement" | "sale" | "product" | "split" | "grid" | "photo" | "note" | "closing" | "tag";
@@ -62,6 +64,8 @@ export interface BrandKit {
   wideLogo: boolean;
   /** Library tags of the brand's logos. */
   logos: { badge?: string; dark: string; light: string };
+  /** A workspace's own uploaded typefaces, used in place of the app's for headlines and words. */
+  fonts?: BrandFaces;
 }
 
 const TTW: BrandKit = {

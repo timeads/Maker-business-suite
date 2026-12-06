@@ -5,6 +5,7 @@
 //
 // Pure: no network, no DOM and no Deno APIs, so the app, the tests and the edge functions share it.
 
+import { withFace, type BrandFaces } from "./brand-fonts";
 import { kitFor, type BrandId } from "./brands";
 import {
   bannerWords,
@@ -80,7 +81,7 @@ export const plainStyles = (): BlockStyles => ({ sameForMobile: true, desktop: {
 export const isStyled = (styles: BlockStyles) =>
   JSON.stringify(styles) !== JSON.stringify(plainStyles());
 
-/** Typefaces every email program has. Brand typefaces only appear inside the banner picture. */
+/** Typefaces every email program has. A kit's own uploaded typefaces go in front of these (`fontStack`). */
 export const FONTS = {
   arial: { label: "Arial", stack: "Arial, Helvetica, sans-serif" },
   narrow: { label: "Arial Narrow", stack: "'Arial Narrow', Arial, Helvetica, sans-serif" },
@@ -93,6 +94,11 @@ export const FONTS = {
 } as const;
 export type FontId = keyof typeof FONTS;
 export const FONT_IDS = Object.keys(FONTS) as FontId[];
+
+/** A safe typeface's stack, with the brand's own heading or body typeface in front when the email has one. */
+export function fontStack(doc: EmailDoc, font: FontId, role: "heading" | "body"): string {
+  return withFace(doc.globalStyles.brandFonts?.[role], FONTS[font].stack);
+}
 
 /** The sizes of a kind of text that can differ between a computer and a phone. `spacing` is the gap left under it. */
 export interface TextSizes {
@@ -154,6 +160,11 @@ export interface GlobalStyles {
   image: { radius: number; border: Border; padding: Box };
   /** The email's logo, used by the logo picture in the header. `width` is in pixels. */
   logo: { src: string; width: number; align: Align; link: string };
+  /**
+   * The brand's own typefaces, put in front of the safe ones: email programs that load web fonts
+   * (Apple Mail, iPhone, Samsung) show them, the others show the safe typeface chosen above.
+   */
+  brandFonts?: BrandFaces;
 }
 
 interface Base {
@@ -916,7 +927,10 @@ export function textLook(
   const g = doc.globalStyles.text[block.type === "heading" ? (`h${block.level}` as TextKind) : "p"];
   const sizes = device === "mobile" && !g.sameForMobile ? g.mobile : g.desktop;
   return {
-    font: FONTS[section?.styles.font ?? g.font].stack,
+    // A section given its own typeface keeps exactly that one.
+    font: section?.styles.font
+      ? FONTS[section.styles.font].stack
+      : fontStack(doc, g.font, block.type === "heading" ? "heading" : "body"),
     size: ownSize(block, device) ?? sizes.size,
     lineHeight: sizes.lineHeight,
     spacing: sizes.spacing,
@@ -956,7 +970,7 @@ export function buttonLook(
     bg: g.bg,
     color: block.styles.color ?? g.color,
     border: borderCss(g.border),
-    font: FONTS[g.font].stack,
+    font: fontStack(doc, g.font, "body"),
     fontSize: ownSize(block, device) ?? BUTTON_FONT[sizes.size],
     bold: g.bold,
     italic: g.italic,

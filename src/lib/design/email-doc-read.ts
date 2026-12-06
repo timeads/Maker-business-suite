@@ -5,6 +5,7 @@
 //
 // Pure: no network, no DOM and no Deno APIs.
 
+import { safeFaces } from "./brand-fonts";
 import { kitFor, type BrandId } from "./brands";
 import { mainButton, normalizeEmail, THEMES, type EmailProduct, type EmailSpec } from "./email";
 import {
@@ -436,6 +437,7 @@ function globalStylesOf(raw: unknown, brand: BrandId): GlobalStyles {
       align: alignOr(logo.align, d.logo.align),
       link: safeHref(logo.link) || d.logo.link,
     },
+    ...(safeFaces(r.brandFonts) ? { brandFonts: safeFaces(r.brandFonts) } : {}),
   };
 }
 

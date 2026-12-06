@@ -36,6 +36,7 @@ import {
   type EmailDoc,
   type RowLayout,
   type SavedSection,
+  fontFaceCss,
 } from "@/lib/design";
 import { bannerDesign } from "@/lib/brand/slides";
 import type { SlideDesign } from "@/lib/design/slide-design";
@@ -679,6 +680,10 @@ export function EmailBuilder({
             <style href="email-builder-canvas" precedence="default">
               {CANVAS_CSS}
             </style>
+            {doc.globalStyles.brandFonts && (
+              // The brand's own typefaces, from the workspace's font bucket only (checked on read).
+              <style>{fontFaceCss(doc.globalStyles.brandFonts)}</style>
+            )}
             <TopBar
               status={status}
               onRetry={flush}

@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  FONT_FAMILY,
+  FONT_PATH,
+  brandFontUrl,
+  type BrandFace,
+  type BrandFaces,
+} from "../design/brand-fonts";
 import type { BrandKit, LayoutId } from "../design/brands";
 
 /**
@@ -38,6 +45,15 @@ const logoPath = z
   .nullable()
   .default(null);
 
+const brandFont = z
+  .object({
+    name: z.string().trim().regex(FONT_FAMILY),
+    path: z.string().regex(FONT_PATH),
+    fallback: z.enum(["serif", "sans"]),
+  })
+  .nullable()
+  .default(null);
+
 export const brandKitSchema = z.object({
   version: z.literal(1),
   name: z.string().trim().min(1).max(80),
@@ -68,6 +84,11 @@ export const brandKitSchema = z.object({
     }),
   logo_on_light: logoPath,
   logo_on_dark: logoPath,
+  /**
+   * The brand's own typefaces, uploaded by an owner or admin who holds the licence: one for
+   * headings and one for body text, each with the kind of safe typeface that stands in for it.
+   */
+  fonts: z.object({ heading: brandFont, body: brandFont }).default({ heading: null, body: null }),
 });
 export type BrandKitConfig = z.infer<typeof brandKitSchema>;
 
@@ -207,7 +228,21 @@ export function toDesignKit(config: BrandKitConfig): BrandKit {
     handScale: 1,
     wideLogo: true,
     logos: { dark: "logo", light: "logo-light" },
+    ...(designFaces(config) ? { fonts: designFaces(config) } : {}),
   };
+}
+
+/** The kit's typefaces with their public addresses, or undefined when it has none (or no address is known). */
+export function designFaces(config: BrandKitConfig): BrandFaces | undefined {
+  const face = (font: BrandKitConfig["fonts"]["heading"]): BrandFace | null => {
+    const url = font ? brandFontUrl(font.path) : "";
+    return font && url ? { family: font.name, url, fallback: font.fallback } : null;
+  };
+  const faces = {
+    heading: face(config.fonts?.heading ?? null),
+    body: face(config.fonts?.body ?? null),
+  };
+  return faces.heading || faces.body ? faces : undefined;
 }
 
 /**

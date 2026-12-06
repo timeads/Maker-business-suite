@@ -2,7 +2,14 @@ import { BRANDS } from "../design/brands";
 import type { EmailDoc } from "../design/email-doc";
 import { builtInTemplates, docFromTemplate, type EmailTemplate } from "../design/email-templates";
 import { contentOf } from "../design/slide-layouts";
-import { contrast, luminance, saturation, toDesignKit, type BrandKitConfig } from "./kit";
+import {
+  contrast,
+  designFaces,
+  luminance,
+  saturation,
+  toDesignKit,
+  type BrandKitConfig,
+} from "./kit";
 import { bannerDesign } from "./slides";
 
 /**
@@ -57,6 +64,7 @@ function recolour<T>(value: T, kit: BrandKitConfig, roles: Roles): T {
 export function workspaceTemplates(kit: BrandKitConfig): EmailTemplate[] {
   const roles = emailRoles(kit);
   const designKit = toDesignKit(kit);
+  const faces = designFaces(kit);
   const nameOf = (hex: string) => kit.colors.find((c) => c.hex === hex)?.name;
   return builtInTemplates("ttw").map((template) => {
     const out = recolour(template, kit, roles);
@@ -96,6 +104,8 @@ export function workspaceTemplates(kit: BrandKitConfig): EmailTemplate[] {
     }
     const button = out.globalStyles.button;
     if (/^#[0-9a-f]{6}$/i.test(button.bg)) button.color = readableOn(button.bg, roles);
+    // The brand's own typefaces go in front of the safe ones the template chose.
+    if (faces) out.globalStyles.brandFonts = faces;
     return out;
   });
 }

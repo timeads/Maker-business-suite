@@ -88,3 +88,36 @@ describe("emails in a workspace's own brand", () => {
     expect(html).not.toMatch(/tufttheworld/i);
   });
 });
+
+describe("a kit's own fonts in its emails", () => {
+  const ID = "11111111-2222-3333-4444-555555555555";
+  const withFonts = brandKitSchema.parse({
+    ...kit,
+    fonts: {
+      heading: { name: "Larken", path: `${ID}/font-aaaaaaaa1111.woff2`, fallback: "serif" },
+      body: null,
+    },
+  });
+
+  it("new emails carry the kit's fonts when the storage address is known", () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co";
+    try {
+      const doc = normalizeDoc(newWorkspaceEmail(withFonts, null));
+      expect(doc.globalStyles.brandFonts?.heading?.family).toBe("Larken");
+      expect(doc.globalStyles.brandFonts?.body).toBeNull();
+      expect(renderDocHtml(doc)).toContain("@font-face{font-family:'Larken'");
+    } finally {
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    }
+  });
+
+  it("a kit without fonts, or a font path outside the pattern, changes nothing", () => {
+    expect(normalizeDoc(newWorkspaceEmail(kit, null)).globalStyles.brandFonts).toBeUndefined();
+    expect(
+      brandKitSchema.safeParse({
+        ...kit,
+        fonts: { heading: { name: "X", path: "../x.woff2", fallback: "serif" }, body: null },
+      }).success,
+    ).toBe(false);
+  });
+});
