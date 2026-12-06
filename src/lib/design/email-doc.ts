@@ -172,7 +172,12 @@ interface Base {
   styles: BlockStyles;
 }
 export type HeadingBlock = Base & { type: "heading"; level: 1 | 2 | 3; html: string };
-export type ParagraphBlock = Base & { type: "paragraph"; html: string };
+/** Words in a rounded pill of their own colour (a badge) when `pill` is set. */
+export type ParagraphBlock = Base & {
+  type: "paragraph";
+  html: string;
+  pill?: { bg: string; color: string };
+};
 /** `width` is a percentage of the column. An image with the "logo" role shows the email's logo, as set in its styles. */
 export type ImageBlock = Base & {
   type: "image";
@@ -193,7 +198,12 @@ export type BannerBlock = Base & {
   alt: string;
   link: string;
 };
-export type ProductsBlock = Base & { type: "products"; items: EmailProduct[] };
+/** With `cards`, each product sits on a card of that colour and border. */
+export type ProductsBlock = Base & {
+  type: "products";
+  items: EmailProduct[];
+  cards?: { bg: string; border: string };
+};
 /** The small print every marketing email needs. The unsubscribe link is added when the HTML is made. */
 export type FooterBlock = Base & { type: "footer"; site: string; siteLabel: string; why: string };
 /** HTML the owner pasted in. It is only ever kept, shown and sent after sanitizeHtml has been over it. */

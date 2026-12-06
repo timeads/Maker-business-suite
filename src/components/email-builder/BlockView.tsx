@@ -147,16 +147,17 @@ export function BlockView({
     case "heading":
     case "paragraph": {
       const look = textLook(doc, block, section, device);
-      return (
+      const pill = block.type === "paragraph" ? block.pill : undefined;
+      const text = (
         <InlineText
           block={block}
           style={{
             margin: 0,
-            marginBottom: look.spacing,
+            marginBottom: pill ? 0 : look.spacing,
             fontFamily: look.font,
             fontSize: look.size,
             lineHeight: look.lineHeight,
-            color: look.color,
+            color: pill ? pill.color : look.color,
             textAlign: look.align,
             fontWeight:
               block.type === "heading" || look.bold ? (look.bold ? "bold" : "normal") : undefined,
@@ -165,6 +166,22 @@ export function BlockView({
             letterSpacing: look.letterSpacing || undefined,
           }}
         />
+      );
+      if (!pill) return text;
+      // A badge: the words in a rounded pill of their own colour.
+      return (
+        <div style={{ textAlign: look.align }}>
+          <div
+            style={{
+              display: "inline-block",
+              background: pill.bg,
+              borderRadius: 999,
+              padding: "6px 16px",
+            }}
+          >
+            {text}
+          </div>
+        </div>
       );
     }
     case "image": {
@@ -319,36 +336,69 @@ export function BlockView({
         <div className="grid grid-cols-2">
           {block.items.map((p, i) => (
             <div key={`${p.url}${i}`} style={{ padding: "0 8px 16px 8px" }}>
-              <img
-                src={p.image}
-                alt={p.title}
-                draggable={false}
-                style={{ display: "block", width: "100%", height: "auto", borderRadius: 6 }}
-              />
-              <p
-                style={{
-                  margin: "10px 0 2px 0",
-                  fontFamily: fontStack(doc, g.text.h3.font, "heading"),
-                  fontSize: 17,
-                  lineHeight: 1.3,
-                  color: ink,
-                }}
+              <div
+                style={
+                  block.cards
+                    ? {
+                        background: block.cards.bg,
+                        border: `1px solid ${block.cards.border}`,
+                        borderRadius: 10,
+                        padding: 12,
+                        height: "100%",
+                        boxSizing: "border-box",
+                      }
+                    : undefined
+                }
               >
-                {p.title}
-              </p>
-              {p.price && (
+                <img
+                  src={p.image}
+                  alt={p.title}
+                  draggable={false}
+                  style={{ display: "block", width: "100%", height: "auto", borderRadius: 6 }}
+                />
+                {p.badge && (
+                  <span
+                    style={{
+                      display: "inline-block",
+                      marginTop: 10,
+                      background: g.button.bg,
+                      color: g.button.color,
+                      borderRadius: 999,
+                      padding: "3px 10px",
+                      fontFamily: fontStack(doc, g.text.p.font, "body"),
+                      fontSize: 12,
+                      fontWeight: "bold",
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    {p.badge}
+                  </span>
+                )}
                 <p
                   style={{
-                    margin: 0,
-                    fontFamily: fontStack(doc, "arial", "body"),
-                    fontSize: 14,
-                    fontWeight: "bold",
-                    color: linkLook(doc, section).color,
+                    margin: "10px 0 2px 0",
+                    fontFamily: fontStack(doc, g.text.h3.font, "heading"),
+                    fontSize: 17,
+                    lineHeight: 1.3,
+                    color: ink,
                   }}
                 >
-                  {p.price}
+                  {p.title}
                 </p>
-              )}
+                {p.price && (
+                  <p
+                    style={{
+                      margin: 0,
+                      fontFamily: fontStack(doc, "arial", "body"),
+                      fontSize: 14,
+                      fontWeight: "bold",
+                      color: linkLook(doc, section).color,
+                    }}
+                  >
+                    {p.price}
+                  </p>
+                )}
+              </div>
             </div>
           ))}
         </div>

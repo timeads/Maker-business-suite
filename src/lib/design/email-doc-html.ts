@@ -133,13 +133,20 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
         (small.lineHeight !== look.lineHeight ? `line-height:${small.lineHeight}!important;` : "") +
         (small.spacing !== look.spacing ? `margin-bottom:${small.spacing}px!important;` : "");
       align = look.align;
+      const pill = block.type === "paragraph" ? block.pill : undefined;
       // Links inside formatted text take the email's link style. The text is already safe.
-      body = `<${tag}${phone.attr(onPhone)} style="${textCss(look, block.type === "heading")}">${block.html.replace(
+      body = `<${tag}${phone.attr(onPhone)} style="${textCss(pill ? { ...look, color: pill.color, spacing: 0 } : look, block.type === "heading")}">${block.html.replace(
         /<a href="([^"]*)">/g,
         (_all, href: string) =>
           // An unsubscribe link in the text is written the way the platform the email is now for expects, whichever it was put in as.
           `<a href="${href === UNSUBSCRIBE_TAG || href === UNSUBSCRIBE_PLACEHOLDER ? unsubscribeHref(doc.platform) : href}" style="${linkCss}">`,
       )}</${tag}>`;
+      // A badge: the words in a rounded cell of their own colour, as wide as the words.
+      if (pill) {
+        body =
+          `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${look.align}" style="${marginFor(look.align)}"><tr>` +
+          `<td bgcolor="${pill.bg}" style="background:${pill.bg};border-radius:999px;padding:6px 16px;">${body}</td></tr></table>`;
+      }
       break;
     }
     case "image": {
@@ -285,17 +292,31 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
     case "products": {
       if (block.items.length === 0) return "";
       const ink = section.styles.textColor ?? g.text.p.color;
-      const photo = Math.max(40, Math.round(inner / 2) - 16);
+      const cards = block.cards;
+      const photo = Math.max(40, Math.round(inner / 2) - 16 - (cards ? 24 : 0));
+      const badge = (p: (typeof block.items)[number]) =>
+        p.badge
+          ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:10px 0 0 0;"><tr><td bgcolor="${g.button.bg}" style="background:${g.button.bg};border-radius:999px;padding:3px 10px;font-family:${fontStack(doc, g.text.p.font, "body")};font-size:12px;font-weight:bold;letter-spacing:0.5px;color:${g.button.color};">${esc(p.badge)}</td></tr></table>`
+          : "";
+      const card = (inside: string) =>
+        cards
+          ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${cards.bg}" style="background:${cards.bg};border:1px solid ${cards.border};border-radius:10px;padding:12px;">${inside}</td></tr></table>`
+          : inside;
       const item = (p: (typeof block.items)[number] | undefined) =>
         !p
           ? '<td width="50%" style="padding:0 8px 16px 8px;"></td>'
-          : `<td width="50%" valign="top" style="padding:0 8px 16px 8px;"><a href="${esc(p.url)}" style="text-decoration:none;color:${ink};">` +
-            `<img src="${esc(p.image)}" alt="${esc(p.title)}" width="${photo}" style="display:block;width:100%;max-width:${photo}px;height:auto;border:0;border-radius:6px;">` +
-            `<p style="margin:10px 0 2px 0;font-family:${fontStack(doc, g.text.h3.font, "heading")};font-size:17px;line-height:1.3;color:${ink};">${esc(p.title)}</p>` +
-            (p.price
-              ? `<p style="margin:0;font-family:${fontStack(doc, "arial", "body")};font-size:14px;font-weight:bold;color:${linkLook(doc, section).color};">${esc(p.price)}</p>`
-              : "") +
-            "</a></td>";
+          : `<td width="50%" valign="top" style="padding:0 8px 16px 8px;">` +
+            card(
+              `<a href="${esc(p.url)}" style="text-decoration:none;color:${ink};">` +
+                `<img src="${esc(p.image)}" alt="${esc(p.title)}" width="${photo}" style="display:block;width:100%;max-width:${photo}px;height:auto;border:0;border-radius:6px;">` +
+                badge(p) +
+                `<p style="margin:10px 0 2px 0;font-family:${fontStack(doc, g.text.h3.font, "heading")};font-size:17px;line-height:1.3;color:${ink};">${esc(p.title)}</p>` +
+                (p.price
+                  ? `<p style="margin:0;font-family:${fontStack(doc, "arial", "body")};font-size:14px;font-weight:bold;color:${linkLook(doc, section).color};">${esc(p.price)}</p>`
+                  : "") +
+                "</a>",
+            ) +
+            "</td>";
       const rows: string[] = [];
       for (let i = 0; i < block.items.length; i += 2)
         rows.push(`<tr>${item(block.items[i])}${item(block.items[i + 1])}</tr>`);

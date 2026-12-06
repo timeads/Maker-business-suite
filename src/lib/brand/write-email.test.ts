@@ -46,6 +46,8 @@ const written = {
   signoff: "Ana, Wild Thread",
   highlights: [],
   products: [] as string[],
+  product_badges: [],
+  looks: [],
 };
 
 describe("writing an email with Claude", () => {

@@ -735,7 +735,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "social",
     name: "Email looks",
     description:
-      "Layouts read from emails the business uploaded as examples, offered first when an email is written with Claude: each look's name and about line, and the parts it is built from. The first brand's looks are under email_looks, every other brand's under email_looks-<brand id>. A proposal may only rename a look or change its about line; looks are added from an example under Settings → Brand kit.",
+      "Email templates read from emails the business uploaded as examples, offered first when an email is written with Claude: each look's name and about line, its email document and its slots (the places that take new words). The first brand's looks are under email_looks, every other brand's under email_looks-<brand id>. A proposal may only rename a look or change its about line; looks are added from an example under Settings → Brand kit.",
     schema: emailLooksSchema,
     refuse: (next, current) => {
       const shape = (body: unknown) =>

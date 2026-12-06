@@ -147,8 +147,19 @@ const productOf = (p: unknown): EmailProduct => {
     price: text(x.price, 30),
     url: safeUrl(x.url),
     image: safeUrl(x.image),
+    ...(text(x.badge, 24) ? { badge: text(x.badge, 24) } : {}),
   };
 };
+
+/** Two colours, or nothing when either isn't one. */
+function colorPair<K extends string>(raw: unknown, a: K, b: K): Record<K, string> | undefined {
+  const r = part(raw);
+  const one = hexOr(r[a], "");
+  const two = hexOr(r[b], "");
+  return one && two ? ({ [a]: one, [b]: two } as Record<K, string>) : undefined;
+}
+const withPill = (pill: { bg: string; color: string } | undefined) => (pill ? { pill } : {});
+const withCards = (cards: { bg: string; border: string } | undefined) => (cards ? { cards } : {});
 
 function bannerDesignOf(raw: unknown): SlideDesign | null {
   const design = normalizeDesign(raw);
@@ -168,7 +179,12 @@ function blockOf(raw: unknown, brand: BrandId): Block | null {
         html: sanitizeInline(r.html),
       };
     case "paragraph":
-      return { ...base, type: "paragraph", html: sanitizeInline(r.html) };
+      return {
+        ...base,
+        type: "paragraph",
+        html: sanitizeInline(r.html),
+        ...(r.pill ? withPill(colorPair(r.pill, "bg", "color")) : {}),
+      };
     case "image":
       return {
         ...base,
@@ -206,6 +222,7 @@ function blockOf(raw: unknown, brand: BrandId): Block | null {
           .slice(0, 8)
           .map(productOf)
           .filter((p) => p.title && p.url && p.image),
+        ...(r.cards ? withCards(colorPair(r.cards, "bg", "border")) : {}),
       };
     case "code":
       return { ...base, type: "code", html: sanitizeHtml(r.html).html };

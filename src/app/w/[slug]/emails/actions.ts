@@ -263,12 +263,21 @@ export async function writeEmailWithClaude(
   }
 
   try {
-    const catalog = await loadCatalog(ctx, ask);
-    const reading = example && !("error" in example) ? readEmailExample(kit, example) : null;
-    const draftPromise = writeEmail({
+    const [catalog, saved, read] = await Promise.all([
+      loadCatalog(ctx, ask),
+      loadSavedLooks(ctx, brandId),
+      // A one-off example is read first, so Claude can write for its slots too.
+      example && !("error" in example)
+        ? readEmailExample(kit, example).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const oneOff = read?.ok ? [{ ...read.look, name: "From your example" }] : [];
+    const offered = [...oneOff, ...saved].slice(0, 3);
+    const draft = await writeEmail({
       kit,
       ask,
       catalog,
+      looks: offered,
       today: new Intl.DateTimeFormat("en-US", {
         timeZone: ctx.tenant.timezone,
         weekday: "long",
@@ -277,10 +286,6 @@ export async function writeEmailWithClaude(
         day: "numeric",
       }).format(new Date()),
     });
-    const [draft, read] = await Promise.all([
-      draftPromise,
-      reading ? reading.catch(() => null) : Promise.resolve(null),
-    ]);
     // Metered whether or not a draft came back: the tokens were spent.
     const { error: usageError } = await getAdminClient().rpc("record_usage", {
       p_tenant_id: ctx.tenant.id,
@@ -304,17 +309,15 @@ export async function writeEmailWithClaude(
       ...draft.written.sections.map((section) => section.heading),
     ].join(" ");
     const match = pickPhoto(pictures, about);
-    const saved = await loadSavedLooks(ctx, brandId);
-    const oneOff = read?.ok ? [{ ...read.look, name: "From your example" }] : [];
     const looks = emailLooks(
       kit,
       draft.written,
       {
         photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
-        products: tidyPicks(draft.written.products, catalog),
+        products: tidyPicks(draft.written.products, catalog, draft.written.product_badges),
         logos: logosFrom(pictures, kit),
       },
-      [...oneOff, ...saved],
+      offered,
     ).map((l) => (oneOff[0] && l.look === `saved:${oneOff[0].id}` ? { ...l, look: "example" } : l));
     return {
       prompt: ask,

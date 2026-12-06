@@ -156,7 +156,11 @@ export function catalogForPrompt(items: CatalogItem[]): string {
  * The products Claude picked, kept only where the reference is one we gave, each once, at most
  * eight and an even number (they sit two to a row); one alone is shown as one.
  */
-export function tidyPicks(picks: unknown, items: CatalogItem[]): EmailProduct[] {
+export function tidyPicks(
+  picks: unknown,
+  items: CatalogItem[],
+  badges: unknown = [],
+): EmailProduct[] {
   if (!Array.isArray(picks)) return [];
   const byRef = new Map(items.map((i) => [i.ref, i]));
   const chosen: CatalogItem[] = [];
@@ -170,5 +174,26 @@ export function tidyPicks(picks: unknown, items: CatalogItem[]): EmailProduct[] 
     if (chosen.length === CATALOG_MAX_PICKS) break;
   }
   const even = chosen.length > 1 && chosen.length % 2 ? chosen.slice(0, -1) : chosen;
-  return even.map(({ title, price, image, url }) => ({ title, price, image, url }));
+  // A badge only for a product that was picked, cut to a few words.
+  const badgeOf = new Map<string, string>();
+  for (const b of Array.isArray(badges) ? badges : []) {
+    const ref = String((b as { product?: unknown })?.product ?? "")
+      .trim()
+      .toUpperCase();
+    const words = String((b as { badge?: unknown })?.badge ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(" ")
+      .slice(0, 3)
+      .join(" ")
+      .slice(0, 24);
+    if (ref && words) badgeOf.set(ref, words);
+  }
+  return even.map(({ ref, title, price, image, url }) => ({
+    title,
+    price,
+    image,
+    url,
+    ...(badgeOf.get(ref) ? { badge: badgeOf.get(ref) } : {}),
+  }));
 }

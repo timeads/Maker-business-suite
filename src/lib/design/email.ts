@@ -13,6 +13,8 @@ export interface EmailProduct {
   price: string;
   url: string;
   image: string;
+  /** A short word on the product's card, like "New" or "20% off". */
+  badge?: string;
 }
 
 /** Where the email will be sent from: it decides how the unsubscribe link is written. */

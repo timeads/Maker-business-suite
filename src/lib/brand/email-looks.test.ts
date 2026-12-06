@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDoc, renderDocHtml, type EmailDoc } from "../design";
 import { findConfig, validateConfig } from "../assistant/registry";
-import { brandKitSchema } from "./kit";
+import { brandKitSchema, luminance } from "./kit";
 import {
-  SAMPLE_WRITING,
   buildReadPrompt,
-  emailFromLook,
+  emailFromTemplate,
   exampleFromBytes,
   exampleHtmlText,
+  kitColor,
+  lookPreview,
+  looksForPrompt,
   looksKeyFor,
   parseLooks,
   readEmailExample,
   sniffExample,
-  tidyLook,
-  type EmailLookSpec,
+  templateFromReading,
+  type LookReadingRaw,
 } from "./email-looks";
-import { emailLooks } from "./write-email";
+import { emailLooks, type WrittenEmail } from "./write-email";
+import { tidyPicks } from "./email-catalog";
 
 const kit = brandKitSchema.parse({
   version: 1,
@@ -43,31 +46,200 @@ const EXAMPLE_HTML = `<!DOCTYPE html><html><head><script src="https://cdn.exampl
 <tr><td><div class="grid-cols-3"><p>Machine</p><p>Yarn</p><p>Support</p></div></td></tr>
 <tr><td class="bg-charcoal">Address · Unsubscribe</td></tr></table></body></html>`;
 
-// What Claude says about it (some of it wrong on purpose, for the tidying to catch).
-const RAW = {
-  name: "  Studio announcement  ",
-  about: "A blue logo band, a big serif headline, then dated sessions in boxes.",
-  page_color: "oat",
-  content_color: "white",
-  accent_color: "Cobalt",
-  heading_font: "serif" as const,
-  body_font: "sans" as const,
-  heading_size: "large" as const,
+const block = (
+  over: Partial<
+    LookReadingRaw["sections"][number]["rows"][number]["columns"][number]["blocks"][number]
+  >,
+) => ({
+  type: "text" as const,
+  slot: "",
+  words: "",
+  hint: "",
+  level: "2" as const,
   align: "left" as const,
-  button_shape: "square" as const,
-  button_style: "filled" as const,
-  parts: [
-    { part: "hero" as const, background: "oat" },
-    { part: "header" as const, background: "cobalt" },
-    { part: "photo" as const, background: "none" },
-    { part: "cards" as const, background: "oat" },
-    { part: "body" as const, background: "" },
-    { part: "highlights" as const, background: "none" },
-    { part: "highlights" as const, background: "none" },
+  color: "",
+  background: "",
+  size: 0,
+  bold: false,
+  italic: false,
+  uppercase: false,
+  picture: "none" as const,
+  height: 0,
+  ...over,
+});
+const section = (
+  name: string,
+  background: string,
+  rows: { layout: "1" | "2" | "3" | "1:2" | "2:1"; columns: ReturnType<typeof block>[][] }[],
+) => ({
+  name,
+  background,
+  border: "",
+  padding_top: 12,
+  padding_bottom: 12,
+  rows: rows.map((r) => ({ layout: r.layout, columns: r.columns.map((blocks) => ({ blocks })) })),
+});
+
+// What Claude reads out of a sale email like the owner's: an announcement bar, the logo with nav
+// links, a hero with a pill badge and a button with a note beside it, a tinted band of product
+// cards, a story beside a photo, and a dark footer.
+const RAW: LookReadingRaw = {
+  name: "  Sale with product cards ",
+  about: "A bold sale hero, product cards on a soft band, and a story beside a photo.",
+  page_bg: "#f4eeec",
+  content_bg: "#ffffff",
+  text_color: "#223737",
+  heading_color: "#0a5fdc",
+  link_color: "#0a5fdc",
+  heading_font: "serif",
+  body_font: "sans",
+  headline_size: 48,
+  button_shape: "pill",
+  button_bg: "#0a5fdc",
+  button_text: "#ffffff",
+  button_outline: false,
+  footer_bg: "#213838",
+  footer_text: "#f5edeb",
+  sections: [
+    section("Announcement", "#213838", [
+      {
+        layout: "1",
+        columns: [
+          [
+            block({
+              slot: "announcement",
+              words: "Free shipping over $75 this week",
+              uppercase: true,
+              bold: true,
+              align: "center",
+              color: "#ffffff",
+              size: 12,
+            }),
+          ],
+        ],
+      },
+    ]),
+    section("Header", "", [
+      {
+        layout: "2",
+        columns: [
+          [block({ type: "logo" })],
+          [block({ type: "nav", words: "Shop | Workshops | Kits", align: "right" })],
+        ],
+      },
+    ]),
+    section("Hero", "#f5edeb", [
+      {
+        layout: "1",
+        columns: [
+          [
+            block({
+              type: "badge",
+              slot: "badge",
+              words: "Sale ends Sunday",
+              background: "#5ce1c6",
+              color: "#213838",
+              uppercase: true,
+            }),
+            block({
+              type: "heading",
+              level: "1",
+              slot: "headline",
+              words: "Twenty percent off every kit",
+              hint: "the offer",
+            }),
+            block({ slot: "intro", words: "Our biggest sale of the year, for a few days only." }),
+          ],
+        ],
+      },
+      {
+        layout: "2",
+        columns: [
+          [block({ type: "button", slot: "cta", words: "Shop the sale" })],
+          [block({ slot: "cta_note", words: "Ends Sunday at midnight", italic: true })],
+        ],
+      },
+    ]),
+    section("Products", "#e9f9f5", [
+      {
+        layout: "1",
+        columns: [
+          [
+            block({
+              type: "heading",
+              slot: "products_heading",
+              words: "Picked for you",
+              uppercase: true,
+            }),
+            block({ type: "products", background: "#ffffff", color: "#d0d0d0" }),
+          ],
+        ],
+      },
+    ]),
+    section("Story", "", [
+      {
+        layout: "2",
+        columns: [
+          [block({ type: "image", picture: "photo" })],
+          [
+            block({ type: "heading", level: "2", slot: "story_heading", words: "From the studio" }),
+            block({
+              slot: "story",
+              words:
+                "A longer story about how the kits are put together by hand, one at a time, in the studio. ".repeat(
+                  2,
+                ),
+            }),
+          ],
+        ],
+      },
+    ]),
+    section("Empty", "", [{ layout: "1", columns: [[]] }]),
   ],
 };
 
-const sectionNames = (doc: EmailDoc) => doc.sections.map((s) => s.name);
+const names = (doc: EmailDoc) => doc.sections.map((s) => s.name);
+const blocksOf = (doc: EmailDoc) =>
+  doc.sections.flatMap((s) => s.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)));
+
+const WRITTEN: WrittenEmail = {
+  subject: "New kits are here",
+  preview: "Three colorways, ready to ship",
+  banner: {
+    layout: "statement",
+    color: "",
+    kicker: "Just in",
+    headline: "New kits are here",
+    body: "Three colorways.",
+    badge: "",
+  },
+  sections: [
+    { heading: "", body: "Our new kits arrived this week." },
+    { heading: "What's inside", body: "Everything you need to start." },
+  ],
+  highlights: [],
+  button: { label: "See the kits", url: "https://wildthread.com/kits" },
+  signoff: "",
+  products: [],
+  product_badges: [],
+  looks: [
+    {
+      look: "L1",
+      slots: [
+        { name: "headline", text: "New kits, three colorways" },
+        { name: "badge", text: "Just in" },
+        { name: "cta", text: "See the kits" },
+        { name: "cta_note", text: "" },
+        { name: "intro", text: "Fresh from the studio this week." },
+        { name: "story", text: "How we chose the colors." },
+        { name: "story_heading", text: "Behind the colors" },
+        { name: "products_heading", text: "The new kits" },
+        { name: "announcement", text: "New kits are in" },
+        { name: "not_a_slot", text: "ignored" },
+      ],
+    },
+  ],
+};
 
 describe("email looks from examples", () => {
   it("knows an example by its own first bytes", () => {
@@ -93,101 +265,162 @@ describe("email looks from examples", () => {
     expect(prompt).toMatch(/<example kind="html">[\s\S]*Upcoming sessions[\s\S]*<\/example>/);
   });
 
-  it("tidies Claude's description into the kit's own colors and a sensible order", () => {
-    const look = tidyLook(RAW, kit, "html", "lk_test01")!;
-    expect(look.name).toBe("Studio announcement");
-    expect(look.accent).toBe("cobalt");
-    // A color the kit doesn't have follows the starter's.
-    expect(look.content).toBe("");
-    // The logo band goes to the top, a part shows once, and words go one way only.
-    expect(look.parts.map((p) => p.part)).toEqual([
-      "header",
-      "hero",
-      "photo",
-      "cards",
-      "highlights",
-    ]);
-    expect(look.parts[0].background).toBe("cobalt");
-    expect(look.parts.find((p) => p.part === "photo")?.background).toBe("");
-    // Words always have somewhere to go.
-    const bare = tidyLook(
-      { ...RAW, parts: [{ part: "header", background: "" }] },
-      kit,
-      "png",
-      "lk_test02",
-    )!;
-    expect(bare.parts.map((p) => p.part)).toEqual(["header", "body"]);
+  it("draws the example's colors toward the kit's", () => {
+    // A near match becomes the kit's own; white and greys stay.
+    expect(kitColor("#0a5fdc", kit)).toBe("#085ede");
+    expect(kitColor("#FFFFFF", kit)).toBe("#ffffff");
+    expect(kitColor("#777", kit)).toBe("#777777");
+    expect(kitColor("not a color", kit)).toBe("");
+    // A pale tint keeps its lightness, in the kit color closest in hue (mint, not cobalt).
+    const tint = kitColor("#e9f9f5", kit);
+    expect(tint).not.toBe("#5ce1c6");
+    expect(Math.abs(luminance(tint) - luminance("#e9f9f5"))).toBeLessThan(0.02);
   });
 
-  it("builds an email in the look's order from the builder's blocks, readable on every band", () => {
-    const look = tidyLook(RAW, kit, "html", "lk_test01")!;
-    const doc = emailFromLook(
-      kit,
-      SAMPLE_WRITING,
-      { photo: { url: "https://cdn.shopify.com/photo.jpg", alt: "At the frame" } },
-      look,
-    );
-    expect(sectionNames(doc)).toEqual([
+  it("rebuilds the example as a template of the builder's blocks, with slots for new words", () => {
+    const look = templateFromReading(RAW, kit, "png", "lk_test01")!;
+    expect(look.name).toBe("Sale with product cards");
+    // Every band in order, an empty one left out, the footer always last.
+    expect(names(look.doc)).toEqual([
+      "Announcement",
       "Header",
       "Hero",
-      "Photo",
-      "Intro",
-      "Card",
-      "Gap",
-      "Card",
-      "Highlights",
+      "Products",
+      "Story",
       "Footer",
     ]);
-    const header = doc.sections[0];
-    expect(header.styles.contentBg).toBe("#085ede");
-    // White words on the blue band.
-    expect(header.styles.textColor).toBe("#f5edeb");
-    expect(doc.globalStyles.pageBg).toBe("#f5edeb");
+    const doc = look.doc;
     expect(doc.globalStyles.text.h1.font).toBe("georgia");
-    expect(doc.globalStyles.text.p.font).toBe("arial");
-    expect(doc.globalStyles.button.shape).toBe("square");
+    expect(doc.globalStyles.text.h1.desktop.size).toBe(48);
+    expect(doc.globalStyles.button.shape).toBe("pill");
     expect(doc.globalStyles.button.bg).toBe("#085ede");
-    const highlights = doc.sections.find((s) => s.name === "Highlights")!;
-    expect(highlights.rows[0].layout).toBe("3");
-    // It survives a save exactly as any other email does.
-    const saved = normalizeDoc(JSON.parse(JSON.stringify(doc)));
-    expect(sectionNames(saved)).toEqual(sectionNames(doc));
-    const html = renderDocHtml(saved);
-    expect(html).toContain("Made by hand");
-    expect(html).toContain("cdn.shopify.com/photo.jpg");
-  });
-
-  it("leaves out a part with nothing to show, and draws an outline pill button", () => {
-    const look: EmailLookSpec = {
-      ...tidyLook(RAW, kit, "png", "lk_test03")!,
-      button_shape: "pill",
-      button_style: "outline",
-      parts: [
-        { part: "photo", background: "" },
-        { part: "products", background: "" },
-        { part: "body", background: "" },
-        { part: "button", background: "" },
-      ],
-    };
-    // No website, so no button: only the words are left.
-    const noSite = emailFromLook({ ...kit, site: "" }, SAMPLE_WRITING, {}, look);
-    expect(sectionNames(noSite)).toEqual(["Body", "Footer"]);
-    const withSite = emailFromLook(kit, SAMPLE_WRITING, {}, look);
-    expect(sectionNames(withSite)).toEqual(["Body", "Button", "Footer"]);
-    expect(withSite.globalStyles.button.shape).toBe("pill");
-    expect(withSite.globalStyles.button.border.style).toBe("solid");
-  });
-
-  it("offers the brand's own looks first, then the built-in ones", () => {
-    const own = tidyLook(RAW, kit, "html", "lk_test01")!;
-    const looks = emailLooks(kit, SAMPLE_WRITING, {}, [own]);
-    expect(looks.map((l) => l.look)).toEqual(["saved:lk_test01", "banner", "calm"]);
-    expect(looks[0].name).toBe("Studio announcement");
-    expect(emailLooks(kit, SAMPLE_WRITING, {}).map((l) => l.look)).toEqual([
-      "banner",
-      "calm",
-      "letter",
+    expect(doc.sections[0].styles.contentBg).toBe("#213838");
+    // Columns side by side, as the example has them.
+    expect(doc.sections[1].rows[0].layout).toBe("2");
+    expect(doc.sections[4].rows[0].layout).toBe("2");
+    // The nav goes to the brand's own site; the badge is a pill.
+    const all = blocksOf(doc);
+    const nav = all.find((b) => b.type === "paragraph" && b.html.includes("Workshops"));
+    expect(nav && nav.type === "paragraph" && nav.html).toContain('href="https://wildthread.com"');
+    const badge = all.find((b) => b.type === "paragraph" && b.pill);
+    expect(badge && badge.type === "paragraph" && badge.pill?.bg).toBe("#5ce1c6");
+    const products = all.find((b) => b.type === "products");
+    expect(products && products.type === "products" && products.cards?.bg).toBe("#ffffff");
+    expect(look.slots.map((s) => s.name)).toEqual([
+      "announcement",
+      "badge",
+      "headline",
+      "intro",
+      "cta",
+      "cta_note",
+      "products_heading",
+      "products",
+      "photo",
+      "story_heading",
+      "story",
     ]);
+    const announcement = look.slots[0];
+    expect(announcement).toMatchObject({ kind: "line", upper: true, bold: true });
+    expect(look.slots.find((s) => s.name === "story")?.kind).toBe("text");
+    // It reads back exactly as stored, like any saved email.
+    const stored = JSON.parse(JSON.stringify({ version: 1, items: [look] }));
+    const [back] = parseLooks(stored);
+    expect(names(back.doc)).toEqual(names(look.doc));
+    expect(back.slots).toEqual(look.slots);
+    // Nothing usable: no bands, or no words to write.
+    expect(templateFromReading({ ...RAW, sections: [] }, kit, "png")).toBeNull();
+  });
+
+  it("previews a look with its example's words, and fills it with an email's own", () => {
+    const look = templateFromReading(RAW, kit, "png", "lk_test01")!;
+    const preview = renderDocHtml(lookPreview(kit, look));
+    expect(preview).toContain("FREE SHIPPING OVER $75 THIS WEEK");
+    expect(preview).toContain("Twenty percent off every kit");
+    // Nothing to show where the products and photo go, so those parts are left out, and the
+    // story's words take the whole width.
+    expect(preview).not.toContain('<td width="50%" valign="top"');
+    expect(preview).not.toContain("<img");
+    expect(preview).not.toContain("PICKED FOR YOU");
+
+    const doc = emailFromTemplate(
+      kit,
+      look,
+      {
+        subject: WRITTEN.subject,
+        preview: WRITTEN.preview,
+        slots: { headline: "New kits, three colorways", cta: "See the kits", cta_note: "" },
+        buttonUrl: "https://elsewhere.example/buy",
+      },
+      {
+        photo: { url: "https://cdn.shopify.com/photo.jpg", alt: "At the frame" },
+        products: [
+          {
+            title: "Kit",
+            price: "$40",
+            url: "https://wildthread.com/k",
+            image: "https://cdn.shopify.com/k.jpg",
+            badge: "New",
+          },
+        ],
+      },
+    );
+    const html = renderDocHtml(normalizeDoc(JSON.parse(JSON.stringify(doc))));
+    expect(html).toContain("New kits, three colorways");
+    expect(html).toContain("cdn.shopify.com/photo.jpg");
+    expect(html).toContain(">New</td>");
+    // The example's words never reach a real email; a button only goes to the brand's site.
+    expect(html).not.toContain("Twenty percent");
+    expect(html).not.toContain("Ends Sunday");
+    expect(html).toContain('href="https://wildthread.com"');
+    expect(html).not.toContain("elsewhere.example");
+    // A band whose words were all left empty goes.
+    expect(names(doc)).not.toContain("Announcement");
+    expect(doc.meta.subject).toBe("New kits are here");
+  });
+
+  it("offers the brand's own looks first, written for by Claude, then the built-in ones", () => {
+    const own = templateFromReading(RAW, kit, "html", "lk_test01")!;
+    const looks = emailLooks(kit, WRITTEN, {}, [own]);
+    expect(looks.map((l) => l.look)).toEqual(["saved:lk_test01", "banner", "calm"]);
+    const html = renderDocHtml(looks[0].doc);
+    expect(html).toContain("Behind the colors");
+    expect(html).toContain("NEW KITS ARE IN");
+    expect(html).not.toContain("ignored");
+    // With no words written for a look, the email's own words go where each kind of slot goes.
+    const fallback = renderDocHtml(emailLooks(kit, { ...WRITTEN, looks: [] }, {}, [own])[0].doc);
+    expect(fallback).toContain("New kits are here");
+    expect(fallback).toContain("Our new kits arrived this week.");
+    expect(fallback).not.toContain("Twenty percent");
+    // The slots, as Claude is shown them.
+    const prompt = looksForPrompt([own]);
+    expect(prompt).toMatch(/^L1:/);
+    expect(prompt).toContain("headline (the main headline");
+    expect(prompt).toContain('the example said: "Twenty percent off every kit"');
+    expect(prompt).not.toContain("products (");
+  });
+
+  it("puts a badge only on a product that was picked", () => {
+    const items = [
+      {
+        ref: "P1",
+        title: "Kit",
+        price: "$40",
+        image: "https://cdn.shopify.com/a.jpg",
+        url: "https://wildthread.com/a",
+      },
+      {
+        ref: "P2",
+        title: "Yarn",
+        price: "$9",
+        image: "https://cdn.shopify.com/b.jpg",
+        url: "https://wildthread.com/b",
+      },
+    ] as never[];
+    const picked = tidyPicks(["P1", "P2"], items, [
+      { product: "p1", badge: "  New   in stock today " },
+      { product: "P9", badge: "Gone" },
+    ]);
+    expect(picked.map((p) => p.badge)).toEqual(["New in stock", undefined]);
   });
 
   it("reads an example with Claude and keeps only what fits", async () => {
@@ -205,31 +438,40 @@ describe("email looks from examples", () => {
       }) as never;
     const example = exampleFromBytes(bytes(EXAMPLE_HTML)) as { kind: "html"; text: string };
     const good = await readEmailExample(kit, example, client(RAW));
-    expect(good).toMatchObject({ ok: true, tokens: 120, look: { from: "html", accent: "cobalt" } });
+    expect(good).toMatchObject({ ok: true, tokens: 120, look: { from: "html" } });
     expect(await readEmailExample(kit, example, client(null, "refusal"))).toMatchObject({
       ok: false,
       reason: "declined",
     });
+    expect(await readEmailExample(kit, example, client({ ...RAW, sections: [] }))).toMatchObject({
+      ok: false,
+      reason: "unusable",
+    });
   });
 
-  it("is kept per brand, and a proposal may only rename a look", () => {
+  it("is kept per brand, an earlier parts-only look is let go, and a proposal may only rename", () => {
     expect(looksKeyFor("kit")).toBe("email_looks");
     expect(looksKeyFor("kit-11111111-2222-3333-4444-555555555555")).toBe(
       "email_looks-11111111-2222-3333-4444-555555555555",
     );
-    const look = tidyLook(RAW, kit, "html", "lk_test01")!;
-    const body = { version: 1, items: [look] };
-    expect(parseLooks(body)).toEqual([look]);
-    expect(parseLooks({ version: 1, items: [{ id: "nope" }] })).toEqual([]);
+    const look = templateFromReading(RAW, kit, "html", "lk_test01")!;
+    const body = JSON.parse(JSON.stringify({ version: 1, items: [look] }));
+    expect(parseLooks(body)).toHaveLength(1);
+    const old = {
+      id: "lk_old001",
+      name: "Old",
+      from: "png",
+      parts: [{ part: "body", background: "" }],
+    };
+    expect(parseLooks({ version: 1, items: [old, ...body.items] }).map((l) => l.id)).toEqual([
+      "lk_test01",
+    ]);
     const entry = findConfig("brand", "email_looks-11111111-2222-3333-4444-555555555555")!;
     expect(entry).toBeTruthy();
     expect(validateConfig(entry, body)).toMatchObject({ ok: true });
-    const renamed = { version: 1, items: [{ ...look, name: "Workshop news" }] };
+    const renamed = { version: 1, items: [{ ...body.items[0], name: "Sale news" }] };
     expect(entry.refuse!(renamed, body)).toBeNull();
-    const changed = { version: 1, items: [{ ...look, parts: [{ part: "body", background: "" }] }] };
+    const changed = { version: 1, items: [{ ...body.items[0], slots: [] }] };
     expect(entry.refuse!(changed, body)).toMatch(/Settings → Brand kit/);
-    expect(
-      entry.refuse!({ version: 1, items: [look, { ...look, id: "lk_test09" }] }, body),
-    ).toMatch(/rename/);
   });
 });

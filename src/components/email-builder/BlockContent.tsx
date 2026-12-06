@@ -184,10 +184,22 @@ export function BlockContent({ block }: { block: Block }) {
       );
     case "paragraph":
       return (
-        <Note>
-          Click the text on the email to change it. Select words to make them bold, italic,
-          underlined or a link. Press Enter for a new line.
-        </Note>
+        <div className="space-y-4">
+          <Note>
+            Click the text on the email to change it. Select words to make them bold, italic,
+            underlined or a link. Press Enter for a new line.
+          </Note>
+          {block.pill && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => patch({ pill: undefined })}
+            >
+              Show as plain text, without the badge
+            </Button>
+          )}
+        </div>
       );
     case "image":
       if (block.role === "logo") {

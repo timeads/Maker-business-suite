@@ -13,7 +13,7 @@ export type LookCard = {
   id: string;
   name: string;
   about: string;
-  /** The look drawn with sample words, for the preview. */
+  /** The look drawn with its example's own words, for the preview. */
   html: string;
 };
 
@@ -21,8 +21,8 @@ const FROM_WORDS =
   "A picture (PNG or JPEG, up to 5 MB), a PDF (up to 20 MB) or an HTML file (up to 2 MB).";
 
 /**
- * Emails the business likes, read into looks that "Write with Claude" offers first. Only the
- * description of each layout is kept; the uploaded file is read once and let go.
+ * Emails the business likes, read into templates that "Write with Claude" offers first. Only the
+ * template is kept; the uploaded file is read once and let go.
  */
 export function EmailLooks({
   slug,
@@ -41,7 +41,7 @@ export function EmailLooks({
   return (
     <Section
       title="Email looks from your examples"
-      description="Upload an email you like and Claude reads how it's laid out: the order of its parts, which of your colors go where, the type and the buttons. When you write an email with Claude, your looks are offered first. Emails are rebuilt in your colors from the builder's own blocks, so they follow the layout rather than copy it pixel for pixel."
+      description="Upload an email you like and Claude rebuilds it as a template from the builder's own blocks: its bands, columns, badges, buttons, photos and product cards, in your colors and type. The places that change from one email to the next (the announcement, the headline, the story) are kept as spaces for new words. When you write an email with Claude, your looks are offered first and Claude writes words to fit each one. The preview shows the template with your example's own words."
     >
       {looks.length > 0 && (
         <ul className="flex flex-wrap gap-3">
@@ -83,7 +83,7 @@ export function EmailLooks({
               )}
               <SubmitButton
                 variant="outline"
-                pendingText="Claude is reading it…"
+                pendingText="Claude is rebuilding it… this can take a minute"
                 className="sm:w-fit"
               >
                 Read this example

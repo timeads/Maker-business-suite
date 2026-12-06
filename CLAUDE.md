@@ -1509,16 +1509,28 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   kit → Email looks from your examples, owners and admins): an uploaded
   email (PNG, JPEG, PDF or HTML, known by its first bytes, `sniffExample`)
   is read ONCE by Claude with structured output and no tools, the example
-  marked as material, into a look in a fixed vocabulary (`LOOK_PARTS`, the
-  KIT's color names, serif or sans, button shape), tidied by `tidyLook` and
-  kept as a config per brand (`brand` / `email_looks`,
-  `email_looks-<brand id>`, at most six). The file is never stored, and an
+  marked as material, into a TEMPLATE of the builder's own blocks (bands,
+  rows and columns, headings, text, pill badges (`paragraph.pill`), nav
+  links, buttons, photos, product cards (`products.cards`, a product's
+  `badge`), logo, dividers, spacers). `templateFromReading` builds it in
+  code: colors drawn toward the kit's (`kitColor`), text kept readable,
+  nav links and buttons only to the kit's site, the starter's footer with
+  the unsubscribe link always last, tidied by `normalizeDoc`. Words that
+  change per email are named slots (`slots`: block id, kind, hint, the
+  example's own words as `sample`, room); it is kept as a config per brand
+  (`brand` / `email_looks`, `email_looks-<brand id>`, at most six; earlier
+  parts-only looks are dropped on read). The file is never stored, and an
   HTML example is only text for Claude (`exampleHtmlText`): never rendered,
-  run or fetched. `emailFromLook` builds the email by code from the
-  builder's blocks in the kit's colors; "Write with Claude" offers the
-  brand's looks first (a one-off example from the write box before them,
-  not kept), the built-in looks after. Reading counts against the AI
-  allowance; a proposal may only rename a look.
+  run or fetched. "Write with Claude" offers the brand's looks first (a
+  one-off example from the write box, read before writing and not kept,
+  before them), the built-in looks after: the same call writes each look's
+  slots (`L1`… references, `looksForPrompt`; the sample is a guide to
+  length and tone, never facts), `emailFromTemplate` puts them in (an empty
+  slot takes its block out, a band left empty goes), and with no words for
+  a look the email's own words fill it (`slotsFromWriting`): a sample never
+  reaches a real email, only the settings preview (`lookPreview`, with the
+  workspace's own photos). Reading counts against the AI allowance; a
+  proposal may only rename a look.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call

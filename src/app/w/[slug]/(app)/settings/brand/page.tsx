@@ -11,13 +11,7 @@ import { publicAssetUrl } from "@/lib/social/worker";
 import { BrandKit, type LogoChoice } from "./brand-form";
 import { BrandList } from "./brand-list";
 import { EmailLooks } from "./email-looks";
-import {
-  MAX_LOOKS,
-  SAMPLE_WRITING,
-  emailFromLook,
-  looksKeyFor,
-  parseLooks,
-} from "@/lib/brand/email-looks";
+import { MAX_LOOKS, lookPreview, looksKeyFor, parseLooks } from "@/lib/brand/email-looks";
 import { BRAND_MODULE } from "@/lib/brand/kit";
 import { renderDocHtml } from "@/lib/design";
 import { brandLogoAssets } from "@/lib/social/photo-match";
@@ -70,7 +64,7 @@ export default async function BrandKitPage({
     });
   const brand = pickBrand(brands, wanted);
   const { kit } = await loadBrandKit(supabase, ctx.tenant.id, brand?.id);
-  // The brand's looks from its examples, each drawn with sample words for its preview.
+  // The brand's looks from its examples, each drawn with its example's own words for its preview.
   const { data: looksRow } = await supabase
     .from("configs")
     .select("body")
@@ -92,12 +86,23 @@ export default async function BrandKitPage({
     onLight: found?.onLight?.url ?? null,
     onDark: found?.onDark?.url ?? null,
   };
+  // The workspace's own latest photos stand in for the photo and products in a look's preview.
+  const samplePhotos = pictures
+    .filter((p) => !p.tags.some((t) => /logo/i.test(t)) && !/logo/i.test(p.title))
+    .slice(0, 4)
+    .map((p) => ({ url: p.url, alt: "" }));
+  const products = samplePhotos.map((p) => ({
+    title: "Your product",
+    price: "",
+    url: p.url,
+    image: p.url,
+  }));
   const looks = kit
     ? parseLooks(looksRow?.body).map((look) => ({
         id: look.id,
         name: look.name,
         about: look.about,
-        html: renderDocHtml(emailFromLook(kit, SAMPLE_WRITING, { logos }, look)),
+        html: renderDocHtml(lookPreview(kit, look, { logos, photo: samplePhotos[0], products })),
       }))
     : [];
   const accounts: Record<string, number> = {};

@@ -102,7 +102,8 @@ export function WriteWithClaude({
             />
             <span className="text-muted-foreground text-xs">
               An email whose layout you&rsquo;d like this one to follow: a picture, PDF or HTML
-              file. It&rsquo;s offered as the first look and isn&rsquo;t kept. To keep a look for
+              file. Claude rebuilds its design first, then writes to fit it, so this takes a little
+              longer. It&rsquo;s offered as the first look and isn&rsquo;t kept. To keep a look for
               every email, add it under Settings → Brand kit.
             </span>
           </div>

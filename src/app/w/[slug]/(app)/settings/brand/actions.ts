@@ -539,8 +539,9 @@ const brandIdOf = (raw: unknown) => {
 };
 
 /**
- * Reads an email the business likes (a picture, PDF or HTML file) into a look for its emails.
- * The file is read once and never kept; only Claude's description of the layout is saved.
+ * Reads an email the business likes (a picture, PDF or HTML file) into a look for its emails: a
+ * template of the builder's blocks with named places for new words. The file is read once and
+ * never kept; only the template is saved.
  */
 export async function addEmailLook(
   slug: string,
