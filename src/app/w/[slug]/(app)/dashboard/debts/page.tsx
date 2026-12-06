@@ -327,7 +327,7 @@ export default async function PayoffPlanPage({
                       <span className="text-muted-foreground">
                         {m.id === lastMilestone && notCleared.length === 0
                           ? " is the last one"
-                          : m.plan === "revenue_share"
+                          : m.plan === "revenue_share" && m.freed === 0
                             ? " stops taking a share of sales: that stays in the business"
                             : m.rollsInto
                               ? ` frees ${money(m.freed)} a month for ${m.rollsInto}`

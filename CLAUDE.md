@@ -295,7 +295,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   the plan starts frees its payment only when a person ticked "I still put
   this payment toward my debts" (`money_debts.still_paying`,
   `set_money_debt_still_paying`, owners and admins; off by default); one
-  paid off during the plan always does. The four order cards are
+  paid off during the plan always does, except a share-of-sales debt,
+  which frees what it was taking (its base, else its share) only with that
+  same tick on. The four order cards are
   `runPlan` in each order (`result.runs`), so "Your plan" is the headline;
   `debt/consistency.test.ts` holds every place to the same
   months and cents. A month set by hand (`money_debt_plan_months.pool_cents`)

@@ -194,9 +194,11 @@ export type PlanDebt = {
   /** Counted in the plan (the dashboard's active, waiting and auto). */
   active: boolean;
   /**
-   * Already paid off when the plan starts and its payment still goes to the
-   * debts (a person's tick, `money_debts.still_paying`): only then does it
-   * free that payment for the others from the first month.
+   * Its payment goes on to the other debts once it's paid off (a person's
+   * tick, `money_debts.still_paying`). Needed for a debt already paid off
+   * when the plan starts to free its payment from the first month, and for
+   * a share-of-revenue debt to free what it was taking when it's paid off.
+   * Pool and fixed debts paid off during the plan free theirs regardless.
    */
   stillPaying?: boolean;
 };
@@ -379,7 +381,7 @@ export type RunOptions = {
  *    off before the plan starts frees its usual payment only when ticked as
  *    still paying, `stillPaying`; one cleared during
  *    the plan frees what the plan was paying it: a pool debt's minimum, a
- *    fixed debt's payment; a share of revenue never frees anything).
+ *    fixed debt's payment; a share of revenue frees what it was taking only when ticked).
  * 2. The emergency fund takes its share of the pool first: a fixed amount
  *    a month, else a share of it, until the target is reached; all of it
  *    once no pool debt is left; or the amount set by hand (never more than
@@ -414,6 +416,7 @@ export function runPlan(input: PlanInput, options: RunOptions): PlanRun {
     base: basePayment(d),
     revolvingBp: d.revolvingBp ? clean(d.revolvingBp) : 0,
     priority: d.priority,
+    stillPaying: d.stillPaying === true,
   }));
   const byId = new Map(debts.map((d) => [d.id, d]));
   const order = attackOrder(
@@ -421,9 +424,20 @@ export function runPlan(input: PlanInput, options: RunOptions): PlanRun {
     options.strategy,
     options.hybridThreshold,
   ).map((d) => d.id);
-  const freedBy = (d: (typeof debts)[number]) =>
-    d.plan === "pool" ? d.minimum : d.plan === "fixed" ? d.base : 0;
   const revenueShare = shareOf(clean(input.averageRevenue), clean(input.revenueSharePct), 100);
+  // A share-of-revenue debt frees what it was taking only when a person
+  // ticked that the money goes on to the debts once it's paid off; untouched,
+  // that money stays in the business.
+  const freedBy = (d: (typeof debts)[number]) =>
+    d.plan === "pool"
+      ? d.minimum
+      : d.plan === "fixed"
+        ? d.base
+        : d.stillPaying
+          ? d.base > 0
+            ? d.base
+            : revenueShare
+          : 0;
 
   // Debts already paid off when the plan starts free their usual payments
   // at once only when a person ticked that the money still goes to the

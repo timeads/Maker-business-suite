@@ -880,6 +880,7 @@ export function StillPayingTick({
   on,
   name,
   amount,
+  label,
 }: {
   slug: string;
   debtId: string;
@@ -887,6 +888,8 @@ export function StillPayingTick({
   name: string;
   /** Its usual payment in words, or null when it has none. */
   amount: string | null;
+  /** Words in place of the usual ones (a debt paid from sales says it ahead of time). */
+  label?: string;
 }) {
   const [said, setSaid] = useState<DebtActionState>({});
   const [pending, start] = useTransition();
@@ -903,7 +906,8 @@ export function StillPayingTick({
             start(async () => setSaid(await setDebtStillPaying(slug, debtId, next)));
           }}
         />
-        I still put {amount ? `its ${amount} a month` : "this payment"} toward my debts
+        {label ??
+          `I still put ${amount ? `its ${amount} a month` : "this payment"} toward my debts`}
       </label>
       {say(said)}
     </span>

@@ -309,6 +309,18 @@ export default async function DebtsPage({ params }: { params: Promise<{ slug: st
                           </th>
                           <td className="px-2 py-2">
                             {group ? "One payment for several debts" : PLAN_KIND_WORDS[d.plan]}
+                            {canEdit && !group && d.plan === "revenue_share" && (
+                              <span className="mt-1 block">
+                                <StillPayingTick
+                                  slug={tenant.slug}
+                                  debtId={d.id}
+                                  on={d.stillPaying === true}
+                                  name={d.name}
+                                  amount={null}
+                                  label="When it's paid off, put what it was taking toward my other debts"
+                                />
+                              </span>
+                            )}
                           </td>
                           <td className="px-2 py-2 text-right tabular-nums">
                             {d.balance === null ? "Not given" : money(d.balance)}

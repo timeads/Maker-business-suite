@@ -386,7 +386,30 @@ describe("the plan", () => {
     expect(plan.slice(0, 3).map((m) => m.others)).toEqual([17_000, 17_000, 16_000]);
   });
 
-  it("adds a fixed debt's payment to the pool once it's paid, never a share-of-revenue one", () => {
+  it("sends a share-of-revenue debt's share on to the debts once it's paid, only when ticked", () => {
+    const withTick = (stillPaying: boolean) =>
+      runPlan(
+        {
+          ...PLAN,
+          debts: PLAN.debts.map((d) => (d.id === "share" ? { ...d, stillPaying } : d)),
+        },
+        own,
+      ).months;
+    // Paid off in the third month at 7% of 1,000.00 a month: 70.00 a month after.
+    expect(withTick(true)[3].pool).toBe(22_000);
+    expect(withTick(false)[3].pool).toBe(15_000);
+    expect(
+      withTick(true)
+        .slice(0, 3)
+        .map((m) => m.pool),
+    ).toEqual(
+      withTick(false)
+        .slice(0, 3)
+        .map((m) => m.pool),
+    );
+  });
+
+  it("adds a fixed debt's payment to the pool once it's paid, not an unticked share-of-revenue one", () => {
     expect(plan[3].pool).toBe(15_000);
     expect(plan.slice(3, 6).map((m) => [m.emergencyIn, m.emergencyBalance, m.extra])).toEqual([
       [4_500, 9_000, 10_500],
