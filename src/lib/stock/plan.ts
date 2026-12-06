@@ -919,5 +919,5 @@ export const ORDER_STATUS: Record<
   ordered: { label: "Sent, waiting", tone: "open" },
   partial: { label: "Part arrived", tone: "waiting" },
   closed: { label: "All in", tone: "good" },
-  cancelled: { label: "Cancelled", tone: "closed" },
+  cancelled: { label: "Canceled", tone: "closed" },
 };

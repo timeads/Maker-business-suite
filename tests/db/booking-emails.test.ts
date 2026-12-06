@@ -268,7 +268,7 @@ describe("a reminder that fails is not lost", () => {
     ).toMatchObject({ status: "unsure", changed: false });
   });
 
-  it("a retry is dropped once the date has started or the booking is cancelled", async () => {
+  it("a retry is dropped once the date has started or the booking is canceled", async () => {
     const svc = await workshop(bob, tenantB);
     const started = await date(bob, svc, 12);
     const late = await book(tenantB, started);
@@ -395,7 +395,7 @@ describe("when the shop cancels a booking", () => {
     expect((await claim()).filter((c) => c.booking_id === made.booking_id)).toEqual([]);
   });
 
-  it("a cancelled order says which bookings went; nothing is queued for a past date, a switched-off workspace or another workspace", async () => {
+  it("a canceled order says which bookings went; nothing is queued for a past date, a switched-off workspace or another workspace", async () => {
     const svc = await workshop(bob, tenantB);
     const coming = await date(bob, svc, 72);
     const past = await date(bob, svc, 80);

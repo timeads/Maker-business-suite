@@ -162,7 +162,7 @@ describe("processStripeEvent", () => {
     });
   });
 
-  it("lets a workspace resubscribe after cancelling", async () => {
+  it("lets a workspace resubscribe after canceling", async () => {
     const w = world({
       sub_old: stripeSub({ id: "sub_old", status: "canceled", ended_at: 1_700_000_000 }),
       sub_new: stripeSub({ id: "sub_new", status: "active", trial_end: null }),

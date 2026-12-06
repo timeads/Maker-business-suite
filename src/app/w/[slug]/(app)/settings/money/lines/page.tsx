@@ -134,7 +134,7 @@ export default async function RevenueLinesSettings({
         <CardHeader>
           <CardTitle>How revenue is counted</CardTitle>
           <CardDescription>
-            Cancelled and test orders never count. Every figure on Money says which of these it
+            Canceled and test orders never count. Every figure on Money says which of these it
             shows.
           </CardDescription>
         </CardHeader>

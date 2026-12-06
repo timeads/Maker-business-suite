@@ -167,7 +167,7 @@ export default async function EventbritePage({ params }: { params: Promise<{ slu
                         {d.services?.name ?? "Workshop"},{" "}
                         {formatWhen(d.starts_at, d.ends_at, tenant.timezone)}
                       </Link>
-                      {d.cancelled_at && <Badge>Cancelled</Badge>}
+                      {d.cancelled_at && <Badge>Canceled</Badge>}
                       {state ? (
                         <Badge tone={state.tone}>{state.label}</Badge>
                       ) : (

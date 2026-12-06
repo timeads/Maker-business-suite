@@ -45,15 +45,15 @@ export const MESSAGE_INFO: Record<MessageKey, { name: string; when: string }> = 
   day_of: { name: "Day-of reminder", when: "On the day, when it's switched on." },
   followup: { name: "Thank-you", when: "After the date, when it's switched on." },
   booking_cancelled: {
-    name: "Booking cancelled",
+    name: "Booking canceled",
     when: "When you cancel one person's booking and tick to email them.",
   },
   session_cancelled: {
-    name: "Date cancelled",
+    name: "Date canceled",
     when: "To everyone booked when you cancel a whole date.",
   },
   shop_cancelled: {
-    name: "Cancelled by a shop refund",
+    name: "Canceled by a shop refund",
     when: "When a refund or cancellation in your shop takes a booking off the list.",
   },
   moved: { name: "Moved to another date", when: "When you move someone to another date." },
@@ -233,31 +233,31 @@ export const DEFAULT_WORDS: Record<MessageKey, MessageWords> = {
     body: ["Hi {{first_name}},", "", "{{note}}", "", "{{business_name}}"].join("\n"),
   },
   booking_cancelled: {
-    subject: "Your booking was cancelled: {{workshop}} with {{business_name}}",
+    subject: "Your booking was canceled: {{workshop}} with {{business_name}}",
     body: [
       "Hi {{first_name}},",
       "",
-      "{{business_name}} has cancelled your booking for {{workshop}} on {{when}}.",
+      "{{business_name}} has canceled your booking for {{workshop}} on {{when}}.",
       "",
       "{{payment_line}}",
     ].join("\n"),
   },
   session_cancelled: {
-    subject: "Cancelled: {{workshop}} with {{business_name}}",
+    subject: "Canceled: {{workshop}} with {{business_name}}",
     body: [
       "Hi {{first_name}},",
       "",
-      "We're sorry: {{workshop}} on {{when}} has been cancelled by {{business_name}}.",
+      "We're sorry: {{workshop}} on {{when}} has been canceled by {{business_name}}.",
       "",
       "{{payment_line}}",
     ].join("\n"),
   },
   shop_cancelled: {
-    subject: "Your booking was cancelled: {{workshop}} with {{business_name}}",
+    subject: "Your booking was canceled: {{workshop}} with {{business_name}}",
     body: [
       "Hi {{first_name}},",
       "",
-      "Your booking for {{workshop}} on {{when}} has been cancelled.",
+      "Your booking for {{workshop}} on {{when}} has been canceled.",
       "",
       "If that wasn't expected, or you'd like to book another date, just reply to {{business_name}} and they'll help.",
     ].join("\n"),

@@ -290,7 +290,7 @@ describe("dashboard queries", () => {
   const from = "2026-10-01T00:00:00Z";
   const to = "2026-12-01T00:00:00Z";
 
-  it("groups sales by month in the workspace's timezone and leaves out cancelled and test orders", async () => {
+  it("groups sales by month in the workspace's timezone and leaves out canceled and test orders", async () => {
     await asUser(db, alice, async (tx) => {
       const { rows } = await tx.query<{
         period: string;

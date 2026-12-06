@@ -290,7 +290,7 @@ export default async function BookingEmailLogPage({
             </div>
           )}
           <p className="text-muted-foreground mt-4 text-xs">
-            Confirmation emails and the emails you send by hand (moving, cancelling, a note to
+            Confirmation emails and the emails you send by hand (moving, canceling, a note to
             everyone) go straight away and aren&apos;t listed here; a person&apos;s own page has
             &ldquo;Send the confirmation again&rdquo;. Texts are all listed, with Twilio&apos;s
             words beside any that didn&apos;t go.

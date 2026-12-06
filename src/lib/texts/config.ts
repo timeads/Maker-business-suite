@@ -30,7 +30,7 @@ export const TEXT_INFO: Record<TextKind, { name: string; when: string }> = {
   day_of: { name: "Day-of reminder", when: "On the day, a few hours before." },
   followup: { name: "Thank-you", when: "After the date." },
   cancelled: {
-    name: "Cancelled by a shop refund",
+    name: "Canceled by a shop refund",
     when: "When a refund or cancellation in your shop takes a booking off the list.",
   },
   moved: { name: "Moved to another date", when: "When you move someone to another date." },

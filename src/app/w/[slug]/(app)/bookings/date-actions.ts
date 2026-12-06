@@ -49,7 +49,7 @@ function sharedRefusal(message: string): string {
     return "One of those dates already shares its places with another class.";
   }
   if (message.includes("date_over")) {
-    return "That date has already happened or was cancelled.";
+    return "That date has already happened or was canceled.";
   }
   if (message.includes("bad_limit")) return "How many places do they share? Between 1 and 1,000.";
   return OOPS;
@@ -121,7 +121,7 @@ export async function unshareSeats(
 const MOVE_REFUSALS: Record<string, string> = {
   in_the_past: "Pick a time in the future.",
   already_started: "This date has already started, so its time can't be changed.",
-  date_cancelled: "This date was cancelled.",
+  date_cancelled: "This date was canceled.",
   date_taken: "This workshop already has a date at that time.",
   shared_apart:
     "This date shares its places with a class at the same time. Stop sharing first, or pick a time that still overlaps.",
@@ -242,7 +242,7 @@ export async function deleteDate(
   if (error) {
     return {
       error: error.message.includes("has_bookings")
-        ? "Someone has booked this date (even if they cancelled since), so it can't be deleted. You can cancel it instead."
+        ? "Someone has booked this date (even if they canceled since), so it can't be deleted. You can cancel it instead."
         : OOPS,
     };
   }

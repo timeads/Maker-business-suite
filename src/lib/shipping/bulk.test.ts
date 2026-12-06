@@ -38,7 +38,7 @@ describe("which orders a bulk run will buy for", () => {
 
   it("leaves out anything that needs a person, and says why", () => {
     const why = (over: Partial<BulkOrderFacts>) => orderRefusal({ ...fine, ...over });
-    expect(why({ cancelled: true })).toMatch(/cancelled/);
+    expect(why({ cancelled: true })).toMatch(/canceled/);
     expect(why({ unitsLeft: 0 })).toMatch(/already gone/);
     expect(why({ pickedUp: true })).toMatch(/already gone/);
     expect(why({ hold: "held" })).toMatch(/on hold/);

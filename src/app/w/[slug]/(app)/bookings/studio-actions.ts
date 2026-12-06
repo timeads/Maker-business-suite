@@ -254,7 +254,7 @@ export async function cancelSupplyOrder(
   if ("error" in ctx) return { error: ctx.error };
   const { error } = await ctx.supabase.rpc("cancel_class_supply_order", { p_order_id: orderId });
   if (error) return { error: OOPS };
-  return done(slug, "Cancelled.");
+  return done(slug, "Canceled.");
 }
 
 // ---------------------------------------------------------------------------

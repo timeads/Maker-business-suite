@@ -65,7 +65,7 @@ export default async function GoogleCalendarSettings({
       <SectionHeading
         back={{ href: `/w/${tenant.slug}/bookings`, label: "Bookings" }}
         title="Google Calendar"
-        description="Every workshop date on your own Google Calendar, with places taken kept up to date. Cancelled dates come off by themselves."
+        description="Every workshop date on your own Google Calendar, with places taken kept up to date. Canceled dates come off by themselves."
       />
 
       <Card>

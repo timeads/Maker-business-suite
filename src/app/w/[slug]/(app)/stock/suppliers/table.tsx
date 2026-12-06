@@ -255,7 +255,7 @@ export function SuppliersTable({
               >
                 Email
               </th>
-              <th className={th} title="Orders sent to them (drafts and cancelled ones aside)">
+              <th className={th} title="Orders sent to them (drafts and canceled ones aside)">
                 POs
               </th>
               {canEdit && (

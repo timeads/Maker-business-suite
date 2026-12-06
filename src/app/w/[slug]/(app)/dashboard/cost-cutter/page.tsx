@@ -212,7 +212,7 @@ export default async function CostCutterPage({ params }: { params: Promise<{ slu
               role="status"
             >
               Still charging after you marked {summary.stillBilling.length === 1 ? "it" : "them"}{" "}
-              cancelled:{" "}
+              canceled:{" "}
               {summary.stillBilling
                 .map((key) => charges.find((c) => c.key === key)?.payee ?? key)
                 .join(", ")}
@@ -225,7 +225,7 @@ export default async function CostCutterPage({ params }: { params: Promise<{ slu
               <CardTitle className="text-base">Recurring charges</CardTitle>
               <CardDescription>
                 Biggest yearly cost first. A month&apos;s cost is what they charged over the months
-                they charged in. Deciding here is a note for your team: cancelling is done with the
+                they charged in. Deciding here is a note for your team: canceling is done with the
                 company itself.
               </CardDescription>
             </CardHeader>

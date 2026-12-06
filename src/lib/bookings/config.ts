@@ -118,7 +118,7 @@ export const PAUSED_WORDS = {
     "“You're booked” emails and texts, and refund notices, held while paused are never sent later. Use “Send the confirmation again” on a date's list for anyone who should have one.",
   ],
   presses:
-    "Emails you send with a press still go: cancelling or moving a date or a person, a message to a date's people, “Send the confirmation again”.",
+    "Emails you send with a press still go: canceling or moving a date or a person, a message to a date's people, “Send the confirmation again”.",
 } as const;
 
 export function parseBookingEmails(body: unknown): BookingEmails {

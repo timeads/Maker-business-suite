@@ -247,7 +247,7 @@ export function CancelSessionForm({ slug, sessionId }: { slug: string; sessionId
       </label>
       <Result state={state} />
       <SubmitButton
-        pendingText="Cancelling…"
+        pendingText="Canceling…"
         variant="outline"
         className="sm:w-fit"
         disabled={!sure}
@@ -524,7 +524,7 @@ export function BookingEmailsForm({ slug, settings }: { slug: string; settings: 
           Tell the customer when a refund in your shop cancels their booking
         </label>
         <p className="text-muted-foreground text-xs">
-          For workshops sold through your own shop. When the order is refunded or cancelled there,
+          For workshops sold through your own shop. When the order is refunded or canceled there,
           the place is freed here and they get a short email, as long as the date is still to come.
         </p>
       </div>

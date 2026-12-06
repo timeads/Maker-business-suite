@@ -21,7 +21,7 @@ const STATUS_WORDS: Record<string, { label: string; tone: BadgeTone; open: boole
   PARTIAL_DELIVERED: { label: "Partly delivered", tone: "good", open: false },
   DELIVERED: { label: "Delivered", tone: "good", open: false },
   COMPLETED: { label: "Finished", tone: "closed", open: false },
-  CANCELLED: { label: "Cancelled", tone: "closed", open: false },
+  CANCELLED: { label: "Canceled", tone: "closed", open: false },
 };
 
 const SHIP_WORDS: Record<ShipmentView["state"], { label: string; tone: BadgeTone }> = {

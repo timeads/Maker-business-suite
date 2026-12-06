@@ -82,7 +82,7 @@ export function DebtOrder({
       over
         ? `${nameOf(active.id)} is number ${list.findIndex((i) => i.id === over.id) + 1} now.`
         : "Dropped where it was.",
-    onDragCancel: () => "Move cancelled. Nothing changed.",
+    onDragCancel: () => "Move canceled. Nothing changed.",
   };
   const end = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;

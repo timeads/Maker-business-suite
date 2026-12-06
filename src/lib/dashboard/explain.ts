@@ -18,7 +18,7 @@ const quoted = (words: readonly string[]) => someNames(words.map((w) => `“${w}
 /** Which figure counts as revenue, when classes count, and how sales find their line. */
 export function revenueExplained(settings: RevenueSettings): string[] {
   const out = [
-    `Revenue is ${FIGURE_WORDS[settings.figure].lower}: ${FIGURE_WORDS[settings.figure].detail}. Cancelled and test orders never count.`,
+    `Revenue is ${FIGURE_WORDS[settings.figure].lower}: ${FIGURE_WORDS[settings.figure].detail}. Canceled and test orders never count.`,
     settings.by_class_date
       ? "A class counts in the month it runs, not the month it was bought."
       : "A class counts in the month it was bought.",

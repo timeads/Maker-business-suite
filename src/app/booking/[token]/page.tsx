@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 
 const NOTES: Record<string, { kind: "error" | "success"; text: string }> = {
   moved: { kind: "success", text: "Done. Your booking has been moved." },
-  cancelled: { kind: "success", text: "Your booking has been cancelled." },
+  cancelled: { kind: "success", text: "Your booking has been canceled." },
   full: { kind: "error", text: "Sorry, that date doesn't have enough places left." },
   unavailable: { kind: "error", text: "That date isn't available. Pick another one." },
   too_late: {
@@ -57,9 +57,9 @@ export default async function ManageBookingPage({
   const when = formatWhen(booking.starts_at, booking.ends_at, booking.timezone);
 
   const heading = booking.session_cancelled
-    ? `${booking.workspace_name} cancelled this date`
+    ? `${booking.workspace_name} canceled this date`
     : booking.status === "cancelled"
-      ? "This booking is cancelled"
+      ? "This booking is canceled"
       : booking.status === "pending_payment"
         ? "This booking is waiting for payment"
         : query.new === "1"
@@ -137,7 +137,7 @@ export default async function ManageBookingPage({
         <form action="/api/book/manage" method="post" className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Can&apos;t make it?</h2>
           <p className="text-muted-foreground text-sm">
-            Cancelling frees your place for someone else.
+            Canceling frees your place for someone else.
             {booking.amount_cents > 0 &&
               ` Refunds are handled by ${booking.workspace_name}, so get in touch with them about your payment.`}
           </p>

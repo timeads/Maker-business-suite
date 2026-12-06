@@ -175,7 +175,7 @@ describe("the to-ship queue", () => {
     ).toBe("Partly shipped");
     expect(shipStatus({ ...order({ units_left: 0 }), items }, today).label).toBe("Shipped");
     expect(shipStatus({ ...order({ on_hold: true }), items }, today).label).toBe("On hold");
-    expect(shipStatus({ ...order({ cancelled: true }), items }, today).label).toBe("Cancelled");
+    expect(shipStatus({ ...order({ cancelled: true }), items }, today).label).toBe("Canceled");
     expect(
       shipStatus({ ...order({ picked_up_at: "2026-11-22T15:00:00Z" }), items }, today).key,
     ).toBe("picked_up");

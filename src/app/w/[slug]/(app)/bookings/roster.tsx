@@ -239,7 +239,7 @@ function PersonTools({
             <p className="text-xs font-semibold">Cancel this booking</p>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="tell" defaultChecked />
-              Email them to say it&apos;s cancelled
+              Email them to say it&apos;s canceled
             </label>
             {person.paid && (
               <p className="text-muted-foreground text-xs">
@@ -248,7 +248,7 @@ function PersonTools({
               </p>
             )}
             <Result state={cancelled} />
-            <SubmitButton variant="danger" size="sm" pendingText="Cancelling…" className="w-fit">
+            <SubmitButton variant="danger" size="sm" pendingText="Canceling…" className="w-fit">
               Cancel booking
             </SubmitButton>
           </form>

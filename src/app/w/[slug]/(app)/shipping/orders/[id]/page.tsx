@@ -615,7 +615,7 @@ export default async function ShippingOrderPage({
           }
         : {
             bar: order.cancelled
-              ? "This order was cancelled, so there's nothing to send."
+              ? "This order was canceled, so there's nothing to send."
               : left.length === 0
                 ? "Everything on this order has been sent."
                 : "This workspace is read-only right now, so parcels can't be recorded.",
@@ -673,7 +673,7 @@ export default async function ShippingOrderPage({
           </>
         }
       >
-        {order.cancelled && <Badge tone="bad">Cancelled</Badge>}
+        {order.cancelled && <Badge tone="bad">Canceled</Badge>}
         {pickedUp && !order.cancelled && <Badge tone="good">Picked up</Badge>}
         {left.length === 0 && !order.cancelled && !pickedUp && <Badge tone="good">All sent</Badge>}
         {hold === "held" && (

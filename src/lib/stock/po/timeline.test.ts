@@ -151,7 +151,7 @@ describe("an order's timeline", () => {
       "Brought in from a spreadsheet",
       "Marked as sent to the supplier",
       "3 units had arrived (from a spreadsheet)",
-      "Cancelled",
+      "Canceled",
     ]);
   });
 

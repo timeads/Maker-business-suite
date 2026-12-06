@@ -20,7 +20,7 @@ export const KIND_NAMES: Record<LogKind, string> = {
   reminder: "Reminder",
   day_of: "Day-of reminder",
   followup: "Thank-you",
-  cancelled: "Cancelled by a shop refund",
+  cancelled: "Canceled by a shop refund",
   moved: "Moved to another date",
 };
 

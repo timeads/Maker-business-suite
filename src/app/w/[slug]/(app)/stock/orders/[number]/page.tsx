@@ -961,7 +961,7 @@ export default async function StockOrderPage({
               orderId={order.id}
               to="cancelled"
               label="Cancel this order"
-              pending="Cancelling…"
+              pending="Canceling…"
               variant="danger"
             />
           )}

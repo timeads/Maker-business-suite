@@ -74,7 +74,7 @@ const STATUS_WORDS: Record<string, string> = {
   ordered: "Ordered",
   partial: "Part received",
   closed: "Received",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 /** "Nov 17, 2026" for a moment in time, on the workspace's own calendar. */

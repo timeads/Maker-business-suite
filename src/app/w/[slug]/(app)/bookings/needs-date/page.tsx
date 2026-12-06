@@ -297,7 +297,7 @@ export default async function NeedsDatePage({ params }: { params: Promise<{ slug
                       Order {row.shop_order_name || row.shop_order_id}
                     </span>
                     {row.bookings!.status === "cancelled" ? (
-                      <Badge>Cancelled since</Badge>
+                      <Badge>Canceled since</Badge>
                     ) : (
                       <Link
                         href={`${base}/sessions/${row.bookings!.session_id}`}

@@ -93,9 +93,9 @@ export default function TermsPage() {
             .
           </li>
           <li>
-            Plans are paid monthly in advance through Stripe and renew until cancelled. You can
-            change or cancel a plan at any time from Settings → Billing; a cancelled plan runs to
-            the end of the period already paid for.
+            Plans are paid monthly in advance through Stripe and renew until canceled. You can
+            change or cancel a plan at any time from Settings → Billing; a canceled plan runs to the
+            end of the period already paid for.
           </li>
           <li>
             Some features have monthly allowances (for example, drafts written by Claude). When an
@@ -223,7 +223,7 @@ export default function TermsPage() {
       <LegalSection {...n("ending")}>
         <Bullets>
           <li>
-            You can stop at any time by cancelling your plan. What happens to your records then is
+            You can stop at any time by canceling your plan. What happens to your records then is
             described under “Trial, plans and paying”.
           </li>
           <li>

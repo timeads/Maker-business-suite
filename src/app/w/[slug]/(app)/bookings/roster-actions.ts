@@ -197,7 +197,7 @@ export async function addPerson(
       error: error.message.includes("full")
         ? "There isn't room for that many. Tick “go over the limit” to add them anyway."
         : error.message.includes("cancelled")
-          ? "This date was cancelled."
+          ? "This date was canceled."
           : OOPS,
     };
   }
@@ -334,7 +334,7 @@ export async function cancelBooking(
   done(slug);
   return {
     message: [
-      "Cancelled.",
+      "Canceled.",
       emailed ? `${details.customer_name} has been emailed.` : "",
       told
         ? `${told === 1 ? "1 person" : `${told} people`} on the waitlist ${told === 1 ? "was" : "were"} told a place opened up.`
@@ -521,10 +521,10 @@ export async function findShopOrder(
 }
 
 const PLACE_ERRORS: Record<string, string> = {
-  date_cancelled: "That date was cancelled. Pick another one.",
+  date_cancelled: "That date was canceled. Pick another one.",
   order_missing:
     "We couldn't find that order line any more. Sync your shop from Connections and try again.",
-  order_cancelled: "That order was cancelled in your shop, so there's nothing to book.",
+  order_cancelled: "That order was canceled in your shop, so there's nothing to book.",
   line_refunded: "That line was refunded in your shop, so there's nothing to book.",
   already_on_date:
     "This order already has a booking on that date, from the date they picked themselves. Pick another date, or cancel that one first.",

@@ -267,7 +267,7 @@ export function orderSummaryText(order: OrderCard, placed: string): string {
     lines.push(`• ${line.quantity} × ${line.title}${line.variant ? ` (${line.variant})` : ""}`);
   }
   lines.push(
-    `Status: ${order.cancelled ? "Cancelled" : order.fulfilment.label}${order.paid && !order.cancelled ? `, ${order.paid.label.toLowerCase()}` : ""}`,
+    `Status: ${order.cancelled ? "Canceled" : order.fulfilment.label}${order.paid && !order.cancelled ? `, ${order.paid.label.toLowerCase()}` : ""}`,
   );
   for (const parcel of order.tracking) {
     lines.push(

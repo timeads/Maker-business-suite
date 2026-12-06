@@ -314,7 +314,7 @@ async function afterBooking(
       admin,
       each.tenant_id,
       "bookings",
-      `Eventbrite order ${each.order_id} was refunded or cancelled, but it isn't on any date here. If you added the person yourself, take them off the date.`,
+      `Eventbrite order ${each.order_id} was refunded or canceled, but it isn't on any date here. If you added the person yourself, take them off the date.`,
     );
     return;
   }
@@ -328,7 +328,7 @@ async function afterBooking(
       admin,
       each.tenant_id,
       "bookings",
-      `Eventbrite order ${each.order_id} booked a date that had been cancelled. The person is on the list; move them or refund the order on Eventbrite.`,
+      `Eventbrite order ${each.order_id} booked a date that had been canceled. The person is on the list; move them or refund the order on Eventbrite.`,
     );
   }
   if (!open) return;

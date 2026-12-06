@@ -2288,7 +2288,7 @@ export default async function HelpdeskPage({
                         </span>
                       </span>
                       <span className="mt-1.5 flex flex-wrap gap-1">
-                        {order.cancelled && <Badge tone="bad">Cancelled</Badge>}
+                        {order.cancelled && <Badge tone="bad">Canceled</Badge>}
                         {order.paid && <Badge tone={order.paid.tone}>{order.paid.label}</Badge>}
                         <Badge tone={order.fulfilment.tone}>{order.fulfilment.label}</Badge>
                       </span>

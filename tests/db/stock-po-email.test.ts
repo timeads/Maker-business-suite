@@ -328,7 +328,7 @@ describe("emailing an order", () => {
     await expect(finish(alice, odd.id, "delivered")).rejects.toThrow(/Unknown outcome/);
   });
 
-  it("won't email an order with nothing on it, or a cancelled one", async () => {
+  it("won't email an order with nothing on it, or a canceled one", async () => {
     const hill = await one<{ id: string }>(
       "select supplier_id as id from public.purchase_orders where id = $1",
       [orderA],

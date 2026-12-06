@@ -246,7 +246,7 @@ describe("the order queue", () => {
     });
     const client = fakeClient({ getOrder: async () => ({ id: "8", event_id: "9" }) });
     await drainEventbriteOrders(admin, deps(client, alert));
-    expect(alert.mock.calls[0][3]).toMatch(/order 8 was refunded or cancelled/);
+    expect(alert.mock.calls[0][3]).toMatch(/order 8 was refunded or canceled/);
   });
 
   it("tells the team about an order for an unlinked event, and one given up on", async () => {

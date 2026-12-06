@@ -1032,7 +1032,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
     notes: [
       "A draft you never used can be deleted for good. One that was emailed is kept: cancel it or put it away instead.",
-      "“Put away (archive)” moves a draft or a finished order to the Archived view. An order still on its way is closed or cancelled first.",
+      "“Put away (archive)” moves a draft or a finished order to the Archived view. An order still on its way is closed or canceled first.",
       "No two orders can share a reference. A finished order keeps the one it had.",
       "On Stock → Suppliers each supplier shows how many orders they've had; press it to see just those.",
     ],
@@ -1185,7 +1185,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Owners and admins can rearrange the page, or ask the Assistant to suggest a layout.",
     ],
     notes: [
-      "Figures come from what your shop reports. Cancelled and test orders are left out of sales.",
+      "Figures come from what your shop reports. Canceled and test orders are left out of sales.",
       "Home shows this week's sales at a glance.",
     ],
   },

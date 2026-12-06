@@ -184,7 +184,7 @@ export default async function ScanPage({
             ? `On hold${row.hold_until ? ` until ${formatHoldDate(row.hold_until)}` : ""}${row.hold_reason ? `: ${row.hold_reason}` : "."}`
             : null,
           closed: row.cancelled
-            ? "This order was cancelled, so there's nothing to pack."
+            ? "This order was canceled, so there's nothing to pack."
             : row.picked_up_at
               ? "This order has been picked up."
               : null,

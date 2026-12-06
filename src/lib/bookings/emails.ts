@@ -109,11 +109,11 @@ export function dayOfEmail(d: BookingDetails, note?: string): Email {
 export function shopCancelledEmail(d: BookingDetails): Email {
   return {
     to: d.customer_email,
-    subject: `Your booking was cancelled: ${d.service_name} with ${d.workspace_name}`,
+    subject: `Your booking was canceled: ${d.service_name} with ${d.workspace_name}`,
     text: [
       `Hi ${firstName(d.customer_name)},`,
       "",
-      `Your booking for ${d.service_name} on ${when(d)} has been cancelled.`,
+      `Your booking for ${d.service_name} on ${when(d)} has been canceled.`,
       "",
       `If that wasn't expected, or you'd like to book another date, just reply to ${d.workspace_name} and they'll help.`,
     ].join("\n"),
@@ -123,11 +123,11 @@ export function shopCancelledEmail(d: BookingDetails): Email {
 export function sessionCancelledEmail(d: BookingDetails): Email {
   return {
     to: d.customer_email,
-    subject: `Cancelled: ${d.service_name} with ${d.workspace_name}`,
+    subject: `Canceled: ${d.service_name} with ${d.workspace_name}`,
     text: [
       `Hi ${firstName(d.customer_name)},`,
       "",
-      `We're sorry: ${d.service_name} on ${when(d)} has been cancelled by ${d.workspace_name}.`,
+      `We're sorry: ${d.service_name} on ${when(d)} has been canceled by ${d.workspace_name}.`,
       "",
       d.amount_cents > 0
         ? `${d.workspace_name} will be in touch about your payment.`
@@ -215,11 +215,11 @@ export function movedEmail(d: BookingDetails, link: string | null): Email {
 export function bookingCancelledEmail(d: BookingDetails): Email {
   return {
     to: d.customer_email,
-    subject: `Your booking was cancelled: ${d.service_name} with ${d.workspace_name}`,
+    subject: `Your booking was canceled: ${d.service_name} with ${d.workspace_name}`,
     text: [
       `Hi ${firstName(d.customer_name)},`,
       "",
-      `${d.workspace_name} has cancelled your booking for ${d.service_name} on ${when(d)}.`,
+      `${d.workspace_name} has canceled your booking for ${d.service_name} on ${when(d)}.`,
       "",
       d.amount_cents > 0
         ? `${d.workspace_name} will be in touch about your payment.`

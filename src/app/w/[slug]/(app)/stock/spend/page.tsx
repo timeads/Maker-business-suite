@@ -121,7 +121,7 @@ export default async function StockSpendPage({
           <CardContent className="pt-5">
             <p className="text-sm">
               Nothing was ordered in this time. Spend counts orders once you&apos;ve marked them as
-              sent; drafts and cancelled orders are left out.
+              sent; drafts and canceled orders are left out.
             </p>
           </CardContent>
         </Card>

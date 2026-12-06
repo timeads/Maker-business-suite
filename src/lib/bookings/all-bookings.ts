@@ -9,7 +9,7 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 export const STATUS_NAMES: Record<BookingStatus, string> = {
   confirmed: "Booked",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
   pending_payment: "Waiting for payment",
 };
 

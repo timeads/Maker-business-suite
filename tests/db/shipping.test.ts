@@ -939,7 +939,7 @@ describe("buying labels: boxes, quotes and the purchase", () => {
     expect((await quoteRow(mine.quote_id)).status).toBe("recorded");
   });
 
-  it("one label can never become two parcels, and a cancelled order can't have one bought", async () => {
+  it("one label can never become two parcels, and a canceled order can't have one bought", async () => {
     await expect(
       db.query(
         "update public.shipments set label_provider = 'easypost', label_shipment_id = 'shp_late' where tenant_id = $1 and number = 1",

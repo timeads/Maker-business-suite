@@ -329,12 +329,12 @@ describe("sending an order by email", () => {
   it("passes on the database's own refusal in its words", async () => {
     const { deps, log } = world({
       begin: async () => {
-        throw new SendRefused("This order was cancelled, so it can't be emailed.");
+        throw new SendRefused("This order was canceled, so it can't be emailed.");
       },
     });
     expect(await sendPoEmail(input(), deps)).toEqual({
       ok: false,
-      error: "This order was cancelled, so it can't be emailed.",
+      error: "This order was canceled, so it can't be emailed.",
       canRetry: true,
     });
     expect(log.sent).toEqual([]);

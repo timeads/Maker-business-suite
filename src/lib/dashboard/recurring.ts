@@ -67,7 +67,7 @@ export const DECISION_WORDS: Record<Decision, string> = {
   keep: "Keep",
   review: "Look into it",
   cancel: "Cancel it",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 export const FLAGS = ["growing", "creeping", "new", "stopped", "small", "overlap"] as const;

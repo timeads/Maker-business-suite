@@ -175,7 +175,7 @@ describe("sending the booking emails that are due", () => {
     const dayOf = emailFor("day_of", details, { ...DEFAULT_EMAILS, day_of_note: "Door code 12." });
     expect(dayOf.text).toContain("Door code 12.");
     expect(dayOf.text).toContain("10:00");
-    expect(emailFor("cancelled", details, DEFAULT_EMAILS).text).toContain("has been cancelled");
+    expect(emailFor("cancelled", details, DEFAULT_EMAILS).text).toContain("has been canceled");
   });
 
   it("goes out in the business's own words, with replies to its own address", () => {

@@ -40,7 +40,7 @@ describe("Eventbrite webhook bodies", () => {
 });
 
 describe("Eventbrite orders as bookings", () => {
-  it("count attendees who aren't cancelled, refunded or deleted", () => {
+  it("count attendees who aren't canceled, refunded or deleted", () => {
     expect(isLiveAttendee({ status: "Attending" })).toBe(true);
     expect(isLiveAttendee({ cancelled: true })).toBe(false);
     expect(isLiveAttendee({ refunded: true })).toBe(false);
@@ -85,7 +85,7 @@ describe("Eventbrite orders as bookings", () => {
     expect(orderToBooking({ id: 3 }).eventId).toBeNull();
   });
 
-  it("give every place back for refunds and fully cancelled orders", () => {
+  it("give every place back for refunds and fully canceled orders", () => {
     expect(isReleaseOrder({ id: 1 }, true)).toBe(true);
     expect(isReleaseOrder({ id: 1, status: "refunded" }, false)).toBe(true);
     expect(isReleaseOrder({ id: 1, status: "deleted" }, false)).toBe(true);

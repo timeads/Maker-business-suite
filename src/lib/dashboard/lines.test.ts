@@ -173,7 +173,7 @@ describe("what an order counts as revenue", () => {
     expect(orderRevenueCents(order, "order_totals")).toBe(27510);
   });
 
-  it("leaves out cancelled and test orders under either figure", () => {
+  it("leaves out canceled and test orders under either figure", () => {
     for (const figure of ["net_sales", "order_totals"] as const) {
       expect(orderRevenueCents({ ...order, cancelled: true }, figure)).toBe(0);
       expect(orderRevenueCents({ ...order, is_test: true }, figure)).toBe(0);

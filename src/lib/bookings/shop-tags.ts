@@ -65,7 +65,7 @@ export function tagFor(settings: ShopTags, reason: TagReason): string {
 export const REASON_WORDS: Record<TagReason, string> = {
   oversold: "Booked into a date that was already full",
   needs_date: "Paid for a workshop with no date on it",
-  booking_error: "Named a date we couldn't book (not found, or cancelled)",
+  booking_error: "Named a date we couldn't book (not found, or canceled)",
 };
 
 /** Whether a shop connection may change orders, from the scopes it was granted. */

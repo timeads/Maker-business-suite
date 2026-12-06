@@ -239,7 +239,7 @@ describe("seats", () => {
     expect(rows[0].status).toBe("confirmed");
   });
 
-  it("past and cancelled sessions can't be booked", async () => {
+  it("past and canceled sessions can't be booked", async () => {
     const svc = await makeService(alice, tenantA, "workshop", 0);
     const session = await makeSession(alice, svc, 48);
     await hold(tenantA, session);
@@ -285,7 +285,7 @@ describe("appointments", () => {
     ).toHaveLength(0);
   });
 
-  it("a cancelled appointment frees its slot", async () => {
+  it("a canceled appointment frees its slot", async () => {
     const svc = await makeService(alice, tenantA, "appointment", 0, 1);
     const at = soon(200);
     const first = await hold(tenantA, null, { serviceId: svc, startsAt: at });
@@ -320,7 +320,7 @@ describe("manage link", () => {
     ).toHaveLength(0);
   });
 
-  it("cancelling tells the waitlist once", async () => {
+  it("canceling tells the waitlist once", async () => {
     const svc = await makeService(alice, tenantA, "workshop", 0, 1);
     const session = await makeSession(alice, svc, 48);
     const { token } = await hold(tenantA, session);

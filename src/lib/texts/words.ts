@@ -36,7 +36,7 @@ export const DEFAULT_TEXTS: Record<TextKind, string> = {
   followup:
     "Thanks for coming to {{workshop}} with {{business_name}}! We hope you loved it. Come back anytime!",
   cancelled:
-    "{{business_name}}: your {{workshop}} booking on {{date}} at {{time}} is cancelled. Questions? Get in touch with {{business_name}}.",
+    "{{business_name}}: your {{workshop}} booking on {{date}} at {{time}} is canceled. Questions? Get in touch with {{business_name}}.",
   moved:
     "{{business_name}}: your {{workshop}} booking has moved to {{date}} at {{time}}. See you then!",
 };

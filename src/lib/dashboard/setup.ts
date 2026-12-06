@@ -370,7 +370,7 @@ export function moneySetupItems(facts: MoneySetupFacts): SetupItem[] {
     items.push({
       id: "cutter.waiting",
       title: `${plural(facts.cutterWaiting, "regular charge")} waiting for a decision`,
-      why: "Decide what's worth keeping; nothing is cancelled for you.",
+      why: "Decide what's worth keeping; nothing is canceled for you.",
       count: facts.cutterWaiting,
       to: "dashboard/cost-cutter",
       action: "Go through them",

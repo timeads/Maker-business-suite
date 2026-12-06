@@ -161,7 +161,7 @@ export const ORDER_STATUS_WORDS: Record<string, string> = {
   ordered: "Sent, waiting",
   partial: "Part arrived",
   closed: "All in",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 /** Search by reference, supplier, status or shipping words; and one supplier's orders. */
@@ -175,7 +175,7 @@ export function searchOrders(
     (row) =>
       (!supplierId || row.supplierId === supplierId) &&
       (!needle ||
-        `${row.reference} #${row.number} ${row.supplierName} ${ORDER_STATUS_WORDS[row.status] ?? row.status} ${row.shipping.label}`
+        `${row.reference} #${row.number} ${row.supplierName} ${ORDER_STATUS_WORDS[row.status] ?? row.status} ${row.status} ${row.shipping.label}`
           .toLowerCase()
           .includes(needle)),
   );

@@ -150,7 +150,7 @@ export async function holdOrders(
   }
   done(slug);
   const n = Number(data ?? 0);
-  if (n === 0) return { error: "Nothing there can be held: it's been sent or cancelled." };
+  if (n === 0) return { error: "Nothing there can be held: it's been sent or canceled." };
   return {
     message: `${count(n, "On hold", "% orders on hold")}${day ? ` until ${formatHoldDate(day)}` : ""}.`,
   };
@@ -448,7 +448,7 @@ export async function voidParcel(
       ? sourceKey === "ups"
         ? `Voided with UPS, so it won't be billed to your account.${shop}`
         : sourceKey === "redo"
-          ? `Cancelled through Redo. The postage goes back on your Redo labels balance once the carrier confirms the label wasn't used.${shop}`
+          ? `Canceled through Redo. The postage goes back on your Redo labels balance once the carrier confirms the label wasn't used.${shop}`
           : `Refund requested. EasyPost pays it back once the carrier confirms the label wasn't used, which can take a few weeks.${shop}`
       : `Undone.${shop}`,
   };

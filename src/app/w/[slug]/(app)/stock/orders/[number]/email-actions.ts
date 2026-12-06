@@ -115,7 +115,7 @@ export async function sendOrderEmail(
           const why = error?.message ?? "";
           throw new SendRefused(
             why.includes("order_cancelled")
-              ? "This order was cancelled, so it can't be emailed."
+              ? "This order was canceled, so it can't be emailed."
               : why.includes("order_empty")
                 ? "Add something to the order before emailing it."
                 : why.includes("Bad email")

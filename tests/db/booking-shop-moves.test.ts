@@ -169,7 +169,7 @@ describe("a shop booking moved to another date", () => {
     ]);
   });
 
-  it("isn't booked again after a manager cancelled it by hand", async () => {
+  it("isn't booked again after a manager canceled it by hand", async () => {
     const a = await date(108);
     const c = await date(132);
     const [first] = await sync("7005", [{ id: "51", session: a, qty: 1 }]);

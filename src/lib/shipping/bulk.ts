@@ -35,7 +35,7 @@ export type BulkOrderFacts = {
 
 /** Why a run leaves an order out, from the order itself. Null: nothing against it. */
 export function orderRefusal(order: BulkOrderFacts): string | null {
-  if (order.cancelled) return "It was cancelled.";
+  if (order.cancelled) return "It was canceled.";
   if (order.unitsLeft <= 0 || order.pickedUp) return "Everything on it has already gone.";
   if (order.labelOpen)
     return "A label for it is already being sorted out. Open the order to finish it.";

@@ -185,7 +185,7 @@ export const HISTORY_VIEWS = [
   { key: "all", label: "All" },
   { key: "to_ship", label: "To ship" },
   { key: "shipped", label: "Shipped" },
-  { key: "cancelled", label: "Cancelled" },
+  { key: "cancelled", label: "Canceled" },
 ] as const;
 export type HistoryView = (typeof HISTORY_VIEWS)[number]["key"];
 export const isHistoryView = (value: unknown): value is HistoryView =>
@@ -205,7 +205,7 @@ export function shipStatus(
   > & { items: { qty: number; left: number }[] },
   today: string,
 ): ShipStatus {
-  if (order.cancelled) return { key: "cancelled", label: "Cancelled", tone: "closed" };
+  if (order.cancelled) return { key: "cancelled", label: "Canceled", tone: "closed" };
   if (order.picked_up_at) return { key: "picked_up", label: "Picked up", tone: "good" };
   if (order.units_left <= 0) return { key: "shipped", label: "Shipped", tone: "good" };
   if (holdState(order, today) === "held") return { key: "hold", label: "On hold", tone: "bad" };

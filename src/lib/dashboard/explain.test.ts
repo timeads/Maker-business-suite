@@ -35,7 +35,7 @@ const money = (cents: number) => `$${(cents / 100).toFixed(0)}`;
 describe("revenueExplained", () => {
   it("says which figure and that there's one business before lines", () => {
     expect(revenueExplained(DEFAULT_REVENUE_SETTINGS)).toEqual([
-      "Revenue is net sales: what items sold for after discounts and refunds, before tax and shipping. Cancelled and test orders never count.",
+      "Revenue is net sales: what items sold for after discounts and refunds, before tax and shipping. Canceled and test orders never count.",
       "A class counts in the month it was bought.",
       "There are no business lines yet, so every sale counts as one business.",
     ]);

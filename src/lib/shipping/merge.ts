@@ -225,7 +225,7 @@ export function checkGroup(
         ok: false,
         reason: "closed",
         message: order.cancelled
-          ? `${name} was cancelled.`
+          ? `${name} was canceled.`
           : `${name} has already been sent or collected.`,
       };
     }

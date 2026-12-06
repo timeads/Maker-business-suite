@@ -214,7 +214,7 @@ export async function prepareRequest(
   ]);
   const stored = data as unknown as ShippingOrder | null;
   if (!stored) return { error: "We couldn't find that order." };
-  if (stored.cancelled) return { error: "This order was cancelled, so there's nothing to send." };
+  if (stored.cancelled) return { error: "This order was canceled, so there's nothing to send." };
   if (stored.units_left <= 0) return { error: "Everything on this order has already been sent." };
   const home = setup.settings.ship_from_country;
   // Several orders in one parcel: checked again here, and again when buying.
@@ -476,7 +476,7 @@ type Claim = {
 };
 
 const CLAIM_ERRORS: [match: string, message: string][] = [
-  ["cancelled", "This order was cancelled, so there's nothing to send."],
+  ["cancelled", "This order was canceled, so there's nothing to send."],
   ["Nothing left", "Everything on this order has already been sent."],
   [
     "still being finished",

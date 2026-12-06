@@ -283,7 +283,7 @@ export default async function SupplyPage({
                     </Badge>
                   ) : (
                     <Badge tone={o.status === "received" ? "good" : "closed"}>
-                      {o.status === "received" ? "Received" : "Cancelled"}
+                      {o.status === "received" ? "Received" : "Canceled"}
                     </Badge>
                   )}
                   {o.note && <span className="text-muted-foreground text-xs">{o.note}</span>}

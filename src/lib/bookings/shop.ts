@@ -142,7 +142,7 @@ export async function applyShopOrders(
           admin,
           tenantId,
           "bookings",
-          `Order ${order.name} in your shop booked a date that had been cancelled. The person is on the list; move them or refund the order.`,
+          `Order ${order.name} in your shop booked a date that had been canceled. The person is on the list; move them or refund the order.`,
         );
       }
       if (!open) continue;

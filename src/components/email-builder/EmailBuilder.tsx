@@ -627,7 +627,7 @@ export function EmailBuilder({
       landed.current
         ? `Dropped ${sourceName(active.data.current as DragSource | undefined, doc, saved)}. ${describe(landed.current)}`
         : "Dropped where it was. Nothing moved.",
-    onDragCancel: () => "Move cancelled.",
+    onDragCancel: () => "Move canceled.",
   };
 
   const builder: Builder = {

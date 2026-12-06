@@ -60,7 +60,7 @@ const EVENT_TITLES: Record<string, string> = {
   sent: "Marked as sent to the supplier",
   back_to_draft: "Put back to draft",
   closed: "Closed",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
   renamed: "Renamed",
   archived: "Put away (archived)",
   unarchived: "Brought back from the archive",

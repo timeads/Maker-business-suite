@@ -286,7 +286,7 @@ export default async function SessionPage({
             {service.location ? ` · ${service.location}` : ""} ·{" "}
             {live
               ? `${taken} of ${session.capacity} places booked${here ? ` · ${here} checked in` : ""}${sharedWords(mine) ? ` · ${sharedWords(mine)}` : ""}`
-              : "This date was cancelled."}
+              : "This date was canceled."}
           </>
         }
       >

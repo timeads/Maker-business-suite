@@ -98,7 +98,7 @@ export function ordersBlock(orders: ChatOrder[] | null | undefined): string {
   const one = (order: ChatOrder) => {
     const facts = [
       `Placed: ${order.placed}`,
-      order.cancelled ? "Cancelled: yes" : "",
+      order.cancelled ? "Canceled: yes" : "",
       `Payment: ${order.paid ?? "not known"}`,
       order.pickup
         ? `In-store pickup: ${order.pickupState === "collected" ? "collected" : order.pickupState === "ready" ? "ready to collect" : "not ready yet"}`

@@ -244,7 +244,7 @@ export function AddShopOrderForm({ slug, sessionId }: { slug: string; sessionId:
           </p>
           {found.cancelled && (
             <p className="text-brick text-sm">
-              This order was cancelled in your shop, so there&apos;s nothing to add.
+              This order was canceled in your shop, so there&apos;s nothing to add.
             </p>
           )}
           {found.lines.length === 0 ? (

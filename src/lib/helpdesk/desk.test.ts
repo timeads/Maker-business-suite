@@ -260,7 +260,7 @@ describe("the customer and their orders", () => {
     expect(ordersFor("robin@example.test", [], [orders[2]])).toEqual([]);
   });
 
-  it("works out the tiles on whole cents; a cancelled order adds no money", () => {
+  it("works out the tiles on whole cents; a canceled order adds no money", () => {
     expect(
       customerTiles([
         { total: "273.00", cancelled_at: null },

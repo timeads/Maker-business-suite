@@ -25,7 +25,7 @@ const GUIDE: { title: string; about: string; columns: [string, string][] }[] = [
       ["Shipping Selection", "What the shopper chose at checkout."],
       ["Rate", "What the box's label cost."],
       ["Shipping Paid by Customer", "What the shopper paid for shipping (once per order)."],
-      ["Delivery Status", "A box marked voided or cancelled isn't counted."],
+      ["Delivery Status", "A box marked voided or canceled isn't counted."],
     ],
   },
   {

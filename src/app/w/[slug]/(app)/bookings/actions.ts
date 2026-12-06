@@ -202,10 +202,10 @@ export async function cancelSession(
   return {
     message:
       booked === 0
-        ? "Cancelled. Nobody was booked on it."
+        ? "Canceled. Nobody was booked on it."
         : told === booked
-          ? `Cancelled. We emailed ${booked === 1 ? "the person" : `all ${booked} people`} who had booked.`
-          : "Cancelled. Email isn't switched on here, so please let the people below know yourself.",
+          ? `Canceled. We emailed ${booked === 1 ? "the person" : `all ${booked} people`} who had booked.`
+          : "Canceled. Email isn't switched on here, so please let the people below know yourself.",
   };
 }
 
