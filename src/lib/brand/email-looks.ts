@@ -570,7 +570,8 @@ export function templateFromReading(
           id: blockId,
           link: home,
           styles,
-          ...(columns > 1 ? { width: 140, mobileWidth: 120 } : {}),
+          // Beside nav links a logo sits small, as headers do.
+          ...(columns > 1 ? { width: 110, mobileWidth: 96 } : {}),
         };
       case "products": {
         b.slot = slotName(b.slot) || "products";
@@ -604,6 +605,10 @@ export function templateFromReading(
       contrast(g.text.h1.color, bg) >= 3 &&
       contrast(g.link.color, bg) >= 3;
     const textColor = differs && !usualReads ? readable(raw.text_color, bg, 4.5) : undefined;
+    const navBlock = rs.rows
+      .flatMap((r) => r.columns.flatMap((c) => c.blocks))
+      .find((b) => b.type === "nav" && b.color);
+    const navColor = navBlock ? readable(navBlock.color, bg, 3) : undefined;
     const rows = rs.rows.slice(0, 6).flatMap((rr) => {
       const layout: RowLayout = rr.layout in LAYOUT_SHARES ? rr.layout : "1";
       const count = LAYOUT_SHARES[layout].length;
@@ -628,6 +633,8 @@ export function templateFromReading(
         ...plainSectionStyles(),
         ...(differs ? { contentBg: bg } : {}),
         ...(textColor ? { textColor, linkColor: textColor } : {}),
+        // Nav links in the example's own color, not the email's usual link color.
+        ...(navColor ? { linkColor: navColor } : {}),
         padding: {
           top: clamp(rs.padding_top, 0, 80, 16),
           right: 0,

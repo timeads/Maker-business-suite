@@ -42,7 +42,7 @@ export default async function BrandKitPage({
     // Pictures tagged with any word holding "logo" (logo, logo-light, logo-second, ...).
     supabase
       .from("social_assets")
-      .select("storage_path, title, tags")
+      .select("storage_path, title, tags, design")
       .eq("tenant_id", ctx.tenant.id)
       .eq("hidden", false)
       .like("mime_type", "image/%")
@@ -73,8 +73,14 @@ export default async function BrandKitPage({
     .eq("key", looksKeyFor(brand?.kit_key))
     .maybeSingle();
   const pictures = (
-    (logoRows ?? []) as { storage_path: string; title: string | null; tags: string[] | null }[]
+    (logoRows ?? []) as {
+      storage_path: string;
+      title: string | null;
+      tags: string[] | null;
+      design: unknown;
+    }[]
   ).map((row) => ({
+    designed: row.design !== null && row.design !== undefined,
     id: row.storage_path,
     title: row.title ?? "",
     tags: row.tags ?? [],
@@ -88,7 +94,8 @@ export default async function BrandKitPage({
   };
   // The workspace's own latest photos stand in for the photo and products in a look's preview.
   const samplePhotos = pictures
-    .filter((p) => !p.tags.some((t) => /logo/i.test(t)) && !/logo/i.test(p.title))
+    // Real photos only: banners and slides made in the designer carry words of their own.
+    .filter((p) => !p.designed && !p.tags.some((t) => /logo/i.test(t)) && !/logo/i.test(p.title))
     .slice(0, 4)
     .map((p) => ({ url: p.url, alt: "" }));
   const products = samplePhotos.map((p) => ({

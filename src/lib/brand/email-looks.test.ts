@@ -124,7 +124,14 @@ const RAW: LookReadingRaw = {
         layout: "2",
         columns: [
           [block({ type: "logo" })],
-          [block({ type: "nav", words: "Shop | Workshops | Kits", align: "right" })],
+          [
+            block({
+              type: "nav",
+              words: "Shop | Workshops | Kits",
+              align: "right",
+              color: "#213838",
+            }),
+          ],
         ],
       },
     ]),
@@ -302,6 +309,7 @@ describe("email looks from examples", () => {
     const all = blocksOf(doc);
     const nav = all.find((b) => b.type === "paragraph" && b.html.includes("Workshops"));
     expect(nav && nav.type === "paragraph" && nav.html).toContain('href="https://wildthread.com"');
+    expect(doc.sections[1].styles.linkColor).toBe("#213838");
     const badge = all.find((b) => b.type === "paragraph" && b.pill);
     expect(badge && badge.type === "paragraph" && badge.pill?.bg).toBe("#5ce1c6");
     const products = all.find((b) => b.type === "products");

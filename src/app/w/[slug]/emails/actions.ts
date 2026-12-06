@@ -104,7 +104,8 @@ async function loadKit(ctx: Ctx, brandId?: string | null): Promise<BrandKitConfi
   return (await loadBrandKit(ctx.supabase, ctx.tenant.id, brandId)).kit;
 }
 
-type Picture = TaggedAsset & { url: string; path: string };
+/** `designed`: made in the designer, so it carries words of its own and isn't a photo. */
+type Picture = TaggedAsset & { url: string; path: string; designed: boolean };
 
 /** A brand's own looks, read from its examples (the main brand's unless one is named). Never stops an email. */
 async function loadSavedLooks(ctx: Ctx, brandId: string | null): Promise<EmailLookSpec[]> {
@@ -127,13 +128,14 @@ async function loadSavedLooks(ctx: Ctx, brandId: string | null): Promise<EmailLo
 async function loadPictures(ctx: Ctx): Promise<Picture[]> {
   const { data } = await ctx.supabase
     .from("social_assets")
-    .select("id, storage_path, title, tags, mime_type")
+    .select("id, storage_path, title, tags, mime_type, design")
     .eq("tenant_id", ctx.tenant.id)
     .eq("hidden", false)
     .like("mime_type", "image/%")
     .order("created_at", { ascending: false })
     .limit(500);
   return (data ?? []).map((row) => ({
+    designed: row.design !== null && row.design !== undefined,
     id: row.id as string,
     url: publicAssetUrl(row.storage_path as string),
     path: row.storage_path as string,
@@ -308,7 +310,12 @@ export async function writeEmailWithClaude(
       draft.written.banner.headline,
       ...draft.written.sections.map((section) => section.heading),
     ].join(" ");
-    const match = pickPhoto(pictures, about);
+    // Banners and slides made in the designer carry words of their own, so they never stand in
+    // for a photo.
+    const match = pickPhoto(
+      pictures.filter((p) => !p.designed),
+      about,
+    );
     const looks = emailLooks(
       kit,
       draft.written,
