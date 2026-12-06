@@ -5,6 +5,7 @@ import {
   bannerFromWriting,
   buildEmailPrompt,
   emailFromWriting,
+  emailLooks,
   logoForHeader,
   ownLink,
   writeEmail,
@@ -227,6 +228,31 @@ describe("writing an email with Claude", () => {
     expect(prompt).toMatch(/<catalog>\nP1: Wool yarn – Moss \(\$14\.00\)\n<\/catalog>/);
     expect(prompt).not.toContain("cdn.shopify.com");
     expect(buildEmailPrompt({ kit, ask: "News", today: "Monday" })).not.toContain("<catalog>");
+  });
+
+  it("offers three looks of the same words, each only when it has what it needs", () => {
+    const blocks = (doc: ReturnType<typeof emailFromWriting>) =>
+      doc.sections.find((s) => s.name === "Body")!.rows.map((r) => r.columns[0].blocks[0].type);
+    const plain = emailLooks(kit, written);
+    expect(plain.map((l) => l.look)).toEqual(["banner", "calm", "letter"]);
+    expect(blocks(plain[2].doc)[0]).toBe("heading");
+    expect(blocks(plain[2].doc)).not.toContain("banner");
+
+    const products = [1, 2].map((n) => ({
+      title: `Yarn ${n}`,
+      price: "$14.00",
+      image: `https://cdn.shopify.com/${n}.jpg`,
+      url: `https://wildthread.com/products/yarn?variant=${n}`,
+    }));
+    const looks = emailLooks(kit, written, { products });
+    expect(looks.map((l) => l.look)).toEqual(["banner", "photo", "shop"]);
+    const [, photo, shop] = looks.map((l) => blocks(l.doc));
+    // Photo first: the headline, then the first product's own photo, big.
+    expect(photo.slice(0, 2)).toEqual(["heading", "image"]);
+    // Shop window: the products straight under the banner, in a calm colour with no sticker.
+    expect(shop.slice(0, 2)).toEqual(["banner", "products"]);
+    // The words are the same in every look.
+    for (const l of looks) expect(l.doc.meta.subject).toBe(looks[0].doc.meta.subject);
   });
 
   it("leaves the button out when the business has no website", () => {

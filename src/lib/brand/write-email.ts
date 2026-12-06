@@ -225,13 +225,36 @@ export function logoForHeader(doc: EmailDoc, logos: EmailExtras["logos"]): strin
 }
 
 /**
- * Lays the words out in the workspace's own starter email: the banner on top (its picture is
- * drawn when the builder opens), then the sections, with a matching photo under the opening one.
+ * The ways the same words can be laid out, offered side by side before the builder opens. Each is
+ * drawn by code from the workspace's own kit and starter, so choosing costs nothing and the model
+ * never decides a design.
+ */
+export const EMAIL_LOOKS = {
+  banner: { name: "Bold banner", about: "A designed banner in a strong colour leads the email." },
+  photo: { name: "Photo first", about: "A big photo up top, then your words." },
+  shop: { name: "Shop window", about: "Your products right under a quiet banner." },
+  calm: { name: "Calm and simple", about: "A soft banner and plenty of room to read." },
+  letter: { name: "A letter", about: "No banner, just your headline and words." },
+} as const;
+export type EmailLook = keyof typeof EMAIL_LOOKS;
+const LOOK_ORDER: EmailLook[] = ["banner", "photo", "shop", "calm", "letter"];
+
+/** The kit's first calm colour, for the quieter looks' banner. */
+function calmColor(kit: BrandKitConfig): string {
+  const design = toDesignKit(kit);
+  return design.neutrals.find((name) => name in design.palette) ?? kit.colors[0].name;
+}
+
+/**
+ * Lays the words out in the workspace's own starter email, in one of the looks: the banner (its
+ * picture is drawn when the builder opens) or a plain headline, the sections, and a photo or the
+ * shop's products where the look puts them.
  */
 export function emailFromWriting(
   kit: BrandKitConfig,
   written: WrittenEmail,
   extras: EmailExtras = {},
+  look: EmailLook = "banner",
 ): EmailDoc {
   const starter = workspaceTemplates(kit).find((t) => t.name === "Announcement");
   const plain = newWorkspaceEmail(kit, starter?.id ?? null);
@@ -241,51 +264,67 @@ export function emailFromWriting(
     type: "heading" | "paragraph" | "button" | "image" | "banner" | "products",
     more: Record<string, unknown>,
   ) => ({ ...newBlock(type), id: docId("b"), ...more }) as Block;
+  const one = (b: Block) => newRow("1", [b]);
   const rows = [];
-  const banner = bannerFromWriting(kit, written.banner);
-  if (banner) {
-    rows.push(
-      newRow("1", [
-        block("banner", {
-          design: banner.design,
-          alt: banner.alt,
-          image: "",
-          link: ownLink(written.button.url, kit.site),
-        }),
-      ]),
-    );
-  }
   const products = (extras.products ?? []).filter((p) => safeUrl(p.url) && safeUrl(p.image));
-  // The shop's own photos say it better than a library picture, so one or the other.
-  const photo =
-    products.length === 0 && extras.photo && safeUrl(extras.photo.url) ? extras.photo : null;
+  const library = extras.photo && safeUrl(extras.photo.url) ? extras.photo : null;
+  // A big photo for "Photo first": the library's match, else the first product's own photo.
+  const hero =
+    look === "photo"
+      ? (library ?? (products[0] ? { url: products[0].image, alt: products[0].title } : null))
+      : null;
+  // Elsewhere the shop's own photos say it better than a library picture, so one or the other.
+  const photo = look === "photo" ? null : products.length === 0 ? library : null;
+  const link = ownLink(written.button.url, kit.site);
+
+  const quiet = look === "shop" || look === "calm";
+  const banner =
+    look === "photo" || look === "letter"
+      ? null
+      : bannerFromWriting(
+          kit,
+          quiet
+            ? { ...written.banner, layout: "statement", color: calmColor(kit), badge: "" }
+            : written.banner,
+        );
+  if (banner) {
+    rows.push(one(block("banner", { design: banner.design, alt: banner.alt, image: "", link })));
+  } else {
+    // No banner: its words open the email as a headline.
+    const headline = oneLine(written.banner?.headline, 90);
+    if (headline) rows.push(one(block("heading", { level: 1, html: toHtml(headline, 90) })));
+    if (hero) {
+      rows.push(one(block("image", { src: hero.url, alt: oneLine(hero.alt, 120), link })));
+    }
+  }
   let photoPlaced = false;
   let productsPlaced = false;
+  const placeProducts = () => {
+    if (products.length && !productsPlaced) {
+      productsPlaced = true;
+      rows.push(one(block("products", { items: products })));
+    }
+  };
+  // The shop window shows the products first.
+  if (look === "shop") placeProducts();
   for (const section of written.sections.slice(0, 3)) {
     const heading = section.heading.trim();
-    if (heading)
-      rows.push(newRow("1", [block("heading", { level: 2, html: toHtml(heading, 120) })]));
+    if (heading) rows.push(one(block("heading", { level: 2, html: toHtml(heading, 120) })));
     if (section.body.trim()) {
-      rows.push(newRow("1", [block("paragraph", { html: toHtml(section.body, 2400) })]));
+      rows.push(one(block("paragraph", { html: toHtml(section.body, 2400) })));
     }
     // One photo, under the opening section.
     if (photo && !photoPlaced) {
       photoPlaced = true;
-      rows.push(
-        newRow("1", [block("image", { src: photo.url, alt: oneLine(photo.alt, 120), link: "" })]),
-      );
+      rows.push(one(block("image", { src: photo.url, alt: oneLine(photo.alt, 120), link: "" })));
     }
     // The products, under the opening section too.
-    if (products.length && !productsPlaced) {
-      productsPlaced = true;
-      rows.push(newRow("1", [block("products", { items: products })]));
-    }
+    placeProducts();
   }
-  const url = ownLink(written.button.url, kit.site);
   const label = written.button.label.trim().slice(0, 40);
-  if (url && label) rows.push(newRow("1", [block("button", { label, url })]));
+  if (link && label) rows.push(one(block("button", { label, url: link })));
   if (written.signoff.trim()) {
-    rows.push(newRow("1", [block("paragraph", { html: toHtml(written.signoff, 300) })]));
+    rows.push(one(block("paragraph", { html: toHtml(written.signoff, 300) })));
   }
   const body = doc.sections.find((section) => section.name === "Body");
   if (body) body.rows = rows;
@@ -295,4 +334,26 @@ export function emailFromWriting(
     title: subject || "Untitled email",
     meta: { subject, previewText: written.preview.trim().slice(0, 150) },
   };
+}
+
+/**
+ * Three looks to choose from for the same words: a look is only offered when it has what it
+ * needs (a photo for "Photo first", products for "Shop window"), in a fixed order.
+ */
+export function emailLooks(
+  kit: BrandKitConfig,
+  written: WrittenEmail,
+  extras: EmailExtras = {},
+): { look: EmailLook; name: string; about: string; doc: EmailDoc }[] {
+  const products = (extras.products ?? []).filter((p) => safeUrl(p.url) && safeUrl(p.image));
+  const hasPhoto = !!(extras.photo && safeUrl(extras.photo.url)) || products.length > 0;
+  const usable = (look: EmailLook) =>
+    look === "photo" ? hasPhoto : look === "shop" ? products.length > 0 : true;
+  return LOOK_ORDER.filter(usable)
+    .slice(0, 3)
+    .map((look) => ({
+      look,
+      ...EMAIL_LOOKS[look],
+      doc: emailFromWriting(kit, written, extras, look),
+    }));
 }

@@ -10,12 +10,13 @@ import {
   type CatalogItem,
   type CatalogRow,
 } from "@/lib/brand/email-catalog";
-import { emailFromWriting, logoForHeader, writeEmail } from "@/lib/brand/write-email";
+import { emailLooks, logoForHeader, writeEmail, type EmailLook } from "@/lib/brand/write-email";
 import { loadBrandKit } from "@/lib/brand/brands";
 import type { BrandKitConfig } from "@/lib/brand/kit";
 import {
   normalizeDoc,
   normalizeSavedSections,
+  renderDocHtml,
   normalizeTemplates,
   type EmailDoc,
   type EmailTemplate,
@@ -34,6 +35,17 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 
 export type EmailState = { error?: string };
+
+/** One way the written email could look, for the person to choose before the builder opens. */
+export type EmailLookChoice = {
+  look: EmailLook;
+  name: string;
+  about: string;
+  doc: EmailDoc;
+  /** The email as it reads, for the preview. */
+  html: string;
+};
+export type WriteEmailState = EmailState & { looks?: EmailLookChoice[]; prompt?: string };
 
 const SOCIAL_MODULE = "social";
 const SHARED_KEYS = { sections: "email_sections", templates: "email_templates" } as const;
@@ -174,14 +186,15 @@ export async function createEmail(
 }
 
 /**
- * Asks Claude to write an email from a sentence, lays it out in the
- * workspace's starter and opens it in the builder as a draft. Nothing is sent.
+ * Asks Claude to write an email from a sentence and lays the words out in three looks from the
+ * workspace's own starter and kit, for the person to choose one (`keepEmailLook`). Nothing is
+ * saved until they do, and nothing is sent.
  */
 export async function writeEmailWithClaude(
   slug: string,
-  _prev: EmailState,
+  _prev: WriteEmailState,
   formData: FormData,
-): Promise<EmailState> {
+): Promise<WriteEmailState> {
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
   if (!process.env.ANTHROPIC_API_KEY || !process.env.SUPABASE_SECRET_KEY) {
@@ -213,7 +226,6 @@ export async function writeEmailWithClaude(
     };
   }
 
-  let id: string;
   try {
     const catalog = await loadCatalog(ctx, ask);
     const draft = await writeEmail({
@@ -251,26 +263,50 @@ export async function writeEmailWithClaude(
       ...draft.written.sections.map((section) => section.heading),
     ].join(" ");
     const match = pickPhoto(pictures, about);
-    const { data, error } = await ctx.supabase.rpc("save_email", {
-      p_tenant_id: ctx.tenant.id,
-      p_email_id: null,
-      p_doc: emailFromWriting(kit, draft.written, {
-        photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
-        products: tidyPicks(draft.written.products, catalog),
-        logos: logosFrom(pictures, kit),
-      }),
-      p_prompt: ask,
+    const looks = emailLooks(kit, draft.written, {
+      photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
+      products: tidyPicks(draft.written.products, catalog),
+      logos: logosFrom(pictures, kit),
     });
-    if (error || !data)
-      return { error: "The email was written but couldn't be saved. Please try again." };
-    id = data as string;
+    return {
+      prompt: ask,
+      looks: looks.map((l) => ({ ...l, html: renderDocHtml(l.doc) })),
+    };
   } catch (err) {
     console.error(`Email draft failed: ${err instanceof Error ? err.message : "unknown"}`);
     return { error: "Claude isn't answering right now. Try again in a minute." };
   }
-  await keepBrand(ctx, id, brandId);
+}
+
+/**
+ * Keeps the look the person chose and opens it in the builder. The document came back from the
+ * browser, so it is tidied and bounded like every other save.
+ */
+export async function keepEmailLook(
+  slug: string,
+  doc: EmailDoc,
+  prompt: string,
+  brandId: string | null,
+): Promise<EmailState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const brand = brandId && /^[0-9a-f-]{36}$/.test(brandId) ? brandId : null;
+  const { data, error } = await ctx.supabase.rpc("save_email", {
+    p_tenant_id: ctx.tenant.id,
+    p_email_id: null,
+    p_doc: normalizeDoc(doc),
+    p_prompt: String(prompt ?? "").slice(0, 2000),
+  });
+  if (error || !data) {
+    return {
+      error: error?.message.includes("too_many_emails")
+        ? "That's the most emails a workspace can keep. Delete some you no longer need."
+        : "The email couldn't be saved. Please try again.",
+    };
+  }
+  await keepBrand(ctx, data as string, brand);
   revalidatePath(`/w/${slug}/social/emails`);
-  redirect(`/w/${slug}/emails/${id}`);
+  redirect(`/w/${slug}/emails/${data as string}`);
 }
 
 /** Saves the email being edited. The document is tidied and bounded first. */
