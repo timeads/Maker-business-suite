@@ -10,9 +10,16 @@ import {
   type CatalogItem,
   type CatalogRow,
 } from "@/lib/brand/email-catalog";
-import { emailLooks, logoForHeader, writeEmail, type EmailLook } from "@/lib/brand/write-email";
+import { emailLooks, logoForHeader, writeEmail } from "@/lib/brand/write-email";
+import {
+  exampleFromBytes,
+  looksKeyFor,
+  parseLooks,
+  readEmailExample,
+  type EmailLookSpec,
+} from "@/lib/brand/email-looks";
 import { loadBrandKit } from "@/lib/brand/brands";
-import type { BrandKitConfig } from "@/lib/brand/kit";
+import { BRAND_MODULE, type BrandKitConfig } from "@/lib/brand/kit";
 import {
   normalizeDoc,
   normalizeSavedSections,
@@ -38,14 +45,19 @@ export type EmailState = { error?: string };
 
 /** One way the written email could look, for the person to choose before the builder opens. */
 export type EmailLookChoice = {
-  look: EmailLook;
+  /** A built-in look's name, or "saved:<id>" / "example" for one read from an example. */
+  look: string;
   name: string;
   about: string;
   doc: EmailDoc;
   /** The email as it reads, for the preview. */
   html: string;
 };
-export type WriteEmailState = EmailState & { looks?: EmailLookChoice[]; prompt?: string };
+export type WriteEmailState = EmailState & {
+  looks?: EmailLookChoice[];
+  prompt?: string;
+  notice?: string;
+};
 
 const SOCIAL_MODULE = "social";
 const SHARED_KEYS = { sections: "email_sections", templates: "email_templates" } as const;
@@ -93,6 +105,23 @@ async function loadKit(ctx: Ctx, brandId?: string | null): Promise<BrandKitConfi
 }
 
 type Picture = TaggedAsset & { url: string; path: string };
+
+/** A brand's own looks, read from its examples (the main brand's unless one is named). Never stops an email. */
+async function loadSavedLooks(ctx: Ctx, brandId: string | null): Promise<EmailLookSpec[]> {
+  try {
+    const { brand } = await loadBrandKit(ctx.supabase, ctx.tenant.id, brandId);
+    const { data } = await ctx.supabase
+      .from("configs")
+      .select("body")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("module", BRAND_MODULE)
+      .eq("key", looksKeyFor(brand?.kit_key))
+      .maybeSingle();
+    return parseLooks(data?.body);
+  } catch {
+    return [];
+  }
+}
 
 /** The workspace's pictures with their names and tags, newest first. Videos and put-away files are left out. */
 async function loadPictures(ctx: Ctx): Promise<Picture[]> {
@@ -225,9 +254,18 @@ export async function writeEmailWithClaude(
     };
   }
 
+  // A one-off example for this email only: read into a look alongside the writing, never kept.
+  const file = formData.get("example");
+  let example: ReturnType<typeof exampleFromBytes> | null = null;
+  if (file instanceof File && file.size > 0) {
+    example = exampleFromBytes(new Uint8Array(await file.arrayBuffer()));
+    if ("error" in example) return { error: example.error, prompt: ask };
+  }
+
   try {
     const catalog = await loadCatalog(ctx, ask);
-    const draft = await writeEmail({
+    const reading = example && !("error" in example) ? readEmailExample(kit, example) : null;
+    const draftPromise = writeEmail({
       kit,
       ask,
       catalog,
@@ -239,11 +277,15 @@ export async function writeEmailWithClaude(
         day: "numeric",
       }).format(new Date()),
     });
+    const [draft, read] = await Promise.all([
+      draftPromise,
+      reading ? reading.catch(() => null) : Promise.resolve(null),
+    ]);
     // Metered whether or not a draft came back: the tokens were spent.
     const { error: usageError } = await getAdminClient().rpc("record_usage", {
       p_tenant_id: ctx.tenant.id,
       p_type: "ai_tokens",
-      p_quantity: draft.tokens,
+      p_quantity: draft.tokens + (read?.tokens ?? 0),
     });
     if (usageError) console.error(`Could not record AI usage: ${usageError.message}`);
     if (!draft.ok) {
@@ -262,14 +304,27 @@ export async function writeEmailWithClaude(
       ...draft.written.sections.map((section) => section.heading),
     ].join(" ");
     const match = pickPhoto(pictures, about);
-    const looks = emailLooks(kit, draft.written, {
-      photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
-      products: tidyPicks(draft.written.products, catalog),
-      logos: logosFrom(pictures, kit),
-    });
+    const saved = await loadSavedLooks(ctx, brandId);
+    const oneOff = read?.ok ? [{ ...read.look, name: "From your example" }] : [];
+    const looks = emailLooks(
+      kit,
+      draft.written,
+      {
+        photo: match ? { url: match.asset.url, alt: match.asset.title } : null,
+        products: tidyPicks(draft.written.products, catalog),
+        logos: logosFrom(pictures, kit),
+      },
+      [...oneOff, ...saved],
+    ).map((l) => (oneOff[0] && l.look === `saved:${oneOff[0].id}` ? { ...l, look: "example" } : l));
     return {
       prompt: ask,
       looks: looks.map((l) => ({ ...l, html: renderDocHtml(l.doc) })),
+      ...(example && !read?.ok
+        ? {
+            notice:
+              "Claude couldn't read a layout from your example, so here are your usual looks.",
+          }
+        : {}),
     };
   } catch (err) {
     console.error(`Email draft failed: ${err instanceof Error ? err.message : "unknown"}`);

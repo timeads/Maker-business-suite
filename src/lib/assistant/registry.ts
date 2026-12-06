@@ -166,6 +166,7 @@ import {
 } from "../social/review";
 import { APPEARANCE_KEY, DEFAULT_APPEARANCE, appearanceSchema } from "../brand/appearance";
 import { isKitKey } from "../brand/brands";
+import { DEFAULT_LOOKS, LOOKS_KEY, emailLooksSchema, isLooksKey } from "../brand/email-looks";
 import {
   DEFAULT_STYLE_NOTES,
   STYLE_NOTES_KEY,
@@ -730,6 +731,27 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
   },
   {
     module: BRAND_MODULE,
+    key: LOOKS_KEY,
+    feature: "social",
+    name: "Email looks",
+    description:
+      "Layouts read from emails the business uploaded as examples, offered first when an email is written with Claude: each look's name and about line, and the parts it is built from. The first brand's looks are under email_looks, every other brand's under email_looks-<brand id>. A proposal may only rename a look or change its about line; looks are added from an example under Settings → Brand kit.",
+    schema: emailLooksSchema,
+    refuse: (next, current) => {
+      const shape = (body: unknown) =>
+        JSON.stringify(
+          ((body as { items?: Record<string, unknown>[] } | null)?.items ?? []).map(
+            ({ name: _name, about: _about, ...rest }) => rest,
+          ),
+        );
+      return shape(next) === shape(current)
+        ? null
+        : "Looks are added from an example under Settings → Brand kit, so a proposal can only rename one or change its about line.";
+    },
+    defaultBody: () => DEFAULT_LOOKS,
+  },
+  {
+    module: BRAND_MODULE,
     key: APPEARANCE_KEY,
     feature: "social",
     name: "Appearance",
@@ -747,6 +769,13 @@ export function findConfig(module: unknown, key: unknown): ConfigEntry | null {
       (entry) => entry.module === BRAND_MODULE && entry.key === KIT_KEY,
     );
     return kit ? { ...kit, key } : null;
+  }
+  // Every brand's email looks too ("email_looks-<brand id>").
+  if (module === BRAND_MODULE && isLooksKey(key) && key !== LOOKS_KEY) {
+    const looks = CONFIG_REGISTRY.find(
+      (entry) => entry.module === BRAND_MODULE && entry.key === LOOKS_KEY,
+    );
+    return looks ? { ...looks, key } : null;
   }
   // Every brand's style notes too ("style_notes-<brand id>").
   if (module === SOCIAL_MODULE && isStyleNotesKey(key) && key !== STYLE_NOTES_KEY) {

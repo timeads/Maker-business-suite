@@ -88,7 +88,27 @@ export function WriteWithClaude({
             about, its own photos and prices go in.
           </span>
         </label>
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs font-semibold">
+            Use an example for this email (optional)
+          </summary>
+          <div className="mt-2 flex flex-col gap-1.5">
+            <input
+              name="example"
+              type="file"
+              aria-label="An email to follow"
+              accept=".png,.jpg,.jpeg,.pdf,.html,.htm,image/png,image/jpeg,application/pdf,text/html"
+              className="text-sm"
+            />
+            <span className="text-muted-foreground text-xs">
+              An email whose layout you&rsquo;d like this one to follow: a picture, PDF or HTML
+              file. It&rsquo;s offered as the first look and isn&rsquo;t kept. To keep a look for
+              every email, add it under Settings → Brand kit.
+            </span>
+          </div>
+        </details>
         <FormMessage>{state.error}</FormMessage>
+        {state.notice && <p className="text-muted-foreground text-xs">{state.notice}</p>}
         <SubmitButton variant="dark" pendingText="Claude is writing…" className="sm:w-fit">
           {state.looks ? "Write it again" : "Write a first draft"}
         </SubmitButton>
@@ -127,9 +147,9 @@ function LookChooser({
       <div>
         <h3 className="text-sm font-semibold">Choose a look</h3>
         <p className="text-muted-foreground text-xs">
-          Same words, three layouts in your brand&rsquo;s colors. You can change anything in the
-          builder afterwards. Banners show as text here; their pictures are drawn when the email
-          opens.
+          Same words, three layouts in your brand&rsquo;s colors. Looks from your examples come
+          first. You can change anything in the builder afterwards. Banners show as text here; their
+          pictures are drawn when the email opens.
         </p>
       </div>
       <fieldset className="flex flex-wrap gap-3">

@@ -8,6 +8,7 @@ import { catalogForPrompt, type CatalogItem } from "./email-catalog";
 import { newWorkspaceEmail, workspaceTemplates } from "./email";
 import { brandBrief, luminance, toDesignKit, type BrandKitConfig } from "./kit";
 import { bannerDesign, bannerLayouts } from "./slides";
+import { emailFromLook, type EmailLookSpec } from "./email-looks";
 
 /**
  * Writing a marketing email with Claude. Claude returns words only (subject,
@@ -32,6 +33,8 @@ const writtenSchema = z.object({
     badge: z.string(),
   }),
   sections: z.array(z.object({ heading: z.string(), body: z.string() })),
+  /** Up to three short points side by side, for looks that have them. */
+  highlights: z.array(z.object({ title: z.string(), body: z.string() })),
   button: z.object({ label: z.string(), url: z.string() }),
   signoff: z.string(),
   /** References (P1…) from <catalog>, or empty. */
@@ -66,6 +69,7 @@ Write:
   - body: one short line under the headline, or empty.
   - badge: a sticker of one to three words such as "20% off", or empty. Only with the sale layout, and only a discount the person gave you.
 - sections: one to three. The first has an empty heading and opens the email; later ones have a short heading. Each body is two to four sentences of plain text; a blank line starts a new paragraph. No markdown, no HTML.
+- highlights: up to three short points that can sit side by side, each a title of two to four words and one short line, such as what is included or why it is worth it. Only facts you were given or that <brand> says; leave it empty when none fit. They are shown only in some layouts, so the sections must make sense without them.
 - button: a label of two to four words, and the page it goes to. The page must be on the business's own website given below; if no more specific page is known, use the website's home page. If no website is given, leave both empty.
 - signoff: a short closing line and who it is from, or empty.
 - products: when <catalog> is given and the email is about things the shop sells, the references (like "P3") of the products to show, two to eight and an even number, the best fit first. Pick the ones the ask is about: for a sale on one kind of thing, show that kind, in a spread of its options. Use only references from <catalog>, never a name. When nothing in it fits, or no catalog is given, leave it empty. The email shows each product's own photo, name and price, so do not repeat the products' names or prices in the sections; say what they have in common.
@@ -337,23 +341,30 @@ export function emailFromWriting(
 }
 
 /**
- * Three looks to choose from for the same words: a look is only offered when it has what it
- * needs (a photo for "Photo first", products for "Shop window"), in a fixed order.
+ * Three looks to choose from for the same words. The brand's own looks, read from its examples,
+ * come first (a one-off example before them); the built-in looks fill the rest, each only when it
+ * has what it needs (a photo for "Photo first", products for "Shop window"), in a fixed order.
  */
 export function emailLooks(
   kit: BrandKitConfig,
   written: WrittenEmail,
   extras: EmailExtras = {},
-): { look: EmailLook; name: string; about: string; doc: EmailDoc }[] {
+  saved: EmailLookSpec[] = [],
+): { look: string; name: string; about: string; doc: EmailDoc }[] {
   const products = (extras.products ?? []).filter((p) => safeUrl(p.url) && safeUrl(p.image));
   const hasPhoto = !!(extras.photo && safeUrl(extras.photo.url)) || products.length > 0;
   const usable = (look: EmailLook) =>
     look === "photo" ? hasPhoto : look === "shop" ? products.length > 0 : true;
-  return LOOK_ORDER.filter(usable)
-    .slice(0, 3)
-    .map((look) => ({
-      look,
-      ...EMAIL_LOOKS[look],
-      doc: emailFromWriting(kit, written, extras, look),
-    }));
+  const own = saved.slice(0, 3).map((spec) => ({
+    look: `saved:${spec.id}`,
+    name: spec.name,
+    about: spec.about || "Built from your example.",
+    doc: emailFromLook(kit, written, extras, spec),
+  }));
+  const builtIn = LOOK_ORDER.filter(usable).map((look) => ({
+    look,
+    ...EMAIL_LOOKS[look],
+    doc: emailFromWriting(kit, written, extras, look),
+  }));
+  return [...own, ...builtIn].slice(0, 3);
 }

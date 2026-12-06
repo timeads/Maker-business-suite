@@ -16,6 +16,14 @@ import {
   type BrandKitConfig,
 } from "@/lib/brand/kit";
 import { FONT_MIME, brandFontUrl, sniffFont } from "@/lib/design/brand-fonts";
+import {
+  MAX_LOOKS,
+  exampleFromBytes,
+  looksKeyFor,
+  parseLooks,
+  readEmailExample,
+  type EmailLookSpec,
+} from "@/lib/brand/email-looks";
 import { getEntitlements } from "@/lib/entitlements";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -488,4 +496,162 @@ export async function saveAppearance(
   if (error) return { error: "We couldn't save that. Please try again." };
   revalidatePath(`/w/${slug}`, "layout");
   return { saved: true };
+}
+
+/* ---------- Email looks from the business's own examples ---------- */
+
+export type LookState = { error?: string; added?: string };
+
+/** A brand's looks setting: its key and what it holds now. */
+async function brandLooks(
+  ctx: Exclude<Awaited<ReturnType<typeof context>>, { error: string }>,
+  brandId: string | null,
+) {
+  const { brand, kit } = await loadBrandKit(ctx.supabase, ctx.tenant.id, brandId);
+  const key = looksKeyFor(brand?.kit_key);
+  const { data } = await ctx.supabase
+    .from("configs")
+    .select("body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", BRAND_MODULE)
+    .eq("key", key)
+    .maybeSingle();
+  return { kit, key, items: parseLooks(data?.body) };
+}
+
+async function storeLooks(
+  ctx: Exclude<Awaited<ReturnType<typeof context>>, { error: string }>,
+  key: string,
+  items: EmailLookSpec[],
+) {
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: BRAND_MODULE,
+    p_key: key,
+    p_body: { version: 1, items: items.slice(0, MAX_LOOKS) },
+  });
+  return error;
+}
+
+const brandIdOf = (raw: unknown) => {
+  const id = String(raw ?? "");
+  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
+};
+
+/**
+ * Reads an email the business likes (a picture, PDF or HTML file) into a look for its emails.
+ * The file is read once and never kept; only Claude's description of the layout is saved.
+ */
+export async function addEmailLook(
+  slug: string,
+  _prev: LookState,
+  formData: FormData,
+): Promise<LookState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!process.env.ANTHROPIC_API_KEY || !process.env.SUPABASE_SECRET_KEY) {
+    return { error: "Reading examples isn't switched on for this environment yet." };
+  }
+  const file = formData.get("example");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Choose an email to upload: a PNG or JPEG picture, a PDF, or an HTML file." };
+  }
+  const { kit, key, items } = await brandLooks(ctx, brandIdOf(formData.get("brand_id")));
+  if (!kit) return { error: "Save your brand kit first, so the look comes out in your colors." };
+  if (items.length >= MAX_LOOKS) {
+    return { error: `You can keep up to ${MAX_LOOKS} looks. Remove one to add another.` };
+  }
+  const example = exampleFromBytes(new Uint8Array(await file.arrayBuffer()));
+  if ("error" in example) return { error: example.error };
+
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const { data: usage } = await ctx.supabase
+    .from("usage_events")
+    .select("quantity")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("type", "ai_tokens")
+    .gte("occurred_at", monthStart.toISOString());
+  const used = (usage ?? []).reduce((sum, row) => sum + Number(row.quantity), 0);
+  if (used >= ctx.entitlements.limit("ai_credits")) {
+    return { error: "This month's Claude allowance is used up. Try again next month." };
+  }
+
+  try {
+    const reading = await readEmailExample(kit, example);
+    const { error: usageError } = await getAdminClient().rpc("record_usage", {
+      p_tenant_id: ctx.tenant.id,
+      p_type: "ai_tokens",
+      p_quantity: reading.tokens,
+    });
+    if (usageError) console.error(`Could not record AI usage: ${usageError.message}`);
+    if (!reading.ok) {
+      return {
+        error: "Claude couldn't read a layout from that. Try a clearer picture or another file.",
+      };
+    }
+    const name = String(formData.get("name") ?? "")
+      .trim()
+      .slice(0, 40);
+    const look = name ? { ...reading.look, name } : reading.look;
+    const error = await storeLooks(ctx, key, [...items, look]);
+    if (error) return { error: "The look couldn't be saved. Please try again." };
+    revalidatePath(`/w/${slug}/settings/brand`);
+    return { added: look.name };
+  } catch (err) {
+    console.error(`Email example read failed: ${err instanceof Error ? err.message : "unknown"}`);
+    const status = (err as { status?: number } | null)?.status;
+    if (status === 400 || status === 413) {
+      return {
+        error: "That file is too big for Claude to read in one go. Try a shorter PDF or a picture.",
+      };
+    }
+    return { error: "Claude isn't answering right now. Try again in a minute." };
+  }
+}
+
+/** Renames one of a brand's looks. */
+export async function renameEmailLook(
+  slug: string,
+  brandId: string | null,
+  lookId: string,
+  name: string,
+): Promise<{ error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const clean = String(name ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
+  if (!clean) return { error: "Give the look a name." };
+  const { key, items } = await brandLooks(ctx, brandIdOf(brandId));
+  if (!items.some((l) => l.id === lookId)) return { error: "That look isn't here any more." };
+  const error = await storeLooks(
+    ctx,
+    key,
+    items.map((l) => (l.id === lookId ? { ...l, name: clean } : l)),
+  );
+  if (error) return { error: "The name couldn't be saved. Please try again." };
+  revalidatePath(`/w/${slug}/settings/brand`);
+  return {};
+}
+
+/** Removes one of a brand's looks. Emails already made with it keep their layout. */
+export async function removeEmailLook(
+  slug: string,
+  brandId: string | null,
+  lookId: string,
+): Promise<{ error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const { key, items } = await brandLooks(ctx, brandIdOf(brandId));
+  const error = await storeLooks(
+    ctx,
+    key,
+    items.filter((l) => l.id !== lookId),
+  );
+  if (error) return { error: "The look couldn't be removed. Please try again." };
+  revalidatePath(`/w/${slug}/settings/brand`);
+  return {};
 }

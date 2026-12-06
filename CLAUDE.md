@@ -1505,6 +1505,20 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `lib/social/product-photos.ts`); a person copies those into Assets from
   the Assets page, once per product (`source_ref`). Nothing a person types
   is ever fetched. Not built yet: live link checking.
+  Email looks from examples (`lib/brand/email-looks.ts`, Settings → Brand
+  kit → Email looks from your examples, owners and admins): an uploaded
+  email (PNG, JPEG, PDF or HTML, known by its first bytes, `sniffExample`)
+  is read ONCE by Claude with structured output and no tools, the example
+  marked as material, into a look in a fixed vocabulary (`LOOK_PARTS`, the
+  KIT's color names, serif or sans, button shape), tidied by `tidyLook` and
+  kept as a config per brand (`brand` / `email_looks`,
+  `email_looks-<brand id>`, at most six). The file is never stored, and an
+  HTML example is only text for Claude (`exampleHtmlText`): never rendered,
+  run or fetched. `emailFromLook` builds the email by code from the
+  builder's blocks in the kit's colors; "Write with Claude" offers the
+  brand's looks first (a one-off example from the write box before them,
+  not kept), the built-in looks after. Reading counts against the AI
+  allowance; a proposal may only rename a look.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call

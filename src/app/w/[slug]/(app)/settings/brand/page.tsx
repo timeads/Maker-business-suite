@@ -10,6 +10,17 @@ import { canManage, getTenantContext } from "@/lib/tenants";
 import { publicAssetUrl } from "@/lib/social/worker";
 import { BrandKit, type LogoChoice } from "./brand-form";
 import { BrandList } from "./brand-list";
+import { EmailLooks } from "./email-looks";
+import {
+  MAX_LOOKS,
+  SAMPLE_WRITING,
+  emailFromLook,
+  looksKeyFor,
+  parseLooks,
+} from "@/lib/brand/email-looks";
+import { BRAND_MODULE } from "@/lib/brand/kit";
+import { renderDocHtml } from "@/lib/design";
+import { brandLogoAssets } from "@/lib/social/photo-match";
 
 export const metadata: Metadata = { title: "Brand kit" };
 
@@ -59,6 +70,36 @@ export default async function BrandKitPage({
     });
   const brand = pickBrand(brands, wanted);
   const { kit } = await loadBrandKit(supabase, ctx.tenant.id, brand?.id);
+  // The brand's looks from its examples, each drawn with sample words for its preview.
+  const { data: looksRow } = await supabase
+    .from("configs")
+    .select("body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", BRAND_MODULE)
+    .eq("key", looksKeyFor(brand?.kit_key))
+    .maybeSingle();
+  const pictures = (
+    (logoRows ?? []) as { storage_path: string; title: string | null; tags: string[] | null }[]
+  ).map((row) => ({
+    id: row.storage_path,
+    title: row.title ?? "",
+    tags: row.tags ?? [],
+    mimeType: "image/png",
+    url: publicAssetUrl(row.storage_path),
+  }));
+  const found = kit ? brandLogoAssets(pictures, kit, (p) => p.id) : null;
+  const logos = {
+    onLight: found?.onLight?.url ?? null,
+    onDark: found?.onDark?.url ?? null,
+  };
+  const looks = kit
+    ? parseLooks(looksRow?.body).map((look) => ({
+        id: look.id,
+        name: look.name,
+        about: look.about,
+        html: renderDocHtml(emailFromLook(kit, SAMPLE_WRITING, { logos }, look)),
+      }))
+    : [];
   const accounts: Record<string, number> = {};
   for (const row of (accountRows ?? []) as { brand_id: string }[]) {
     accounts[row.brand_id] = (accounts[row.brand_id] ?? 0) + 1;
@@ -102,6 +143,16 @@ export default async function BrandKitPage({
         welcome={Boolean(welcome)}
         logoChoices={logoChoices}
       />
+      {kit && (
+        <EmailLooks
+          key={`looks-${brand?.id ?? "main"}`}
+          slug={slug}
+          brandId={brand?.id ?? null}
+          looks={looks}
+          canEdit={canManage(ctx.role)}
+          max={MAX_LOOKS}
+        />
+      )}
       <BrandList
         slug={slug}
         brands={brands}

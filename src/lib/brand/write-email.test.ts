@@ -44,7 +44,8 @@ const written = {
   ],
   button: { label: "See the rugs", url: "https://evil.example/phish" },
   signoff: "Ana, Wild Thread",
-  products: [],
+  highlights: [],
+  products: [] as string[],
 };
 
 describe("writing an email with Claude", () => {
