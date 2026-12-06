@@ -131,7 +131,8 @@ export default async function PayoffPlanPage({
   const thisMonth = plan.months[0];
   const atYear = plan.months[11]?.emergencyBalance ?? null;
   const shown = plan.months.slice(0, scheduleLength(plan.months, all));
-  const withOthers = plan.months.some((m) => m.others > 0);
+  const withExtra = shown.some((m) => m.extra > 0);
+  const withFund = shown.some((m) => m.emergencyIn > 0);
   const handSetCount = [...view.overrides.values()].filter(
     (o) => o.pool !== null || o.emergency !== null,
   ).length;
@@ -363,10 +364,9 @@ export default async function PayoffPlanPage({
           <CardHeader>
             <CardTitle as="h3">Month by month</CardTitle>
             <CardDescription>
-              Every debt the plan pays down gets its minimum; the extra on top is what you put in
-              each month (plan settings) plus the payments freed as debts are paid off, less the
-              emergency fund&apos;s share until it&apos;s reached. Months you set by hand are
-              marked.{" "}
+              What you pay toward all your debts each month: every minimum and payment, plus any
+              extra. The extra goes to one debt at a time, in the plan&apos;s order, and when a debt
+              is paid off its payment moves on to the next. Months you set by hand are marked.{" "}
               <Link
                 href={`${base}/dashboard/debts${all ? "" : "?months=all"}`}
                 className="underline underline-offset-4"
@@ -390,20 +390,17 @@ export default async function PayoffPlanPage({
               />
             )}
             <TableScroll>
-              <Table className="min-w-[52rem]">
+              <Table className="min-w-[40rem]">
                 <caption className="sr-only">The payoff plan month by month</caption>
                 <thead>
                   <tr>
                     {[
                       "Month",
-                      "Minimums",
-                      "Extra",
-                      "For debts",
-                      ...(withOthers ? ["Paid their own way"] : []),
-                      "Emergency fund",
+                      "You pay",
+                      ...(withExtra ? ["Extra goes to"] : []),
                       "Interest",
-                      "Fund after",
-                      "Owed after",
+                      ...(withFund ? ["Into the emergency fund"] : []),
+                      "Still owed",
                     ].map((h, i) => (
                       <Th key={h} numeric={i > 0} sticky={i === 0}>
                         {h}
@@ -422,13 +419,22 @@ export default async function PayoffPlanPage({
                         {m.overridden && <Badge tone="open">Set by hand</Badge>}{" "}
                         {m.short && <Badge tone="waiting">Below the minimums</Badge>}
                       </th>
-                      <Td numeric>{money(m.minimums)}</Td>
-                      <Td numeric>{money(m.extra)}</Td>
-                      <Td numeric>{money(m.forDebts)}</Td>
-                      {withOthers && <Td numeric>{money(m.others)}</Td>}
-                      <Td numeric>{money(m.emergencyIn)}</Td>
+                      <Td numeric>{money(m.paid)}</Td>
+                      {withExtra && (
+                        <Td numeric>
+                          {m.extra > 0
+                            ? `${money(m.extra)}${m.targetName ? ` to ${m.targetName}` : ""}`
+                            : "None"}
+                        </Td>
+                      )}
                       <Td numeric>{money(m.interest)}</Td>
-                      <Td numeric>{money(m.emergencyBalance)}</Td>
+                      {withFund && (
+                        <Td numeric>
+                          {m.emergencyIn > 0
+                            ? `${money(m.emergencyIn)} (${money(m.emergencyBalance)} in it)`
+                            : "None"}
+                        </Td>
+                      )}
                       <Td numeric>{money(m.total)}</Td>
                     </tr>
                   ))}
