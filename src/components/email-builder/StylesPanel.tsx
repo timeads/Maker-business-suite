@@ -38,6 +38,7 @@ import {
   Segmented,
   SelectField,
   TextField,
+  ToggleField,
 } from "./fields";
 
 const TEXT_KINDS: { value: TextKind; label: string }[] = [
@@ -104,13 +105,20 @@ function BackgroundStyles({ g, set }: Part) {
         onChange={(pageBgImage) => set({ pageBgImage })}
         hint="Shown behind the email where the email program allows it. Many do not, so the background color is what most readers see."
       />
-      <NumberField
+      <ToggleField
         label="Space above and below the email"
-        value={g.pageSpace ?? PAGE_SPACE}
-        min={0}
-        max={80}
-        onChange={(pageSpace) => set({ pageSpace })}
+        checked={(g.pageSpace ?? PAGE_SPACE) > 0}
+        onChange={(on) => set({ pageSpace: on ? PAGE_SPACE : 0 })}
       />
+      {(g.pageSpace ?? PAGE_SPACE) > 0 && (
+        <NumberField
+          label="How much space"
+          value={g.pageSpace ?? PAGE_SPACE}
+          min={1}
+          max={80}
+          onChange={(pageSpace) => set({ pageSpace })}
+        />
+      )}
       <NumberField
         label="Space at the sides on a phone"
         value={g.mobilePadding}

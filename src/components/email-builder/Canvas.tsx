@@ -439,14 +439,11 @@ function SectionView({
 export function Canvas() {
   const { doc, select } = useBuilder();
   const g = doc.globalStyles;
+  const space = g.pageSpace ?? PAGE_SPACE;
   return (
     <div
-      className="min-h-0 flex-1 overflow-auto"
+      className="bg-sunken min-h-0 flex-1 overflow-auto"
       style={{
-        backgroundColor: g.pageBg,
-        backgroundImage: g.pageBgImage ? `url("${g.pageBgImage}")` : undefined,
-        backgroundSize: "cover",
-        backgroundPosition: "center top",
         ["--eb-link" as string]: g.link.color,
         ["--eb-link-line" as string]: g.link.underline ? "underline" : "none",
         ["--eb-link-weight" as string]: g.link.bold ? "bold" : "inherit",
@@ -455,27 +452,59 @@ export function Canvas() {
       data-canvas
     >
       <div className="min-w-[660px] pb-40">
-        {/* The email's own space above it, on its background: click it to change how much. */}
-        <button
-          type="button"
-          aria-label="Space above the email. Click to change it under Styles, Background"
-          title="Space above the email: change it under Styles, then Background"
-          onClick={(e) => {
-            e.stopPropagation();
-            select(null);
-            window.dispatchEvent(new CustomEvent(OPEN_PAGE_STYLES));
+        {/* The email as it will be sent, on its own background. */}
+        <div
+          style={{
+            backgroundColor: g.pageBg,
+            backgroundImage: g.pageBgImage ? `url("${g.pageBgImage}")` : undefined,
+            backgroundSize: "cover",
+            backgroundPosition: "center top",
           }}
-          className="hover:outline-ochre block w-full cursor-pointer outline-1 -outline-offset-1 hover:outline-dashed"
-          style={{ height: Math.max(12, g.pageSpace ?? PAGE_SPACE) }}
-        />
-        <SectionGap index={0} />
-        {doc.sections.map((section, i) => (
-          <div key={section.id}>
-            <SectionView section={section} index={i} count={doc.sections.length} />
-            <SectionGap index={i + 1} />
-          </div>
-        ))}
+        >
+          <PageSpace height={space} where="above" />
+          <SectionGap index={0} />
+          {doc.sections.map((section, i) => (
+            <div key={section.id}>
+              <SectionView section={section} index={i} count={doc.sections.length} />
+              <SectionGap index={i + 1} />
+            </div>
+          ))}
+          <PageSpace height={space} where="below" />
+        </div>
+        <p className="text-muted-foreground pt-3 text-center text-xs">
+          The email ends here.{" "}
+          <button
+            type="button"
+            className="text-link underline"
+            onClick={(e) => {
+              e.stopPropagation();
+              select(null);
+              window.dispatchEvent(new CustomEvent(OPEN_PAGE_STYLES));
+            }}
+          >
+            Change its background and the space around it
+          </button>
+        </p>
       </div>
     </div>
+  );
+}
+
+/** The email's own space above or below it, on its background: click it to change it. */
+function PageSpace({ height, where }: { height: number; where: "above" | "below" }) {
+  const { select } = useBuilder();
+  return (
+    <button
+      type="button"
+      aria-label={`Space ${where} the email. Click to change it under Styles, Background`}
+      title={`Space ${where} the email: change it under Styles, then Background`}
+      onClick={(e) => {
+        e.stopPropagation();
+        select(null);
+        window.dispatchEvent(new CustomEvent(OPEN_PAGE_STYLES));
+      }}
+      className="hover:outline-ochre block w-full cursor-pointer outline-1 -outline-offset-1 hover:outline-dashed"
+      style={{ height }}
+    />
   );
 }
