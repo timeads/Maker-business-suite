@@ -808,6 +808,18 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   (`booking_daily_emails`, `claim_booking_daily_emails` /
   `finish_booking_daily_email`); keep `tests/db/booking-daily-email.test.ts`
   and `booking-upcoming.test.ts` passing.
+  A business's own website (static, no keys) reads `/api/book/classes`
+  (`public_class_feed`, `lib/bookings/class-feed.ts`): every public,
+  uncancelled coming date of active workshops NOT sold through the shop,
+  full and closed ones included, seats from `private.seats_left`; the field
+  types are a contract with that site, which fails its build on anything
+  else. Its plain HTML forms post to `/api/book/reserve` and
+  `/api/book/waitlist` with `return_to`; we redirect there (and set Stripe's
+  `cancel_url` there) only when its origin is exactly one listed in config
+  `bookings` / `website` (Settings → Bookings → Your website,
+  `allowedReturnTo`, https only), otherwise exactly as before. That config
+  is a person's setting, not the assistant's. Keep
+  `tests/db/booking-class-feed.test.ts` and the route tests passing.
   What a business can vary about the product-page picker is a config
   (`bookings` / `shop_page`, `lib/bookings/shop-page.ts`), set under Settings
   → Bookings → Shop product page, where the two theme snippets are built
