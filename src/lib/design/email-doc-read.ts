@@ -418,6 +418,9 @@ function globalStylesOf(raw: unknown, brand: BrandId): GlobalStyles {
     contentBg: hexOr(r.contentBg, d.contentBg),
     pageBg: hexOr(r.pageBg, d.pageBg),
     pageBgImage: safeUrl(r.pageBgImage),
+    ...(typeof r.pageSpace === "number" && Number.isFinite(r.pageSpace)
+      ? { pageSpace: Math.round(Math.min(80, Math.max(0, r.pageSpace))) }
+      : {}),
     mobilePadding: num(r.mobilePadding, 0, 40, d.mobilePadding),
     text,
     link: {

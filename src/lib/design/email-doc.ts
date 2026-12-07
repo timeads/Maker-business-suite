@@ -136,6 +136,8 @@ export interface GlobalStyles {
   pageBg: string;
   /** A picture behind the whole email, or "". Many email programs ignore it, so the colour always shows through. */
   pageBgImage: string;
+  /** Space above and below the email, on its background, in pixels. Absent is 24. */
+  pageSpace?: number;
   /** Space left and right of the content on a phone. */
   mobilePadding: number;
   text: Record<TextKind, TextStyle>;
@@ -303,6 +305,8 @@ export interface SectionStyles {
   padding: Box;
   border: Border;
 }
+/** The space above and below the email when the email doesn't set its own. */
+export const PAGE_SPACE = 24;
 export const plainSectionStyles = (): SectionStyles => ({
   padding: { ...NO_SPACE },
   border: { ...NO_BORDER },

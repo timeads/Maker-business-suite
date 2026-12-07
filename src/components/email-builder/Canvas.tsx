@@ -15,6 +15,7 @@ import {
 import {
   CONTENT_WIDTH,
   LAYOUT_NAMES,
+  PAGE_SPACE,
   LAYOUT_SHARES,
   borderCss,
   type Box,
@@ -27,7 +28,7 @@ import { useBuilder } from "./context";
 import { useHost } from "./host";
 import { CanvasBlock } from "./CanvasBlock";
 import type { DragSource, DropTarget } from "./dnd";
-import { FOCUS_NAME } from "./shared";
+import { FOCUS_NAME, OPEN_PAGE_STYLES } from "./shared";
 
 /** Width of the email on a phone, for the Mobile view. */
 const PHONE_WIDTH = 375;
@@ -453,7 +454,20 @@ export function Canvas() {
       onClick={() => select(null)}
       data-canvas
     >
-      <div className="min-w-[660px] pt-8 pb-40">
+      <div className="min-w-[660px] pb-40">
+        {/* The email's own space above it, on its background: click it to change how much. */}
+        <button
+          type="button"
+          aria-label="Space above the email. Click to change it under Styles, Background"
+          title="Space above the email: change it under Styles, then Background"
+          onClick={(e) => {
+            e.stopPropagation();
+            select(null);
+            window.dispatchEvent(new CustomEvent(OPEN_PAGE_STYLES));
+          }}
+          className="hover:outline-ochre block w-full cursor-pointer outline-1 -outline-offset-1 hover:outline-dashed"
+          style={{ height: Math.max(12, g.pageSpace ?? PAGE_SPACE) }}
+        />
         <SectionGap index={0} />
         {doc.sections.map((section, i) => (
           <div key={section.id}>

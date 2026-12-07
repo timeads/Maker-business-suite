@@ -9,6 +9,7 @@ import {
   FONTS,
   FONT_IDS,
   LINE_HEIGHTS,
+  PAGE_SPACE,
   allBlocks,
   logoBlock,
   safeHref,
@@ -102,6 +103,13 @@ function BackgroundStyles({ g, set }: Part) {
         value={g.pageBgImage}
         onChange={(pageBgImage) => set({ pageBgImage })}
         hint="Shown behind the email where the email program allows it. Many do not, so the background color is what most readers see."
+      />
+      <NumberField
+        label="Space above and below the email"
+        value={g.pageSpace ?? PAGE_SPACE}
+        min={0}
+        max={80}
+        onChange={(pageSpace) => set({ pageSpace })}
       />
       <NumberField
         label="Space at the sides on a phone"

@@ -55,6 +55,8 @@ export const FOCUS_LINK = "email-builder:focus-link";
 
 /** Sent on the window when the name box of the selected section should take the cursor. */
 export const FOCUS_NAME = "email-builder:focus-name";
+/** Asks the builder to show the email's styles, opened at its background. */
+export const OPEN_PAGE_STYLES = "email-builder:open-page-styles";
 
 /** Whether a key press asks for undo or redo (Ctrl or ⌘ with Z, Shift+Z or Y). */
 export function undoKey(e: {

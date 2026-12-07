@@ -7,6 +7,7 @@
 
 import { UNSUBSCRIBE_PLACEHOLDER } from "./email";
 import {
+  PAGE_SPACE,
   CONTENT_WIDTH,
   FONTS,
   fontStack,
@@ -477,7 +478,7 @@ ${faces ? `<style>${faces}</style>\n${fonts.mso}\n` : ""}<style>@media (max-widt
 </head>
 <body style="margin:0;padding:0;background:${g.pageBg};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${g.pageBg};">${esc(doc.meta.previewText)}</div>
-${TABLE} bgcolor="${g.pageBg}"${g.pageBgImage ? ` background="${esc(g.pageBgImage)}"` : ""} style="background-color:${g.pageBg};${picture}"><tr><td align="center" style="padding:24px 0;">
+${TABLE} bgcolor="${g.pageBg}"${g.pageBgImage ? ` background="${esc(g.pageBgImage)}"` : ""} style="background-color:${g.pageBg};${picture}"><tr><td align="center" style="padding:${g.pageSpace ?? PAGE_SPACE}px 0;">
 ${TABLE}>
 ${sections}
 </table>

@@ -531,6 +531,19 @@ describe("sizes and spacing that differ on a phone", () => {
     expect(full).toContain('border="0" width="100%" style=""><tr>');
     expect(full).toContain("display:block;padding:14px 30px 14px 30px;");
   });
+  it("sets the space above and below the email, 24 pixels unless it is changed", () => {
+    expect(renderDocHtml(base())).toContain('<td align="center" style="padding:24px 0;">');
+    const none = normalizeDoc({
+      ...base(),
+      globalStyles: { ...base().globalStyles, pageSpace: 0 },
+    });
+    expect(renderDocHtml(none)).toContain('<td align="center" style="padding:0px 0;">');
+    const big = normalizeDoc({
+      ...base(),
+      globalStyles: { ...base().globalStyles, pageSpace: 500 },
+    });
+    expect(big.globalStyles.pageSpace).toBe(80);
+  });
   it("gives one button its own corners, square or rounded, and keeps them on save", () => {
     const doc = base();
     const found = findBlock(doc, "btn")!.block as never as { corners?: number };

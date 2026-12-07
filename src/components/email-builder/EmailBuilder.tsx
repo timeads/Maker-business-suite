@@ -59,7 +59,7 @@ import { CanvasToolbar } from "./CanvasToolbar";
 import { Canvas } from "./Canvas";
 import { PreviewDialog } from "./PreviewDialog";
 import { LayoutGlyph } from "./BlocksPanel";
-import { BLOCK_ICONS, copyText } from "./shared";
+import { BLOCK_ICONS, OPEN_PAGE_STYLES, copyText } from "./shared";
 import { HostContext, type BuilderHost } from "./host";
 import { Toaster, toast } from "./ui";
 
@@ -174,6 +174,12 @@ export function EmailBuilder({
   const [picked, select] = useState<Selection>(null);
   const [device, setDevice] = useState<Device>("desktop");
   const [tab, setTab] = useState<RailTab>("blocks");
+  useEffect(() => {
+    // Clicking the space above the email opens Styles, where that space is set.
+    const open = () => setTab("styles");
+    window.addEventListener(OPEN_PAGE_STYLES, open);
+    return () => window.removeEventListener(OPEN_PAGE_STYLES, open);
+  }, []);
   const [preview, setPreview] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [dragged, setDragged] = useState<DragSource | null>(null);
