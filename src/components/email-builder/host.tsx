@@ -19,6 +19,11 @@ export type BuilderHost = {
   storeSavedSections(list: SavedSection[]): Promise<void>;
   loadTemplates(): Promise<EmailTemplate[]>;
   storeTemplates(list: EmailTemplate[]): Promise<void>;
+  /**
+   * Keeps the email as one of its brand's looks for "Write with Claude". Resolves with the name
+   * kept, or rejects with a plain message. Absent where looks can't be kept.
+   */
+  saveLook?(doc: EmailDoc, name: string): Promise<string>;
   /** The workspace's library photos, for the photo picker. */
   listPhotos(): Promise<{ id: string; url: string; title: string; tags?: string[] }[]>;
   /** The shop's products whose names match the words, with their own photos, prices and pages. */

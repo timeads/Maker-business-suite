@@ -11,6 +11,7 @@ import {
   listPhotos,
   loadSavedSections,
   loadTemplates,
+  saveEmailAsLook,
   saveEmailDoc,
   storeSavedSections,
   storeTemplates,
@@ -48,6 +49,12 @@ export function BuilderMount({
       storeSavedSections: (list) => storeSavedSections(slug, list),
       loadTemplates: () => loadTemplates(slug),
       storeTemplates: (list) => storeTemplates(slug, list),
+      saveLook: async (doc, name) => {
+        const result = await saveEmailAsLook(slug, id, doc, name);
+        if (result.error || !result.saved)
+          throw new Error(result.error ?? "That couldn't be saved.");
+        return result.saved;
+      },
       listPhotos: () => listPhotos(slug),
       findProducts: (words) => findShopProducts(slug, words),
       logos: { badge: null, dark: logos.onLight, light: logos.onDark ?? logos.onLight },

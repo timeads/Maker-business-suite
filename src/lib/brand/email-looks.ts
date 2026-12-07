@@ -78,7 +78,8 @@ export const emailLookSchema = z.object({
   id: z.string().regex(/^lk_[a-z0-9]{6,24}$/),
   name: z.string().trim().min(1).max(40),
   about: z.string().max(200).default(""),
-  from: z.enum(["png", "jpg", "pdf", "html"]),
+  /** What the look was read from; "builder" for an email made in the builder. */
+  from: z.enum(["png", "jpg", "pdf", "html", "builder"]),
   /** The email document, made of the builder's blocks. Tidied by `normalizeDoc` on every read. */
   doc: z.record(z.string(), z.unknown()),
   slots: z.array(slotSchema).max(32),
@@ -945,4 +946,124 @@ export function slotsFromWriting(
     else if (slot.kind === "button") out[slot.name] = written.button.label;
   }
   return out;
+}
+
+/* ---------- A look from an email made in the builder ---------- */
+
+/** A block's formatted words as plain text. */
+function plainText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
+/** Nav links: two or more links with nothing between them but spaces and separators. */
+const isNav = (html: string) =>
+  (html.match(/<a /g) ?? []).length >= 2 &&
+  plainText(html.replace(/<a [^>]*>[\s\S]*?<\/a>/g, "")).replace(/[\s|·•\-–—/]+/g, "") === "";
+
+/**
+ * Turns an email made in the builder into a look, by rule and without a model: the email's design
+ * stays exactly as it is, and the words that change from one email to the next become slots. The
+ * first main heading is the headline; other headings, paragraphs, badges and buttons are slots
+ * named after their band ("hero_text", "story_heading"); the first photo and every products block
+ * are filled each time. Nav links, the logo, the footer, designed banners and any other picture
+ * stay as they are. Null when nothing in it takes words.
+ */
+export function lookFromDoc(input: EmailDoc, name: string, id = newLookId()): EmailLookSpec | null {
+  const doc = normalizeDoc(structuredClone(input));
+  const slots: LookSlot[] = [];
+  const taken = new Set<string>();
+  let headline = false;
+  let photo = false;
+  const add = (base: string, block: string, kind: SlotKind, sample: string, part: string) => {
+    if (slots.length >= 32) return;
+    let slot = slotName(base) || kind;
+    if (taken.has(slot)) {
+      let n = 2;
+      while (taken.has(`${slot.slice(0, 28)}_${n}`)) n++;
+      slot = `${slot.slice(0, 28)}_${n}`;
+    }
+    taken.add(slot);
+    const letters = sample.replace(/[^a-z]/gi, "");
+    slots.push({
+      name: slot,
+      block,
+      kind,
+      hint: writesWords(kind) ? `${SLOT_WORDS[kind]} in the "${part}" part` : "",
+      sample: sample.slice(0, 800),
+      max: writesWords(kind) ? roomFor(kind, sample) : 200,
+      upper: letters.length > 3 && letters === letters.toUpperCase(),
+      bold: false,
+      italic: false,
+    });
+  };
+  for (const section of doc.sections) {
+    if (/footer/i.test(section.name)) continue;
+    const part = section.name || "email";
+    for (const row of section.rows)
+      for (const column of row.columns)
+        for (const block of column.blocks) {
+          if (block.type === "heading") {
+            const words = plainText(block.html);
+            if (!words) continue;
+            const main = block.level === 1 && !headline;
+            if (main) headline = true;
+            add(
+              main ? "headline" : `${part} heading`,
+              block.id,
+              main ? "headline" : "line",
+              words,
+              part,
+            );
+          } else if (block.type === "paragraph") {
+            const words = plainText(block.html);
+            if (!words || isNav(block.html)) continue;
+            // Bold or italic over the whole paragraph is kept as the slot's setting.
+            const whole = (tag: string) =>
+              new RegExp(`^<${tag}>[\\s\\S]*</${tag}>$`).test(block.html.trim());
+            const kind: SlotKind = block.pill
+              ? "label"
+              : words.length > 120 || words.includes("\n")
+                ? "text"
+                : "line";
+            add(
+              `${part} ${block.pill ? "badge" : kind === "text" ? "text" : "line"}`,
+              block.id,
+              kind,
+              words,
+              part,
+            );
+            const slot = slots.at(-1);
+            if (slot?.block === block.id) {
+              slot.bold = whole("b");
+              slot.italic = whole("i");
+            }
+          } else if (block.type === "button") {
+            if (block.label) add(`${part} button`, block.id, "button", block.label, part);
+          } else if (block.type === "image" && block.role !== "logo" && !photo) {
+            photo = true;
+            add("photo", block.id, "photo", "", part);
+          } else if (block.type === "products") {
+            add("products", block.id, "products", "", part);
+          }
+        }
+  }
+  if (!slots.some((s) => writesWords(s.kind))) return null;
+  const parsed = emailLookSchema.safeParse({
+    id,
+    name: oneLine(name, 40) || oneLine(doc.title, 40) || "Your template",
+    about: "Made in the email builder.",
+    from: "builder",
+    doc,
+    slots,
+  });
+  return parsed.success ? { ...parsed.data, doc } : null;
 }

@@ -42,7 +42,7 @@ export function TemplateMenu() {
     // Read once, when the builder opens; after that the list here is kept in step with what is stored.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [open, setOpen] = useState<"save" | "change" | null>(null);
+  const [open, setOpen] = useState<"save" | "look" | "change" | null>(null);
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
@@ -79,6 +79,19 @@ export function TemplateMenu() {
     )
       setOpen(null);
   };
+  const saveLook = async () => {
+    if (!host.saveLook) return;
+    setBusy(true);
+    try {
+      const kept = await host.saveLook(doc, name);
+      toast.success(`"${kept}" is saved. Write with Claude will offer it next time.`);
+      setOpen(null);
+    } catch (err) {
+      toast.error(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const change = () => {
     const template = findTemplate(chosen, host.starters, saved);
     if (!template) return;
@@ -108,7 +121,7 @@ export function TemplateMenu() {
             <ChevronDown className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent align="end" className="w-64">
           {host.canKeepShared && (
             <DropdownMenuItem
               onSelect={() => {
@@ -117,6 +130,16 @@ export function TemplateMenu() {
               }}
             >
               Save as a template
+            </DropdownMenuItem>
+          )}
+          {host.canKeepShared && host.saveLook && (
+            <DropdownMenuItem
+              onSelect={() => {
+                setName(doc.title);
+                setOpen("look");
+              }}
+            >
+              Save as a look for Write with Claude
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
@@ -157,6 +180,40 @@ export function TemplateMenu() {
             </Button>
             <Button onClick={save} disabled={busy}>
               Save template
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={open === "look"} onOpenChange={(v) => !v && !busy && setOpen(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Save as a look for Write with Claude</DialogTitle>
+            <DialogDescription>
+              Keeps this design exactly as it is. Next time you write with Claude, it fills the
+              headings, text and buttons with new words, and puts in fresh photos and products. Your
+              logo, menu links, footer and banners stay as they are. You can rename or remove looks
+              under Settings → Brand kit.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="block space-y-1">
+            <span className="block text-xs font-medium">Look name</span>
+            <Input
+              autoFocus
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !busy) saveLook();
+              }}
+            />
+          </label>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(null)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button onClick={saveLook} disabled={busy}>
+              {busy ? "Saving…" : "Save look"}
             </Button>
           </DialogFooter>
         </DialogContent>

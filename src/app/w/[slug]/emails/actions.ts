@@ -12,7 +12,9 @@ import {
 } from "@/lib/brand/email-catalog";
 import { emailLooks, logoForHeader, writeEmail } from "@/lib/brand/write-email";
 import {
+  MAX_LOOKS,
   exampleFromBytes,
+  lookFromDoc,
   looksKeyFor,
   parseLooks,
   readEmailExample,
@@ -447,6 +449,59 @@ export async function storeSavedSections(slug: string, list: SavedSection[]): Pr
   const ctx = await context(slug);
   if ("error" in ctx) throw new Error(String(ctx.error));
   await storeShared(ctx, "sections", normalizeSavedSections(list));
+}
+
+/**
+ * Keeps the email being edited as one of its brand's looks for "Write with Claude": the design
+ * stays as it is and the words that change from email to email become slots, by rule
+ * (`lookFromDoc`, no model). Owners and admins, at most six looks a brand.
+ */
+export async function saveEmailAsLook(
+  slug: string,
+  emailId: string,
+  doc: EmailDoc,
+  name: string,
+): Promise<{ error?: string; saved?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role)) return { error: "Only owners and admins can save looks." };
+  let brandId: string | null = null;
+  if (UUID.test(emailId)) {
+    const { data } = await ctx.supabase
+      .from("emails")
+      .select("brand_id")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("id", emailId)
+      .maybeSingle();
+    brandId = (data?.brand_id as string | null) ?? null;
+  }
+  const { brand } = await loadBrandKit(ctx.supabase, ctx.tenant.id, brandId);
+  const key = looksKeyFor(brand?.kit_key);
+  const { data } = await ctx.supabase
+    .from("configs")
+    .select("body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", BRAND_MODULE)
+    .eq("key", key)
+    .maybeSingle();
+  const items = parseLooks(data?.body);
+  if (items.length >= MAX_LOOKS) {
+    return {
+      error: `You can keep up to ${MAX_LOOKS} looks. Remove one under Settings → Brand kit to add another.`,
+    };
+  }
+  const look = lookFromDoc(doc, String(name ?? ""));
+  if (!look)
+    return { error: "Add a heading or some text first, so Claude has somewhere to write." };
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: BRAND_MODULE,
+    p_key: key,
+    p_body: { version: 1, items: [...items, look].slice(0, MAX_LOOKS) },
+  });
+  if (error) return { error: "The look couldn't be saved. Please try again." };
+  revalidatePath(`/w/${slug}/settings/brand`);
+  return { saved: look.name };
 }
 
 /** Templates the workspace has saved. */

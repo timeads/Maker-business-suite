@@ -41,7 +41,7 @@ export function EmailLooks({
   return (
     <Section
       title="Email looks from your examples"
-      description="Upload an email you like and Claude rebuilds it as a template from the builder's own blocks: its bands, columns, badges, buttons, photos and product cards, in your colors and type. The places that change from one email to the next (the announcement, the headline, the story) are kept as spaces for new words. When you write an email with Claude, your looks are offered first and Claude writes words to fit each one. The preview shows the template with your example's own words."
+      description="Upload an email you like and Claude rebuilds it as a template from the builder's own blocks: its bands, columns, badges, buttons, photos and product cards, in your colors and type. The places that change from one email to the next (the announcement, the headline, the story) are kept as spaces for new words. When you write an email with Claude, your looks are offered first and Claude writes words to fit each one. The preview shows the template with your example's own words. You can also make a look in the email builder: open an email, then choose “Save as a look for Write with Claude” from the menu beside Save."
     >
       {looks.length > 0 && (
         <ul className="flex flex-wrap gap-3">

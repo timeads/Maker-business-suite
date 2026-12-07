@@ -1530,7 +1530,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   a look the email's own words fill it (`slotsFromWriting`): a sample never
   reaches a real email, only the settings preview (`lookPreview`, with the
   workspace's own photos). Reading counts against the AI allowance; a
-  proposal may only rename a look.
+  proposal may only rename a look. A look can also be an email made in the
+  builder ("Save as a look for Write with Claude", owners and admins,
+  `saveEmailAsLook`, kept on the email's brand): `lookFromDoc` decides its
+  slots by rule, no model (first main heading the headline, other headings,
+  text, pill badges and buttons by band, the first photo and products
+  filled; nav links, logo, footer, banners and other pictures fixed;
+  `from: "builder"`).
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call

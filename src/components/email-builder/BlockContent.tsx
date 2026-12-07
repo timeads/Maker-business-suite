@@ -13,6 +13,7 @@ import {
   sanitizeHtml,
   type Block,
   type CodeBlock,
+  type EmailDoc,
   type ProductsBlock,
 } from "@/lib/design";
 import type { EmailProduct } from "@/lib/design/email";
@@ -20,7 +21,7 @@ import { useBuilder } from "./context";
 import { useHost } from "./host";
 import { PhotoPicker } from "./PhotoPicker";
 import { LogoContent, SocialContent, VideoContent } from "./MoreBlockContent";
-import { AlignField, Field, NumberField, Segmented, TextField } from "./fields";
+import { AlignField, Field, NumberField, Segmented, TextField, ToggleField } from "./fields";
 
 const Note = ({ children }: { children: React.ReactNode }) => (
   <p className="text-muted-foreground text-xs leading-relaxed">{children}</p>
@@ -252,6 +253,32 @@ export function BlockContent({ block }: { block: Block }) {
             inputMode="url"
             hint={linkHint(block.link)}
           />
+          <ToggleField
+            label="Edge to edge, with no space around it"
+            checked={edgeToEdge(block)}
+            onChange={(on) => {
+              patch({ width: 100 });
+              dispatch({
+                type: "updateBlockStyles",
+                id: block.id,
+                patch: on
+                  ? {
+                      sameForMobile: true,
+                      desktop: {
+                        ...block.styles.desktop,
+                        padding: { top: 0, right: 0, bottom: 0, left: 0 },
+                      },
+                    }
+                  : { desktop: { ...block.styles.desktop, padding: undefined } },
+              });
+            }}
+          />
+          {edgeToEdge(block) && sideSpace(doc, block.id) && (
+            <Note>
+              The section this picture sits in has space at its sides. To take the picture right to
+              the edge, select the section and set its left and right padding to 0.
+            </Note>
+          )}
           <NumberField
             label="Width"
             value={block.width}
@@ -443,4 +470,26 @@ function BannerDesignButton({ id }: { id: string }) {
       </Note>
     </>
   );
+}
+
+/** A picture across its whole column: full width, with no padding of its own on either side. */
+function edgeToEdge(block: Block): boolean {
+  const pad = block.styles.desktop.padding;
+  return (
+    block.type === "image" &&
+    block.width === 100 &&
+    !!pad &&
+    pad.left === 0 &&
+    pad.right === 0 &&
+    pad.top === 0 &&
+    pad.bottom === 0
+  );
+}
+
+/** Whether the section holding a block keeps space at its sides. */
+function sideSpace(doc: EmailDoc, id: string): boolean {
+  const section = doc.sections.find((s) =>
+    s.rows.some((r) => r.columns.some((c) => c.blocks.some((b) => b.id === id))),
+  );
+  return !!section && (section.styles.padding.left > 0 || section.styles.padding.right > 0);
 }

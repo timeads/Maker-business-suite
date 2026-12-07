@@ -8,6 +8,7 @@ import {
   exampleFromBytes,
   exampleHtmlText,
   kitColor,
+  lookFromDoc,
   lookPreview,
   looksForPrompt,
   looksKeyFor,
@@ -19,6 +20,7 @@ import {
 } from "./email-looks";
 import { emailLooks, type WrittenEmail } from "./write-email";
 import { tidyPicks } from "./email-catalog";
+import { newWorkspaceEmail } from "./email";
 
 const kit = brandKitSchema.parse({
   version: 1,
@@ -481,5 +483,49 @@ describe("email looks from examples", () => {
     expect(entry.refuse!(renamed, body)).toBeNull();
     const changed = { version: 1, items: [{ ...body.items[0], slots: [] }] };
     expect(entry.refuse!(changed, body)).toMatch(/Settings → Brand kit/);
+  });
+
+  it("keeps an email made in the builder as a look, its words as slots and the rest fixed", () => {
+    const doc = newWorkspaceEmail(kit, null);
+    // A row of menu links at the top, which belongs to the brand.
+    const first = doc.sections[0].rows[0].columns[0].blocks;
+    first.unshift({
+      id: "navlinks",
+      type: "paragraph",
+      html: '<a href="https://wildthread.example/shop">Shop</a> | <a href="https://wildthread.example/classes">Classes</a>',
+    } as never);
+    const look = lookFromDoc(doc, "Our news")!;
+    expect(look).not.toBeNull();
+    expect(look.from).toBe("builder");
+    expect(look.name).toBe("Our news");
+    expect(look.slots.filter((s) => s.kind === "headline")).toHaveLength(1);
+    expect(look.slots.some((s) => s.block === "navlinks")).toBe(false);
+    const footer = look.doc.sections.find((s) => /footer/i.test(s.name));
+    const footerIds = new Set(
+      footer?.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks.map((b) => b.id))) ?? [],
+    );
+    expect(look.slots.some((s) => footerIds.has(s.block))).toBe(false);
+    expect(new Set(look.slots.map((s) => s.name)).size).toBe(look.slots.length);
+
+    // Kept and read back like a look from an example, then filled with an email's own words.
+    const [back] = parseLooks({ version: 1, items: [look] });
+    expect(back.slots).toEqual(look.slots);
+    const headline = look.slots.find((s) => s.kind === "headline")!;
+    const filled = emailFromTemplate(kit, back, {
+      subject: "Spring classes",
+      preview: "New dates",
+      slots: { [headline.name]: "Spring classes are open" },
+      buttonUrl: "https://wildthread.example/classes",
+    });
+    const html = renderDocHtml(filled);
+    expect(html).toContain("Spring classes are open");
+    expect(html).toContain("Classes</a>");
+    expect(html).not.toContain(headline.sample);
+  });
+
+  it("won't keep an email with nothing to write in as a look", () => {
+    const doc = newWorkspaceEmail(kit, null);
+    doc.sections = doc.sections.filter((s) => /footer/i.test(s.name));
+    expect(lookFromDoc(doc, "Empty")).toBeNull();
   });
 });
