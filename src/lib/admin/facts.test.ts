@@ -3,12 +3,15 @@ import {
   attentionReasons,
   auditWords,
   endOfDayUtc,
+  entitlementsFor,
   filterAndSort,
   planWords,
   rowEntitlements,
+  toolSources,
   workspaceRowSchema,
   type WorkspaceRow,
 } from "./facts";
+import { PLANS, choosableModules, moduleChoiceProblem } from "@/lib/billing/plans";
 
 const now = new Date("2026-12-10T12:00:00Z");
 
@@ -27,6 +30,7 @@ function row(overrides: Partial<WorkspaceRow> = {}): WorkspaceRow {
     cancel_at_period_end: false,
     grant_plan: null,
     grant_ends_at: null,
+    extras: [],
     connections: [{ provider: "shopify", health: "active" }],
     last_synced_at: "2026-12-10T11:00:00Z",
     failed_jobs_7d: 0,
@@ -153,5 +157,127 @@ describe("auditWords", () => {
       "Asked for a fresh sync for shopify",
     );
     expect(auditWords("plan_grant.ended", {})).toBe("Ended the internal plan");
+  });
+});
+
+describe("where each tool comes from", () => {
+  const starter = {
+    plan: "starter",
+    status: "active",
+    trial_end: null,
+    current_period_end: "2026-12-21T00:00:00Z",
+    cancel_at_period_end: false,
+    selected_modules: ["bookings"],
+  };
+  const source = (key: string, rows: ReturnType<typeof toolSources>) =>
+    rows.find((r) => r.key === key)!;
+
+  it("names the plan, the pick, an extra and off, from the resolver's own answer", () => {
+    const e = entitlementsFor("t", starter, null, now, [
+      { tool: "stock", ends_at: "2027-01-31T23:59:59.000Z" },
+      { tool: "mcp", ends_at: null },
+    ]);
+    const rows = toolSources(e);
+    expect(rows.map((r) => r.key)).toEqual([
+      "messages",
+      "dashboard",
+      "helpdesk",
+      "bookings",
+      "social",
+      "stock",
+      "shipping",
+      "mcp",
+      "michaels",
+      "texts",
+      "eventbrite",
+    ]);
+    expect(source("dashboard", rows)).toMatchObject({ label: "In plan", on: true, extra: null });
+    expect(source("bookings", rows)).toMatchObject({ label: "Their pick", on: true });
+    expect(source("texts", rows)).toMatchObject({
+      label: "Their pick",
+      note: "Comes with Bookings.",
+      on: true,
+    });
+    expect(source("stock", rows)).toMatchObject({
+      label: "Extra, until Jan 31, 2027",
+      on: true,
+      note: null,
+      extra: { endsAt: "2027-01-31T23:59:59.000Z" },
+    });
+    expect(source("michaels", rows)).toMatchObject({ label: "With Stock's extra", on: true });
+    expect(source("mcp", rows)).toMatchObject({ label: "Extra, no end date", on: true });
+    expect(source("helpdesk", rows)).toMatchObject({ label: "Off", on: false, extra: null });
+    // Every row's on/off is the resolver's.
+    for (const row of rows) {
+      const feature = ["mcp", "michaels", "texts", "eventbrite"].includes(row.key)
+        ? row.key
+        : `module.${row.key}`;
+      expect(row.on, row.key).toBe(e.onPlan(feature as never));
+    }
+  });
+
+  it("says when an extra is also in their plan or their pick", () => {
+    const e = entitlementsFor("t", starter, null, now, [
+      { tool: "dashboard", ends_at: null },
+      { tool: "bookings", ends_at: null },
+    ]);
+    const rows = toolSources(e);
+    expect(source("dashboard", rows)).toMatchObject({
+      label: "Extra, no end date",
+      note: "Also in their plan.",
+    });
+    expect(source("bookings", rows).note).toBe("Also their pick.");
+  });
+
+  it("shows everything off with no plan running, extras included", () => {
+    const e = entitlementsFor("t", { ...starter, status: "canceled" }, null, now, [
+      { tool: "stock", ends_at: null },
+    ]);
+    const rows = toolSources(e);
+    expect(rows.every((r) => !r.on && r.label === "Off")).toBe(true);
+  });
+
+  it("counts the list's extras for each row", () => {
+    const e = rowEntitlements(row({ plan: "starter", extras: ["shipping"] }), now);
+    expect(e.can("module.shipping")).toBe(true);
+    expect(e.can("module.stock")).toBe(false);
+  });
+
+  it("words the extra and pick entries of the record", () => {
+    expect(
+      auditWords("tool_grant.set", { tool: "stock", ends_at: "2027-01-31T23:59:59.000Z" }),
+    ).toBe("Turned on an extra: Stock until Jan 31, 2027");
+    expect(auditWords("tool_grant.set", { tool: "mcp", ends_at: null })).toBe(
+      "Turned on an extra: Own Claude (MCP), no end date",
+    );
+    expect(auditWords("tool_grant.ended", { tool: "texts" })).toBe(
+      "Ended an extra: Text reminders",
+    );
+    expect(auditWords("chosen_modules.set", { modules: ["helpdesk"] })).toBe(
+      "Set their pick of tools: Help desk",
+    );
+    expect(auditWords("chosen_modules.set", { modules: [] })).toBe("Set their pick of tools: none");
+  });
+});
+
+describe("the rule for a workspace's pick", () => {
+  it("allows up to the plan's choices of tools it doesn't already have", () => {
+    expect(moduleChoiceProblem(PLANS.starter, [])).toBeNull();
+    expect(moduleChoiceProblem(PLANS.starter, ["stock"])).toBeNull();
+    expect(moduleChoiceProblem(PLANS.starter, ["shipping"])).toBeNull();
+    expect(moduleChoiceProblem(PLANS.starter, ["stock", "social"])).toBe("Pick one tool.");
+    expect(moduleChoiceProblem(PLANS.starter, ["dashboard"])).toBe("Pick one tool.");
+    expect(moduleChoiceProblem(PLANS.starter, ["teleport"])).toBe("Pick one tool.");
+    expect(moduleChoiceProblem(PLANS.growth, ["stock"])).toBe(
+      "This plan doesn't include a choice of tools.",
+    );
+    expect(moduleChoiceProblem(null, [])).toBe("This plan doesn't include a choice of tools.");
+    expect(choosableModules(PLANS.starter)).toEqual([
+      "helpdesk",
+      "bookings",
+      "social",
+      "stock",
+      "shipping",
+    ]);
   });
 });

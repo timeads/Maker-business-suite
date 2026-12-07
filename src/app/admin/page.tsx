@@ -12,6 +12,7 @@ import {
   filterAndSort,
   formatDay,
   formatMoment,
+  extraName,
   planWords,
   rowEntitlements,
   type Health,
@@ -149,6 +150,11 @@ export default async function AdminWorkspacesPage({
                       {plan.date && (
                         <p className="text-muted-foreground mt-1 text-xs">
                           {plan.date.label} {formatDay(plan.date.at)}
+                        </p>
+                      )}
+                      {row.extras.length > 0 && (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Extras: {row.extras.map(extraName).join(", ")}
                         </p>
                       )}
                     </div>

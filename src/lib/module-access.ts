@@ -2,12 +2,39 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   GRANT_COLUMNS,
   SUMMARY_COLUMNS,
+  TOOL_GRANT_COLUMNS,
   resolveEntitlements,
+  type Entitlements,
   type Feature,
   type PlanGrant,
+  type ToolGrant,
 } from "./entitlements";
 import type { ModuleKey } from "./modules";
-import { getAdminClient, withTenant } from "./supabase/admin";
+import { getAdminClient, withTenant, type TenantScope } from "./supabase/admin";
+
+/**
+ * A workspace's entitlements as code with no signed-in member sees them (the
+ * worker, public pages): its subscription, its running plan grant and its
+ * tool extras, through the one resolver (CLAUDE.md rule 7). A grant or
+ * extras that can't be read count as none: Stripe's answer is the safe side.
+ */
+export async function readEntitlements(
+  scope: TenantScope,
+  now: Date = new Date(),
+): Promise<Entitlements> {
+  const [{ data }, grant, extras] = await Promise.all([
+    scope.select("subscriptions", SUMMARY_COLUMNS).maybeSingle(),
+    scope.select("plan_grants", GRANT_COLUMNS).maybeSingle(),
+    scope.select("tool_grants", TOOL_GRANT_COLUMNS),
+  ]);
+  return resolveEntitlements(
+    data as never,
+    grant.error ? null : (grant.data as PlanGrant | null),
+    now,
+    null,
+    extras.error ? null : ((extras.data as unknown as ToolGrant[] | null) ?? null),
+  );
+}
 
 /**
  * Whether a workspace's plan lets a tool run right now, for code with no
@@ -32,14 +59,7 @@ export async function featureOpen(
   return withTenant(
     tenantId,
     async (scope) => {
-      const [{ data }, grant] = await Promise.all([
-        scope.select("subscriptions", SUMMARY_COLUMNS).maybeSingle(),
-        scope.select("plan_grants", GRANT_COLUMNS).maybeSingle(),
-      ]);
-      const entitlements = resolveEntitlements(
-        data as never,
-        grant.error ? null : (grant.data as PlanGrant | null),
-      );
+      const entitlements = await readEntitlements(scope);
       return entitlements.canWrite && entitlements.can(feature);
     },
     admin,
