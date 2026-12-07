@@ -242,8 +242,14 @@ export function LogoContent({ block }: { block: LogoBlock }) {
         onChange={(src) => set({ src })}
       />
       {suited && suited !== look.src && (
-        <Button type="button" variant="outline" size="sm" onClick={() => set({ src: suited })}>
-          <Sparkles className="h-3.5 w-3.5" /> Use the logo that suits this background
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto max-w-full py-1.5 whitespace-normal"
+          onClick={() => set({ src: suited })}
+        >
+          <Sparkles className="h-3.5 w-3.5 shrink-0" /> Match the background
         </Button>
       )}
       <ImageField

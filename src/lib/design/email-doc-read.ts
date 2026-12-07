@@ -196,7 +196,16 @@ function blockOf(raw: unknown, brand: BrandId): Block | null {
         ...(r.role === "logo" ? { role: "logo" as const } : {}),
       };
     case "button":
-      return { ...base, type: "button", label: text(r.label, 60), url: safeHref(r.url) };
+      return {
+        ...base,
+        type: "button",
+        label: text(r.label, 60),
+        url: safeHref(r.url),
+        ...(typeof r.corners === "number" && Number.isFinite(r.corners)
+          ? { corners: num(r.corners, 0, 60, 0) }
+          : {}),
+        ...(typeof r.fill === "string" && /^#[0-9a-f]{6}$/i.test(r.fill) ? { fill: r.fill } : {}),
+      };
     case "divider":
       return { ...base, type: "divider" };
     case "spacer":

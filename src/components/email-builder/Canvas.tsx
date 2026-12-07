@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
-import { ArrowDown, ArrowUp, GripVertical, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, MoreHorizontal, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +34,8 @@ const PHONE_WIDTH = 375;
 // Blocks stay where they are while one is dragged; the line shows where it will land instead.
 const stayPut = () => null;
 const px = (b: Box) => `${b.top}px ${b.right}px ${b.bottom}px ${b.left}px`;
+const rowTool =
+  "flex h-6 w-6 items-center justify-center rounded border border-border bg-card text-foreground shadow-sm hover:bg-sunken";
 const hidden = (group: string) =>
   `pointer-events-none opacity-0 focus:pointer-events-auto focus:opacity-100 ${group}`;
 
@@ -105,12 +107,14 @@ function ColumnView({
   column,
   columns,
   section,
+  rowId,
 }: {
   column: Column;
   columns: number;
   section: Section;
+  rowId: string;
 }) {
-  const { drop } = useBuilder();
+  const { drop, select } = useBuilder();
   const data: DropTarget = { target: "column", columnId: column.id };
   const { setNodeRef } = useDroppable({
     id: `col:${column.id}`,
@@ -122,11 +126,24 @@ function ColumnView({
     return (
       <div
         ref={setNodeRef}
+        role="button"
+        tabIndex={0}
+        title="Click to select this row, or drop content here"
+        onClick={(e) => {
+          e.stopPropagation();
+          select({ kind: "row", id: rowId });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            select({ kind: "row", id: rowId });
+          }
+        }}
         className={cn(
-          "border-border m-2 flex min-h-[72px] items-center justify-center rounded border-2 border-dashed px-2 text-center text-xs",
+          "border-border m-2 flex min-h-[72px] cursor-pointer items-center justify-center rounded border-2 border-dashed px-2 text-center text-xs",
           at === 0
             ? "border-ochre bg-ochre/10 text-ochre-text"
-            : "border-neutral-300 text-neutral-500",
+            : "border-neutral-300 text-neutral-500 hover:border-neutral-400",
         )}
       >
         Drop content here
@@ -153,7 +170,7 @@ function ColumnView({
 }
 
 function RowView({ row, section }: { row: Row; section: Section }) {
-  const { selection, select, device } = useBuilder();
+  const { selection, select, device, dispatch } = useBuilder();
   const data: DragSource = { source: "row", id: row.id };
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
     id: `row:${row.id}`,
@@ -189,14 +206,52 @@ function RowView({ row, section }: { row: Row; section: Section }) {
           select({ kind: "row", id: row.id });
         }}
         className={cn(
-          "bg-card text-foreground border-border absolute top-0 right-full z-20 flex h-6 w-6 cursor-grab touch-none items-center justify-center rounded-l border border-r-0 shadow-sm",
+          "bg-card text-foreground border-border text-tiny absolute top-0 right-full z-20 flex h-6 cursor-grab touch-none items-center gap-0.5 rounded-l border border-r-0 px-1.5 font-medium shadow-sm",
           selected
             ? "border-ochre text-ochre-text"
             : hidden("group-hover/row:pointer-events-auto group-hover/row:opacity-100"),
         )}
       >
+        Row
         <GripVertical className="h-3.5 w-3.5" aria-hidden />
       </button>
+      {selected && (
+        <div
+          className="absolute top-7 right-full z-20 flex flex-col gap-1 pr-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className={rowTool}
+            aria-label="Move this row up"
+            title="Move up"
+            onClick={() => dispatch({ type: "moveRow", id: row.id, by: -1 })}
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={rowTool}
+            aria-label="Move this row down"
+            title="Move down"
+            onClick={() => dispatch({ type: "moveRow", id: row.id, by: 1 })}
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={cn(rowTool, "text-brick")}
+            aria-label="Delete this row and what is in it"
+            title="Delete row"
+            onClick={() => {
+              dispatch({ type: "deleteRow", id: row.id });
+              select(null);
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       {row.columns.map((column, i) => (
         <div
           key={column.id}
@@ -204,7 +259,12 @@ function RowView({ row, section }: { row: Row; section: Section }) {
           style={{ width: sideBySide ? `${(shares[i] / total) * 100}%` : "100%" }}
           data-column={column.id}
         >
-          <ColumnView column={column} columns={row.columns.length} section={section} />
+          <ColumnView
+            column={column}
+            columns={row.columns.length}
+            section={section}
+            rowId={row.id}
+          />
         </div>
       ))}
     </div>

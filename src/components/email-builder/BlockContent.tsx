@@ -21,7 +21,15 @@ import { useBuilder } from "./context";
 import { useHost } from "./host";
 import { PhotoPicker } from "./PhotoPicker";
 import { LogoContent, SocialContent, VideoContent } from "./MoreBlockContent";
-import { AlignField, Field, NumberField, Segmented, TextField, ToggleField } from "./fields";
+import {
+  AlignField,
+  ColorField,
+  Field,
+  NumberField,
+  Segmented,
+  TextField,
+  ToggleField,
+} from "./fields";
 
 const Note = ({ children }: { children: React.ReactNode }) => (
   <p className="text-muted-foreground text-xs leading-relaxed">{children}</p>
@@ -326,7 +334,65 @@ export function BlockContent({ block }: { block: Block }) {
               }
             />
           </div>
-          <Note>You can also change the words by clicking the button on the email.</Note>
+          <ColorField
+            label="Button color"
+            brand={doc.brand}
+            value={block.fill}
+            onChange={(fill) => patch({ fill })}
+            onClear={() => patch({ fill: undefined })}
+          />
+          <ColorField
+            label="Words color"
+            brand={doc.brand}
+            value={block.styles.color}
+            onChange={(color) =>
+              dispatch({ type: "updateBlockStyles", id: block.id, patch: { color } })
+            }
+            onClear={() =>
+              dispatch({ type: "updateBlockStyles", id: block.id, patch: { color: undefined } })
+            }
+          />
+          <Segmented
+            label="Corners"
+            value={
+              typeof block.corners !== "number"
+                ? "email"
+                : block.corners === 0
+                  ? "square"
+                  : "rounded"
+            }
+            onChange={(v) =>
+              patch({
+                corners:
+                  v === "email"
+                    ? undefined
+                    : v === "square"
+                      ? 0
+                      : block.corners && block.corners > 0
+                        ? block.corners
+                        : 8,
+              })
+            }
+            options={[
+              { value: "email", label: "Like the others" },
+              { value: "square", label: "Square" },
+              { value: "rounded", label: "Rounded" },
+            ]}
+          />
+          {typeof block.corners === "number" && block.corners > 0 && (
+            <NumberField
+              label="How rounded"
+              value={block.corners}
+              min={1}
+              max={60}
+              unit="px"
+              onChange={(corners) => patch({ corners })}
+            />
+          )}
+          <Note>
+            You can also change the words by clicking the button on the email. To change the color
+            or corners of every button at once, go to Styles on the left, then Buttons.
+          </Note>
         </div>
       );
     case "divider":

@@ -187,7 +187,15 @@ export type ImageBlock = Base & {
   width: number;
   role?: "logo";
 };
-export type ButtonBlock = Base & { type: "button"; label: string; url: string };
+/** `corners`: this button's own corner rounding in pixels (0 is square); absent follows the email's buttons. */
+export type ButtonBlock = Base & {
+  type: "button";
+  label: string;
+  url: string;
+  corners?: number;
+  /** This button's own color; absent follows the email's buttons. Its words' color is `styles.color`. */
+  fill?: string;
+};
 export type DividerBlock = Base & { type: "divider" };
 export type SpacerBlock = Base & { type: "spacer"; height: number };
 /** The designed graphic. `design` is what is edited; `image` is the picture made from it ("" until made). */
@@ -976,8 +984,13 @@ export function buttonLook(
   const g = doc.globalStyles.button;
   const sizes = device === "mobile" && !g.sameForMobile ? g.mobile : g.desktop;
   return {
-    radius: g.shape === "custom" ? g.radius : BUTTON_RADIUS[g.shape],
-    bg: g.bg,
+    radius:
+      typeof block.corners === "number"
+        ? block.corners
+        : g.shape === "custom"
+          ? g.radius
+          : BUTTON_RADIUS[g.shape],
+    bg: block.fill ?? g.bg,
     color: block.styles.color ?? g.color,
     border: borderCss(g.border),
     font: fontStack(doc, g.font, "body"),

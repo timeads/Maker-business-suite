@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { workspaceTemplates } from "@/lib/brand/email";
 import { loadBrandKit, loadBrands, pickBrand } from "@/lib/brand/brands";
+import { normalizeDoc, renderDocHtml } from "@/lib/design";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../gate";
@@ -12,6 +13,9 @@ import { NewEmail, WriteWithClaude } from "./new-email";
 import { RowActions } from "./row-actions";
 
 export const metadata: Metadata = { title: "Emails" };
+
+/** How many of the newest emails are shown with a preview. */
+const PREVIEWS = 24;
 
 export default async function EmailsPage({
   params,
@@ -43,6 +47,21 @@ export default async function EmailsPage({
   const { kit } = await loadBrandKit(supabase, tenant.id, brand?.id);
   const many = brands.filter((each) => !each.archived_at).length > 1;
   const emails = (rows ?? []) as { id: string; title: string; updated_at: string }[];
+  // The newest emails are shown as pictures of themselves; older ones as a plain list.
+  const shownIds = emails.slice(0, PREVIEWS).map((e) => e.id);
+  const { data: docs } = shownIds.length
+    ? await supabase.from("emails").select("id, doc").eq("tenant_id", tenant.id).in("id", shownIds)
+    : { data: [] };
+  const previews = new Map<string, string>();
+  for (const row of (docs ?? []) as { id: string; doc: unknown }[]) {
+    try {
+      previews.set(row.id, renderDocHtml(normalizeDoc(row.doc)));
+    } catch {
+      // A picture that can't be drawn just leaves the card without one.
+    }
+  }
+  const recent = emails.slice(0, PREVIEWS);
+  const older = emails.slice(PREVIEWS);
   const when = new Intl.DateTimeFormat("en-US", {
     timeZone: tenant.timezone,
     month: "short",
@@ -138,24 +157,73 @@ export default async function EmailsPage({
       {emails.length === 0 ? (
         <p className="text-muted-foreground text-sm">No emails yet.</p>
       ) : (
-        <ul className="bg-card divide-border divide-y rounded-lg border">
-          {emails.map((email) => (
-            <li key={email.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <Link
-                href={`/w/${tenant.slug}/emails/${email.id}`}
-                className="min-w-0 flex-1 truncate text-sm font-semibold hover:underline"
+        <>
+          <ul className="flex flex-wrap gap-4">
+            {recent.map((email) => (
+              <li
+                key={email.id}
+                className="bg-card flex w-[318px] flex-col gap-2 rounded-lg border p-2"
               >
-                {email.title}
-              </Link>
-              <span className="text-muted-foreground text-xs">
-                Edited {when.format(new Date(email.updated_at))}
-              </span>
-              {entitlements.canWrite && (
-                <RowActions slug={tenant.slug} id={email.id} title={email.title} />
-              )}
-            </li>
-          ))}
-        </ul>
+                <Link
+                  href={`/w/${tenant.slug}/emails/${email.id}`}
+                  aria-label={`Open ${email.title}`}
+                  className="border-border block h-[400px] w-[300px] overflow-hidden rounded border bg-white"
+                >
+                  {previews.has(email.id) ? (
+                    <iframe
+                      title={`${email.title} preview`}
+                      srcDoc={previews.get(email.id)}
+                      sandbox=""
+                      loading="lazy"
+                      tabIndex={-1}
+                      className="pointer-events-none h-[800px] w-[600px] origin-top-left scale-50 border-0"
+                    />
+                  ) : (
+                    <span className="text-muted-foreground flex h-full items-center justify-center text-sm">
+                      No preview
+                    </span>
+                  )}
+                </Link>
+                <div className="flex items-start gap-2 px-1">
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/w/${tenant.slug}/emails/${email.id}`}
+                      className="block truncate text-sm font-semibold hover:underline"
+                    >
+                      {email.title}
+                    </Link>
+                    <span className="text-muted-foreground text-xs">
+                      Edited {when.format(new Date(email.updated_at))}
+                    </span>
+                  </div>
+                  {entitlements.canWrite && (
+                    <RowActions slug={tenant.slug} id={email.id} title={email.title} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {older.length > 0 && (
+            <ul className="bg-card divide-border divide-y rounded-lg border">
+              {older.map((email) => (
+                <li key={email.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <Link
+                    href={`/w/${tenant.slug}/emails/${email.id}`}
+                    className="min-w-0 flex-1 truncate text-sm font-semibold hover:underline"
+                  >
+                    {email.title}
+                  </Link>
+                  <span className="text-muted-foreground text-xs">
+                    Edited {when.format(new Date(email.updated_at))}
+                  </span>
+                  {entitlements.canWrite && (
+                    <RowActions slug={tenant.slug} id={email.id} title={email.title} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </>
   );

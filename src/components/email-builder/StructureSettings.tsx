@@ -151,12 +151,27 @@ export function SectionSettings({ id }: { id: string }) {
           />
         </Field>
         <h3 className="mt-5 text-xs font-bold">Styles</h3>
-        <Accordion type="single" collapsible defaultValue="band" className="mt-1">
-          <AccordionItem value="band">
-            <AccordionTrigger className="py-3 text-sm">Section background</AccordionTrigger>
+        <Accordion type="single" collapsible defaultValue="content" className="mt-1">
+          <AccordionItem value="content">
+            <AccordionTrigger className="py-3 text-sm">Background color</AccordionTrigger>
             <AccordionContent className="space-y-4">
               <p className="text-muted-foreground text-[11px]">
-                The band across the whole width, behind this section.
+                The color behind this section&apos;s headings, text and pictures.
+              </p>
+              <ColorField
+                label="Content color"
+                brand={doc.brand}
+                value={s.contentBg}
+                onChange={(contentBg) => set({ contentBg })}
+                onClear={() => set({ contentBg: undefined })}
+              />
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="band">
+            <AccordionTrigger className="py-3 text-sm">Color outside the email</AccordionTrigger>
+            <AccordionContent className="space-y-4">
+              <p className="text-muted-foreground text-[11px]">
+                The band across the whole width, beside the email, behind this section.
               </p>
               <ColorField
                 label="Section color"
@@ -170,21 +185,6 @@ export function SectionSettings({ id }: { id: string }) {
                 value={s.image ?? ""}
                 onChange={(image) => set({ image: image || undefined })}
                 hint="Many email programs leave background pictures out, so choose a color as well."
-              />
-            </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="content">
-            <AccordionTrigger className="py-3 text-sm">Content background</AccordionTrigger>
-            <AccordionContent className="space-y-4">
-              <p className="text-muted-foreground text-[11px]">
-                The column in the middle that holds this section&apos;s content.
-              </p>
-              <ColorField
-                label="Content color"
-                brand={doc.brand}
-                value={s.contentBg}
-                onChange={(contentBg) => set({ contentBg })}
-                onClear={() => set({ contentBg: undefined })}
               />
             </AccordionContent>
           </AccordionItem>

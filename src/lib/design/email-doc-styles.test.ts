@@ -531,6 +531,20 @@ describe("sizes and spacing that differ on a phone", () => {
     expect(full).toContain('border="0" width="100%" style=""><tr>');
     expect(full).toContain("display:block;padding:14px 30px 14px 30px;");
   });
+  it("gives one button its own corners, square or rounded, and keeps them on save", () => {
+    const doc = base();
+    const found = findBlock(doc, "btn")!.block as never as { corners?: number };
+    expect(buttonLook(doc, found as never).radius).not.toBe(0);
+    found.corners = 0;
+    expect(buttonLook(doc, found as never).radius).toBe(0);
+    found.corners = 14;
+    const saved = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+    expect((findBlock(saved, "btn")!.block as never as { corners?: number }).corners).toBe(14);
+    expect(renderDocHtml(saved)).toContain("border-radius:14px");
+    found.corners = 999 as never;
+    const capped = normalizeDoc(JSON.parse(JSON.stringify(doc)));
+    expect((findBlock(capped, "btn")!.block as never as { corners?: number }).corners).toBe(60);
+  });
   it("keeps a row's columns side by side on a phone when it is told to", () => {
     const two = (stack: boolean) => {
       const row = { ...newRow("2", [button("a")]), id: "row" };
