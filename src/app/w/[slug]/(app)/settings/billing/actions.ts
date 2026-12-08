@@ -3,11 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { PLANS, TRIAL_DAYS, isPlanKey } from "@/lib/billing/plans";
+import { PLANS, TRIAL_DAYS, isPlanKey, moduleChoiceProblem } from "@/lib/billing/plans";
 import { getSubscriptionRow } from "@/lib/billing/store";
 import { billingConfigured, getStripe } from "@/lib/billing/stripe";
 import { getEntitlements } from "@/lib/entitlements";
-import { MODULES } from "@/lib/modules";
 import { getSiteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
@@ -125,12 +124,8 @@ export async function chooseModule(
     return { error: "Your plan doesn't include a choice of tools." };
 
   const picked = formData.getAll("module").map(String);
-  const allowed = MODULES.filter((m) => !plan.includedModules.includes(m.key)).map((m) => m.key);
-  if (picked.length > plan.moduleChoices || picked.some((key) => !allowed.includes(key as never))) {
-    return {
-      error: `Pick ${plan.moduleChoices === 1 ? "one tool" : `up to ${plan.moduleChoices} tools`}.`,
-    };
-  }
+  const problem = moduleChoiceProblem(plan, picked);
+  if (problem) return { error: problem };
   const supabase = await createClient();
   const { error } = await supabase.rpc("choose_modules", {
     p_tenant_id: ctx.tenant.id,

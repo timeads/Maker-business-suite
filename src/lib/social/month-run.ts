@@ -2,13 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BRAND_COLUMNS, pickBrand, type Brand } from "../brand/brands";
 import { BRAND_MODULE, brandBrief, parseBrandKit, toDesignKit } from "../brand/kit";
 import type { BrandKit } from "../design/brands";
-import {
-  GRANT_COLUMNS,
-  SUMMARY_COLUMNS,
-  resolveEntitlements,
-  type PlanGrant,
-} from "../entitlements";
 import { postAlert } from "../messages/alerts";
+import { readEntitlements } from "../module-access";
 import { withTenant } from "../supabase/admin";
 import {
   MAX_RUN_DRAFTS,
@@ -128,12 +123,11 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
   return withTenant(
     run.tenant_id,
     async (scope) => {
-      const [brands, configs, sub, grant, usage, posts, projects, assets, edits, slides] =
+      const [brands, configs, entitlements, usage, posts, projects, assets, edits, slides] =
         await Promise.all([
           scope.select("brands", BRAND_COLUMNS),
           scope.select("configs", "module, key, body").in("module", [SOCIAL_MODULE, BRAND_MODULE]),
-          scope.select("subscriptions", SUMMARY_COLUMNS).maybeSingle(),
-          scope.select("plan_grants", GRANT_COLUMNS).maybeSingle(),
+          readEntitlements(scope),
           scope
             .select("usage_events", "quantity")
             .eq("type", "ai_tokens")
@@ -177,10 +171,6 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
         rows<{ module: string; key: string; body: unknown }>(configs.data).find(
           (c) => c.module === module && c.key === key,
         )?.body;
-      const entitlements = resolveEntitlements(
-        sub.data as never,
-        grant.error ? null : (grant.data as PlanGrant | null),
-      );
       const used = rows<{ quantity: number | string }>(usage.data).reduce(
         (sum, row) => sum + Number(row.quantity),
         0,

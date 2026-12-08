@@ -4,7 +4,15 @@ import { useActionState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { endPlanGrant, requeueSync, setPlanGrant, type AdminState } from "./actions";
+import {
+  endPlanGrant,
+  endToolGrant,
+  requeueSync,
+  setChosenModules,
+  setPlanGrant,
+  setToolGrant,
+  type AdminState,
+} from "./actions";
 
 function Outcome({ state }: { state: AdminState }) {
   return (
@@ -124,6 +132,172 @@ export function RequeueSyncButton({
     >
       <SubmitButton variant="outline" size="sm" pendingText="Queuing…" className="w-fit">
         Sync again
+      </SubmitButton>
+      <Outcome state={state} />
+    </form>
+  );
+}
+
+/**
+ * Turns one tool on as an extra, or changes the extra's end date. Folded
+ * away under a small button on each row of "What they can use today".
+ */
+export function ToolGrantForm({
+  tenantId,
+  tool,
+  name,
+  current,
+}: {
+  tenantId: string;
+  tool: string;
+  name: string;
+  current: { endsOn: string } | null;
+}) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    setToolGrant.bind(null, tenantId, tool),
+    {},
+  );
+  const id = `extra-${tool}`;
+  return (
+    <details className="group">
+      <summary className="text-link w-fit cursor-pointer text-xs underline underline-offset-2">
+        {current ? "Change extra" : "Add as an extra"}
+      </summary>
+      <form action={action} className="mt-2 flex flex-col gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-ends`}>Ends on (optional)</Label>
+            <Input
+              id={`${id}-ends`}
+              name="ends_on"
+              type="date"
+              defaultValue={current?.endsOn ?? ""}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-note`}>Why</Label>
+            <Input
+              id={`${id}-note`}
+              name="note"
+              required
+              maxLength={500}
+              placeholder="Trying Stock for a month…"
+            />
+          </div>
+        </div>
+        <SubmitButton variant="outline" size="sm" pendingText="Saving…" className="w-fit">
+          {current ? `Save ${name} extra` : `Turn ${name} on`}
+        </SubmitButton>
+        <Outcome state={state} />
+      </form>
+    </details>
+  );
+}
+
+export function EndToolGrantForm({
+  tenantId,
+  tool,
+  name,
+  workspace,
+}: {
+  tenantId: string;
+  tool: string;
+  name: string;
+  workspace: string;
+}) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    endToolGrant.bind(null, tenantId, tool),
+    {},
+  );
+  const id = `end-extra-${tool}`;
+  return (
+    <details className="group">
+      <summary className="text-link w-fit cursor-pointer text-xs underline underline-offset-2">
+        End extra
+      </summary>
+      <form
+        action={action}
+        onSubmit={(event) => {
+          if (
+            !window.confirm(
+              `End the ${name} extra for ${workspace} now? ${name} then follows their plan alone.`,
+            )
+          ) {
+            event.preventDefault();
+          }
+        }}
+        className="mt-2 flex flex-col gap-2"
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-note`}>Why</Label>
+          <Input id={`${id}-note`} name="note" required maxLength={500} />
+        </div>
+        <SubmitButton
+          variant="danger"
+          size="sm"
+          pendingText="Ending…"
+          className="border-brick/30 w-fit border"
+        >
+          End {name} extra now
+        </SubmitButton>
+        <Outcome state={state} />
+      </form>
+    </details>
+  );
+}
+
+/** The workspace's own pick of tools, on plans with a choice (Starter). */
+export function ChosenModulesForm({
+  tenantId,
+  options,
+  current,
+  choices,
+}: {
+  tenantId: string;
+  options: { key: string; name: string }[];
+  current: string[];
+  choices: number;
+}) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    setChosenModules.bind(null, tenantId),
+    {},
+  );
+  return (
+    <form action={action} className="border-border flex flex-col gap-3 border-t pt-4">
+      {choices === 1 ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="chosen-module">Their pick</Label>
+          <Select id="chosen-module" name="module" defaultValue={current[0] ?? ""}>
+            <option value="">None yet</option>
+            {options.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-label mb-1 font-medium">Their pick (up to {choices})</legend>
+          {options.map((option) => (
+            <label key={option.key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="module"
+                value={option.key}
+                defaultChecked={current.includes(option.key)}
+              />
+              {option.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="chosen-note">Why (kept in the record below)</Label>
+        <Input id="chosen-note" name="note" required maxLength={500} />
+      </div>
+      <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
+        Set their pick
       </SubmitButton>
       <Outcome state={state} />
     </form>
