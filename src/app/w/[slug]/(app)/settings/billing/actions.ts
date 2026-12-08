@@ -65,6 +65,8 @@ export async function startCheckout(
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [{ price: price.id, quantity: 1 }],
+      // A promotion code made in Stripe's dashboard can be typed in here.
+      allow_promotion_codes: true,
       client_reference_id: ctx.tenant.id,
       metadata: { tenant_id: ctx.tenant.id },
       subscription_data: {

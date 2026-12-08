@@ -370,6 +370,10 @@ const ACTION_WORDS: Record<string, string> = {
   "tool_grant.set": "Turned on an extra",
   "tool_grant.ended": "Ended an extra",
   "chosen_modules.set": "Set their pick of tools",
+  "discount.applied": "Applied a Stripe discount",
+  "discount.apply_failed": "Tried to apply a Stripe discount; Stripe didn't take it",
+  "discount.removed": "Removed the Stripe discount",
+  "discount.remove_failed": "Tried to remove the Stripe discount; Stripe didn't take it",
 };
 
 const FEATURE_NAMES: Record<Exclude<ExtraKey, ModuleKey>, string> = {
@@ -483,6 +487,9 @@ export function auditWords(action: string, details: Record<string, unknown>): st
   if (action === "chosen_modules.set") {
     const modules = Array.isArray(details.modules) ? details.modules.map(String) : [];
     return `${base}: ${modules.length ? modules.map(extraName).join(", ") : "none"}`;
+  }
+  if (action.startsWith("discount.")) {
+    return typeof details.coupon_id === "string" ? `${base}: ${details.coupon_id}` : base;
   }
   if (action === "sync.requeued") {
     const provider = typeof details.provider === "string" ? ` for ${details.provider}` : "";

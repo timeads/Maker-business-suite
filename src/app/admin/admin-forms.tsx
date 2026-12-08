@@ -13,6 +13,7 @@ import {
   setToolGrant,
   type AdminState,
 } from "./actions";
+import { applyDiscount, removeDiscount } from "./discount-actions";
 
 function Outcome({ state }: { state: AdminState }) {
   return (
@@ -298,6 +299,97 @@ export function ChosenModulesForm({
       </div>
       <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
         Set their pick
+      </SubmitButton>
+      <Outcome state={state} />
+    </form>
+  );
+}
+
+/** Puts one of the Stripe account's coupons on the workspace's subscription. */
+export function ApplyDiscountForm({
+  tenantId,
+  coupons,
+  replacing,
+}: {
+  tenantId: string;
+  coupons: { id: string; label: string }[];
+  replacing: boolean;
+}) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    applyDiscount.bind(null, tenantId),
+    {},
+  );
+  if (coupons.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        The Stripe account has no coupons that can still be used. Make one in Stripe first (see
+        docs/admin.md), then reload this page.
+      </p>
+    );
+  }
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="discount-coupon">Coupon</Label>
+        <Select id="discount-coupon" name="coupon" required defaultValue="">
+          <option value="" disabled>
+            Pick a coupon
+          </option>
+          {coupons.map((coupon) => (
+            <option key={coupon.id} value={coupon.id}>
+              {coupon.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="discount-note">Why (kept in the record below)</Label>
+        <Input
+          id="discount-note"
+          name="note"
+          required
+          maxLength={500}
+          placeholder="Founding customer, a maker group's rate…"
+        />
+      </div>
+      <SubmitButton variant="outline" pendingText="Applying…" className="sm:w-fit">
+        {replacing ? "Replace the discount" : "Apply discount"}
+      </SubmitButton>
+      <Outcome state={state} />
+    </form>
+  );
+}
+
+/** Takes the discount off the workspace's subscription. */
+export function RemoveDiscountForm({ tenantId, name }: { tenantId: string; name: string }) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    removeDiscount.bind(null, tenantId),
+    {},
+  );
+  return (
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (
+          !window.confirm(
+            `Take the discount off ${name}'s subscription? Their next invoice is at the full price.`,
+          )
+        ) {
+          event.preventDefault();
+        }
+      }}
+      className="border-border flex flex-col gap-3 border-t pt-4"
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="remove-discount-note">Remove it: why?</Label>
+        <Input id="remove-discount-note" name="note" required maxLength={500} />
+      </div>
+      <SubmitButton
+        variant="danger"
+        pendingText="Removing…"
+        className="border-brick/30 border sm:w-fit"
+      >
+        Remove discount
       </SubmitButton>
       <Outcome state={state} />
     </form>
