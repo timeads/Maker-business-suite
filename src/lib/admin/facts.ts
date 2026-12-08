@@ -1,7 +1,16 @@
 import { z } from "zod";
 import { PLANS, isPlanKey } from "@/lib/billing/plans";
 import type { SubscriptionStatus, SubscriptionSummary } from "@/lib/billing/types";
-import { resolveEntitlements, type Entitlements, type PlanGrant } from "@/lib/entitlements";
+import {
+  EXTRA_KEYS,
+  resolveEntitlements,
+  type Entitlements,
+  type ExtraKey,
+  type Feature,
+  type PlanGrant,
+  type ToolGrant,
+} from "@/lib/entitlements";
+import { MODULES, type ModuleKey } from "@/lib/modules";
 import type { BadgeTone } from "@/components/ui/badge";
 
 /**
@@ -30,6 +39,8 @@ export const workspaceRowSchema = z.object({
   cancel_at_period_end: z.boolean().nullable(),
   grant_plan: z.string().nullable(),
   grant_ends_at: when,
+  /** Tools on a running extra. */
+  extras: z.array(z.string()).default([]),
   connections: z.array(z.object({ provider: z.string(), health: z.enum(HEALTH) })),
   last_synced_at: when,
   failed_jobs_7d: count,
@@ -87,6 +98,17 @@ export const workspaceDetailSchema = z.object({
       granted_by: z.string().nullable(),
     })
     .nullable(),
+  extras: z
+    .array(
+      z.object({
+        tool: z.string(),
+        ends_at: when,
+        note: z.string(),
+        granted_at: z.string(),
+        granted_by: z.string().nullable(),
+      }),
+    )
+    .default([]),
   connections: z.array(
     z.object({
       id: z.string(),
@@ -134,6 +156,29 @@ export const workspaceDetailSchema = z.object({
 });
 export type WorkspaceDetail = z.infer<typeof workspaceDetailSchema>;
 
+/** One account, for /admin/people: who they are and where they belong, nothing more. */
+export const personRowSchema = z.object({
+  user_id: z.string(),
+  email: z.string().nullable(),
+  signed_up_at: when,
+  last_sign_in_at: when,
+  is_platform_admin: z.boolean(),
+  workspaces: z.array(
+    z.object({
+      tenant_id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      role: z.string(),
+      joined_at: z.string(),
+    }),
+  ),
+  total: count,
+});
+export type PersonRow = z.infer<typeof personRowSchema>;
+
+/** How many people a page of /admin/people shows. */
+export const PEOPLE_PAGE = 100;
+
 type BillingFacts = {
   plan: string | null;
   status: string | null;
@@ -149,6 +194,7 @@ export function entitlementsFor(
   billing: BillingFacts | null,
   grant: { plan: string; ends_at: string | null; selected_modules?: string[] } | null,
   now: Date = new Date(),
+  extras: readonly ToolGrant[] = [],
 ): Entitlements {
   const subscription: SubscriptionSummary | null =
     billing && isPlanKey(billing.plan) && billing.status
@@ -172,7 +218,7 @@ export function entitlementsFor(
           selected_modules: grant.selected_modules ?? [],
         }
       : null;
-  return resolveEntitlements(subscription, planGrant, now);
+  return resolveEntitlements(subscription, planGrant, now, null, extras);
 }
 
 export function rowEntitlements(row: WorkspaceRow, now: Date = new Date()): Entitlements {
@@ -181,6 +227,7 @@ export function rowEntitlements(row: WorkspaceRow, now: Date = new Date()): Enti
     row,
     row.grant_plan ? { plan: row.grant_plan, ends_at: row.grant_ends_at } : null,
     now,
+    row.extras.map((tool) => ({ tool, ends_at: null })),
   );
 }
 
@@ -320,7 +367,103 @@ const ACTION_WORDS: Record<string, string> = {
   "plan_grant.set": "Set an internal plan",
   "plan_grant.ended": "Ended the internal plan",
   "sync.requeued": "Asked for a fresh sync",
+  "tool_grant.set": "Turned on an extra",
+  "tool_grant.ended": "Ended an extra",
+  "chosen_modules.set": "Set their pick of tools",
 };
+
+const FEATURE_NAMES: Record<Exclude<ExtraKey, ModuleKey>, string> = {
+  mcp: "Own Claude (MCP)",
+  michaels: "Michaels Marketplace",
+  texts: "Text reminders",
+  eventbrite: "Eventbrite",
+};
+
+/** A tool's or feature's name, as the admin pages show it. */
+export function extraName(key: string): string {
+  const tool = MODULES.find((m) => m.key === key);
+  if (tool) return tool.name;
+  return FEATURE_NAMES[key as keyof typeof FEATURE_NAMES] ?? key;
+}
+
+/** The tool a feature comes with, for features that follow one. */
+const FOLLOWS: Partial<Record<ExtraKey, ModuleKey>> = {
+  michaels: "stock",
+  texts: "bookings",
+  eventbrite: "bookings",
+};
+
+export type ToolSource = {
+  key: ExtraKey;
+  name: string;
+  /** What the resolver answers: the workspace can use it today. */
+  on: boolean;
+  /** "In plan", "Their pick", "Extra, until Mar 31, 2027", "Off"… */
+  label: string;
+  tone: BadgeTone;
+  /** A second line, when there is more to say. */
+  note: string | null;
+  /** The running extra, if there is one: for the "end" control. */
+  extra: { endsAt: string | null } | null;
+};
+
+function featureOf(key: ExtraKey): Feature {
+  return MODULES.some((m) => m.key === key) ? (`module.${key}` as Feature) : (key as Feature);
+}
+
+/**
+ * Every tool and feature with where it comes from: the plan, the workspace's
+ * own pick, an extra we gave, the tool it comes with, or nowhere. Whether it
+ * is on is the resolver's answer; the words only explain it.
+ */
+export function toolSources(e: Entitlements): ToolSource[] {
+  const plan = e.plan;
+  const extras = new Map(e.extras.map((x) => [x.tool, x.endsAt]));
+  const base = (key: ExtraKey): "plan" | "pick" | null => {
+    if (!plan) return null;
+    if (key === "mcp") return plan.mcp ? "plan" : null;
+    const tool = FOLLOWS[key] ?? (key as ModuleKey);
+    if (plan.includedModules.includes(tool)) return "plan";
+    if (e.chosenModules.includes(tool)) return "pick";
+    return null;
+  };
+  return EXTRA_KEYS.map((key) => {
+    const on = e.onPlan(featureOf(key));
+    const from = base(key);
+    const parent = FOLLOWS[key];
+    const parentName = parent ? extraName(parent) : null;
+    const comesWith = parentName ? ` (comes with ${parentName})` : "";
+    const fromWords = from === "plan" ? "In plan" : from === "pick" ? "Their pick" : null;
+    const row = { key, name: extraName(key), on, extra: null as ToolSource["extra"] };
+    if (extras.has(key)) {
+      const endsAt = extras.get(key) ?? null;
+      return {
+        ...row,
+        extra: { endsAt },
+        label: endsAt ? `Extra, until ${formatDay(endsAt)}` : "Extra, no end date",
+        tone: "open" as const,
+        note:
+          from === "plan"
+            ? `Also in their plan${comesWith}.`
+            : from === "pick"
+              ? `Also their pick${comesWith}.`
+              : null,
+      };
+    }
+    if (fromWords) {
+      return {
+        ...row,
+        label: fromWords,
+        tone: "good" as const,
+        note: parentName ? `Comes with ${parentName}.` : null,
+      };
+    }
+    if (on && parent && extras.has(parent)) {
+      return { ...row, label: `With ${parentName}'s extra`, tone: "open" as const, note: null };
+    }
+    return { ...row, label: "Off", tone: "closed" as const, note: null };
+  });
+}
 
 export function auditWords(action: string, details: Record<string, unknown>): string {
   const base = ACTION_WORDS[action] ?? action;
@@ -328,6 +471,18 @@ export function auditWords(action: string, details: Record<string, unknown>): st
     const plan = isPlanKey(details.plan) ? PLANS[details.plan].name : "";
     const until = typeof details.ends_at === "string" ? ` until ${formatDay(details.ends_at)}` : "";
     return `${base}: ${plan}${until || ", no end date"}`;
+  }
+  if (action === "tool_grant.set") {
+    const tool = typeof details.tool === "string" ? extraName(details.tool) : "";
+    const until = typeof details.ends_at === "string" ? ` until ${formatDay(details.ends_at)}` : "";
+    return `${base}: ${tool}${until || ", no end date"}`;
+  }
+  if (action === "tool_grant.ended") {
+    return typeof details.tool === "string" ? `${base}: ${extraName(details.tool)}` : base;
+  }
+  if (action === "chosen_modules.set") {
+    const modules = Array.isArray(details.modules) ? details.modules.map(String) : [];
+    return `${base}: ${modules.length ? modules.map(extraName).join(", ") : "none"}`;
   }
   if (action === "sync.requeued") {
     const provider = typeof details.provider === "string" ? ` for ${details.provider}` : "";

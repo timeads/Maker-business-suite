@@ -1,10 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  GRANT_COLUMNS,
-  SUMMARY_COLUMNS,
-  resolveEntitlements,
-  type PlanGrant,
-} from "../../entitlements";
+import { readEntitlements } from "../../module-access";
 import { withTenant } from "../../supabase/admin";
 import { STOCK_MODULE } from "../config";
 import { STOCK_EMAIL_SOURCES_KEY, parseEmailSources, type EmailSources } from "./config";
@@ -114,19 +109,14 @@ export async function claudeAllowanceLeft(
   return withTenant(
     tenantId,
     async (scope) => {
-      const [{ data }, grant, { data: usage }] = await Promise.all([
-        scope.select("subscriptions", SUMMARY_COLUMNS).maybeSingle(),
-        scope.select("plan_grants", GRANT_COLUMNS).maybeSingle(),
+      const [entitlements, { data: usage }] = await Promise.all([
+        readEntitlements(scope),
         scope
           .select("usage_events", "quantity")
           .eq("type", "ai_tokens")
           .gte("occurred_at", monthStart.toISOString())
           .limit(5000),
       ]);
-      const entitlements = resolveEntitlements(
-        data as never,
-        grant.error ? null : (grant.data as PlanGrant | null),
-      );
       if (!entitlements.canWrite || !entitlements.can(tool)) return 0;
       const used = ((usage ?? []) as unknown as { quantity: number | string }[]).reduce(
         (sum, row) => sum + Number(row.quantity),

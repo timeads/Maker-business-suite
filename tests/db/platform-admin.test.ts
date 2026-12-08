@@ -173,6 +173,7 @@ describe("what an admin sees", () => {
         "created_at",
         "current_period_end",
         "failed_jobs_7d",
+        "extras",
         "grant_ends_at",
         "grant_plan",
         "last_synced_at",
@@ -195,6 +196,7 @@ describe("what an admin sees", () => {
       plan: "starter",
       status: "trialing",
       grant_plan: null,
+      extras: [],
       connections: [{ provider: "shopify", health: "active" }],
       failed_jobs_7d: 0,
     });
@@ -223,6 +225,7 @@ describe("what an admin sees", () => {
         "audit",
         "connections",
         "counts",
+        "extras",
         "failed_jobs_7d",
         "grant",
         "jobs",

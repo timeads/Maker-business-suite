@@ -29,6 +29,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             Admin
           </span>
         </Link>
+        <nav aria-label="Admin" className="flex items-center gap-4 text-sm">
+          <Link
+            href="/admin"
+            className="text-on-teal-2 hover:text-on-teal underline-offset-2 hover:underline"
+          >
+            Workspaces
+          </Link>
+          <Link
+            href="/admin/people"
+            className="text-on-teal-2 hover:text-on-teal underline-offset-2 hover:underline"
+          >
+            People
+          </Link>
+        </nav>
         <form
           action="/auth/signout"
           method="post"

@@ -218,3 +218,101 @@ describe("resolveEntitlements", () => {
     });
   });
 });
+
+describe("tool extras on top of a plan", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const later = "2027-01-31T23:59:59.000Z";
+  const earlier = "2026-12-01T23:59:59.000Z";
+
+  it("opens a tool Starter's plan and pick don't have, and only that one", () => {
+    const e = resolveEntitlements(
+      sub({ plan: "starter", selected_modules: ["social"] }),
+      null,
+      now,
+      null,
+      [{ tool: "stock", ends_at: later }],
+    );
+    expect(e.can("module.dashboard")).toBe(true); // in plan
+    expect(e.can("module.social")).toBe(true); // their pick
+    expect(e.can("module.stock")).toBe(true); // the extra
+    expect(e.onPlan("module.stock")).toBe(true);
+    expect(e.can("module.shipping")).toBe(false);
+    expect(e.extras).toEqual([{ tool: "stock", endsAt: later }]);
+    // A tool's extra opens what comes with it.
+    expect(e.can("michaels")).toBe(true);
+    expect(e.can("texts")).toBe(false);
+  });
+
+  it("stops at its end date", () => {
+    const e = resolveEntitlements(sub({ plan: "starter" }), null, now, null, [
+      { tool: "bookings", ends_at: earlier },
+    ]);
+    expect(e.can("module.bookings")).toBe(false);
+    expect(e.extras).toEqual([]);
+  });
+
+  it("can open a feature on its own, without its tool", () => {
+    const e = resolveEntitlements(sub({ plan: "growth" }), null, now, null, [
+      { tool: "mcp", ends_at: null },
+    ]);
+    expect(e.can("mcp")).toBe(true);
+
+    const starter = resolveEntitlements(sub({ plan: "starter" }), null, now, null, [
+      { tool: "texts", ends_at: null },
+    ]);
+    expect(starter.can("texts")).toBe(true);
+    expect(starter.can("module.bookings")).toBe(false);
+    expect(starter.can("eventbrite")).toBe(false);
+  });
+
+  it("is harmless when the plan already has the tool, and ignores keys it doesn't know", () => {
+    const e = resolveEntitlements(sub({ plan: "growth" }), null, now, null, [
+      { tool: "stock", ends_at: null },
+      { tool: "teleport", ends_at: null },
+    ]);
+    expect(e.can("module.stock")).toBe(true);
+    expect(e.extras).toEqual([{ tool: "stock", endsAt: null }]);
+  });
+
+  it("rides on an internal plan as on a Stripe one", () => {
+    const grant: PlanGrant = { plan: "starter", ends_at: null, selected_modules: ["helpdesk"] };
+    const e = resolveEntitlements(null, grant, now, null, [{ tool: "shipping", ends_at: null }]);
+    expect(e.can("module.helpdesk")).toBe(true);
+    expect(e.can("module.shipping")).toBe(true);
+    expect(e.canWrite).toBe(true);
+  });
+
+  it("opens nothing and never makes a workspace writable once its subscription ended", () => {
+    const ended = resolveEntitlements(
+      sub({ plan: "starter", status: "canceled" }),
+      null,
+      now,
+      null,
+      [{ tool: "stock", ends_at: null }],
+    );
+    expect(ended.access).toBe("read_only");
+    expect(ended.canWrite).toBe(false);
+    expect(ended.can("module.stock")).toBe(false);
+    expect(ended.extras).toEqual([]);
+
+    const noPlan = resolveEntitlements(null, null, now, null, [{ tool: "stock", ends_at: null }]);
+    expect(noPlan.can("module.stock")).toBe(false);
+  });
+
+  it("goes through tools per person like any tool of the plan", () => {
+    const extras = [{ tool: "stock", ends_at: null }];
+    const member = { role: "member" as const, on: true, tools: ["helpdesk"] };
+    const e = resolveEntitlements(sub({ plan: "starter" }), null, now, member, extras);
+    expect(e.onPlan("module.stock")).toBe(true);
+    expect(e.can("module.stock")).toBe(false);
+
+    const ticked = { role: "member" as const, on: true, tools: ["stock"] };
+    expect(
+      resolveEntitlements(sub({ plan: "starter" }), null, now, ticked, extras).can("module.stock"),
+    ).toBe(true);
+    const owner = { role: "owner" as const, on: true, tools: null };
+    expect(
+      resolveEntitlements(sub({ plan: "starter" }), null, now, owner, extras).can("module.stock"),
+    ).toBe(true);
+  });
+});

@@ -37,7 +37,9 @@ revoke all on function vault.update_secret(uuid, text, text, text, uuid) from pu
 create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
-  email text unique
+  email text unique,
+  created_at timestamptz default now(),
+  last_sign_in_at timestamptz
 );
 
 create function auth.jwt() returns jsonb language sql stable as $$

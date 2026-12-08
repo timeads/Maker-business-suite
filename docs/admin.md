@@ -46,8 +46,8 @@ top left; under "More" on a phone), for that person only. Or go straight to
   `admin_*` database functions with the signed-in person's own session (never
   the service role), and each function checks `private.is_platform_admin()`
   itself and refuses with `42501`. The tables behind them
-  (`private.platform_admins`, `private.admin_audit`, `public.plan_grants`)
-  can't be read or written by any client.
+  (`private.platform_admins`, `private.admin_audit`, `public.plan_grants`,
+  `public.tool_grants`) can't be read or written by any client.
 
 ## What admins can see
 
@@ -62,14 +62,23 @@ Only how a workspace is running:
 - how many orders, help desk conversations, bookings, posts, stock items and
   parcels it holds: counts only;
 - AI use this month against the plan's allowance;
-- what its plan lets it use today, worked out by the same resolver the
-  workspace itself goes through (`lib/entitlements.ts`);
+- what it can use today, tool by tool, with where each comes from (in plan,
+  their pick, an extra, off), worked out by the same resolver the workspace
+  itself goes through (`lib/entitlements.ts`);
 - the record of what admins have done to it.
 
 Across the top of the list: totals (workspaces, trialing, paying, past due,
 internal plans), failed jobs in the last 24 hours, connections needing a
 reconnect, jobs due for over an hour and still not picked up, and Stripe
 events and inbound emails that have waited more than ten minutes.
+
+Under **People** (`/admin/people`), everyone with an account, newest first:
+email, when they signed up, when they last signed in, each workspace they
+belong to with their role (linked to that workspace's page), and whether
+they're a platform admin. Search is by email (anywhere in it, as typed). A
+page shows 100; "Older" and "Newer" move between pages. It reads
+`auth.users` and memberships only (`admin_list_people`), nothing from inside
+a workspace.
 
 ## What admins cannot see
 
@@ -83,12 +92,18 @@ comes from the provider or our own sync code, and is meant to be read by us.
 
 ## What admins can do
 
-Two things, each written to the record with who, when and why:
+Each of these is written to the record with who, when and why:
 
 - **Give an internal plan** (below).
+- **Turn on a tool extra**: one tool for one workspace on top of its plan
+  (below).
+- **Set their pick of tools** on a plan with a choice (below).
 - **Ask for a fresh sync** of one connection. This calls the same
   `enqueue_sync` the app uses, so it queues nothing if a sync is already
   waiting or the connection isn't active.
+
+Most access needs none of this: it follows the plan, and Stripe's webhooks
+change it as soon as a customer changes plan.
 
 ## Internal plan grants
 
@@ -110,6 +125,54 @@ and a note saying why (required).
 - On Starter the workspace still picks its own extra tool; the pick is kept
   on the grant.
 - The end date runs through the end of that day, UTC.
+
+## Tool extras
+
+An extra turns one tool on for one workspace on top of whatever plan it is
+on: "Starter, plus Stock". Find it on the workspace's page under **What they
+can use today**: every tool is listed with where it comes from ("In plan",
+"Their pick", "Extra, until …" or "Extra, no end date", "Off"), and each row
+has **Add as an extra** (or **Change extra**) and **End extra**.
+
+- Tools that can be extras: the seven tools, and the features with their own
+  key: Own Claude (MCP), Michaels Marketplace, Text reminders and
+  Eventbrite. Text reminders and Eventbrite come with Bookings, and Michaels
+  with Stock, so an extra for Bookings or Stock opens those too; an extra
+  for one of them alone opens only that feature.
+- Each has an optional end date (through the end of that day, UTC) and a
+  required note. Changing one replaces its end date and note; the record
+  keeps what it was.
+- An extra counts exactly like a tool the plan includes, everywhere: the
+  workspace's menus and pages, public pages (booking pages, the help centre,
+  website chat) and the worker. They all ask the one resolver,
+  `resolveEntitlements` (members through `workspace_tool_grants()`, the
+  worker and public pages through `readEntitlements` in
+  `lib/module-access.ts`). With "Choose which tools each person can open"
+  on, a member still needs the tool ticked, as for any plan tool.
+- An extra adds to a plan; it isn't one. While a workspace has no plan
+  running (never picked one, or its subscription ended and it is read-only)
+  an extra opens nothing and never makes it writable. To open tools without
+  Stripe, give an internal plan.
+- Extras survive plan changes. If the plan already includes the tool, the
+  extra does nothing and the page says "Also in their plan".
+- When the end date passes it stops counting at once (worked out on read);
+  the row stays on the page, marked ended, until someone ends it or sets it
+  again.
+- A workspace with a running extra is never purged, like one on a running
+  internal plan: deleting is for good, and an extra means someone here chose
+  to keep giving it something. End the extra (or let it lapse) and the
+  ordinary purge applies again.
+
+## Their pick of tools
+
+On a plan with a choice (Starter picks one tool), the workspace page shows
+**Their pick** under the tool list. Setting it here does what Settings →
+Billing does, with the same rule (`moduleChoiceProblem` in
+`lib/billing/plans.ts`): up to the plan's number of choices, from the tools
+the plan doesn't already have. It is written on the subscription and on a
+running internal plan (`admin_set_chosen_modules`), so it works on either.
+Choose "None yet" to clear it. The workspace can still change it itself
+afterwards.
 
 **Extending a trial** isn't a separate action. A real trial lives on the
 Stripe subscription, and this area doesn't change Stripe. Give an internal
