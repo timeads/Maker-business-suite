@@ -6,8 +6,10 @@ import {
   getPublicService,
   getPublicWorkspace,
   getTextOffer,
+  getWebsite,
   reserve,
 } from "@/lib/bookings/server";
+import { allowedReturnTo, returnToWith } from "@/lib/bookings/website";
 import { getSiteUrl } from "@/lib/site-url";
 import { emailSchema } from "@/lib/validation";
 
@@ -15,7 +17,14 @@ const isValidEmail = (value: string) => emailSchema.safeParse(value).success;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The public booking form posts here. Always answers with a redirect. */
+/**
+ * The public booking form posts here, from our booking page or from a form on
+ * the business's own website. Always answers with a redirect: to the payment
+ * page or the booking's own page when it went through, otherwise back where
+ * the form was, with what went wrong. A website's form sends `return_to`, its
+ * page's address; we go back there only when the business listed that site
+ * (Settings → Bookings → Your website), else to our own booking page.
+ */
 export async function POST(request: Request) {
   const site = await getSiteUrl();
   const formData = await request.formData();
@@ -28,9 +37,19 @@ export async function POST(request: Request) {
   if (!bookingsConfigured()) return go(site);
   const tenant = await getPublicWorkspace(field("workspace"));
   if (!tenant) return go(site);
+  const returnTo = field("return_to")
+    ? allowedReturnTo(field("return_to"), await getWebsite(tenant.id))
+    : null;
   const service = await getPublicService(tenant.id, field("service"));
-  if (!service) return go(`${site}/book/${tenant.slug}`);
-  const back = (error: string) => go(`${site}/book/${tenant.slug}/${service.slug}?error=${error}`);
+  if (!service) {
+    return go(returnTo ? returnToWith(returnTo, { error: "gone" }) : `${site}/book/${tenant.slug}`);
+  }
+  const back = (error: string) =>
+    go(
+      returnTo
+        ? returnToWith(returnTo, { error })
+        : `${site}/book/${tenant.slug}/${service.slug}?error=${error}`,
+    );
 
   // Bots fill in every field they find.
   if (field("website")) return back("failed");
@@ -61,6 +80,7 @@ export async function POST(request: Request) {
     seats,
     answers: answers.answers,
     text,
+    returnTo,
   });
   return result.ok ? go(result.redirectTo) : back(result.reason);
 }
