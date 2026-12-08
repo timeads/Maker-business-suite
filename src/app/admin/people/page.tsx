@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableScroll, Td, Th } from "@/components/ui/table";
@@ -73,58 +73,62 @@ export default async function AdminPeoplePage({
           {query ? "Nobody's email matches that search." : "No accounts yet."}
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <TableScroll>
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Email</Th>
-                  <Th>Signed up</Th>
-                  <Th>Last signed in</Th>
-                  <Th>Workspaces</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((person) => (
-                  <tr key={person.user_id}>
-                    <Td className="max-w-72">
-                      <span className="break-all">{person.email ?? "No email"}</span>
-                      {person.is_platform_admin && (
-                        <span className="ml-2 inline-block align-middle">
-                          <Badge tone="open">Platform admin</Badge>
-                        </span>
-                      )}
-                    </Td>
-                    <Td className="whitespace-nowrap">{formatDay(person.signed_up_at)}</Td>
-                    <Td className="whitespace-nowrap">
-                      {person.last_sign_in_at ? formatMoment(person.last_sign_in_at) : "Never"}
-                    </Td>
-                    <Td>
-                      {person.workspaces.length === 0 ? (
-                        <span className="text-muted-foreground">None</span>
-                      ) : (
-                        <ul className="flex flex-col gap-1">
-                          {person.workspaces.map((w) => (
-                            <li key={w.tenant_id} className="flex flex-wrap items-center gap-2">
-                              <Link
-                                href={`/admin/${w.tenant_id}`}
-                                className="text-link underline underline-offset-2"
-                              >
-                                {w.name}
-                              </Link>
-                              <Badge tone={w.role === "owner" ? "open" : "closed"}>
-                                {ROLE_WORDS[w.role] ?? w.role}
-                              </Badge>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </Td>
+        <Card>
+          <CardContent>
+            <TableScroll>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th className="pr-8">Email</Th>
+                    <Th className="pr-8">Signed up</Th>
+                    <Th className="pr-8">Last signed in</Th>
+                    <Th>Workspaces</Th>
                   </tr>
-                ))}
-              </tbody>
-            </Table>
-          </TableScroll>
+                </thead>
+                <tbody>
+                  {people.map((person) => (
+                    <tr key={person.user_id}>
+                      <Td className="max-w-80 py-3 pr-8">
+                        <span className="break-all">{person.email ?? "No email"}</span>
+                        {person.is_platform_admin && (
+                          <span className="ml-2 inline-block align-middle">
+                            <Badge tone="open">Platform admin</Badge>
+                          </span>
+                        )}
+                      </Td>
+                      <Td className="py-3 pr-8 whitespace-nowrap">
+                        {formatDay(person.signed_up_at)}
+                      </Td>
+                      <Td className="py-3 pr-8 whitespace-nowrap">
+                        {person.last_sign_in_at ? formatMoment(person.last_sign_in_at) : "Never"}
+                      </Td>
+                      <Td className="py-3">
+                        {person.workspaces.length === 0 ? (
+                          <span className="text-muted-foreground">None</span>
+                        ) : (
+                          <ul className="flex flex-col gap-1">
+                            {person.workspaces.map((w) => (
+                              <li key={w.tenant_id} className="flex flex-wrap items-center gap-2">
+                                <Link
+                                  href={`/admin/${w.tenant_id}`}
+                                  className="text-link underline underline-offset-2"
+                                >
+                                  {w.name}
+                                </Link>
+                                <Badge tone={w.role === "owner" ? "open" : "closed"}>
+                                  {ROLE_WORDS[w.role] ?? w.role}
+                                </Badge>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </TableScroll>
+          </CardContent>
         </Card>
       )}
 
