@@ -98,3 +98,27 @@ export function isPlanKey(value: unknown): value is PlanKey {
 export function planFromLookupKey(lookupKey: string | null | undefined): PlanKey | null {
   return PLAN_ORDER.find((key) => PLANS[key].lookupKey === lookupKey) ?? null;
 }
+
+/**
+ * The rule for a workspace's own pick of tools, on plans that include a
+ * choice (Starter): up to `moduleChoices` of the tools the plan doesn't
+ * already have. Settings → Billing and the admin area both ask here. Null
+ * when the pick is fine, else the words to show.
+ */
+export function moduleChoiceProblem(plan: Plan | null, picked: readonly string[]): string | null {
+  if (!plan || plan.moduleChoices < 1) return "This plan doesn't include a choice of tools.";
+  const allowed = choosableModules(plan);
+  if (
+    picked.length > plan.moduleChoices ||
+    new Set(picked).size !== picked.length ||
+    picked.some((key) => !allowed.includes(key as ModuleKey))
+  ) {
+    return `Pick ${plan.moduleChoices === 1 ? "one tool" : `up to ${plan.moduleChoices} tools`}.`;
+  }
+  return null;
+}
+
+/** The tools a plan with a choice lets a workspace pick from. */
+export function choosableModules(plan: Plan): ModuleKey[] {
+  return ALL_MODULES.filter((key) => !plan.includedModules.includes(key));
+}

@@ -1,10 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  GRANT_COLUMNS,
-  SUMMARY_COLUMNS,
-  resolveEntitlements,
-  type PlanGrant,
-} from "../../entitlements";
+import { readEntitlements } from "../../module-access";
 import { withTenant } from "../../supabase/admin";
 import { HELPDESK_MODULE, type Priority } from "../config";
 import { FILES_BUCKET, filesNote, sniffType } from "../files";
@@ -138,14 +133,14 @@ async function loadSettings(tenantId: string, deps: ManualDeps): Promise<Loaded>
   return withTenant(
     tenantId,
     async (scope) => {
-      const [{ data: configs }, { data: sub }, grant, { data: usage }, { data: reads }] =
-        await Promise.all([
+      const [{ data: configs }, entitlements, { data: usage }, { data: reads }] = await Promise.all(
+        [
           scope
             .select("configs", "key, body")
             .eq("module", HELPDESK_MODULE)
             .in("key", [MANUAL_KEY, SAVED_VIEWS_KEY]),
-          scope.select("subscriptions", SUMMARY_COLUMNS).maybeSingle(),
-          scope.select("plan_grants", GRANT_COLUMNS).maybeSingle(),
+          // The same resolver every gate uses (CLAUDE.md rule 7).
+          readEntitlements(scope),
           scope
             .select("usage_events", "quantity")
             .eq("type", "ai_tokens")
@@ -155,15 +150,11 @@ async function loadSettings(tenantId: string, deps: ManualDeps): Promise<Loaded>
             .select("manual_reads", "ticket_id")
             .gte("read_at", monthStart.toISOString())
             .limit(2000),
-        ]);
+        ],
+      );
       const body = (key: string) =>
         ((configs ?? []) as unknown as { key: string; body: unknown }[]).find((c) => c.key === key)
           ?.body;
-      // The same resolver every gate uses (CLAUDE.md rule 7).
-      const entitlements = resolveEntitlements(
-        sub as never,
-        grant.error ? null : (grant.data as PlanGrant | null),
-      );
       const used = ((usage ?? []) as unknown as { quantity: number | string }[]).reduce(
         (sum, row) => sum + Number(row.quantity),
         0,

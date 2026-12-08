@@ -59,6 +59,12 @@ export type Entitlements = {
    */
   internal: { endsAt: string | null } | null;
   /**
+   * Tools we turned on for this workspace on top of its plan (`tool_grants`),
+   * running now. They count only while the workspace has a plan, and never
+   * make a read-only workspace writable.
+   */
+  extras: { tool: ExtraKey; endsAt: string | null }[];
+  /**
    * Whether this person can use a feature: the plan includes it AND, once
    * the workspace chooses tools per person, it is one of their tools
    * (docs/roles.md). Without a person (the worker, public pages) it is the
@@ -77,6 +83,32 @@ export type Entitlements = {
   toolsPerPerson: boolean;
   limit(name: Limit): number;
 };
+
+/** What an extra (`tool_grants.tool`) can turn on: a tool, or a feature with its own key. */
+export type ExtraKey = ModuleKey | "mcp" | "michaels" | "texts" | "eventbrite";
+export const EXTRA_KEYS: readonly ExtraKey[] = [
+  "messages",
+  "dashboard",
+  "helpdesk",
+  "bookings",
+  "social",
+  "stock",
+  "shipping",
+  "mcp",
+  "michaels",
+  "texts",
+  "eventbrite",
+];
+export function isExtraKey(value: unknown): value is ExtraKey {
+  return typeof value === "string" && (EXTRA_KEYS as readonly string[]).includes(value);
+}
+
+/** The extra a feature is, for features with their own key. */
+export function featureKey(feature: Feature): ExtraKey {
+  return feature.startsWith("module.")
+    ? (feature.slice("module.".length) as ModuleKey)
+    : (feature as ExtraKey);
+}
 
 /** The tool a feature belongs to, for tools per person. */
 export function featureTool(feature: Feature): ModuleKey | null {
@@ -109,16 +141,41 @@ function grantRunning(grant: PlanGrant | null | undefined, now: Date): grant is 
   return grant.ends_at === null || new Date(grant.ends_at).getTime() > now.getTime();
 }
 
+/** A tool given to a workspace on top of its plan (`tool_grants`). */
+export type ToolGrant = { tool: string; ends_at: string | null };
+
+/** The extras still running, known keys only, one each. */
+export function runningExtras(
+  extras: readonly ToolGrant[] | null | undefined,
+  now: Date,
+): { tool: ExtraKey; endsAt: string | null }[] {
+  const seen = new Map<ExtraKey, string | null>();
+  for (const extra of extras ?? []) {
+    if (!isExtraKey(extra.tool) || seen.has(extra.tool)) continue;
+    if (extra.ends_at !== null && new Date(extra.ends_at).getTime() <= now.getTime()) continue;
+    seen.set(extra.tool, extra.ends_at);
+  }
+  return [...seen].map(([tool, endsAt]) => ({ tool, endsAt }));
+}
+
 /**
  * Stripe's subscription decides, unless the workspace has a running internal
  * grant: then it behaves as the granted plan, writable, whatever Stripe says.
  * When the grant ends the subscription's answer applies again.
+ *
+ * A running extra (`tool_grants`) opens its tool as if the plan included it,
+ * while there is a plan at all: with none (never picked, or ended and so
+ * read-only) it opens nothing, so it never makes a workspace writable. A
+ * tool's extra also opens the features that follow that tool (Stock:
+ * `michaels`; Bookings: `texts`, `eventbrite`). It then goes through the
+ * same tools-per-person step as any tool the plan has.
  */
 export function resolveEntitlements(
   subscription: SubscriptionSummary | null,
   grant: PlanGrant | null = null,
   now: Date = new Date(),
   person: PersonTools | null = null,
+  toolGrants: readonly ToolGrant[] | null = null,
 ): Entitlements {
   const granted = grantRunning(grant, now) ? grant : null;
   const stripeAccess: Access = subscription ? ACCESS_BY_STATUS[subscription.status] : "none";
@@ -133,11 +190,16 @@ export function resolveEntitlements(
       : null;
   const picked = granted ? granted.selected_modules : (subscription?.selected_modules ?? []);
   const chosen = new Set(plan ? picked.slice(0, plan.moduleChoices) : []);
+  const extras = plan ? runningExtras(toolGrants, now) : [];
+  const extra = new Set<ExtraKey>(extras.map((e) => e.tool));
   const onPlan = (feature: Feature): boolean => {
     if (!plan) return false;
+    if (extra.has(featureKey(feature))) return true;
     if (feature === "mcp") return plan.mcp;
     const tool = featureTool(feature);
-    return tool !== null && (plan.includedModules.includes(tool) || chosen.has(tool));
+    return (
+      tool !== null && (plan.includedModules.includes(tool) || chosen.has(tool) || extra.has(tool))
+    );
   };
 
   return {
@@ -150,6 +212,7 @@ export function resolveEntitlements(
     purgeAfter: access === "read_only" ? (subscription?.purge_after ?? null) : null,
     chosenModules: [...chosen] as ModuleKey[],
     internal: granted ? { endsAt: granted.ends_at } : null,
+    extras,
     can(feature) {
       if (!onPlan(feature)) return false;
       const tool = featureTool(feature);
@@ -170,6 +233,7 @@ export function resolveEntitlements(
 export const SUMMARY_COLUMNS =
   "tenant_id, plan, status, trial_end, current_period_end, cancel_at_period_end, ended_at, purge_after, selected_modules";
 export const GRANT_COLUMNS = "plan, ends_at, selected_modules";
+export const TOOL_GRANT_COLUMNS = "tool, ends_at";
 
 type ToolAccessRow = { role: TeamRole; tools_on: boolean; tools: string[] | null };
 
@@ -187,10 +251,11 @@ export function personFromRow(row: ToolAccessRow | null | undefined): PersonTool
 export const getEntitlements = cache(async (tenantId: string): Promise<Entitlements> => {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
-  const [{ data, error }, grant, access] = await Promise.all([
+  const [{ data, error }, grant, access, extras] = await Promise.all([
     supabase.from("subscriptions").select(SUMMARY_COLUMNS).eq("tenant_id", tenantId).maybeSingle(),
     supabase.rpc("workspace_plan_grant", { p_tenant_id: tenantId }),
     supabase.rpc("my_tool_access", { p_tenant_id: tenantId }),
+    supabase.rpc("workspace_tool_grants", { p_tenant_id: tenantId }),
   ]);
   if (error) throw new Error(`Could not load the workspace's plan: ${error.message}`);
   // If the grant can't be read, Stripe's answer stands: that is the safe side.
@@ -201,5 +266,13 @@ export const getEntitlements = cache(async (tenantId: string): Promise<Entitleme
   const person = access.error
     ? null
     : personFromRow((access.data as ToolAccessRow[] | null)?.[0] ?? null);
-  return resolveEntitlements(data as SubscriptionSummary | null, grantRow, new Date(), person);
+  // Extras that can't be read (a database from before them) count as none.
+  const extraRows = extras.error ? null : ((extras.data as ToolGrant[] | null) ?? null);
+  return resolveEntitlements(
+    data as SubscriptionSummary | null,
+    grantRow,
+    new Date(),
+    person,
+    extraRows,
+  );
 });

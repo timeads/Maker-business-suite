@@ -16,6 +16,7 @@ import { SHOP_PAGE_KEY, shopPageSchema } from "@/lib/bookings/shop-page";
 import { SHOP_TAGS_KEY, shopTagsSchema } from "@/lib/bookings/shop-tags";
 import { DAILY_KEY, dailyEmailSchema, hourWords } from "@/lib/bookings/daily-config";
 import { DEFAULT_UPCOMING, UPCOMING_KEY, upcomingSchema } from "@/lib/bookings/upcoming";
+import { WEBSITE_KEY, originsFromText, websiteSchema } from "@/lib/bookings/website";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
 import { sendEmail } from "@/lib/email";
 import { getEntitlements } from "@/lib/entitlements";
@@ -384,6 +385,41 @@ export async function saveUpcoming(
     message: parsed.data.on
       ? "Saved. Your shop shows the new list within a minute or two."
       : "Saved. The list is switched off; the snippet shows its plain message.",
+  };
+}
+
+/**
+ * Saves the business's own website addresses: the sites whose booking and
+ * waitlist forms may send people back to their own pages.
+ */
+export async function saveWebsite(
+  slug: string,
+  _prev: BookingsState,
+  formData: FormData,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const { origins, bad } = originsFromText(text(formData, "origins"));
+  if (bad.length > 0) {
+    return {
+      error: `That doesn't look like a website address: ${bad[0].slice(0, 80)}. Use the address people visit, like https://yourstudio.com.`,
+    };
+  }
+  const parsed = websiteSchema.safeParse({ version: 1, origins });
+  if (!parsed.success) return { error: "Add up to five website addresses." };
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: BOOKINGS_MODULE,
+    p_key: WEBSITE_KEY,
+    p_body: parsed.data,
+  });
+  if (error) return { error: OOPS };
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return {
+    message:
+      origins.length > 0
+        ? "Saved. Booking forms on your website now bring people back to your pages."
+        : "Saved. People who book from another website come back to your booking page here.",
   };
 }
 

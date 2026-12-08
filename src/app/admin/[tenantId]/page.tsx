@@ -3,20 +3,29 @@ import { notFound } from "next/navigation";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { loadWorkspace } from "@/lib/admin/data";
 import {
   HEALTH_TONE,
   auditWords,
   compactNumber,
   entitlementsFor,
+  extraName,
   formatDay,
   formatMoment,
   planWords,
+  toolSources,
 } from "@/lib/admin/facts";
 import { requirePlatformAdmin } from "@/lib/admin/platform";
-import { PLANS, PLAN_ORDER } from "@/lib/billing/plans";
-import { MODULES } from "@/lib/modules";
-import { EndGrantForm, PlanGrantForm, RequeueSyncButton } from "../admin-forms";
+import { PLANS, PLAN_ORDER, choosableModules } from "@/lib/billing/plans";
+import {
+  ChosenModulesForm,
+  EndGrantForm,
+  EndToolGrantForm,
+  PlanGrantForm,
+  RequeueSyncButton,
+  ToolGrantForm,
+} from "../admin-forms";
 
 export const metadata: Metadata = { title: "Workspace" };
 
@@ -68,10 +77,17 @@ export default async function AdminWorkspacePage({
 
   const { workspace, subscription, grant } = detail;
   const now = new Date();
-  const entitlements = entitlementsFor(workspace.id, subscription, grant, now);
+  const entitlements = entitlementsFor(workspace.id, subscription, grant, now, detail.extras);
   const plan = planWords(entitlements, subscription);
   const allowance = entitlements.limit("ai_credits");
   const grantRunning = entitlements.internal !== null;
+  const sources = toolSources(entitlements);
+  const choosing =
+    entitlements.plan && entitlements.plan.moduleChoices > 0 ? entitlements.plan : null;
+  // Extras past their end date stay in the table until someone ends them.
+  const lapsed = detail.extras.filter(
+    (x) => x.ends_at !== null && new Date(x.ends_at).getTime() <= now.getTime(),
+  );
 
   return (
     <>
@@ -172,46 +188,6 @@ export default async function AdminWorkspacePage({
 
         <Card>
           <CardHeader>
-            <CardTitle>What they can use today</CardTitle>
-            <CardDescription>
-              Worked out the same way the workspace itself is: {plan.plan}
-              {plan.word === "No plan" ? "" : `, ${plan.word.toLowerCase()}`}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <ul className="flex flex-wrap gap-1.5">
-              {MODULES.map((m) => {
-                const on = entitlements.can(`module.${m.key}`);
-                return (
-                  <li key={m.key}>
-                    <Badge tone={on ? "good" : "closed"}>
-                      {m.name}: {on ? "on" : "off"}
-                    </Badge>
-                  </li>
-                );
-              })}
-              <li>
-                <Badge tone={entitlements.can("mcp") ? "good" : "closed"}>
-                  Own Claude: {entitlements.can("mcp") ? "on" : "off"}
-                </Badge>
-              </li>
-            </ul>
-            <dl className="grid gap-4 sm:grid-cols-3">
-              <Fact label="Can make changes">
-                {entitlements.canWrite ? "Yes" : "No, read-only"}
-              </Fact>
-              <Fact label="Seats">
-                {detail.members.length} of {entitlements.limit("seats")}
-              </Fact>
-              <Fact label="AI this month">
-                {compactNumber(detail.ai_tokens_month)} of {compactNumber(allowance)}
-              </Fact>
-            </dl>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
             <CardTitle>What&apos;s in here</CardTitle>
             <CardDescription>How much, never what.</CardDescription>
           </CardHeader>
@@ -228,6 +204,104 @@ export default async function AdminWorkspacePage({
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>What they can use today</CardTitle>
+          <CardDescription>
+            Worked out the same way the workspace itself is: {plan.plan}
+            {plan.word === "No plan" ? "" : `, ${plan.word.toLowerCase()}`}. Most of this follows
+            the plan by itself; an extra turns one tool on for this workspace on top of it, and
+            stays through plan changes until its end date or until it&apos;s ended here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {!entitlements.plan && (
+            <p className="text-ochre-text text-sm">
+              No plan is running, so nothing is on, extras included: an extra only adds to a plan.
+              Give an internal plan above to open tools without Stripe.
+            </p>
+          )}
+          <TableScroll>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Tool</Th>
+                  <Th>Where it comes from</Th>
+                  <Th>Today</Th>
+                  <Th>Extra</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {sources.map((row) => (
+                  <tr key={row.key}>
+                    <Td className="font-medium">{row.name}</Td>
+                    <Td>
+                      <Badge tone={row.tone}>{row.label}</Badge>
+                      {row.note && <p className="text-muted-foreground mt-1 text-xs">{row.note}</p>}
+                    </Td>
+                    <Td>{row.on ? "On" : "Off"}</Td>
+                    <Td className="min-w-56">
+                      <div className="flex flex-col gap-1.5">
+                        <ToolGrantForm
+                          tenantId={workspace.id}
+                          tool={row.key}
+                          name={row.name}
+                          current={
+                            row.extra ? { endsOn: row.extra.endsAt?.slice(0, 10) ?? "" } : null
+                          }
+                        />
+                        {row.extra && (
+                          <EndToolGrantForm
+                            tenantId={workspace.id}
+                            tool={row.key}
+                            name={row.name}
+                            workspace={workspace.name}
+                          />
+                        )}
+                      </div>
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </TableScroll>
+          {detail.extras.length > 0 && (
+            <ul className="flex flex-col gap-1 text-xs">
+              {detail.extras.map((x) => (
+                <li key={x.tool} className="text-muted-foreground">
+                  <span className="text-foreground font-medium">{extraName(x.tool)}</span>:{" "}
+                  {lapsed.includes(x) ? `ended ${formatDay(x.ends_at)}` : "extra"} · set{" "}
+                  {formatMoment(x.granted_at)}
+                  {x.granted_by ? ` by ${x.granted_by}` : ""} · “{x.note}”
+                </li>
+              ))}
+            </ul>
+          )}
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <Fact label="Can make changes">{entitlements.canWrite ? "Yes" : "No, read-only"}</Fact>
+            <Fact label="Seats">
+              {detail.members.length} of {entitlements.limit("seats")}
+            </Fact>
+            <Fact label="AI this month">
+              {compactNumber(detail.ai_tokens_month)} of {compactNumber(allowance)}
+            </Fact>
+          </dl>
+          {choosing && (
+            <ChosenModulesForm
+              tenantId={workspace.id}
+              options={choosableModules(choosing).map((key) => ({ key, name: extraName(key) }))}
+              current={entitlements.chosenModules}
+              choices={choosing.moduleChoices}
+            />
+          )}
+          <p className="text-muted-foreground text-xs">
+            Extras and the pick open tools only: they never make an ended workspace writable. Text
+            reminders and Eventbrite come with Bookings, and Michaels with Stock, so an extra for
+            the tool turns those on too. The end date runs through the end of that day, UTC.
+          </p>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
