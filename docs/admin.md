@@ -98,6 +98,8 @@ Each of these is written to the record with who, when and why:
 - **Turn on a tool extra**: one tool for one workspace on top of its plan
   (below).
 - **Set their pick of tools** on a plan with a choice (below).
+- **Apply or remove a Stripe discount** on a paying workspace's subscription
+  (below).
 - **Ask for a fresh sync** of one connection. This calls the same
   `enqueue_sync` the app uses, so it queues nothing if a sync is already
   waiting or the connection isn't active.
@@ -175,8 +177,82 @@ Choose "None yet" to clear it. The workspace can still change it itself
 afterwards.
 
 **Extending a trial** isn't a separate action. A real trial lives on the
-Stripe subscription, and this area doesn't change Stripe. Give an internal
-plan with an end date instead.
+Stripe subscription, and this area never changes a subscription's trial (its
+only Stripe change is a discount, below). Give an internal plan with an end
+date instead.
+
+## Discounts for paying customers
+
+A discount lowers what a **paying** customer is charged. It lives on their
+Stripe subscription only: nothing here stores it, and it changes nothing
+about what the workspace can use (that is still the plan, read through
+`lib/entitlements.ts`).
+
+### Which one to use
+
+| The customer should…                        | Use                           |
+| ------------------------------------------- | ----------------------------- |
+| use the suite free, with no card            | an **internal plan** (above)  |
+| pay, but a reduced price                    | a **discount** (this section) |
+| have one more tool than their plan includes | a **tool extra** (above)      |
+
+They can be combined: a discounted Growth subscription with Stock as an
+extra is fine. A workspace on an internal plan and no Stripe subscription
+has nothing to discount.
+
+### Making a coupon in Stripe
+
+Coupons and promotion codes are made in Stripe's dashboard (live mode for
+real customers), never from the suite. The suite never creates, edits or
+archives products, prices or coupons.
+
+1. Stripe → **Product catalog → Coupons → + New** (or Billing → Coupons).
+2. Give it a **name** customers may see on their invoice, e.g. "Founding
+   maker". Set an **ID** only if you want a readable one (e.g. `FOUNDER25`);
+   it's what the admin record shows.
+3. **Type**:
+   - **Percentage discount**: e.g. 25% off every charge it covers.
+   - **Fixed amount discount**: e.g. $10.00 off, in USD. It never takes an
+     invoice below zero.
+4. **Duration**:
+   - **Once**: the next invoice only.
+   - **Multiple months** ("repeating"): every invoice for that many months,
+     then full price by itself.
+   - **Forever**: every invoice until it's removed.
+5. To limit it to some plans, open **Apply to specific products** and pick
+   the plan products (Starter, Growth, Studio). On any other plan it then
+   takes nothing off.
+6. Optionally cap it with **redemption limits** (a last date to redeem, or a
+   number of uses).
+
+To let customers type a code themselves at checkout, add a **promotion
+code** to the coupon (the coupon's page → **Promotion codes → + New**): the
+code customers type (e.g. `MAKERS2027`), and optionally first-time
+customers only, a minimum amount, an expiry or a use limit. Checkout from
+Settings → Billing shows an "Add promotion code" box; a code typed there
+applies when the subscription starts.
+
+### Applying one from /admin
+
+On `/admin/{workspace}`, the **Discount** card shows, read from Stripe on
+each load, the discount on the subscription now: the coupon's name, how much
+it takes off, for how long, and when it ends.
+
+- **Apply discount**: pick one of the account's coupons that can still be
+  used (the list comes from Stripe) and say why. It replaces any discount
+  already on the subscription. The price, quantity, trial and billing date
+  are left alone and nothing is prorated: the discount shows on their next
+  invoice.
+- **Remove discount**: say why; their next invoice is at the full price.
+
+Each press first writes a row in the record (`admin_log_discount`, which
+checks you're a platform admin itself) and only then asks Stripe; if Stripe
+refuses, a second row says so. So nothing changes in Stripe from here
+without a trace. A coupon put on in Stripe's own dashboard shows on the
+card too, but has no row in the record.
+
+The card isn't shown for a workspace with no Stripe subscription, and offers
+nothing for one whose subscription has ended.
 
 ## Not built yet
 

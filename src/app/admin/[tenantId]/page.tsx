@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { loadWorkspace } from "@/lib/admin/data";
+import { loadDiscountFacts } from "@/lib/admin/discounts";
 import {
   HEALTH_TONE,
   auditWords,
@@ -19,10 +20,12 @@ import {
 import { requirePlatformAdmin } from "@/lib/admin/platform";
 import { PLANS, PLAN_ORDER, choosableModules } from "@/lib/billing/plans";
 import {
+  ApplyDiscountForm,
   ChosenModulesForm,
   EndGrantForm,
   EndToolGrantForm,
   PlanGrantForm,
+  RemoveDiscountForm,
   RequeueSyncButton,
   ToolGrantForm,
 } from "../admin-forms";
@@ -88,6 +91,13 @@ export default async function AdminWorkspacePage({
   const lapsed = detail.extras.filter(
     (x) => x.ends_at !== null && new Date(x.ends_at).getTime() <= now.getTime(),
   );
+  // Read from Stripe on each load; a workspace with no subscription has
+  // nothing to discount (an internal plan is how it gets a plan free).
+  const discounts = subscription
+    ? await loadDiscountFacts(subscription.stripe_subscription_id)
+    : null;
+  const subscriptionFinished =
+    subscription !== null && ["canceled", "incomplete_expired"].includes(subscription.status);
 
   return (
     <>
@@ -180,11 +190,72 @@ export default async function AdminWorkspacePage({
             <p className="text-muted-foreground text-xs">
               The end date runs through the end of that day, UTC. To give someone a longer trial,
               use this with an end date: a real trial lives on the Stripe subscription, and this
-              page doesn&apos;t change Stripe.
+              page never changes a trial.
             </p>
             {grant && <EndGrantForm tenantId={workspace.id} name={workspace.name} />}
           </CardContent>
         </Card>
+
+        {subscription && discounts && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Discount</CardTitle>
+              <CardDescription>
+                A lower price on their Stripe subscription, from a coupon made in Stripe. The plan,
+                its price, the trial and the billing date stay as they are; only what they pay
+                changes. Read from Stripe just now.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {!discounts.ok ? (
+                <p className="text-ochre-text text-sm">{discounts.reason}</p>
+              ) : (
+                <>
+                  {discounts.current.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">No discount on it now.</p>
+                  ) : (
+                    discounts.current.map((d) => (
+                      <dl key={d.id} className="bg-sunken grid gap-4 rounded-lg p-4 sm:grid-cols-2">
+                        <Fact label="Coupon">
+                          {d.name}
+                          {d.couponId && d.couponId !== d.name && (
+                            <>
+                              {" "}
+                              <Copyable value={d.couponId} />
+                            </>
+                          )}
+                        </Fact>
+                        <Fact label="Takes off">{d.off}</Fact>
+                        <Fact label="For how long">{d.duration}</Fact>
+                        <Fact label="Ends">{d.endsAt ? formatMoment(d.endsAt) : "No end"}</Fact>
+                      </dl>
+                    ))
+                  )}
+                  {subscriptionFinished ? (
+                    <p className="text-muted-foreground text-sm">
+                      Their subscription has ended, so it can&apos;t take a discount.
+                    </p>
+                  ) : (
+                    <>
+                      <ApplyDiscountForm
+                        tenantId={workspace.id}
+                        coupons={discounts.coupons}
+                        replacing={discounts.current.length > 0}
+                      />
+                      {discounts.current.length > 0 && (
+                        <RemoveDiscountForm tenantId={workspace.id} name={workspace.name} />
+                      )}
+                    </>
+                  )}
+                  <p className="text-muted-foreground text-xs">
+                    Applying one replaces any discount already on it. Free with no card is an
+                    internal plan; one more tool is an extra. See docs/admin.md.
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
