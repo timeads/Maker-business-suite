@@ -211,7 +211,7 @@ export function PackStation({
   const [resplit, setResplit] = useState(false);
 
   const focus = useCallback(() => {
-    window.setTimeout(() => scanBox.current?.focus(), 0);
+    window.setTimeout(() => scanBox.current?.focus({ preventScroll: true }), 0);
   }, []);
 
   // Scanners don't click: the box takes the keyboard back whatever was pressed last.
@@ -224,7 +224,7 @@ export function PackStation({
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key.length !== 1 || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (!typing(event.target)) scanBox.current?.focus();
+      if (!typing(event.target)) scanBox.current?.focus({ preventScroll: true });
     };
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKey);
@@ -295,7 +295,7 @@ export function PackStation({
     event.preventDefault();
     const typed = code.trim();
     setCode("");
-    scanBox.current?.focus();
+    scanBox.current?.focus({ preventScroll: true });
     if (!typed) return;
     // Another slip (the next box's, or the next order's) opens it; anything else is an item.
     const everyLine = order?.items?.length
