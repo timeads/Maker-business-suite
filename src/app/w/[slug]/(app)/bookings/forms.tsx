@@ -12,6 +12,7 @@ import {
   saveAvailability,
   saveBookingForm,
   saveService,
+  saveWebsite,
   type BookingsState,
 } from "./actions";
 import { saveBookingEmails } from "./roster-actions";
@@ -328,6 +329,31 @@ export function BookingQuestionsForm({ slug, questions }: { slug: string; questi
       <Result state={state} />
       <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save questions
+      </SaveButton>
+    </form>
+  );
+}
+
+export function WebsiteForm({ slug, origins }: { slug: string; origins: string[] }) {
+  const [state, action] = useActionState(saveWebsite.bind(null, slug), {});
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <Label htmlFor="origins">Your website address</Label>
+      <textarea
+        id="origins"
+        name="origins"
+        rows={2}
+        defaultValue={origins.join("\n")}
+        placeholder="https://yourstudio.com"
+        className={textarea}
+      />
+      <p className="text-muted-foreground text-xs">
+        The address people type to reach your site, starting with https. If it works with and
+        without www, put both, one per line.
+      </p>
+      <Result state={state} />
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
+        Save website
       </SaveButton>
     </form>
   );

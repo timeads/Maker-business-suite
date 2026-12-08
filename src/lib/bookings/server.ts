@@ -41,7 +41,9 @@ import {
   type UpcomingAnswer,
   type UpcomingRow,
 } from "./upcoming";
+import { WEBSITE_KEY, parseWebsite, returnToWith, type Website } from "./website";
 import { WORDS_KEY, bookingEmail, parseEmailWords, type EmailWords } from "./words";
+import { classFeedAnswer, type ClassFeedAnswer, type ClassFeedRow } from "./class-feed";
 
 /**
  * Server-only. The public booking pages have no database access of their
@@ -351,6 +353,12 @@ export type ReserveInput = {
   answers: Record<string, string>;
   /** A mobile number and the text tick, where the workspace offers texts. */
   text?: { phone: string; agreed: boolean };
+  /**
+   * The page on the business's own website the form was posted from, already
+   * checked against its listed addresses (`allowedReturnTo`). Someone who
+   * leaves the payment page goes back there instead of our booking page.
+   */
+  returnTo?: string | null;
 };
 
 export type ShopBookingDates = {
@@ -426,6 +434,47 @@ export async function getUpcomingClasses(
   }
   if (upcomingMemo.size > 500) upcomingMemo.clear();
   upcomingMemo.set(slug, { at: now, answer });
+  return answer;
+}
+
+/** The business's own website addresses, where its forms may send people back to. */
+export async function getWebsite(tenantId: string): Promise<Website> {
+  return withTenant(tenantId, async (scope) => {
+    const { data } = await scope
+      .select("configs", "body")
+      .eq("module", BOOKINGS_MODULE)
+      .eq("key", WEBSITE_KEY)
+      .maybeSingle();
+    return parseWebsite((data as { body?: unknown } | null)?.body);
+  });
+}
+
+const classFeedMemo = new Map<string, { at: number; answer: ClassFeedAnswer }>();
+const CLASS_FEED_MEMO_MS = 30_000;
+
+/**
+ * Every coming date of the workshops booked on our pages, for the business's
+ * own website (`/api/book/classes`): full and closed dates included, with
+ * places left as booking counts them. `{ found: false }` when there is no
+ * such workspace or its plan doesn't include bookings right now. Kept for
+ * half a minute per server, since the site's pages ask again for places left.
+ */
+export async function getClassFeed(
+  slug: string,
+  admin: SupabaseClient = getAdminClient(),
+  now: number = Date.now(),
+): Promise<ClassFeedAnswer> {
+  const memo = classFeedMemo.get(slug);
+  if (memo && now - memo.at < CLASS_FEED_MEMO_MS) return memo.answer;
+  const tenant = await getPublicWorkspace(slug, admin);
+  let answer: ClassFeedAnswer = { found: false };
+  if (tenant) {
+    const { data, error } = await admin.rpc("public_class_feed", { p_tenant_id: tenant.id });
+    if (error) throw new Error(`Could not load classes: ${error.message}`);
+    answer = classFeedAnswer((data ?? []) as ClassFeedRow[], tenant.currency);
+  }
+  if (classFeedMemo.size > 500) classFeedMemo.clear();
+  classFeedMemo.set(slug, { at: now, answer });
   return answer;
 }
 
@@ -549,7 +598,9 @@ export async function reserve(input: ReserveInput): Promise<ReserveResult> {
         ],
         expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_MINUTES * 60,
         success_url: `${site}/booking/paid?w=${tenant.slug}&checkout={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${site}/book/${tenant.slug}/${service.slug}?notice=cancelled`,
+        cancel_url: input.returnTo
+          ? returnToWith(input.returnTo, { notice: "cancelled" })
+          : `${site}/book/${tenant.slug}/${service.slug}?notice=cancelled`,
         metadata: { tenant_id: tenant.id, booking_id: booking.id, manage_token: token },
         payment_intent_data: { metadata: { tenant_id: tenant.id, booking_id: booking.id } },
       },
