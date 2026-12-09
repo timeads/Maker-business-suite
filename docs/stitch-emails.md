@@ -156,9 +156,30 @@ words, link (with the unsubscribe options), button or text color, size,
 picture (from Assets or an https address) or background, or take it out.
 Saves go through `save_fixed_email`; copies keep the model.
 
+## Opening it in the full editor
+
+"Open in the full editor" on a kept Stitch email (`openInFullEditor`, saved
+changes only) makes a NEW builder email from it and opens it; the Stitch email
+stays as it is. `docFromFixed` (`src/lib/stitch/to-builder.ts`, pure, no
+model) rebuilds the kept model from the builder's own blocks on a new email of
+the brand (its logo, typefaces and footer details): a band with its own color,
+picture or border becomes a section, plain bands run together; things side by
+side become a row of up to three columns (`layoutFor`), a row of short links a
+line of links on the side it sat; words become headings (by size) or
+paragraphs, rounded colored words a pill, a colored box with a link a button
+(its color, corners and words' color), pictures images as wide as they were; a
+card's color goes behind each of its blocks. Colors, sizes, alignment and the
+space between things are kept on the blocks; the email's own type, link and
+button settings come from the design's most-used words, biggest headline and
+first button. What the builder can't hold gives way: a web typeface becomes
+the nearest safe one (`fontOf`), and rounded cards, borders inside a band and
+color on part of a line are dropped. From there it is an ordinary builder email,
+so "Save as a template" and "Save as a look for Write with Claude" work on it.
+
 ## Tests
 
 `src/lib/stitch/client.test.ts` (client, connection, frame),
-`src/lib/stitch/convert.test.ts` (converter, model, HTML) and
+`src/lib/stitch/convert.test.ts` (converter, model, HTML),
+`src/lib/stitch/to-builder.test.ts` (into the builder's blocks) and
 `tests/db/stitch-designs.test.ts` (workspaces, limits, the worker's side,
 keeping and saving, per-person tools).

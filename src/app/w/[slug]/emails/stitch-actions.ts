@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { loadBrandKit } from "@/lib/brand/brands";
+import { newWorkspaceEmail } from "@/lib/brand/email";
 import { parseFixedEmail } from "@/lib/design/fixed-email";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
@@ -13,6 +15,7 @@ import {
   type StitchStyle,
 } from "@/lib/stitch/client";
 import { getStitchAccess } from "@/lib/stitch/access";
+import { docFromFixed } from "@/lib/stitch/to-builder";
 import { canManage, getTenantContext } from "@/lib/tenants";
 
 export type StitchAskState = { error?: string; asked?: boolean };
@@ -156,6 +159,50 @@ export async function saveFixedEmail(
   if (error) return { error: said(error.message, "The email couldn't be saved.") };
   revalidatePath(`/w/${slug}/social/emails`);
   return {};
+}
+
+/**
+ * Makes a builder email from an email kept from a Stitch design (`docFromFixed`, no model), so it
+ * can be changed with every block and kept as a template or a look for "Write with Claude". The
+ * Stitch email stays as it is; the new one opens in the builder.
+ */
+export async function openInFullEditor(slug: string, id: string): Promise<{ error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!UUID.test(id)) return { error: "Email not found." };
+  const { data: row } = await ctx.supabase
+    .from("emails")
+    .select("fixed, title, brand_id")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("id", id)
+    .maybeSingle();
+  const fixed = row ? parseFixedEmail(row.fixed) : null;
+  if (!row || !fixed) return { error: "This email couldn't be opened in the full editor." };
+  const brandId = (row.brand_id as string | null) ?? null;
+  const { kit } = await loadBrandKit(ctx.supabase, ctx.tenant.id, brandId);
+  if (!kit) return { error: "Set up your brand kit first, so the email has your brand's details." };
+  const doc = docFromFixed(fixed, newWorkspaceEmail(kit, null), String(row.title ?? ""));
+  const { data, error } = await ctx.supabase.rpc("save_email", {
+    p_tenant_id: ctx.tenant.id,
+    p_email_id: null,
+    p_doc: doc,
+  });
+  if (error || !data) {
+    return {
+      error: error?.message.includes("too_many_emails")
+        ? "That's the most emails a workspace can keep. Delete some you no longer need."
+        : "We couldn't make that email. Please try again.",
+    };
+  }
+  if (brandId) {
+    await ctx.supabase.rpc("set_email_brand", {
+      p_tenant_id: ctx.tenant.id,
+      p_email_id: data as string,
+      p_brand_id: brandId,
+    });
+  }
+  revalidatePath(`/w/${slug}/social/emails`);
+  redirect(`/w/${slug}/emails/${data as string}`);
 }
 
 export type StitchStyleOption = StitchStyle & { projectTitle: string };

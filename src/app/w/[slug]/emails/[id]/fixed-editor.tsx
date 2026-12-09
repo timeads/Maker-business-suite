@@ -19,7 +19,7 @@ import {
   type FixedRun,
 } from "@/lib/design/fixed-email";
 import { listPhotos } from "../actions";
-import { saveFixedEmail } from "../stitch-actions";
+import { openInFullEditor, saveFixedEmail } from "../stitch-actions";
 
 type Photo = { id: string; url: string; title: string; tags: string[] };
 
@@ -114,6 +114,19 @@ export function FixedEditor({
       }
     });
 
+  const toBuilder = () => {
+    setNote("");
+    if (dirty) {
+      setError("Save your changes first, then open it in the full editor.");
+      return;
+    }
+    setError("");
+    start(async () => {
+      const out = await openInFullEditor(slug, id);
+      if (out?.error) setError(out.error);
+    });
+  };
+
   const copy = async () => {
     setNote("");
     try {
@@ -138,6 +151,15 @@ export function FixedEditor({
           className="border-input bg-card h-8 min-w-0 flex-1 rounded-full border px-3 text-sm font-semibold"
         />
         {note && <span className="text-muted-foreground text-xs">{note}</span>}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={toBuilder}
+          title="Makes a copy built from the editor's blocks, to change freely and save as a template or a look for Write with Claude. This one stays as it is."
+        >
+          Open in the full editor
+        </Button>
         <Button type="button" variant="outline" onClick={copy}>
           Copy HTML
         </Button>

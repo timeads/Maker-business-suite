@@ -1571,9 +1571,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   the pages' text is sent; pictures carried inside a page go to Assets
   through the ordinary checked upload first and the page points at them)
   through `import_stitch_design`, as an already
-  ready design on the same sandboxed road; no connection needed. Keep
-  `tests/db/stitch-designs.test.ts`, `style.test.ts` and
-  `export-file.test.ts` passing.
+  ready design on the same sandboxed road; no connection needed. "Open in
+  the full editor" makes a NEW builder email from a kept one
+  (`docFromFixed`, `lib/stitch/to-builder.ts`, pure, no model; the Stitch
+  email stays), so templates and looks work on it. Keep
+  `tests/db/stitch-designs.test.ts`, `style.test.ts`,
+  `export-file.test.ts` and `to-builder.test.ts` passing.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call
