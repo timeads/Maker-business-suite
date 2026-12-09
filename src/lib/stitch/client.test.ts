@@ -137,6 +137,66 @@ describe("Stitch client", () => {
     expect(b).toEqual({ kind: "words", text: "Which colors would you like?" });
   });
 
+  it("lists an account's styles, keeping only what we can use", async () => {
+    const { impl, calls } = fakeFetch([
+      rpc({
+        designSystems: [
+          {
+            name: "assets/abc",
+            designSystem: {
+              displayName: "Tuft brand",
+              theme: {
+                customColor: "#C4552D",
+                headlineFont: "PLAYFAIR_DISPLAY",
+                bodyFont: "DM_SANS",
+              },
+            },
+          },
+          { name: "https://elsewhere/x" },
+        ],
+      }),
+    ]);
+    const styles = await createStitchClient({ key: KEY }, { fetchImpl: impl }).listStyles("7");
+    expect(calls[0].body).toMatchObject({
+      params: { name: "list_design_systems", arguments: { projectId: "7" } },
+    });
+    expect(styles).toEqual([
+      {
+        asset: "assets/abc",
+        name: "Tuft brand",
+        project: "7",
+        color: "#c4552d",
+        headlineFont: "Playfair Display",
+        bodyFont: "DM Sans",
+      },
+    ]);
+  });
+
+  it("makes a style once, puts it on the project, and draws with it", async () => {
+    const { impl, calls } = fakeFetch([
+      rpc({ name: "assets/new1" }),
+      rpc({}),
+      rpc({ screens: [{ name: "projects/7/screens/s3" }] }),
+    ]);
+    const client = createStitchClient({ key: KEY }, { fetchImpl: impl, sleep: noSleep });
+    const theme = {
+      colorMode: "LIGHT" as const,
+      headlineFont: "NEWSREADER",
+      bodyFont: "DM_SANS",
+      roundness: "ROUND_EIGHT" as const,
+      customColor: "#c4552d",
+    };
+    expect(await client.createStyle("7", "Wild Thread", theme)).toBe("assets/new1");
+    await client.generate("7", "an email", "assets/new1");
+    expect(calls.map((c) => (c.body.params as { name: string }).name)).toEqual([
+      "create_design_system",
+      "update_design_system",
+      "generate_screen_from_text",
+    ]);
+    expect(calls[2].body).toMatchObject({ params: { arguments: { designSystem: "assets/new1" } } });
+    await expect(client.generate("7", "x", "assets/../x")).rejects.toThrow();
+  });
+
   it("refuses ids and file names that aren't Stitch's", async () => {
     const { impl, calls } = fakeFetch([rpc({})]);
     const client = createStitchClient({ key: KEY }, { fetchImpl: impl });

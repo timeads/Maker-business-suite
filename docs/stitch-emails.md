@@ -26,6 +26,37 @@ person's words plus the brand kit (`lib/stitch/prompt.ts`): name, about,
 look, voice, colors, typefaces (with the nearest Google Font to use), words
 to avoid, the site. It asks for one 600px-wide centered email column.
 
+## The style it's drawn in
+
+Stitch draws with a "design system" (colors, typefaces, corners and notes),
+and follows one far more closely than colors and typefaces written into a
+prompt. Each brand has one style (`stitch_styles`, one row per brand):
+
+- **Picked from the Stitch account.** An owner or admin presses "Choose a
+  Stitch style" on the Stitch card; `listStitchStyles` reads the account's
+  styles (the ones made for the whole account, then each of the 30 most
+  recent projects', a few at a time, leaving out our own project) and
+  `choose_stitch_style` keeps the pick (`picked_asset`, `picked_project`, a
+  label). Designs are then drawn IN that project with that style, where
+  Stitch keeps it; a style made for the whole account is drawn in our
+  project. If that project is gone, the design says so.
+- **Made from the brand kit** (nothing picked). `kitStyle`
+  (`lib/stitch/style.ts`, pure) turns the kit into a theme: the main color
+  (with `FIDELITY`, so Stitch keeps it), the next two as secondary and
+  tertiary, the heading and body typefaces as the nearest of Stitch's own
+  (`stitchFont`: the same family where Stitch has it, "Roboto" is Roboto
+  Flex, else Newsreader for a serif and DM Sans for a sans), and notes with
+  the real typeface names, every named color, look, voice and words to
+  avoid. The worker makes it once in our project (`create_design_system`,
+  then `update_design_system` as Stitch asks; both asked once) and writes
+  it down (`note_stitch_kit_style`, with a fingerprint of the theme); it is
+  made again only when the kit changes.
+
+With a style, the prompt leaves colors and typefaces out, as Stitch asks. If
+Stitch won't make the kit's style, or refuses a style outright (a clear 400,
+so nothing was drawn), the design is drawn once without it, with the colors
+and typefaces in words. A lost answer is still never asked again.
+
 ## The worker
 
 `drainStitchDesigns` (`lib/stitch/worker.ts`) claims asks

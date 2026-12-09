@@ -1561,8 +1561,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   (pure) turns it into our own model (`emails.fixed`,
   `lib/design/fixed-email.ts`, Zod-checked on every save, drawn only by
   `renderFixedEmail`). Kept once per design (`keep_stitch_email`), changed
-  in `FixedEditor` through `save_fixed_email`. Keep
-  `tests/db/stitch-designs.test.ts` passing.
+  in `FixedEditor` through `save_fixed_email`. Each brand is drawn in one
+  Stitch style (`stitch_styles`): one an owner or admin picked from the
+  account (`choose_stitch_style`; drawn in the project it lives in), else
+  the brand kit made into one (`kitStyle`, made once per kit by the worker,
+  `note_stitch_kit_style`); with a style the prompt leaves colors and type
+  out. Keep `tests/db/stitch-designs.test.ts` and `style.test.ts` passing.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call

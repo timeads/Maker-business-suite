@@ -6,7 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { parseFixedEmail } from "@/lib/design/fixed-email";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
-import { getTenantContext } from "@/lib/tenants";
+import { StitchError, createStitchClient, type StitchStyle } from "@/lib/stitch/client";
+import { getStitchAccess } from "@/lib/stitch/access";
+import { canManage, getTenantContext } from "@/lib/tenants";
 
 export type StitchAskState = { error?: string; asked?: boolean };
 
@@ -22,7 +24,7 @@ async function context(slug: string) {
   const entitlements = await getEntitlements(ctx.tenant.id);
   if (!entitlements.can("module.social")) return { error: NO_ACCESS } as const;
   if (!entitlements.canWrite) return { error: READ_ONLY } as const;
-  return { tenant: ctx.tenant, supabase: await createClient() } as const;
+  return { tenant: ctx.tenant, role: ctx.role, supabase: await createClient() } as const;
 }
 
 const WORDS: Record<string, string> = {
@@ -110,6 +112,88 @@ export async function saveFixedEmail(
     p_title: String(title ?? "").slice(0, 160),
   });
   if (error) return { error: said(error.message, "The email couldn't be saved.") };
+  revalidatePath(`/w/${slug}/social/emails`);
+  return {};
+}
+
+export type StitchStyleOption = StitchStyle & { projectTitle: string };
+const ASSET = /^assets\/[A-Za-z0-9_-]{1,100}$/;
+const PROJECT = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * The styles in the workspace's Stitch account, for an owner or admin to
+ * pick from: each recent project's, and the ones made for the whole account.
+ * Read from Stitch when asked; nothing is kept until one is chosen.
+ */
+export async function listStitchStyles(
+  slug: string,
+): Promise<{ styles?: StitchStyleOption[]; error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role)) return { error: "Only owners and admins can choose the Stitch style." };
+  const { data: ours } = await ctx.supabase
+    .from("stitch_styles")
+    .select("kit_project")
+    .eq("tenant_id", ctx.tenant.id);
+  const ownProjects = new Set(
+    ((ours ?? []) as { kit_project: string | null }[]).map((r) => r.kit_project).filter(Boolean),
+  );
+  try {
+    const client = createStitchClient(await getStitchAccess(ctx.tenant.id));
+    const projects = (await client.listProjects(30)).filter((p) => !ownProjects.has(p.id));
+    const out: StitchStyleOption[] = [];
+    const seen = new Set<string>();
+    const add = (list: StitchStyle[], projectTitle: string) => {
+      for (const style of list) {
+        if (seen.has(style.asset)) continue;
+        seen.add(style.asset);
+        out.push({ ...style, projectTitle });
+      }
+    };
+    add(await client.listStyles(null), "");
+    // A few projects at a time, so a big account doesn't take forever.
+    for (let i = 0; i < projects.length && out.length < 60; i += 5) {
+      const batch = projects.slice(i, i + 5);
+      const lists = await Promise.all(
+        batch.map((p) => client.listStyles(p.id).catch(() => [] as StitchStyle[])),
+      );
+      lists.forEach((list, n) => add(list, batch[n].title || "Untitled project"));
+    }
+    return { styles: out.slice(0, 60) };
+  } catch (err) {
+    if (err instanceof StitchError && err.isAuthError) {
+      return { error: "Stitch didn't accept your key. Connect Stitch again on Connections." };
+    }
+    return { error: "We couldn't reach Stitch just now. Try again in a moment." };
+  }
+}
+
+/** Draw this brand's emails in a style from the Stitch account, or (null) the brand kit. */
+export async function chooseStitchStyle(
+  slug: string,
+  brandId: string,
+  pick: { asset: string; project: string | null; label: string } | null,
+): Promise<{ error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!UUID.test(brandId)) return { error: "Brand not found." };
+  if (pick && (!ASSET.test(pick.asset) || (pick.project !== null && !PROJECT.test(pick.project)))) {
+    return { error: "That isn't a Stitch style." };
+  }
+  const { error } = await ctx.supabase.rpc("choose_stitch_style", {
+    p_tenant_id: ctx.tenant.id,
+    p_brand_id: brandId,
+    p_asset: pick?.asset ?? null,
+    p_project: pick?.project ?? null,
+    p_label: String(pick?.label ?? "").slice(0, 200),
+  });
+  if (error) {
+    return {
+      error: /owners and admins/i.test(error.message)
+        ? "Only owners and admins can choose the Stitch style."
+        : "That style couldn't be saved. Try again.",
+    };
+  }
   revalidatePath(`/w/${slug}/social/emails`);
   return {};
 }

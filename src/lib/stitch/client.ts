@@ -13,6 +13,9 @@ import type { Fetch } from "../connections/types";
  *   list_screens               what a project holds
  *   generate_screen_from_text  draws a page (takes minutes)
  *   download_file              a screen's HTML, as text
+ *   list_design_systems        the styles a project (or the account) has
+ *   create_design_system       a style made from a brand kit
+ *   update_design_system       ...shown on the project, as Stitch asks
  *
  * Reads are tried again after a busy answer (429, 5xx) or a lost
  * connection. Drawing a page is NEVER tried again by this client: it costs
@@ -61,6 +64,34 @@ export type GenerateResult =
   /** Stitch answered with words instead of a page (it wants to know more). */
   | { kind: "words"; text: string };
 
+/** A design system ("style") in the account, as the picker shows it. */
+export type StitchStyle = {
+  /** `assets/{id}`, as `generate_screen_from_text` takes it. */
+  asset: string;
+  name: string;
+  /** The project it belongs to; null for one made for the whole account. */
+  project: string | null;
+  /** Its main color, when Stitch says (a plain hex). */
+  color: string | null;
+  headlineFont: string | null;
+  bodyFont: string | null;
+};
+
+/** The theme we hand Stitch for a style made from a brand kit. */
+export type StitchTheme = {
+  colorMode: "LIGHT" | "DARK";
+  headlineFont: string;
+  bodyFont: string;
+  roundness: "ROUND_FOUR" | "ROUND_EIGHT" | "ROUND_TWELVE" | "ROUND_FULL";
+  customColor: string;
+  colorVariant?: string;
+  overridePrimaryColor?: string;
+  overrideSecondaryColor?: string;
+  overrideTertiaryColor?: string;
+  overrideNeutralColor?: string;
+  designMd?: string;
+};
+
 export interface StitchClientOptions {
   fetchImpl?: Fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -72,14 +103,20 @@ export interface StitchClientOptions {
 }
 
 export interface StitchClient {
-  listProjects(): Promise<{ id: string; title: string }[]>;
+  listProjects(pageSize?: number): Promise<{ id: string; title: string }[]>;
   createProject(title: string): Promise<string>;
   listScreens(projectId: string): Promise<StitchScreen[]>;
-  generate(projectId: string, prompt: string): Promise<GenerateResult>;
+  /** A project's styles; with no project, the ones made for the whole account. */
+  listStyles(projectId: string | null): Promise<StitchStyle[]>;
+  /** Makes a style in a project and shows it there. Asked once. Returns `assets/{id}`. */
+  createStyle(projectId: string, name: string, theme: StitchTheme): Promise<string>;
+  generate(projectId: string, prompt: string, style?: string | null): Promise<GenerateResult>;
   downloadHtml(fileName: string): Promise<string>;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+export const STITCH_ASSET = /^assets\/[A-Za-z0-9_-]{1,100}$/;
+const HEX = /^#[0-9a-fA-F]{6}$/;
 const FILE_NAME = /^projects\/[A-Za-z0-9_-]{1,100}\/files\/[A-Za-z0-9_-]{1,200}$/;
 
 function short(text: string, n = 300): string {
@@ -111,6 +148,38 @@ export function readScreen(raw: unknown): StitchScreen | null {
     width: num(s.width),
     height: num(s.height),
     htmlFile,
+  };
+}
+
+/** One style from `list_design_systems`, or null when it isn't one we can use. */
+export function readStyle(raw: unknown, project: string | null): StitchStyle | null {
+  if (!raw || typeof raw !== "object") return null;
+  const a = raw as Record<string, unknown>;
+  if (typeof a.name !== "string" || !STITCH_ASSET.test(a.name)) return null;
+  const system = (a.designSystem ?? {}) as Record<string, unknown>;
+  const theme = (system.theme ?? {}) as Record<string, unknown>;
+  const font = (v: unknown) =>
+    typeof v === "string" && /^[A-Z0-9_]{1,40}$/.test(v) && v !== "FONT_UNSPECIFIED"
+      ? v
+          .toLowerCase()
+          .split("_")
+          .map((w) => (w.length <= 2 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+          .join(" ")
+      : null;
+  const color = [theme.overridePrimaryColor, theme.customColor].find(
+    (c): c is string => typeof c === "string" && HEX.test(c),
+  );
+  const name =
+    typeof system.displayName === "string" && system.displayName.trim()
+      ? system.displayName.trim().slice(0, 120)
+      : "Untitled style";
+  return {
+    asset: a.name,
+    name,
+    project,
+    color: color ? color.toLowerCase() : null,
+    headlineFont: font(theme.headlineFont),
+    bodyFont: font(theme.bodyFont),
   };
 }
 
@@ -283,8 +352,10 @@ export function createStitchClient(
   }
 
   return {
-    async listProjects() {
-      const out = await read("list_projects", { pageSize: 5 });
+    async listProjects(pageSize = 5) {
+      const out = await read("list_projects", {
+        pageSize: Math.max(1, Math.min(100, Math.floor(pageSize))),
+      });
       const list = Array.isArray(out.projects) ? out.projects : [];
       return list
         .map((p) => {
@@ -308,10 +379,46 @@ export function createStitchClient(
         .map(readScreen)
         .filter((s): s is StitchScreen => s !== null);
     },
-    async generate(id, prompt) {
+    async listStyles(id) {
+      const out = await read("list_design_systems", id ? { projectId: projectId(id) } : {});
+      return (Array.isArray(out.designSystems) ? out.designSystems : [])
+        .map((a) => readStyle(a, id))
+        .filter((a): a is StitchStyle => a !== null);
+    },
+    async createStyle(id, name, theme) {
+      const designSystem = { displayName: name.slice(0, 80), theme };
+      // A write: asked once. A lost answer leaves at most an unused style behind.
+      const made = await once(
+        "create_design_system",
+        { projectId: projectId(id), designSystem },
+        timeoutMs,
+      );
+      const asset =
+        typeof made.name === "string" && STITCH_ASSET.test(made.name) ? made.name : null;
+      if (!asset) throw new StitchError("Stitch didn't give a style", 200, "", false);
+      // Stitch asks for this straight after, to put the style on the project.
+      // The style exists either way, so a refusal here doesn't stop us using it.
+      try {
+        await once(
+          "update_design_system",
+          { name: asset, projectId: projectId(id), designSystem },
+          timeoutMs,
+        );
+      } catch {
+        // drawn with the style all the same
+      }
+      return asset;
+    },
+    async generate(id, prompt, style) {
+      if (style && !STITCH_ASSET.test(style)) throw new Error("That isn't a Stitch style");
       const out = await once(
         "generate_screen_from_text",
-        { projectId: projectId(id), prompt: prompt.slice(0, 6000), deviceType: "DESKTOP" },
+        {
+          projectId: projectId(id),
+          prompt: prompt.slice(0, 6000),
+          deviceType: "DESKTOP",
+          ...(style ? { designSystem: style } : {}),
+        },
         generateTimeoutMs,
       );
       const screen = screensIn(out)[0];

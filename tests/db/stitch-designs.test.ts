@@ -207,6 +207,67 @@ describe("keeping a design as an email", () => {
   });
 });
 
+describe("the Stitch style a brand is drawn in", () => {
+  const brandOf = async (user: User, tenant: string) =>
+    (
+      await as<{ id: string }>(user, "select id from public.brands where tenant_id = $1 limit 1", [
+        tenant,
+      ])
+    )[0].id;
+  const styles = (user: User) =>
+    as<{
+      tenant_id: string;
+      picked_asset: string | null;
+      picked_label: string;
+      kit_asset: string | null;
+    }>(user, "select tenant_id, picked_asset, picked_label, kit_asset from public.stitch_styles");
+  const choose = (user: User, tenant: string, brand: string, asset: string | null) =>
+    as(user, "select public.choose_stitch_style($1, $2, $3, 'p77', 'Tuft brand')", [
+      tenant,
+      brand,
+      asset,
+    ]);
+
+  it("is picked by an owner or admin, never a member", async () => {
+    const brand = await brandOf(alice, tenantA);
+    await expect(choose(carol, tenantA, brand, "assets/abc")).rejects.toThrow(/owners and admins/i);
+    await choose(alice, tenantA, brand, "assets/abc");
+    expect(await styles(carol)).toMatchObject([
+      { tenant_id: tenantA, picked_asset: "assets/abc", picked_label: "Tuft brand" },
+    ]);
+    await expect(choose(alice, tenantA, brand, "https://elsewhere")).rejects.toThrow();
+  });
+
+  it("never crosses workspaces", async () => {
+    const brandA = await brandOf(alice, tenantA);
+    await expect(choose(bob, tenantB, brandA, "assets/abc")).rejects.toThrow(/not found/i);
+    await expect(choose(bob, tenantA, brandA, "assets/abc")).rejects.toThrow();
+    expect(await styles(bob)).toEqual([]);
+  });
+
+  it("keeps the kit's style apart from the pick, written only by the worker", async () => {
+    const brand = await brandOf(alice, tenantA);
+    await expect(
+      as(alice, "select public.note_stitch_kit_style($1, $2, 'assets/kit', 'p1', 'f')", [
+        tenantA,
+        brand,
+      ]),
+    ).rejects.toThrow(/permission/);
+    await service("select public.note_stitch_kit_style($1, $2, 'assets/kit', 'p1', 'f')", [
+      tenantA,
+      brand,
+    ]);
+    // Going back to the brand kit forgets the pick and keeps the kit's style.
+    await choose(alice, tenantA, brand, null);
+    expect(await styles(alice)).toMatchObject([
+      { picked_asset: null, picked_label: "", kit_asset: "assets/kit" },
+    ]);
+    await expect(
+      as(alice, "update public.stitch_styles set picked_asset = 'assets/zzz'"),
+    ).rejects.toThrow();
+  });
+});
+
 describe("with tools chosen per person", () => {
   it("is closed to a member without Social", async () => {
     await as(alice, "select public.set_tools_per_person($1, true, $2::text[])", [tenantA, []]);
@@ -216,6 +277,7 @@ describe("with tools chosen per person", () => {
       ["shipping"],
     ]);
     expect(await designs(carol)).toEqual([]);
+    expect(await as(carol, "select * from public.stitch_styles")).toEqual([]);
     await expect(ask(carol, tenantA)).rejects.toThrow();
     expect((await designs(alice)).length).toBeGreaterThan(0);
   });

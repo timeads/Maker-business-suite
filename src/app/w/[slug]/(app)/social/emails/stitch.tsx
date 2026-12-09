@@ -2,16 +2,28 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
+  chooseStitchStyle,
   dismissStitchDesign,
+  listStitchStyles,
   requestStitchDesign,
   type StitchAskState,
+  type StitchStyleOption,
 } from "../../../emails/stitch-actions";
+
+export type StitchStyleState = {
+  /** The brand the style is for (the one picked on this page). */
+  brandId: string | null;
+  brandName: string;
+  /** The picked style's name, or null for the brand kit. */
+  picked: string | null;
+  canChoose: boolean;
+};
 
 export type StitchDesignRow = {
   id: string;
@@ -27,10 +39,12 @@ export function DesignWithStitch({
   slug,
   brandId,
   designs,
+  style,
 }: {
   slug: string;
   brandId: string | null;
   designs: StitchDesignRow[];
+  style: StitchStyleState;
 }) {
   const router = useRouter();
   const [state, action] = useActionState<StitchAskState, FormData>(
@@ -47,6 +61,7 @@ export function DesignWithStitch({
 
   return (
     <div className="flex flex-col gap-4">
+      <StylePicker slug={slug} style={style} />
       <form action={action} className="flex flex-col gap-3">
         {brandId && <input type="hidden" name="brand_id" value={brandId} />}
         <label className="flex flex-col gap-1.5">
@@ -62,8 +77,7 @@ export function DesignWithStitch({
           />
         </label>
         <p className="text-muted-foreground text-xs">
-          We send Stitch your words with your brand colors, type and voice. Stitch usually takes a
-          few minutes; you can leave this page and come back.
+          Stitch usually takes a few minutes; you can leave this page and come back.
         </p>
         <FormMessage>{state.error}</FormMessage>
         {state.asked && (
@@ -120,5 +134,152 @@ function DesignRow({ slug, design }: { slug: string; design: StitchDesignRow }) 
         </Button>
       )}
     </li>
+  );
+}
+
+/** Which Stitch style the emails are drawn in, and (owners and admins) a way to change it. */
+function StylePicker({ slug, style }: { slug: string; style: StitchStyleState }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<StitchStyleOption[] | null>(null);
+  const [chosen, setChosen] = useState<string>("");
+  const [error, setError] = useState<string>("");
+  const [pending, start] = useTransition();
+
+  const look = () =>
+    start(async () => {
+      setError("");
+      setOpen(true);
+      const result = await listStitchStyles(slug);
+      if (result.error) setError(result.error);
+      setOptions(result.styles ?? []);
+    });
+  const save = (pick: StitchStyleOption | null) =>
+    start(async () => {
+      if (!style.brandId) return;
+      setError("");
+      const result = await chooseStitchStyle(
+        slug,
+        style.brandId,
+        pick
+          ? {
+              asset: pick.asset,
+              project: pick.project,
+              label: pick.projectTitle ? `${pick.name} (in “${pick.projectTitle}”)` : pick.name,
+            }
+          : null,
+      );
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    });
+
+  return (
+    <div className="bg-muted/40 flex flex-col gap-3 rounded-lg border px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="font-semibold">Stitch style: </span>
+          {style.picked ?? `your brand kit${style.brandName ? ` (${style.brandName})` : ""}`}
+        </p>
+        {style.canChoose && style.brandId && !open && (
+          <Button type="button" size="sm" variant="ghost" onClick={look} disabled={pending}>
+            {pending ? "Looking in Stitch…" : "Choose a Stitch style"}
+          </Button>
+        )}
+      </div>
+      {!open && (
+        <p className="text-muted-foreground text-xs">
+          {style.picked
+            ? "Designs are drawn with this style from your Stitch account, in the project it lives in."
+            : "We make your brand kit's colors, type and voice into a Stitch style and draw with it."}
+          {!style.canChoose && " An owner or admin can pick a style you made in Stitch instead."}
+        </p>
+      )}
+      {open && (
+        <div className="flex flex-col gap-3">
+          {pending && !options && <p className="text-sm">Looking in your Stitch account…</p>}
+          {options && options.length === 0 && !error && (
+            <p className="text-sm">
+              We didn&apos;t find any styles in your Stitch account. Make one on Stitch (open a
+              project, then its design system), and look again.
+            </p>
+          )}
+          {options && options.length > 0 && (
+            <fieldset className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+              <legend className="mb-1 text-xs leading-tight font-semibold">
+                Pick the style to draw {style.brandName || "your"} emails in
+              </legend>
+              {options.map((o) => (
+                <label
+                  key={o.asset}
+                  className="hover:bg-muted flex cursor-pointer items-center gap-3 rounded-sm px-2 py-1.5"
+                >
+                  <input
+                    type="radio"
+                    name="stitch-style"
+                    value={o.asset}
+                    checked={chosen === o.asset}
+                    onChange={() => setChosen(o.asset)}
+                  />
+                  <span
+                    aria-hidden
+                    className="size-4 shrink-0 rounded-full border"
+                    style={o.color ? { background: o.color } : undefined}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{o.name}</span>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {[
+                        o.projectTitle ? `In “${o.projectTitle}”` : "For your whole account",
+                        [o.headlineFont, o.bodyFont].filter(Boolean).join(" and "),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <FormMessage>{error}</FormMessage>
+          <div className="flex flex-wrap gap-2">
+            {options && options.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={pending || !chosen}
+                onClick={() => save(options.find((o) => o.asset === chosen) ?? null)}
+              >
+                Use this style
+              </Button>
+            )}
+            {style.picked && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => save(null)}
+              >
+                Use my brand kit instead
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

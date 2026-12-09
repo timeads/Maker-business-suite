@@ -3,8 +3,16 @@ import { loadBrandKit } from "../brand/brands";
 import type { TokenDeps } from "../connections/tokens";
 import { moduleOpen } from "../module-access";
 import { getStitchAccess } from "./access";
-import { StitchError, createStitchClient, type StitchClient, type StitchScreen } from "./client";
+import type { BrandKitConfig } from "../brand/kit";
+import {
+  StitchError,
+  createStitchClient,
+  type GenerateResult,
+  type StitchClient,
+  type StitchScreen,
+} from "./client";
 import { stitchEmailPrompt } from "./prompt";
+import { kitStyle } from "./style";
 
 /**
  * The worker's Stitch job (docs/stitch-emails.md). Each "Design with Stitch"
@@ -46,6 +54,70 @@ function problemWords(err: unknown): string {
   return "We couldn't reach Stitch. Ask again in a moment.";
 }
 
+export type StyleRow = {
+  brand_id: string;
+  picked_asset: string | null;
+  picked_project: string | null;
+  kit_asset: string | null;
+  kit_project: string | null;
+  kit_fingerprint: string;
+};
+
+async function readStyles(admin: SupabaseClient, tenantId: string): Promise<StyleRow[]> {
+  const { data, error } = await admin
+    .from("stitch_styles")
+    .select("brand_id, picked_asset, picked_project, kit_asset, kit_project, kit_fingerprint")
+    .eq("tenant_id", tenantId);
+  if (error) {
+    // Before the styles table exists, everything is drawn as before.
+    console.error(`stitch: couldn't read styles: ${error.message}`);
+    return [];
+  }
+  return (data ?? []) as StyleRow[];
+}
+
+/**
+ * The style made from the brand kit, in our project: the one made before
+ * while the kit is the same, else a new one (made once and written down).
+ * Null when Stitch won't make one; the design is then drawn as before.
+ */
+async function kitStyleFor(
+  admin: SupabaseClient,
+  client: StitchClient,
+  design: Claimed,
+  brandId: string,
+  kit: BrandKitConfig,
+  mine: StyleRow | null,
+  project: string,
+): Promise<string | null> {
+  const want = kitStyle(kit);
+  if (
+    mine?.kit_asset &&
+    mine.kit_project === project &&
+    mine.kit_fingerprint === want.fingerprint
+  ) {
+    return mine.kit_asset;
+  }
+  try {
+    const asset = await client.createStyle(project, want.name, want.theme);
+    const { error } = await admin.rpc("note_stitch_kit_style", {
+      p_tenant_id: design.tenant_id,
+      p_brand_id: brandId,
+      p_asset: asset,
+      p_project: project,
+      p_fingerprint: want.fingerprint,
+    });
+    if (error) console.error(`stitch: couldn't write down the kit style: ${error.message}`);
+    return asset;
+  } catch (err) {
+    if (err instanceof StitchError && err.isAuthError) throw err;
+    console.error(
+      `stitch: design ${design.id}: no style from the kit (${err instanceof Error ? err.message : "?"})`,
+    );
+    return null;
+  }
+}
+
 /** One claimed design, start to finish. Never throws. */
 export async function runStitchDesign(
   admin: SupabaseClient,
@@ -76,28 +148,66 @@ export async function runStitchDesign(
     const client = deps.client
       ? await deps.client(design.tenant_id)
       : createStitchClient(await getStitchAccess(design.tenant_id, deps.tokenDeps));
-    const { kit } = await loadBrandKit(admin, design.tenant_id, design.brand_id);
+    const { brand, kit } = await loadBrandKit(admin, design.tenant_id, design.brand_id);
+    const styles = await readStyles(admin, design.tenant_id);
+    const mine = styles.find((s) => s.brand_id === brand?.id) ?? null;
+    const picked = mine?.picked_asset
+      ? { asset: mine.picked_asset, project: mine.picked_project }
+      : null;
+    // Our own project for this workspace's designs: never one of the business's
+    // own projects that a picked style lives in.
+    const theirs = new Set(styles.map((s) => s.picked_project).filter(Boolean));
+    const ownProject =
+      styles.find((s) => s.kit_project)?.kit_project ??
+      (design.project_ref && !theirs.has(design.project_ref) ? design.project_ref : null);
+    const makeProject = async () => {
+      const made = await client.createProject(`${kit?.name ?? "Our"} emails`.slice(0, 60));
+      await admin.rpc("note_stitch_project", { p_design_id: design.id, p_project_ref: made });
+      return made;
+    };
 
-    let project = design.project_ref;
-    if (!project) {
-      project = await client.createProject(`${kit?.name ?? "Our"} emails`.slice(0, 60));
+    // A picked style is drawn in its own project, where Stitch keeps it.
+    let project = picked?.project ?? ownProject ?? (await makeProject());
+    if (project !== design.project_ref) {
       await admin.rpc("note_stitch_project", { p_design_id: design.id, p_project_ref: project });
     }
     let before: Set<string>;
     try {
       before = new Set((await client.listScreens(project)).map((s) => s.id));
     } catch (err) {
-      // The project went (deleted in Stitch): start a new one.
-      if (err instanceof StitchError && err.status === 404) {
-        project = await client.createProject(`${kit?.name ?? "Our"} emails`.slice(0, 60));
-        await admin.rpc("note_stitch_project", { p_design_id: design.id, p_project_ref: project });
-        before = new Set();
-      } else throw err;
+      if (!(err instanceof StitchError) || err.status !== 404) throw err;
+      if (picked?.project) {
+        await finish(false, {
+          problem:
+            "The Stitch project your picked style lives in is gone. Choose another Stitch style, or go back to your brand kit.",
+        });
+        return;
+      }
+      // Our project went (deleted in Stitch): start a new one.
+      project = await makeProject();
+      before = new Set();
     }
+
+    let style: string | null = picked?.asset ?? null;
+    if (!style && kit && brand)
+      style = await kitStyleFor(admin, client, design, brand.id, kit, mine, project);
 
     let screen: StitchScreen | null = null;
     try {
-      const result = await client.generate(project, stitchEmailPrompt(design.prompt, kit));
+      let result: GenerateResult;
+      try {
+        result = await client.generate(
+          project,
+          stitchEmailPrompt(design.prompt, kit, { styled: Boolean(style) }),
+          style,
+        );
+      } catch (err) {
+        // A clear "no" to the style (nothing was drawn): draw once more without
+        // it, with the brand's colors and type in words instead.
+        if (!(style && err instanceof StitchError && err.status === 400 && !err.unclear)) throw err;
+        console.error(`stitch: design ${design.id}: Stitch refused the style, drawing without it`);
+        result = await client.generate(project, stitchEmailPrompt(design.prompt, kit));
+      }
       if (result.kind === "words") {
         await finish(false, {
           problem: `Stitch wanted to know more before drawing it${result.text ? `: “${result.text.slice(0, 280)}”` : "."} Ask again with more detail.`,

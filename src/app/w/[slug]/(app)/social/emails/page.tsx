@@ -61,6 +61,20 @@ export default async function EmailsPage({
     wanted,
   );
   const { kit } = await loadBrandKit(supabase, tenant.id, brand?.id);
+  // Which Stitch style this brand's emails are drawn in (allowed to fail).
+  const { data: styleRow } =
+    stitchOn && brand
+      ? await supabase
+          .from("stitch_styles")
+          .select("picked_asset, picked_label")
+          .eq("tenant_id", tenant.id)
+          .eq("brand_id", brand.id)
+          .maybeSingle()
+      : { data: null };
+  const pickedStyle = (styleRow as { picked_asset: string | null; picked_label: string } | null)
+    ?.picked_asset
+    ? (styleRow as { picked_label: string }).picked_label || "A style from your Stitch account"
+    : null;
   const many = brands.filter((each) => !each.archived_at).length > 1;
   const emails = (rows ?? []) as { id: string; title: string; updated_at: string }[];
   // The newest emails are shown as pictures of themselves; older ones as a plain list.
@@ -150,6 +164,12 @@ export default async function EmailsPage({
                       slug={tenant.slug}
                       brandId={many ? (brand?.id ?? null) : null}
                       designs={designs}
+                      style={{
+                        brandId: brand?.id ?? null,
+                        brandName: kit?.name ?? brand?.name ?? "",
+                        picked: pickedStyle,
+                        canChoose: canManage(role),
+                      }}
                     />
                   ) : (
                     <p className="text-sm">
