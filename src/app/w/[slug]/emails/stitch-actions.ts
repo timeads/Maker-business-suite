@@ -6,7 +6,12 @@ import { requireUser } from "@/lib/auth";
 import { parseFixedEmail } from "@/lib/design/fixed-email";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
-import { StitchError, createStitchClient, type StitchStyle } from "@/lib/stitch/client";
+import {
+  StitchError,
+  createStitchClient,
+  stitchProjectFromLink,
+  type StitchStyle,
+} from "@/lib/stitch/client";
 import { getStitchAccess } from "@/lib/stitch/access";
 import { canManage, getTenantContext } from "@/lib/tenants";
 
@@ -123,11 +128,13 @@ const PROJECT = /^[A-Za-z0-9_-]{1,100}$/;
 /**
  * The styles in the workspace's Stitch account, for an owner or admin to
  * pick from: each recent project's, and the ones made for the whole account.
- * Read from Stitch when asked; nothing is kept until one is chosen.
+ * Read from Stitch when asked; nothing is kept until one is chosen. Stitch
+ * doesn't list projects for every key, so when it won't, the person can paste
+ * the link to the project their style is in (`listStitchStylesIn`).
  */
 export async function listStitchStyles(
   slug: string,
-): Promise<{ styles?: StitchStyleOption[]; error?: string }> {
+): Promise<{ styles?: StitchStyleOption[]; error?: string; askForLink?: boolean }> {
   const ctx = await context(slug);
   if ("error" in ctx) return { error: String(ctx.error) };
   if (!canManage(ctx.role)) return { error: "Only owners and admins can choose the Stitch style." };
@@ -140,10 +147,23 @@ export async function listStitchStyles(
   );
   try {
     const client = createStitchClient(await getStitchAccess(ctx.tenant.id));
-    const projects = (await client.listProjects(30)).filter((p) => !ownProjects.has(p.id));
-    // Styles for the whole account aren't offered to every key, so a refusal
-    // there only means we look in the projects instead.
+    let refused: unknown = null;
+    const projects = (
+      await client.listProjects(30).catch(async (err) => {
+        if (err instanceof StitchError && err.isAuthError) throw err;
+        noteStitchTrouble("projects", err);
+        // A smaller page, as when the key was checked; else none.
+        return client.listProjects(5).catch((again) => {
+          if (again instanceof StitchError && again.isAuthError) throw again;
+          noteStitchTrouble("projects again", again);
+          refused = again;
+          return [] as { id: string; title: string }[];
+        });
+      })
+    ).filter((p) => !ownProjects.has(p.id));
+    // Styles for the whole account aren't offered to every key either.
     const global = await client.listStyles(null).catch((err) => {
+      if (err instanceof StitchError && err.isAuthError) throw err;
       noteStitchTrouble("account styles", err);
       return [] as StitchStyle[];
     });
@@ -170,17 +190,52 @@ export async function listStitchStyles(
       );
       lists.forEach((list, n) => add(list, batch[n].title || "Untitled project"));
     }
-    return { styles: out.slice(0, 60) };
+    return { styles: out.slice(0, 60), askForLink: refused !== null || out.length === 0 };
   } catch (err) {
-    noteStitchTrouble("projects", err);
-    if (err instanceof StitchError && err.isAuthError) {
-      return { error: "Stitch didn't accept your key. Connect Stitch again on Connections." };
-    }
-    if (err instanceof StitchError && err.status > 0 && err.words) {
-      return { error: `Stitch couldn't list your styles. It said: “${err.words}”` };
-    }
-    return { error: "We couldn't reach Stitch just now. Try again in a moment." };
+    return { error: stitchListError(err), askForLink: true };
   }
+}
+
+/** The styles in one Stitch project, found from the link a person pasted. */
+export async function listStitchStylesIn(
+  slug: string,
+  link: string,
+): Promise<{ styles?: StitchStyleOption[]; error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!canManage(ctx.role)) return { error: "Only owners and admins can choose the Stitch style." };
+  const project = stitchProjectFromLink(String(link ?? ""));
+  if (!project) {
+    return {
+      error:
+        "That doesn't look like a link to a Stitch project. Open the project on Stitch and copy the address from the top of your browser.",
+    };
+  }
+  try {
+    const client = createStitchClient(await getStitchAccess(ctx.tenant.id));
+    const styles = await client.listStyles(project);
+    return { styles: styles.map((s) => ({ ...s, projectTitle: "the project you linked" })) };
+  } catch (err) {
+    noteStitchTrouble("a linked project's styles", err);
+    if (err instanceof StitchError && (err.status === 404 || err.status === 403)) {
+      return {
+        error:
+          "Stitch couldn't find that project for this key. Check the key on Connections belongs to the Stitch account the project is in.",
+      };
+    }
+    return { error: stitchListError(err) };
+  }
+}
+
+function stitchListError(err: unknown): string {
+  noteStitchTrouble("styles", err);
+  if (err instanceof StitchError && err.isAuthError) {
+    return "Stitch didn't accept your key. Connect Stitch again on Connections.";
+  }
+  if (err instanceof StitchError && err.status > 0 && err.words) {
+    return `Stitch couldn't list your styles. It said: “${err.words}”`;
+  }
+  return "We couldn't reach Stitch just now. Try again in a moment.";
 }
 
 /** What Stitch said, for the server's log: never the key. */

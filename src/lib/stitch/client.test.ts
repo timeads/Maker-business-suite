@@ -263,3 +263,24 @@ describe("the measuring frame", () => {
     expect(csp).not.toContain("allow-same-origin");
   });
 });
+
+describe("stitchProjectFromLink", () => {
+  it("reads the id from a project's address, a name or the id", async () => {
+    const { stitchProjectFromLink } = await import("./client");
+    expect(
+      stitchProjectFromLink("https://stitch.withgoogle.com/projects/4044680601076201931"),
+    ).toBe("4044680601076201931");
+    expect(
+      stitchProjectFromLink(" https://stitch.withgoogle.com/projects/4044680601076201931?node=x "),
+    ).toBe("4044680601076201931");
+    expect(stitchProjectFromLink("projects/4044680601076201931")).toBe("4044680601076201931");
+    expect(stitchProjectFromLink("4044680601076201931")).toBe("4044680601076201931");
+  });
+  it("refuses anything else", async () => {
+    const { stitchProjectFromLink } = await import("./client");
+    expect(stitchProjectFromLink("")).toBeNull();
+    expect(stitchProjectFromLink("hello there")).toBeNull();
+    expect(stitchProjectFromLink("https://example.com/projects/../etc")).toBeNull();
+    expect(stitchProjectFromLink("x".repeat(600))).toBeNull();
+  });
+});

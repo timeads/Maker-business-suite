@@ -6,11 +6,13 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
+import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   chooseStitchStyle,
   dismissStitchDesign,
   listStitchStyles,
+  listStitchStylesIn,
   requestStitchDesign,
   type StitchAskState,
   type StitchStyleOption,
@@ -144,6 +146,8 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
   const [options, setOptions] = useState<StitchStyleOption[] | null>(null);
   const [chosen, setChosen] = useState<string>("");
   const [error, setError] = useState<string>("");
+  const [askForLink, setAskForLink] = useState(false);
+  const [link, setLink] = useState("");
   const [pending, start] = useTransition();
 
   const look = () =>
@@ -152,7 +156,29 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
       setOpen(true);
       const result = await listStitchStyles(slug);
       if (result.error) setError(result.error);
+      setAskForLink(Boolean(result.askForLink));
       setOptions(result.styles ?? []);
+    });
+  const lookIn = () =>
+    start(async () => {
+      setError("");
+      const result = await listStitchStylesIn(slug, link);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      const found = result.styles ?? [];
+      if (!found.length) {
+        setError(
+          "That project has no style of its own yet. On Stitch, open the project's design system and save it, then look again.",
+        );
+        return;
+      }
+      setOptions((now) => [
+        ...found,
+        ...(now ?? []).filter((o) => !found.some((f) => f.asset === o.asset)),
+      ]);
+      setChosen(found[0].asset);
     });
   const save = (pick: StitchStyleOption | null) =>
     start(async () => {
@@ -207,8 +233,9 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
           {pending && !options && <p className="text-sm">Looking in your Stitch account…</p>}
           {options && options.length === 0 && !error && (
             <p className="text-sm">
-              We didn&apos;t find any styles in your Stitch account. Make one on Stitch (open a
-              project, then its design system), and look again.
+              {askForLink
+                ? "Stitch didn't show us your styles from here."
+                : "We didn't find any styles in your Stitch account. Make one on Stitch (open a project, then its design system), and look again."}
             </p>
           )}
           {options && options.length > 0 && (
@@ -248,9 +275,43 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
               ))}
             </fieldset>
           )}
+          {askForLink && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="stitch-project-link" className="text-sm font-semibold">
+                Or paste the link to the Stitch project your style is in
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="stitch-project-link"
+                  className="min-w-0 flex-1"
+                  placeholder="https://stitch.withgoogle.com/projects/…"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && link.trim()) {
+                      e.preventDefault();
+                      lookIn();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pending || !link.trim()}
+                  onClick={lookIn}
+                >
+                  Look in this project
+                </Button>
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Open the project on Stitch and copy the address from the top of your browser.
+              </p>
+            </div>
+          )}
           <FormMessage>{error}</FormMessage>
           <div className="flex flex-wrap gap-2">
-            {error && !pending && (
+            {error && !pending && !askForLink && (
               <Button type="button" size="sm" variant="outline" onClick={look}>
                 Try again
               </Button>

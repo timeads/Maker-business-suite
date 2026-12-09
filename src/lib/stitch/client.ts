@@ -151,6 +151,19 @@ export function readScreen(raw: unknown): StitchScreen | null {
   };
 }
 
+/**
+ * A Stitch project's id from what a person pasted: the address of the project
+ * on Stitch's site, "projects/<id>", or the id itself. Null when it's none of
+ * those. Only the id is ever used; nothing pasted is fetched.
+ */
+export function stitchProjectFromLink(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || text.length > 500) return null;
+  const inPath = /(?:^|\/)projects\/([A-Za-z0-9_-]{1,100})(?:[/?#]|$)/.exec(text);
+  if (inPath) return inPath[1];
+  return /^[0-9]{6,40}$/.test(text) ? text : null;
+}
+
 /** One style from `list_design_systems`, or null when it isn't one we can use. */
 export function readStyle(raw: unknown, project: string | null): StitchStyle | null {
   if (!raw || typeof raw !== "object") return null;
