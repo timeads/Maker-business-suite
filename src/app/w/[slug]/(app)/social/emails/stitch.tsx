@@ -185,8 +185,12 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
           {style.picked ?? `your brand kit${style.brandName ? ` (${style.brandName})` : ""}`}
         </p>
         {style.canChoose && style.brandId && !open && (
-          <Button type="button" size="sm" variant="ghost" onClick={look} disabled={pending}>
-            {pending ? "Looking in Stitch…" : "Choose a Stitch style"}
+          <Button type="button" size="sm" variant="outline" onClick={look} disabled={pending}>
+            {pending
+              ? "Looking in Stitch…"
+              : style.picked
+                ? "Change style"
+                : "Choose a Stitch style"}
           </Button>
         )}
       </div>
@@ -246,6 +250,11 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
           )}
           <FormMessage>{error}</FormMessage>
           <div className="flex flex-wrap gap-2">
+            {error && !pending && (
+              <Button type="button" size="sm" variant="outline" onClick={look}>
+                Try again
+              </Button>
+            )}
             {options && options.length > 0 && (
               <Button
                 type="button"

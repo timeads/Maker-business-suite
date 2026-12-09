@@ -141,6 +141,12 @@ export async function listStitchStyles(
   try {
     const client = createStitchClient(await getStitchAccess(ctx.tenant.id));
     const projects = (await client.listProjects(30)).filter((p) => !ownProjects.has(p.id));
+    // Styles for the whole account aren't offered to every key, so a refusal
+    // there only means we look in the projects instead.
+    const global = await client.listStyles(null).catch((err) => {
+      noteStitchTrouble("account styles", err);
+      return [] as StitchStyle[];
+    });
     const out: StitchStyleOption[] = [];
     const seen = new Set<string>();
     const add = (list: StitchStyle[], projectTitle: string) => {
@@ -150,21 +156,39 @@ export async function listStitchStyles(
         out.push({ ...style, projectTitle });
       }
     };
-    add(await client.listStyles(null), "");
+    add(global, "");
     // A few projects at a time, so a big account doesn't take forever.
     for (let i = 0; i < projects.length && out.length < 60; i += 5) {
       const batch = projects.slice(i, i + 5);
       const lists = await Promise.all(
-        batch.map((p) => client.listStyles(p.id).catch(() => [] as StitchStyle[])),
+        batch.map((p) =>
+          client.listStyles(p.id).catch((err) => {
+            noteStitchTrouble("a project's styles", err);
+            return [] as StitchStyle[];
+          }),
+        ),
       );
       lists.forEach((list, n) => add(list, batch[n].title || "Untitled project"));
     }
     return { styles: out.slice(0, 60) };
   } catch (err) {
+    noteStitchTrouble("projects", err);
     if (err instanceof StitchError && err.isAuthError) {
       return { error: "Stitch didn't accept your key. Connect Stitch again on Connections." };
     }
+    if (err instanceof StitchError && err.status > 0 && err.words) {
+      return { error: `Stitch couldn't list your styles. It said: “${err.words}”` };
+    }
     return { error: "We couldn't reach Stitch just now. Try again in a moment." };
+  }
+}
+
+/** What Stitch said, for the server's log: never the key. */
+function noteStitchTrouble(what: string, err: unknown) {
+  if (err instanceof StitchError) {
+    console.warn(`stitch: listing ${what} failed (${err.status}) ${err.words}`);
+  } else {
+    console.warn(`stitch: listing ${what} failed`, err instanceof Error ? err.message : "");
   }
 }
 
