@@ -1297,13 +1297,14 @@ export async function finishUpload(
   items: { path: string; title: string }[],
   folderId: string | null,
   tagsText: string,
-): Promise<{ added: number } | { error: string }> {
+): Promise<{ added: number; filed: { path: string; url: string }[] } | { error: string }> {
   const ctx = await context(slug);
   if ("error" in ctx) return { error: String(ctx.error) };
   if (!process.env.SUPABASE_SECRET_KEY) {
     return { error: "Uploads aren't switched on for this environment yet." };
   }
-  const ids = (await registerUploads(ctx, items, folderId)).map((file) => file.id);
+  const registered = await registerUploads(ctx, items, folderId);
+  const ids = registered.map((file) => file.id);
   if (ids.length === 0) return { error: "Those files didn't arrive. Please try again." };
   const tags = tagsFrom(tagsText);
   if (tags.length > 0) {
@@ -1317,7 +1318,10 @@ export async function finishUpload(
     });
   }
   done(slug);
-  return { added: ids.length };
+  return {
+    added: ids.length,
+    filed: registered.map((file) => ({ path: file.path, url: publicAssetUrl(file.path) })),
+  };
 }
 
 // ---------------------------------------------------------------------------

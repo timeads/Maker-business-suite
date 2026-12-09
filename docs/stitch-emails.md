@@ -73,8 +73,16 @@ needed. The file is read in the browser (`lib/stitch/export-file.ts`, no
 library): one HTML file, or the zip Stitch downloads, whose central directory
 is read by hand and each `.html` entry unpacked with the browser's own
 `DecompressionStream`; pictures and other files in the zip are left behind
-(the page points at Stitch's picture addresses). At most 20 MB a file, ten
-pages, 800,000 characters a page. Only the pages' text is sent, through
+(the page points at Stitch's picture addresses). Pictures carried INSIDE
+the page as data addresses (Stitch's export often does this, a megabyte or
+more each) can't show in an email and our model takes only https pictures,
+so the browser lifts each PNG or JPEG out (`embeddedPictures`: once each,
+known by its own first bytes, at most 30), sends it through the ordinary
+Assets upload (`startUpload` / `finishUpload`, which checks what arrived and
+hands back its public address) and puts that address in its place
+(`swapPictures`). They land in Assets named after the page. At most 20 MB a
+file and ten pages; a page must be under 800,000 characters once its
+pictures are out (`pageTooBig`). Only the pages' text is sent, through
 `importStitchDesigns`, to `import_stitch_design` (members with Social; a page
 must have `<html>` or `<body>`; the brand must be the workspace's; the same
 30-a-day limit as asks), which files a `stitch_designs` row that is already

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MAX_EXPORT_BYTES, pagesFromExport } from "./export-file";
+import {
+  MAX_EXPORT_BYTES,
+  embeddedPictures,
+  pageTooBig,
+  pagesFromExport,
+  swapPictures,
+} from "./export-file";
 
 const PAGE =
   "<!DOCTYPE html><html><head><title>Spring Sale</title></head><body>Wild Thread</body></html>";
@@ -130,9 +136,47 @@ describe("reading a Stitch export", () => {
       arrayBuffer: async () => new ArrayBuffer(0),
     };
     expect(await pagesFromExport(big)).toEqual({ error: expect.stringMatching(/too big/) });
-    const long = `<html><body>${"x".repeat(800_001)}</body></html>`;
-    expect(await pagesFromExport(fileOf(enc.encode(long), "a.html"))).toEqual({
-      error: expect.stringMatching(/too big to bring across/),
-    });
+  });
+});
+
+describe("pictures carried inside the page", () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46]);
+  const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+  const PNG = `data:image/png;base64,${b64(png)}`;
+  const JPG = `data:image/jpg;base64,${b64(jpeg)}`;
+  const LIAR = `data:image/png;base64,${b64(jpeg)}`;
+  const GIF = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+  const page = `<html><body><img src="${PNG}"><div style="background:url('${JPG}')"></div><img src="${PNG}"><img src="${LIAR}"><img src="${GIF}"></body></html>`;
+
+  it("finds each PNG and JPEG once, by its own bytes, and leaves the rest", () => {
+    const found = embeddedPictures(page);
+    expect(found.map((p) => [p.address, p.type])).toEqual([
+      [PNG, "image/png"],
+      [JPG, "image/jpeg"],
+    ]);
+    expect(found[0].bytes).toEqual(png);
+  });
+
+  it("puts the new addresses in every place the picture was", () => {
+    const moved = new Map([
+      [PNG, "https://files.example/social/w/a.png"],
+      [JPG, "https://files.example/social/w/b.jpg"],
+    ]);
+    const out = swapPictures(page, moved);
+    expect(out.split("https://files.example/social/w/a.png").length - 1).toBe(2);
+    expect(out).toContain("url('https://files.example/social/w/b.jpg')");
+    expect(out).not.toContain(PNG);
+    expect(out).toContain(GIF);
+  });
+
+  it("takes a big page in, and holds it to the limit only once the pictures are out", async () => {
+    const big = `<html><body><img src="data:image/png;base64,${"A".repeat(900_000)}"></body></html>`;
+    const read = await pagesFromExport(fileOf(enc.encode(big), "big.html"));
+    expect("pages" in read && read.pages).toHaveLength(1);
+    expect(pageTooBig(big)).toBe(true);
+    expect(
+      pageTooBig(swapPictures(big, new Map([[big.slice(20, -21), "https://x.example/a.png"]]))),
+    ).toBe(false);
   });
 });

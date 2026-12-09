@@ -7,7 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
-import { pagesFromExport } from "@/lib/stitch/export-file";
+import {
+  embeddedPictures,
+  pagesFromExport,
+  pageTooBig,
+  swapPictures,
+  type ExportedPage,
+} from "@/lib/stitch/export-file";
+import { getBrowserClient } from "@/lib/supabase/browser";
+import { finishUpload, startUpload } from "../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   chooseStitchStyle,
@@ -134,7 +142,24 @@ function ImportFromStitch({ slug, brandId }: { slug: string; brandId: string | n
         setError(read.error);
         return;
       }
-      const result = await importStitchDesigns(slug, brandId, read.pages);
+      const pages: ExportedPage[] = [];
+      for (const page of read.pages) {
+        setDone(read.pages.length > 1 ? `Bringing in “${page.name}”…` : "");
+        const moved = await movePictures(slug, page);
+        if ("error" in moved) {
+          setError(moved.error);
+          return;
+        }
+        if (pageTooBig(moved.html)) {
+          setError(
+            `“${page.name}” is too big to bring across, even with its pictures moved to your Assets.`,
+          );
+          return;
+        }
+        pages.push({ name: page.name, html: moved.html });
+      }
+      setDone("");
+      const result = await importStitchDesigns(slug, brandId, pages);
       if (result.error) setError(result.error);
       if (result.count) {
         setDone(
@@ -171,6 +196,50 @@ function ImportFromStitch({ slug, brandId }: { slug: string; brandId: string | n
       {done && <p className="text-sm">{done}</p>}
     </div>
   );
+}
+
+/**
+ * Lifts the pictures carried inside a page into Assets (through the same
+ * checked upload as any photo) and points the page at them.
+ */
+async function movePictures(
+  slug: string,
+  page: ExportedPage,
+): Promise<{ html: string } | { error: string }> {
+  const pictures = embeddedPictures(page.html);
+  if (pictures.length === 0) return { html: page.html };
+  const failed = {
+    error: "We couldn't move that page's pictures to your Assets. Please try again.",
+  };
+  const started = await startUpload(
+    slug,
+    pictures.map((p) => ({ type: p.type, size: p.bytes.length })),
+  );
+  if ("error" in started) return { error: started.error };
+  const storage = getBrowserClient().storage.from("social");
+  const items: { path: string; title: string }[] = [];
+  const addressOf = new Map<string, string>();
+  for (const [n, picture] of pictures.entries()) {
+    const ticket = started.tickets[n];
+    const { error } = await storage.uploadToSignedUrl(
+      ticket.path,
+      ticket.token,
+      new Blob([picture.bytes as BlobPart], { type: picture.type }),
+      { contentType: picture.type },
+    );
+    if (error) return failed;
+    items.push({ path: ticket.path, title: `${page.name || "Stitch design"} picture ${n + 1}` });
+    addressOf.set(ticket.path, picture.address);
+  }
+  const filed = await finishUpload(slug, items, null, "");
+  if ("error" in filed) return { error: filed.error };
+  const moved = new Map<string, string>();
+  for (const file of filed.filed) {
+    const address = addressOf.get(file.path);
+    if (address) moved.set(address, file.url);
+  }
+  if (moved.size < pictures.length) return failed;
+  return { html: swapPictures(page.html, moved) };
 }
 
 function DesignRow({ slug, design }: { slug: string; design: StitchDesignRow }) {

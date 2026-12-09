@@ -1568,7 +1568,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `note_stitch_kit_style`); with a style the prompt leaves colors and type
   out. A design made on Stitch's own site comes in from its export (an HTML
   file or the zip, read in the browser by `lib/stitch/export-file.ts`; only
-  the pages' text is sent) through `import_stitch_design`, as an already
+  the pages' text is sent; pictures carried inside a page go to Assets
+  through the ordinary checked upload first and the page points at them)
+  through `import_stitch_design`, as an already
   ready design on the same sandboxed road; no connection needed. Keep
   `tests/db/stitch-designs.test.ts`, `style.test.ts` and
   `export-file.test.ts` passing.
