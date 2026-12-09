@@ -39,6 +39,8 @@ const WORDS: Record<string, string> = {
   too_many_today: "That's thirty designs today. Ask again tomorrow.",
   not_ready: "Stitch hasn't finished this design yet.",
   too_many_emails: "This workspace has as many emails as it can keep. Delete some first.",
+  not_a_page: "That doesn't look like a page from Stitch.",
+  too_big: "That page is too big to bring across.",
 };
 const said = (message: string, fallback: string) =>
   Object.entries(WORDS).find(([code]) => message.includes(code))?.[1] ?? fallback;
@@ -63,6 +65,41 @@ export async function requestStitchDesign(
   if (error) return { error: said(error.message, "That couldn't be asked. Try again.") };
   revalidatePath(`/w/${slug}/social/emails`);
   return { asked: true };
+}
+
+/**
+ * "Bring in a design from Stitch": a page exported from Stitch's own site,
+ * read in the browser and sent here as text. It is kept like a design the
+ * worker fetched (ready to look at and keep); no Stitch key is needed.
+ */
+export async function importStitchDesigns(
+  slug: string,
+  brandId: string | null,
+  pages: { name: string; html: string }[],
+): Promise<{ error?: string; count?: number }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!Array.isArray(pages) || !pages.length) return { error: "Choose a file to bring in." };
+  let count = 0;
+  for (const page of pages.slice(0, 10)) {
+    const html = typeof page?.html === "string" ? page.html : "";
+    const { error } = await ctx.supabase.rpc("import_stitch_design", {
+      p_tenant_id: ctx.tenant.id,
+      p_brand_id: brandId && UUID.test(brandId) ? brandId : null,
+      p_html: html,
+      p_title: String(page?.name ?? "").slice(0, 160),
+    });
+    if (error) {
+      revalidatePath(`/w/${slug}/social/emails`);
+      return {
+        count,
+        error: said(error.message, "That design couldn't be brought in. Try again."),
+      };
+    }
+    count += 1;
+  }
+  revalidatePath(`/w/${slug}/social/emails`);
+  return { count };
 }
 
 export async function dismissStitchDesign(slug: string, id: string): Promise<void> {

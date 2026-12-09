@@ -64,6 +64,24 @@ Stitch won't make the kit's style, or refuses a style outright (a clear 400,
 so nothing was drawn), the design is drawn once without it, with the colors
 and typefaces in words. A lost answer is still never asked again.
 
+## Bringing in a design made on Stitch's site
+
+Where the API won't draw for an account, or a person simply prefers Stitch's
+own editor, they can export the screen's code there and bring it in from
+Social → Emails ("Made it on Stitch's site?"). No key or connection is
+needed. The file is read in the browser (`lib/stitch/export-file.ts`, no
+library): one HTML file, or the zip Stitch downloads, whose central directory
+is read by hand and each `.html` entry unpacked with the browser's own
+`DecompressionStream`; pictures and other files in the zip are left behind
+(the page points at Stitch's picture addresses). At most 20 MB a file, ten
+pages, 800,000 characters a page. Only the pages' text is sent, through
+`importStitchDesigns`, to `import_stitch_design` (members with Social; a page
+must have `<html>` or `<body>`; the brand must be the workspace's; the same
+30-a-day limit as asks), which files a `stitch_designs` row that is already
+`ready`. From there it is exactly a drawn design: "Look at it" serves it only
+through the sandboxed frame route, the walker measures it and
+`keep_stitch_email` keeps it.
+
 ## The worker
 
 `drainStitchDesigns` (`lib/stitch/worker.ts`) claims asks

@@ -1566,7 +1566,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   account (`choose_stitch_style`; copied into our project, `copiedStyle`), else
   the brand kit made into one (`kitStyle`, made once per kit by the worker,
   `note_stitch_kit_style`); with a style the prompt leaves colors and type
-  out. Keep `tests/db/stitch-designs.test.ts` and `style.test.ts` passing.
+  out. A design made on Stitch's own site comes in from its export (an HTML
+  file or the zip, read in the browser by `lib/stitch/export-file.ts`; only
+  the pages' text is sent) through `import_stitch_design`, as an already
+  ready design on the same sandboxed road; no connection needed. Keep
+  `tests/db/stitch-designs.test.ts`, `style.test.ts` and
+  `export-file.test.ts` passing.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call

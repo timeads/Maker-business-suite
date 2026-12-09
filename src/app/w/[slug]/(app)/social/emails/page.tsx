@@ -150,41 +150,28 @@ export default async function EmailsPage({
                 <WriteWithClaude slug={tenant.slug} brandId={many ? (brand?.id ?? null) : null} />
               </CardContent>
             </Card>
-            {(stitchOn || designs.length > 0) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Design it with Google Stitch</CardTitle>
-                  <CardDescription>
-                    Stitch draws the whole email; you change the words, links and pictures here.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {stitchOn ? (
-                    <DesignWithStitch
-                      slug={tenant.slug}
-                      brandId={many ? (brand?.id ?? null) : null}
-                      designs={designs}
-                      style={{
-                        brandId: brand?.id ?? null,
-                        brandName: kit?.name ?? brand?.name ?? "",
-                        picked: pickedStyle,
-                        canChoose: canManage(role),
-                      }}
-                    />
-                  ) : (
-                    <p className="text-sm">
-                      Stitch isn&apos;t connected any more.{" "}
-                      <Link
-                        href={`/w/${tenant.slug}/connections`}
-                        className="text-link hover:underline"
-                      >
-                        Connect it again
-                      </Link>
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+            <Card>
+              <CardHeader>
+                <CardTitle>Design it with Google Stitch</CardTitle>
+                <CardDescription>
+                  Stitch draws the whole email; you change the words, links and pictures here.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <DesignWithStitch
+                  slug={tenant.slug}
+                  brandId={many ? (brand?.id ?? null) : null}
+                  designs={designs}
+                  connected={stitchOn}
+                  style={{
+                    brandId: brand?.id ?? null,
+                    brandName: kit?.name ?? brand?.name ?? "",
+                    picked: pickedStyle,
+                    canChoose: canManage(role),
+                  }}
+                />
+              </CardContent>
+            </Card>
             <Card>
               <CardHeader>
                 <CardTitle>Or start from a template</CardTitle>

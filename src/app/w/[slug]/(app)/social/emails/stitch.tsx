@@ -7,10 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
+import { pagesFromExport } from "@/lib/stitch/export-file";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   chooseStitchStyle,
   dismissStitchDesign,
+  importStitchDesigns,
   listStitchStyles,
   listStitchStylesIn,
   requestStitchDesign,
@@ -42,11 +44,13 @@ export function DesignWithStitch({
   brandId,
   designs,
   style,
+  connected,
 }: {
   slug: string;
   brandId: string | null;
   designs: StitchDesignRow[];
   style: StitchStyleState;
+  connected: boolean;
 }) {
   const router = useRouter();
   const [state, action] = useActionState<StitchAskState, FormData>(
@@ -63,32 +67,43 @@ export function DesignWithStitch({
 
   return (
     <div className="flex flex-col gap-4">
-      <StylePicker slug={slug} style={style} />
-      <form action={action} className="flex flex-col gap-3">
-        {brandId && <input type="hidden" name="brand_id" value={brandId} />}
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs leading-tight font-semibold">What is this email about?</span>
-          <textarea
-            name="prompt"
-            rows={3}
-            required
-            minLength={8}
-            maxLength={2000}
-            placeholder="A spring workshop announcement: three dates in South Philly, a photo of a finished rug, and a button to book."
-            className="border-input bg-card rounded-sm border px-3 py-2 text-sm"
-          />
-        </label>
-        <p className="text-muted-foreground text-xs">
-          Stitch usually takes a few minutes; you can leave this page and come back.
+      {connected && <StylePicker slug={slug} style={style} />}
+      {connected ? (
+        <form action={action} className="flex flex-col gap-3">
+          {brandId && <input type="hidden" name="brand_id" value={brandId} />}
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs leading-tight font-semibold">What is this email about?</span>
+            <textarea
+              name="prompt"
+              rows={3}
+              required
+              minLength={8}
+              maxLength={2000}
+              placeholder="A spring workshop announcement: three dates in South Philly, a photo of a finished rug, and a button to book."
+              className="border-input bg-card rounded-sm border px-3 py-2 text-sm"
+            />
+          </label>
+          <p className="text-muted-foreground text-xs">
+            Stitch usually takes a few minutes; you can leave this page and come back.
+          </p>
+          <FormMessage>{state.error}</FormMessage>
+          {state.asked && (
+            <p className="text-sm">Asked. It will show up below when Stitch is done.</p>
+          )}
+          <SubmitButton variant="outline" pendingText="Asking…" className="sm:w-fit">
+            Design with Stitch
+          </SubmitButton>
+        </form>
+      ) : (
+        <p className="text-sm">
+          To ask Stitch from here,{" "}
+          <Link href={`/w/${slug}/connections`} className="text-link hover:underline">
+            connect Stitch
+          </Link>
+          . You can still bring in a design you made on Stitch&apos;s site.
         </p>
-        <FormMessage>{state.error}</FormMessage>
-        {state.asked && (
-          <p className="text-sm">Asked. It will show up below when Stitch is done.</p>
-        )}
-        <SubmitButton variant="outline" pendingText="Asking…" className="sm:w-fit">
-          Design with Stitch
-        </SubmitButton>
-      </form>
+      )}
+      <ImportFromStitch slug={slug} brandId={brandId} />
       {designs.length > 0 && (
         <ul className="divide-border divide-y rounded-lg border">
           {designs.map((d) => (
@@ -96,6 +111,64 @@ export function DesignWithStitch({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Bring in a design from Stitch": the page (or zip) Stitch's export gave the
+ * person, read here in the browser; only the pages' text is sent.
+ */
+function ImportFromStitch({ slug, brandId }: { slug: string; brandId: string | null }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [pending, start] = useTransition();
+  const bring = (file: File | undefined) => {
+    if (!file) return;
+    start(async () => {
+      setError("");
+      setDone("");
+      const read = await pagesFromExport(file);
+      if ("error" in read) {
+        setError(read.error);
+        return;
+      }
+      const result = await importStitchDesigns(slug, brandId, read.pages);
+      if (result.error) setError(result.error);
+      if (result.count) {
+        setDone(
+          result.count === 1
+            ? "Brought in. It's in the list below: press “Look at it”."
+            : `Brought in ${result.count} designs. They're in the list below.`,
+        );
+        router.refresh();
+      }
+    });
+  };
+  return (
+    <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border px-3 py-2.5">
+      <p className="text-sm">
+        <span className="font-semibold">Made it on Stitch&apos;s site? </span>
+        Export the screen&apos;s code there (the HTML file, or the zip Stitch downloads) and bring
+        it in here.
+      </p>
+      <label className="sm:w-fit">
+        <span className="sr-only">Choose the file Stitch exported</span>
+        <input
+          type="file"
+          accept=".html,.htm,.zip,text/html,application/zip"
+          disabled={pending}
+          onChange={(e) => {
+            bring(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+          className="text-sm file:mr-3 file:rounded-full file:border file:border-current file:bg-transparent file:px-3 file:py-1 file:text-sm file:font-semibold"
+        />
+      </label>
+      {pending && <p className="text-sm">Bringing it in…</p>}
+      <FormMessage>{error}</FormMessage>
+      {done && <p className="text-sm">{done}</p>}
     </div>
   );
 }

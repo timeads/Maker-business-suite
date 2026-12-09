@@ -268,6 +268,62 @@ describe("the Stitch style a brand is drawn in", () => {
   });
 });
 
+describe("bringing in a design exported from Stitch", () => {
+  const PAGE =
+    "<!DOCTYPE html><html><head><title>Sale</title></head><body>Wild Thread</body></html>";
+  const bring = (user: User, tenant: string, html = PAGE, brand: string | null = null) =>
+    as<{ id: string }>(user, "select public.import_stitch_design($1, $2, $3, $4) as id", [
+      tenant,
+      brand,
+      html,
+      "  Spring   sale ",
+    ]).then((r) => r[0].id);
+
+  it("files a ready design, even without Stitch connected", async () => {
+    const tenantC = await tenantFor(bob, "Bob Weaving");
+    const id = await bring(bob, tenantC);
+    const rows = await as<{ status: string; title: string; html: string; tenant_id: string }>(
+      bob,
+      "select status, title, html, tenant_id from public.stitch_designs where id = $1",
+      [id],
+    );
+    expect(rows).toEqual([
+      { status: "ready", title: "Spring sale", html: PAGE, tenant_id: tenantC },
+    ]);
+    expect(await claim()).not.toContainEqual(expect.objectContaining({ id }));
+  });
+
+  it("is open to members and kept to its own workspace", async () => {
+    const id = await bring(carol, tenantA);
+    expect((await designs(alice)).map((d) => d.id)).toContain(id);
+    expect((await designs(bob)).map((d) => d.id)).not.toContain(id);
+    await expect(bring(bob, tenantA)).rejects.toThrow();
+  });
+
+  it("refuses what isn't a page, a page too big, or another workspace's brand", async () => {
+    await expect(
+      bring(alice, tenantA, "just some words that are not a page at all"),
+    ).rejects.toThrow(/not_a_page/);
+    await expect(
+      bring(alice, tenantA, `<html><body>${"x".repeat(800_001)}</body></html>`),
+    ).rejects.toThrow(/too_big/);
+    const brandB = (
+      await as<{ id: string }>(bob, "select id from public.brands where tenant_id = $1", [tenantB])
+    )[0].id;
+    await expect(bring(alice, tenantA, PAGE, brandB)).rejects.toThrow(/Brand not found/);
+  });
+
+  it("is kept as a design a person can keep as an email", async () => {
+    const id = await bring(alice, tenantA);
+    const kept = await as<{ id: string }>(
+      alice,
+      "select public.keep_stitch_email($1, $2, $3::jsonb, 'Sale') as id",
+      [tenantA, id, JSON.stringify(FIXED)],
+    );
+    expect(kept).toHaveLength(1);
+  });
+});
+
 describe("with tools chosen per person", () => {
   it("is closed to a member without Social", async () => {
     await as(alice, "select public.set_tools_per_person($1, true, $2::text[])", [tenantA, []]);
@@ -279,6 +335,12 @@ describe("with tools chosen per person", () => {
     expect(await designs(carol)).toEqual([]);
     expect(await as(carol, "select * from public.stitch_styles")).toEqual([]);
     await expect(ask(carol, tenantA)).rejects.toThrow();
+    await expect(
+      as(carol, "select public.import_stitch_design($1, null, $2, 'x')", [
+        tenantA,
+        "<html><body>Wild Thread yarn sale page</body></html>",
+      ]),
+    ).rejects.toThrow();
     expect((await designs(alice)).length).toBeGreaterThan(0);
   });
 });
