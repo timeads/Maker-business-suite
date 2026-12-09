@@ -113,6 +113,14 @@ again. All Stitch HTTP goes through `lib/stitch/client.ts` (plain fetch to
 `https://stitch.googleapis.com/mcp`, JSON-RPC `tools/call`, the key in
 `X-Goog-Api-Key`; reads retried, writes never).
 
+Stitch's colors, fonts and sizes for Tailwind sit in an inline script,
+written `tailwind.config = {…}` by the API and
+`globalThis.tailwind.config = {…}` (after a comment) by the export. The frame
+never runs that script: `tailwindConfigIn` reads the settings object as plain
+data (`readLiteral`: objects, arrays, strings, numbers, true, false, null;
+anything else refuses the lot) and writes it back as JSON in a script of our
+own. Every other script is taken out.
+
 ## Turning the page into an email
 
 Stitch's page is never sent, and never shown on our own pages. It is served
