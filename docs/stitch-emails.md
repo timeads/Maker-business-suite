@@ -37,9 +37,16 @@ prompt. Each brand has one style (`stitch_styles`, one row per brand):
   styles (the ones made for the whole account, then each of the 30 most
   recent projects', a few at a time, leaving out our own project) and
   `choose_stitch_style` keeps the pick (`picked_asset`, `picked_project`, a
-  label). Designs are then drawn IN that project with that style, where
-  Stitch keeps it; a style made for the whole account is drawn in our
-  project. If that project is gone, the design says so.
+  label). When Stitch won't list projects for the key ("Precondition check
+  failed"), the person pastes the project's link instead
+  (`listStitchStylesIn`, `stitchProjectFromLink`: only the id is used,
+  nothing pasted is fetched). Stitch also refuses to let another app draw
+  in some of a business's projects, so the worker never does: it reads the
+  picked style (`readStyleRaw`), keeps only the theme's known, checked
+  fields (`copiedStyle`) and makes a copy in OUR project, written down like
+  the kit's style (`note_stitch_kit_style`, fingerprint `picked-…`), made
+  again only when the style changes. If the style can't be read or copied,
+  the brand kit's style is used.
 - **Made from the brand kit** (nothing picked). `kitStyle`
   (`lib/stitch/style.ts`, pure) turns the kit into a theme: the main color
   (with `FIDELITY`, so Stitch keeps it), the next two as secondary and

@@ -148,3 +148,56 @@ export function kitStyle(kit: BrandKitConfig): KitStyle {
     .slice(0, 32);
   return { name, theme, fingerprint };
 }
+
+const ENUM = /^[A-Z0-9_]{1,40}$/;
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+const ROUNDNESS = ["ROUND_FOUR", "ROUND_EIGHT", "ROUND_TWELVE", "ROUND_FULL"] as const;
+
+/**
+ * A style read from the business's Stitch account, made into one we can make
+ * again in our own project: only the theme's known fields, each checked.
+ * Null when it has no color to draw with.
+ */
+export function copiedStyle(asset: string, raw: unknown): KitStyle | null {
+  if (!raw || typeof raw !== "object") return null;
+  const system = ((raw as Record<string, unknown>).designSystem ?? {}) as Record<string, unknown>;
+  const t = (system.theme ?? {}) as Record<string, unknown>;
+  const hex = (v: unknown) => (typeof v === "string" && HEX6.test(v) ? v.toLowerCase() : undefined);
+  const word = (v: unknown) =>
+    typeof v === "string" && ENUM.test(v) && v !== "FONT_UNSPECIFIED" ? v : undefined;
+  const customColor = hex(t.customColor) ?? hex(t.overridePrimaryColor);
+  if (!customColor) return null;
+  const theme: StitchTheme = {
+    colorMode: t.colorMode === "DARK" ? "DARK" : "LIGHT",
+    headlineFont: word(t.headlineFont) ?? "INTER",
+    bodyFont: word(t.bodyFont) ?? word(t.headlineFont) ?? "INTER",
+    roundness: (ROUNDNESS as readonly string[]).includes(String(t.roundness))
+      ? (t.roundness as StitchTheme["roundness"])
+      : "ROUND_EIGHT",
+    customColor,
+  };
+  const variant = word(t.colorVariant);
+  if (variant) theme.colorVariant = variant;
+  for (const key of [
+    "overridePrimaryColor",
+    "overrideSecondaryColor",
+    "overrideTertiaryColor",
+    "overrideNeutralColor",
+  ] as const) {
+    const c = hex(t[key]);
+    if (c) theme[key] = c;
+  }
+  if (typeof t.designMd === "string" && t.designMd.trim()) {
+    theme.designMd = t.designMd.slice(0, 20_000);
+  }
+  const shown =
+    typeof system.displayName === "string" && system.displayName.trim()
+      ? system.displayName.trim().slice(0, 60)
+      : "Your Stitch style";
+  const name = `${shown} (copied for emails)`;
+  const fingerprint = createHash("sha256")
+    .update(JSON.stringify({ asset, name, theme }))
+    .digest("hex")
+    .slice(0, 32);
+  return { name, theme, fingerprint: `picked-${fingerprint}`.slice(0, 40) };
+}

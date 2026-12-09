@@ -108,6 +108,8 @@ export interface StitchClient {
   listScreens(projectId: string): Promise<StitchScreen[]>;
   /** A project's styles; with no project, the ones made for the whole account. */
   listStyles(projectId: string | null): Promise<StitchStyle[]>;
+  /** One style as Stitch keeps it (for copying), or null when it isn't there. */
+  readStyleRaw(projectId: string | null, asset: string): Promise<unknown | null>;
   /** Makes a style in a project and shows it there. Asked once. Returns `assets/{id}`. */
   createStyle(projectId: string, name: string, theme: StitchTheme): Promise<string>;
   generate(projectId: string, prompt: string, style?: string | null): Promise<GenerateResult>;
@@ -397,6 +399,11 @@ export function createStitchClient(
       return (Array.isArray(out.designSystems) ? out.designSystems : [])
         .map((a) => readStyle(a, id))
         .filter((a): a is StitchStyle => a !== null);
+    },
+    async readStyleRaw(id, asset) {
+      const out = await read("list_design_systems", id ? { projectId: projectId(id) } : {});
+      const list = Array.isArray(out.designSystems) ? out.designSystems : [];
+      return list.find((a) => (a as Record<string, unknown> | null)?.name === asset) ?? null;
     },
     async createStyle(id, name, theme) {
       const designSystem = { displayName: name.slice(0, 80), theme };

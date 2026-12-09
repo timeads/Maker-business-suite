@@ -12,7 +12,7 @@ import {
   type StitchScreen,
 } from "./client";
 import { stitchEmailPrompt } from "./prompt";
-import { kitStyle } from "./style";
+import { copiedStyle, kitStyle, type KitStyle } from "./style";
 
 /**
  * The worker's Stitch job (docs/stitch-emails.md). Each "Design with Stitch"
@@ -90,7 +90,50 @@ async function kitStyleFor(
   mine: StyleRow | null,
   project: string,
 ): Promise<string | null> {
-  const want = kitStyle(kit);
+  return styleInProject(admin, client, design, brandId, kitStyle(kit), mine, project);
+}
+
+/**
+ * A style picked from the business's account, copied into our project and
+ * drawn there: Stitch won't always let another app draw in the business's
+ * own projects. Copied once while the style is the same. Null when it can't
+ * be read or copied; the brand kit's style is used then.
+ */
+async function pickedStyleFor(
+  admin: SupabaseClient,
+  client: StitchClient,
+  design: Claimed,
+  brandId: string,
+  picked: { asset: string; project: string | null },
+  mine: StyleRow | null,
+  project: string,
+): Promise<string | null> {
+  try {
+    const raw = await client.readStyleRaw(picked.project, picked.asset);
+    const want = raw ? copiedStyle(picked.asset, raw) : null;
+    if (!want) {
+      console.error(`stitch: design ${design.id}: the picked style couldn't be read`);
+      return null;
+    }
+    return await styleInProject(admin, client, design, brandId, want, mine, project);
+  } catch (err) {
+    if (err instanceof StitchError && err.isAuthError) throw err;
+    console.error(
+      `stitch: design ${design.id}: the picked style couldn't be copied (${err instanceof Error ? err.message : "?"})`,
+    );
+    return null;
+  }
+}
+
+async function styleInProject(
+  admin: SupabaseClient,
+  client: StitchClient,
+  design: Claimed,
+  brandId: string,
+  want: KitStyle,
+  mine: StyleRow | null,
+  project: string,
+): Promise<string | null> {
   if (
     mine?.kit_asset &&
     mine.kit_project === project &&
@@ -166,8 +209,9 @@ export async function runStitchDesign(
       return made;
     };
 
-    // A picked style is drawn in its own project, where Stitch keeps it.
-    let project = picked?.project ?? ownProject ?? (await makeProject());
+    // Always our own project: a picked style is copied in (Stitch refuses to
+    // let another app draw in some of a business's projects).
+    let project = ownProject ?? (await makeProject());
     if (project !== design.project_ref) {
       await admin.rpc("note_stitch_project", { p_design_id: design.id, p_project_ref: project });
     }
@@ -176,19 +220,14 @@ export async function runStitchDesign(
       before = new Set((await client.listScreens(project)).map((s) => s.id));
     } catch (err) {
       if (!(err instanceof StitchError) || err.status !== 404) throw err;
-      if (picked?.project) {
-        await finish(false, {
-          problem:
-            "The Stitch project your picked style lives in is gone. Choose another Stitch style, or go back to your brand kit.",
-        });
-        return;
-      }
       // Our project went (deleted in Stitch): start a new one.
       project = await makeProject();
       before = new Set();
     }
 
-    let style: string | null = picked?.asset ?? null;
+    let style: string | null = null;
+    if (picked && brand)
+      style = await pickedStyleFor(admin, client, design, brand.id, picked, mine, project);
     if (!style && kit && brand)
       style = await kitStyleFor(admin, client, design, brand.id, kit, mine, project);
 

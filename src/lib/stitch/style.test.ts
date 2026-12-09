@@ -134,6 +134,22 @@ function fakeClient(over: Partial<StitchClient> = {}) {
     createProject: async () => "pnew",
     listScreens: async () => [],
     listStyles: async () => [],
+    readStyleRaw: async (_p, asset) => ({
+      name: asset,
+      designSystem: {
+        displayName: "Tuft look",
+        theme: {
+          colorMode: "LIGHT",
+          headlineFont: "NEWSREADER",
+          bodyFont: "DM_SANS",
+          roundness: "ROUND_TWELVE",
+          customColor: "#1F4E79",
+          overrideSecondaryColor: "#e8b04a",
+          designMd: "# Tuft look",
+          readOnlyThing: "x",
+        },
+      },
+    }),
     createStyle: async (_p, _n, theme) => {
       calls.styles.push(theme);
       return "assets/kit1";
@@ -172,18 +188,55 @@ const row = (over: Partial<StyleRow>): StyleRow => ({
 });
 
 describe("drawing with a style", () => {
-  it("uses the style picked from the account, in the project it lives in", async () => {
+  it("copies the picked style into our own project and draws there", async () => {
     const { admin, rpcs } = fakeAdmin([
       row({ picked_asset: "assets/mine", picked_project: "brandproj" }),
     ]);
     const { client, calls } = fakeClient();
     await runStitchDesign(admin, design({ project_ref: "brandproj" }), deps(client));
     expect(calls.generate).toHaveLength(1);
-    expect(calls.generate[0][0]).toBe("brandproj");
-    expect(calls.generate[0][2]).toBe("assets/mine");
+    expect(calls.generate[0][0]).toBe("pnew");
+    expect(calls.generate[0][2]).toBe("assets/kit1");
     expect(calls.generate[0][1]).not.toContain("#c4552d");
-    expect(calls.styles).toEqual([]);
+    expect(calls.styles).toEqual([
+      {
+        colorMode: "LIGHT",
+        headlineFont: "NEWSREADER",
+        bodyFont: "DM_SANS",
+        roundness: "ROUND_TWELVE",
+        customColor: "#1f4e79",
+        overrideSecondaryColor: "#e8b04a",
+        designMd: "# Tuft look",
+      },
+    ]);
+    const noted = rpcs.find((r) => r.name === "note_stitch_kit_style")?.args;
+    expect(noted).toMatchObject({ p_asset: "assets/kit1", p_project: "pnew" });
+    expect(String(noted?.p_fingerprint)).toMatch(/^picked-/);
     expect(rpcs.find((r) => r.name === "finish_stitch_design")?.args.p_ok).toBe(true);
+
+    // Next time the copy is used again.
+    const again = fakeAdmin([
+      row({
+        picked_asset: "assets/mine",
+        picked_project: "brandproj",
+        kit_asset: "assets/kit1",
+        kit_project: "pnew",
+        kit_fingerprint: String(noted?.p_fingerprint),
+      }),
+    ]);
+    const second = fakeClient();
+    await runStitchDesign(again.admin, design(), deps(second.client));
+    expect(second.calls.styles).toEqual([]);
+    expect(second.calls.generate[0]).toEqual(["pnew", expect.any(String), "assets/kit1"]);
+  });
+
+  it("falls back to the brand kit when the picked style can't be read", async () => {
+    const { admin } = fakeAdmin([row({ picked_asset: "assets/gone", picked_project: "p" })]);
+    const { client, calls } = fakeClient({ readStyleRaw: async () => null });
+    await runStitchDesign(admin, design(), deps(client));
+    expect(calls.styles).toHaveLength(1);
+    expect(calls.styles[0].customColor).toBe(kitStyle(KIT).theme.customColor);
+    expect(calls.generate[0][0]).toBe("pnew");
   });
 
   it("otherwise makes the brand kit into a style once, in our own project", async () => {
@@ -251,7 +304,7 @@ describe("drawing with a style", () => {
       return generate(project, prompt, style);
     };
     await runStitchDesign(admin, design(), deps(client));
-    expect(calls.generate.map((c) => c[2] ?? null)).toEqual(["assets/mine", null]);
+    expect(calls.generate.map((c) => c[2] ?? null)).toEqual(["assets/kit1", null]);
   });
 
   it("never asks again after a lost answer, style or not", async () => {

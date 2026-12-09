@@ -223,7 +223,7 @@ function StylePicker({ slug, style }: { slug: string; style: StitchStyleState })
       {!open && (
         <p className="text-muted-foreground text-xs">
           {style.picked
-            ? "Designs are drawn with this style from your Stitch account, in the project it lives in."
+            ? "We copy this style from your Stitch account into our own Stitch project and draw your designs there, so your projects stay as they are."
             : "We make your brand kit's colors, type and voice into a Stitch style and draw with it."}
           {!style.canChoose && " An owner or admin can pick a style you made in Stitch instead."}
         </p>

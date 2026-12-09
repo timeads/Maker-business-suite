@@ -1563,7 +1563,7 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `renderFixedEmail`). Kept once per design (`keep_stitch_email`), changed
   in `FixedEditor` through `save_fixed_email`. Each brand is drawn in one
   Stitch style (`stitch_styles`): one an owner or admin picked from the
-  account (`choose_stitch_style`; drawn in the project it lives in), else
+  account (`choose_stitch_style`; copied into our project, `copiedStyle`), else
   the brand kit made into one (`kitStyle`, made once per kit by the worker,
   `note_stitch_kit_style`); with a style the prompt leaves colors and type
   out. Keep `tests/db/stitch-designs.test.ts` and `style.test.ts` passing.
