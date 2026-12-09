@@ -41,6 +41,7 @@ describe("EasyPost adapter", () => {
           "twilio",
           "eventbrite",
           "google_calendar",
+          "stitch",
         ].includes(k),
     )) {
       expect(getAdapter(key).connectWithKey, key).toBeUndefined();

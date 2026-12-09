@@ -6,10 +6,12 @@ import { workspaceTemplates } from "@/lib/brand/email";
 import { loadBrandKit, loadBrands, pickBrand } from "@/lib/brand/brands";
 import { toDesignKit } from "@/lib/brand/kit";
 import { normalizeDoc } from "@/lib/design";
+import { parseFixedEmail } from "@/lib/design/fixed-email";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { loadLogos } from "../actions";
+import { FixedEditor } from "./fixed-editor";
 import { BuilderMount } from "./mount";
 
 export const metadata: Metadata = { title: "Email builder" };
@@ -33,7 +35,7 @@ export default async function EmailBuilderPage({
   const [{ data: row }, brands] = await Promise.all([
     supabase
       .from("emails")
-      .select("id, doc, brand_id")
+      .select("id, doc, fixed, title, brand_id")
       .eq("tenant_id", ctx.tenant.id)
       .eq("id", id)
       .maybeSingle(),
@@ -47,6 +49,29 @@ export default async function EmailBuilderPage({
           Back to emails
         </Link>
       </div>
+    );
+  }
+  // An email kept from a Stitch design keeps Stitch's layout; its own editor changes the rest.
+  if (row.fixed) {
+    const fixed = parseFixedEmail(row.fixed);
+    if (!fixed) {
+      return (
+        <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center text-sm">
+          <p>This email couldn&apos;t be opened.</p>
+          <Link href={back} className="text-link hover:underline">
+            Back to emails
+          </Link>
+        </div>
+      );
+    }
+    return (
+      <FixedEditor
+        key={row.id as string}
+        slug={slug}
+        id={row.id as string}
+        initial={fixed}
+        initialTitle={(row.title as string) ?? ""}
+      />
     );
   }
   // Drawn in the email's own brand (the main brand's, for one from before brands).

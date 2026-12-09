@@ -110,6 +110,7 @@ import { drainTextOptOuts } from "../src/lib/texts/opt-out";
 import { drainBookingTexts } from "../src/lib/texts/sends";
 import { drainEventbriteOrders, drainEventbritePushes } from "../src/lib/eventbrite/worker";
 import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
+import { drainStitchDesigns } from "../src/lib/stitch/worker";
 
 const POLL_MS = 5_000;
 const SCHEDULE_EVERY_MS = 5 * 60 * 1000;
@@ -608,6 +609,13 @@ const syncBookingCalendars = () =>
     tokenDeps: eventbriteTokenDeps(),
     site: process.env.NEXT_PUBLIC_SITE_URL ?? "",
   });
+
+/**
+ * "Design with Stitch" asks: each claimed once and drawn by the workspace's
+ * own Stitch account while the worker carries on (Stitch takes minutes).
+ */
+const startStitchDesigns = () =>
+  drainStitchDesigns(getAdminClient(), { tokenDeps: eventbriteTokenDeps() });
 
 /**
  * Adds deliveries that were checked in to the shop's own count, for
@@ -1371,7 +1379,8 @@ async function main() {
       // Orders first, so the places pushed next already count them.
       (await attempt(bookEventbriteOrders, 0)) +
       (await attempt(pushEventbriteSeats, 0)) +
-      (await attempt(syncBookingCalendars, 0));
+      (await attempt(syncBookingCalendars, 0)) +
+      (await attempt(startStitchDesigns, 0));
 
     if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {
       lastChatSweep = Date.now();

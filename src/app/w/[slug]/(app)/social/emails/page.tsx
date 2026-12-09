@@ -6,11 +6,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import { workspaceTemplates } from "@/lib/brand/email";
 import { loadBrandKit, loadBrands, pickBrand } from "@/lib/brand/brands";
 import { normalizeDoc, renderDocHtml } from "@/lib/design";
+import { parseFixedEmail, renderFixedEmail } from "@/lib/design/fixed-email";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../gate";
 import { NewEmail, WriteWithClaude } from "./new-email";
 import { RowActions } from "./row-actions";
+import { DesignWithStitch, type StitchDesignRow } from "./stitch";
 
 export const metadata: Metadata = { title: "Emails" };
 
@@ -30,7 +32,7 @@ export default async function EmailsPage({
   if (!access.ok) return access.upsell;
   const { tenant, entitlements, role } = access;
   const supabase = await createClient();
-  const [{ data: rows }, brands] = await Promise.all([
+  const [{ data: rows }, brands, { data: stitchLink }, { data: stitchRows }] = await Promise.all([
     supabase
       .from("emails")
       .select("id, title, updated_at")
@@ -38,7 +40,21 @@ export default async function EmailsPage({
       .order("updated_at", { ascending: false })
       .limit(100),
     loadBrands(supabase, tenant.id),
+    supabase
+      .from("connections")
+      .select("status")
+      .eq("tenant_id", tenant.id)
+      .eq("provider", "stitch")
+      .maybeSingle(),
+    supabase
+      .from("stitch_designs")
+      .select("id, prompt, status, title, problem, email_id")
+      .eq("tenant_id", tenant.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
   ]);
+  const stitchOn = (stitchLink as { status?: string } | null)?.status === "active";
+  const designs = (stitchRows ?? []) as StitchDesignRow[];
   // New emails are drawn in the brand picked here (the main brand unless another is chosen).
   const brand = pickBrand(
     brands.filter((each) => !each.archived_at),
@@ -50,12 +66,17 @@ export default async function EmailsPage({
   // The newest emails are shown as pictures of themselves; older ones as a plain list.
   const shownIds = emails.slice(0, PREVIEWS).map((e) => e.id);
   const { data: docs } = shownIds.length
-    ? await supabase.from("emails").select("id, doc").eq("tenant_id", tenant.id).in("id", shownIds)
+    ? await supabase
+        .from("emails")
+        .select("id, doc, fixed")
+        .eq("tenant_id", tenant.id)
+        .in("id", shownIds)
     : { data: [] };
   const previews = new Map<string, string>();
-  for (const row of (docs ?? []) as { id: string; doc: unknown }[]) {
+  for (const row of (docs ?? []) as { id: string; doc: unknown; fixed: unknown }[]) {
     try {
-      previews.set(row.id, renderDocHtml(normalizeDoc(row.doc)));
+      const fixed = row.fixed ? parseFixedEmail(row.fixed) : null;
+      previews.set(row.id, fixed ? renderFixedEmail(fixed) : renderDocHtml(normalizeDoc(row.doc)));
     } catch {
       // A picture that can't be drawn just leaves the card without one.
     }
@@ -115,6 +136,35 @@ export default async function EmailsPage({
                 <WriteWithClaude slug={tenant.slug} brandId={many ? (brand?.id ?? null) : null} />
               </CardContent>
             </Card>
+            {(stitchOn || designs.length > 0) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Design it with Google Stitch</CardTitle>
+                  <CardDescription>
+                    Stitch draws the whole email; you change the words, links and pictures here.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {stitchOn ? (
+                    <DesignWithStitch
+                      slug={tenant.slug}
+                      brandId={many ? (brand?.id ?? null) : null}
+                      designs={designs}
+                    />
+                  ) : (
+                    <p className="text-sm">
+                      Stitch isn&apos;t connected any more.{" "}
+                      <Link
+                        href={`/w/${tenant.slug}/connections`}
+                        className="text-link hover:underline"
+                      >
+                        Connect it again
+                      </Link>
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
             <Card>
               <CardHeader>
                 <CardTitle>Or start from a template</CardTitle>

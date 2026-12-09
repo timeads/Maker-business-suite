@@ -393,11 +393,23 @@ export async function copyEmail(slug: string, id: string): Promise<void> {
   if ("error" in ctx || !UUID.test(id)) return;
   const { data: row } = await ctx.supabase
     .from("emails")
-    .select("doc, title, brand_id")
+    .select("doc, fixed, title, brand_id")
     .eq("tenant_id", ctx.tenant.id)
     .eq("id", id)
     .maybeSingle();
   if (!row) return;
+  if (row.fixed) {
+    // An email kept from a Stitch design is copied as it is.
+    await ctx.supabase.rpc("save_fixed_email", {
+      p_tenant_id: ctx.tenant.id,
+      p_email_id: null,
+      p_fixed: row.fixed,
+      p_title: `Copy of ${row.title as string}`.slice(0, 160),
+      p_brand_id: (row.brand_id as string | null) ?? null,
+    });
+    revalidatePath(`/w/${slug}/social/emails`);
+    return;
+  }
   const doc = normalizeDoc(row.doc);
   const { data: copyId } = await ctx.supabase.rpc("save_email", {
     p_tenant_id: ctx.tenant.id,

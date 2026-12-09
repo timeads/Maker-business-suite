@@ -14,7 +14,8 @@ export type ProviderKey =
   | "eventbrite"
   | "tiktok"
   | "linkedin"
-  | "google_calendar";
+  | "google_calendar"
+  | "stitch";
 
 export type ConnectionStatus = "active" | "needs_reconnect" | "disconnected";
 

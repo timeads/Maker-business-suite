@@ -1,0 +1,92 @@
+# Emails designed by Google Stitch
+
+Google Stitch draws polished web pages from a few words. A workspace can
+connect its own Stitch account and have it design marketing emails in the
+brand's colors, type and voice. We then turn Stitch's page into an email that
+works in inboxes, keeping its look, and the person changes the words, links,
+colors and pictures before copying the HTML into their email tool, as with
+every other email here. Nothing is sent by us.
+
+## Connecting
+
+Provider `stitch` (`lib/connections/providers/stitch.ts`). In Stitch
+(stitch.withgoogle.com): profile picture → Stitch settings → API Keys, make a
+key, and paste it on Connections. We check it with one read of the account's
+projects and keep it in Vault as the connection's token. Everything later
+reads it through `getStitchAccess()` (`lib/stitch/access.ts`). Each
+connection gets its own account id (`stitch-<uuid>`), because a key says
+nothing about whose it is.
+
+## Asking
+
+Emails → "Design it with Google Stitch" (shown once Stitch is connected).
+`request_stitch_design` files the ask (anyone with the Social tool, at most
+three waiting and thirty a day per workspace). The prompt Stitch gets is the
+person's words plus the brand kit (`lib/stitch/prompt.ts`): name, about,
+look, voice, colors, typefaces (with the nearest Google Font to use), words
+to avoid, the site. It asks for one 600px-wide centered email column.
+
+## The worker
+
+`drainStitchDesigns` (`lib/stitch/worker.ts`) claims asks
+(`claim_stitch_designs`) and runs each detached, at most two at a time,
+because Stitch takes minutes. For each:
+
+1. A Stitch project for the workspace (made once, `note_stitch_project`; the
+   next design reuses it).
+2. The screens already there are noted, then `generate_screen_from_text` is
+   called ONCE. It is never retried by itself: it costs the account's daily
+   allowance and Stitch may finish even when the answer is lost. After an
+   unclear answer the worker looks for a new screen every 30 seconds, ten
+   times.
+3. If Stitch answers with a question instead of a page, that question is the
+   design's problem, shown to the person.
+4. The page's HTML (`download_file`, at most 800k characters) is kept as
+   TEXT in `stitch_designs.html` through `finish_stitch_design`.
+
+A design left working for forty minutes is marked failed and not tried
+again. All Stitch HTTP goes through `lib/stitch/client.ts` (plain fetch to
+`https://stitch.googleapis.com/mcp`, JSON-RPC `tools/call`, the key in
+`X-Goog-Api-Key`; reads retried, writes never).
+
+## Turning the page into an email
+
+Stitch's page is never sent, and never shown on our own pages. It is served
+only by `/api/emails/stitch/[id]/frame` (read as the member) into a frame
+with its own sandbox and policy (`lib/stitch/frame.ts`): no cookies or
+storage, no requests but Tailwind's CDN, Google's fonts and https pictures,
+and only scripts with that response's nonce. Every script but Tailwind and
+its settings, every event handler, `javascript:` link, form and frame is
+taken out, and our walker (`lib/stitch/walker.ts`) is added.
+
+The walker measures the drawn page in the person's browser: every visible
+element's box, colors, type, padding and borders, every line of words. It
+posts that tree to the page, where `convertMeasuredPage`
+(`lib/stitch/convert.ts`, pure, tested against a measured fixture) finds the
+email column, scales it to 600, and cuts it into rows and columns by their
+positions. The result is our own model (`lib/design/fixed-email.ts`): boxes,
+styled runs of words, pictures and links, checked by Zod on every save.
+`renderFixedEmail` turns it into table HTML with inline styles, every word
+escaped, links and pictures only on https, and a rule at 620px that stacks
+wide rows on phones.
+
+What doesn't come across: Stitch's icons (an icon font inboxes can't show)
+and pictures drawn in CSS. The page says how many were left out. Stitch's
+photos are its own stand-ins: swap them for yours. Gmail ignores the
+picture crop, so a photo shows whole.
+
+## Keeping and editing
+
+"Keep this email" (`keep_stitch_email`, once per design; a second press
+finds the first) makes an email with `emails.fixed` set and `doc` empty.
+Opening it shows `FixedEditor`: click anything in the preview to change its
+words, link (with the unsubscribe options), button or text color, size,
+picture (from Assets or an https address) or background, or take it out.
+Saves go through `save_fixed_email`; copies keep the model.
+
+## Tests
+
+`src/lib/stitch/client.test.ts` (client, connection, frame),
+`src/lib/stitch/convert.test.ts` (converter, model, HTML) and
+`tests/db/stitch-designs.test.ts` (workspaces, limits, the worker's side,
+keeping and saving, per-person tools).

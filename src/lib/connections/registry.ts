@@ -8,6 +8,7 @@ import { createMichaelsAdapter } from "./providers/michaels";
 import { createQuickBooksAdapter } from "./providers/quickbooks";
 import { createRedoAdapter } from "./providers/redo";
 import { createShopifyAdapter } from "./providers/shopify";
+import { createStitchAdapter } from "./providers/stitch";
 import { createStripeAdapter } from "./providers/stripe";
 import { createTikTokAdapter } from "./providers/tiktok";
 import { createTwilioAdapter } from "./providers/twilio";
@@ -29,6 +30,7 @@ const adapters: Record<ProviderKey, ProviderAdapter> = {
   tiktok: createTikTokAdapter(),
   linkedin: createLinkedInAdapter(),
   google_calendar: createGoogleCalendarAdapter(),
+  stitch: createStitchAdapter(),
 };
 
 export const PROVIDER_ORDER: readonly ProviderKey[] = [
@@ -46,6 +48,7 @@ export const PROVIDER_ORDER: readonly ProviderKey[] = [
   "twilio",
   "eventbrite",
   "google_calendar",
+  "stitch",
 ];
 
 export function isProviderKey(value: unknown): value is ProviderKey {

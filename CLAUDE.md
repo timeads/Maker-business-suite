@@ -1549,6 +1549,20 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   text, pill badges and buttons by band, the first photo and products
   filled; nav links, logo, footer, banners and other pictures fixed;
   `from: "builder"`).
+  Google Stitch designs (docs/stitch-emails.md): provider `stitch`, a pasted
+  key read only through `getStitchAccess()`, ALL its HTTP through
+  `lib/stitch/client.ts` (drawing is asked ONCE, never retried; a lost answer
+  is looked for in the project's screens). `request_stitch_design` files an
+  ask, the worker claims it (`claim_stitch_designs`, run detached) and keeps
+  Stitch's page as TEXT (`finish_stitch_design`). That page is never sent or
+  shown on our pages: only the frame route serves it, sandboxed under its
+  own policy with every script but Tailwind taken out (`frame.ts`), where
+  our walker measures it in the person's browser and `convertMeasuredPage`
+  (pure) turns it into our own model (`emails.fixed`,
+  `lib/design/fixed-email.ts`, Zod-checked on every save, drawn only by
+  `renderFixedEmail`). Kept once per design (`keep_stitch_email`), changed
+  in `FixedEditor` through `save_fixed_email`. Keep
+  `tests/db/stitch-designs.test.ts` passing.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call
