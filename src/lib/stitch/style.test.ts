@@ -4,7 +4,7 @@ import { parseBrandKit } from "../brand/kit";
 import type { StitchClient, StitchScreen, StitchTheme } from "./client";
 import { StitchError } from "./client";
 import { stitchEmailPrompt } from "./prompt";
-import { kitStyle, stitchFont } from "./style";
+import { copiedStyle, kitStyle, stitchFont } from "./style";
 import { runStitchDesign, type Claimed, type StyleRow } from "./worker";
 
 const KIT = parseBrandKit({
@@ -364,5 +364,38 @@ describe("drawing with a style", () => {
     const done = rpcs.find((r) => r.name === "finish_stitch_design")?.args;
     expect(done?.p_ok).toBe(false);
     expect(String(done?.p_problem)).toContain("when we were opening our Stitch project");
+  });
+});
+
+describe("copying a picked style", () => {
+  it("keeps a newer style's tokens and notes, and finds its color in them", () => {
+    const tokens = { color: { primary: { $value: "#2B4C7E" }, surface: { $value: "#FFF6E5" } } };
+    const copy = copiedStyle("assets/a1", {
+      name: "assets/a1",
+      designSystem: {
+        displayName: "Tuft look",
+        theme: { headlineFont: "NEWSREADER" },
+        manifestJson: JSON.stringify({ designMd: "# Warm and crafty", tokens }),
+      },
+    });
+    expect(copy?.theme.customColor).toBe("#2b4c7e");
+    expect(copy?.theme.designMd).toBe("# Warm and crafty");
+    expect(JSON.parse(copy?.designTokens ?? "{}")).toEqual(tokens);
+    expect(copy?.fingerprint).toMatch(/^picked-/);
+  });
+
+  it("passes on designTokens as Stitch gave them, only when well-formed", () => {
+    const good = copiedStyle("assets/a1", {
+      designSystem: { theme: { customColor: "#112233" }, designTokens: '{"a":1}' },
+    });
+    expect(good?.designTokens).toBe('{"a":1}');
+    const bad = copiedStyle("assets/a1", {
+      designSystem: { theme: { customColor: "#112233" }, designTokens: "{nope" },
+    });
+    expect(bad?.designTokens).toBeUndefined();
+  });
+
+  it("gives up only when there's no color anywhere", () => {
+    expect(copiedStyle("assets/a1", { designSystem: { theme: {} } })).toBeNull();
   });
 });

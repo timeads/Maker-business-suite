@@ -111,7 +111,12 @@ export interface StitchClient {
   /** One style as Stitch keeps it (for copying), or null when it isn't there. */
   readStyleRaw(projectId: string | null, asset: string): Promise<unknown | null>;
   /** Makes a style in a project and shows it there. Asked once. Returns `assets/{id}`. */
-  createStyle(projectId: string, name: string, theme: StitchTheme): Promise<string>;
+  createStyle(
+    projectId: string,
+    name: string,
+    theme: StitchTheme,
+    extra?: { designTokens?: string },
+  ): Promise<string>;
   generate(projectId: string, prompt: string, style?: string | null): Promise<GenerateResult>;
   downloadHtml(fileName: string): Promise<string>;
 }
@@ -405,8 +410,12 @@ export function createStitchClient(
       const list = Array.isArray(out.designSystems) ? out.designSystems : [];
       return list.find((a) => (a as Record<string, unknown> | null)?.name === asset) ?? null;
     },
-    async createStyle(id, name, theme) {
-      const designSystem = { displayName: name.slice(0, 80), theme };
+    async createStyle(id, name, theme, extra) {
+      const designSystem = {
+        displayName: name.slice(0, 80),
+        theme,
+        ...(extra?.designTokens ? { designTokens: extra.designTokens } : {}),
+      };
       // A write: asked once. A lost answer leaves at most an unused style behind.
       const made = await once(
         "create_design_system",

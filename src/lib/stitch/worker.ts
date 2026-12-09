@@ -156,7 +156,12 @@ async function styleInProject(
     return mine.kit_asset;
   }
   try {
-    const asset = await client.createStyle(project, want.name, want.theme);
+    const asset = await client.createStyle(
+      project,
+      want.name,
+      want.theme,
+      want.designTokens ? { designTokens: want.designTokens } : undefined,
+    );
     const { error } = await admin.rpc("note_stitch_kit_style", {
       p_tenant_id: design.tenant_id,
       p_brand_id: brandId,

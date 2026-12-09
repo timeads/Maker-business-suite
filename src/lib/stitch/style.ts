@@ -100,7 +100,13 @@ export function stitchFont(name: string | null | undefined, kind: "serif" | "san
   return STAND_IN[kind];
 }
 
-export type KitStyle = { name: string; theme: StitchTheme; fingerprint: string };
+export type KitStyle = {
+  name: string;
+  theme: StitchTheme;
+  fingerprint: string;
+  /** A copied style's design tokens (Stitch's own JSON, passed on as text). */
+  designTokens?: string;
+};
 
 export function kitStyle(kit: BrandKitConfig): KitStyle {
   const [main, second, third] = kit.colors;
@@ -165,8 +171,6 @@ export function copiedStyle(asset: string, raw: unknown): KitStyle | null {
   const hex = (v: unknown) => (typeof v === "string" && HEX6.test(v) ? v.toLowerCase() : undefined);
   const word = (v: unknown) =>
     typeof v === "string" && ENUM.test(v) && v !== "FONT_UNSPECIFIED" ? v : undefined;
-  const customColor = hex(t.customColor) ?? hex(t.overridePrimaryColor);
-  if (!customColor) return null;
   const theme: StitchTheme = {
     colorMode: t.colorMode === "DARK" ? "DARK" : "LIGHT",
     headlineFont: word(t.headlineFont) ?? "INTER",
@@ -174,7 +178,7 @@ export function copiedStyle(asset: string, raw: unknown): KitStyle | null {
     roundness: (ROUNDNESS as readonly string[]).includes(String(t.roundness))
       ? (t.roundness as StitchTheme["roundness"])
       : "ROUND_EIGHT",
-    customColor,
+    customColor: "",
   };
   const variant = word(t.colorVariant);
   if (variant) theme.colorVariant = variant;
@@ -187,17 +191,65 @@ export function copiedStyle(asset: string, raw: unknown): KitStyle | null {
     const c = hex(t[key]);
     if (c) theme[key] = c;
   }
-  if (typeof t.designMd === "string" && t.designMd.trim()) {
-    theme.designMd = t.designMd.slice(0, 20_000);
+  // Stitch's newer styles keep most of themselves outside the theme: their
+  // notes and tokens are in the manifest and `designTokens`.
+  let manifest: Record<string, unknown> = {};
+  if (typeof system.manifestJson === "string" && system.manifestJson.length < 400_000) {
+    try {
+      const m = JSON.parse(system.manifestJson);
+      if (m && typeof m === "object") manifest = m as Record<string, unknown>;
+    } catch {
+      // no manifest, then
+    }
   }
+  const notes = [t.designMd, manifest.designMd].find(
+    (v): v is string => typeof v === "string" && v.trim().length > 0,
+  );
+  if (notes) theme.designMd = notes.slice(0, 40_000);
+  const tokenText =
+    typeof system.designTokens === "string" && system.designTokens.trim()
+      ? system.designTokens
+      : manifest.tokens && typeof manifest.tokens === "object"
+        ? JSON.stringify(manifest.tokens)
+        : "";
+  let designTokens: string | undefined;
+  if (tokenText && tokenText.length <= 100_000) {
+    try {
+      // Only well-formed JSON goes back to Stitch.
+      designTokens = JSON.stringify(JSON.parse(tokenText));
+    } catch {
+      designTokens = undefined;
+    }
+  }
+  // The main color: the theme's, else the tokens' primary, else their first.
+  const customColor =
+    hex(t.customColor) ??
+    hex(t.overridePrimaryColor) ??
+    primaryIn(designTokens ?? "") ??
+    primaryIn(notes ?? "");
+  if (!customColor) return null;
+  theme.customColor = customColor;
   const shown =
     typeof system.displayName === "string" && system.displayName.trim()
       ? system.displayName.trim().slice(0, 60)
       : "Your Stitch style";
   const name = `${shown} (copied for emails)`;
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ asset, name, theme }))
+    .update(JSON.stringify({ asset, name, theme, designTokens: designTokens ?? "" }))
     .digest("hex")
     .slice(0, 32);
-  return { name, theme, fingerprint: `picked-${fingerprint}`.slice(0, 40) };
+  return {
+    name,
+    theme,
+    fingerprint: `picked-${fingerprint}`.slice(0, 40),
+    ...(designTokens ? { designTokens } : {}),
+  };
+}
+
+/** A "primary" color in a style's tokens or notes, else the first color named. */
+function primaryIn(text: string): string | undefined {
+  if (!text) return undefined;
+  const primary = /primary[^#]{0,80}?(#[0-9a-fA-F]{6})\b/i.exec(text);
+  const first = /(#[0-9a-fA-F]{6})\b/.exec(text);
+  return (primary?.[1] ?? first?.[1])?.toLowerCase();
 }
