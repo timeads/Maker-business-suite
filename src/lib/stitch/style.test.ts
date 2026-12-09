@@ -322,4 +322,47 @@ describe("drawing with a style", () => {
     await runStitchDesign(admin, design(), deps(client));
     expect(asked).toBe(1);
   });
+
+  it("starts a new project once when Stitch refuses to draw in ours", async () => {
+    const { admin, rpcs } = fakeAdmin([
+      row({ kit_asset: "assets/kit1", kit_project: "old", kit_fingerprint: "x" }),
+    ]);
+    const { client, calls } = fakeClient();
+    const generate = client.generate;
+    client.generate = async (project, prompt, style) => {
+      if (project === "old") {
+        calls.generate.push([project, prompt, style]);
+        throw new StitchError("no", 400, "Precondition check failed.", false);
+      }
+      return generate(project, prompt, style);
+    };
+    await runStitchDesign(admin, design(), deps(client));
+    expect(calls.generate.map((c) => c[0])).toEqual(["old", "old", "pnew"]);
+    expect(rpcs.find((r) => r.name === "finish_stitch_design")?.args.p_ok).toBe(true);
+  });
+
+  it("starts a new project when Stitch won't open ours", async () => {
+    const { admin } = fakeAdmin([row({ kit_project: "old" })]);
+    const { client, calls } = fakeClient({
+      listScreens: async (p) => {
+        if (p === "old") throw new StitchError("no", 400, "Precondition check failed.", false);
+        return [];
+      },
+    });
+    await runStitchDesign(admin, design(), deps(client));
+    expect(calls.generate[0][0]).toBe("pnew");
+  });
+
+  it("says which step Stitch refused", async () => {
+    const { admin, rpcs } = fakeAdmin([]);
+    const { client } = fakeClient({
+      createProject: async () => {
+        throw new StitchError("no", 400, "Precondition check failed.", false);
+      },
+    });
+    await runStitchDesign(admin, design(), deps(client));
+    const done = rpcs.find((r) => r.name === "finish_stitch_design")?.args;
+    expect(done?.p_ok).toBe(false);
+    expect(String(done?.p_problem)).toContain("when we were opening our Stitch project");
+  });
 });

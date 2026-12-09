@@ -44,14 +44,28 @@ const MAX_IN_FLIGHT = 2;
 const inFlight = new Set<string>();
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-function problemWords(err: unknown): string {
+function problemWords(err: unknown, step = ""): string {
   if (err instanceof StitchError) {
     if (err.isAuthError)
       return "Stitch didn't accept your API key. Connect Stitch again with a new key.";
     if (err.isRateLimited) return "Stitch says you've used today's designs. Try again tomorrow.";
-    if (err.words) return `Stitch said: ${err.words}`.slice(0, 300);
+    if (err.words) {
+      return (
+        step ? `Stitch said “${err.words}” when we were ${step}.` : `Stitch said: ${err.words}`
+      ).slice(0, 300);
+    }
   }
   return "We couldn't reach Stitch. Ask again in a moment.";
+}
+
+/** Stitch won't work in that project (a clear 400, nothing done). */
+function refusesProject(err: unknown): boolean {
+  return (
+    err instanceof StitchError &&
+    err.status === 400 &&
+    !err.unclear &&
+    /precondition/i.test(err.words)
+  );
 }
 
 export type StyleRow = {
@@ -182,6 +196,7 @@ export async function runStitchDesign(
     });
     if (error) console.error(`stitch: couldn't write down design ${design.id}: ${error.message}`);
   };
+  let step = "";
   try {
     const open = deps.open ?? ((t: string) => moduleOpen(t, "social", admin));
     if (!(await open(design.tenant_id))) {
@@ -211,6 +226,8 @@ export async function runStitchDesign(
 
     // Always our own project: a picked style is copied in (Stitch refuses to
     // let another app draw in some of a business's projects).
+    step = "opening our Stitch project";
+    let fresh = !ownProject;
     let project = ownProject ?? (await makeProject());
     if (project !== design.project_ref) {
       await admin.rpc("note_stitch_project", { p_design_id: design.id, p_project_ref: project });
@@ -219,24 +236,30 @@ export async function runStitchDesign(
     try {
       before = new Set((await client.listScreens(project)).map((s) => s.id));
     } catch (err) {
-      if (!(err instanceof StitchError) || err.status !== 404) throw err;
-      // Our project went (deleted in Stitch): start a new one.
+      if (!(err instanceof StitchError) || (err.status !== 404 && !refusesProject(err))) throw err;
+      // Our project went (deleted in Stitch) or Stitch won't work in it any
+      // more: start a new one.
+      console.error(`stitch: design ${design.id}: project ${project} unusable, making a new one`);
+      step = "making a new Stitch project";
       project = await makeProject();
+      fresh = true;
       before = new Set();
     }
 
-    let style: string | null = null;
-    if (picked && brand)
-      style = await pickedStyleFor(admin, client, design, brand.id, picked, mine, project);
-    if (!style && kit && brand)
-      style = await kitStyleFor(admin, client, design, brand.id, kit, mine, project);
-
-    let screen: StitchScreen | null = null;
-    try {
-      let result: GenerateResult;
+    const styleIn = async (where: string, row: StyleRow | null) => {
+      step = "setting up your style in Stitch";
+      let found: string | null = null;
+      if (picked && brand)
+        found = await pickedStyleFor(admin, client, design, brand.id, picked, row, where);
+      if (!found && kit && brand)
+        found = await kitStyleFor(admin, client, design, brand.id, kit, row, where);
+      return found;
+    };
+    const draw = async (where: string, style: string | null): Promise<GenerateResult> => {
+      step = "asking Stitch to draw it";
       try {
-        result = await client.generate(
-          project,
+        return await client.generate(
+          where,
           stitchEmailPrompt(design.prompt, kit, { styled: Boolean(style) }),
           style,
         );
@@ -245,7 +268,23 @@ export async function runStitchDesign(
         // it, with the brand's colors and type in words instead.
         if (!(style && err instanceof StitchError && err.status === 400 && !err.unclear)) throw err;
         console.error(`stitch: design ${design.id}: Stitch refused the style, drawing without it`);
-        result = await client.generate(project, stitchEmailPrompt(design.prompt, kit));
+        return client.generate(where, stitchEmailPrompt(design.prompt, kit));
+      }
+    };
+
+    let screen: StitchScreen | null = null;
+    try {
+      let result: GenerateResult;
+      try {
+        result = await draw(project, await styleIn(project, mine));
+      } catch (err) {
+        // Stitch won't draw in this project: once, in a new one.
+        if (fresh || !refusesProject(err)) throw err;
+        console.error(`stitch: design ${design.id}: project ${project} refused, trying a new one`);
+        step = "making a new Stitch project";
+        project = await makeProject();
+        before = new Set();
+        result = await draw(project, await styleIn(project, null));
       }
       if (result.kind === "words") {
         await finish(false, {
@@ -272,6 +311,7 @@ export async function runStitchDesign(
         return;
       }
     }
+    step = "fetching the page Stitch drew";
     if (!screen.htmlFile) {
       // A screen from the answer may come without its file; the list has it.
       const listed = (await client.listScreens(project)).find((s) => s.id === screen!.id);
@@ -291,7 +331,7 @@ export async function runStitchDesign(
     console.error(
       `stitch: design ${design.id} failed: ${err instanceof Error ? err.message : "?"}`,
     );
-    await finish(false, { problem: problemWords(err) });
+    await finish(false, { problem: problemWords(err, step) });
   }
 }
 
