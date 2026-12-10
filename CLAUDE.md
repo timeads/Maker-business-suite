@@ -1438,6 +1438,16 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `private.shipping_labels`, where the app's own parcel for an order beats an
   imported one. Scan & pack marks what it bought (`note_scan_packed`,
   `scan_verified`). Keep `tests/db/shipping-import.test.ts` passing.
+  Shipments made by hand (Shipping → New shipment, `lib/shipping/by-hand.ts`):
+  a `shipping_orders` row with `provider = 'manual'` and no shop order
+  (`order_id` null, held by a check), numbered H1001… and made once per
+  request key by `create_manual_shipment` (whole team); `remove_manual_shipment`
+  only while nothing has gone. Its label is bought on its own order page
+  through the one stored quote like any other; a trigger keeps its parcels out
+  of the shop queue and nothing about it is a sale. The rate calculator's
+  "Ship with this" only opens that form filled in (`calcHref` / `calcStart`,
+  words in the address): no price from the calculator is ever bought. Keep
+  `tests/db/shipping-by-hand.test.ts` passing.
 - Setup: a tool's "finish setting up" checklist, card and guided page follow
   docs/setup-pattern.md (`lib/setup/`, `components/setup/`): items worked
   out on read, only "Not now" stored, steps write through existing paths.

@@ -146,6 +146,7 @@ function shippingMenu(attention: Attention): NavGroup[] {
         place("shipping.all", "All orders", "shipping/all"),
         place("shipping.scan", "Scan & pack", "shipping/scan"),
         place("shipping.batches", "Label batches", "shipping/batches"),
+        place("shipping.new", "New shipment", "shipping/new"),
         place("shipping.rates", "Rate calculator", "shipping/rates"),
         place("shipping.sent", "Sent", "shipping/sent"),
         // The guided setup. No count: working it out takes reads the layout doesn't do.

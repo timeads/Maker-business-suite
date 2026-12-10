@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
+import { calcHref } from "@/lib/shipping/by-hand";
 import { formatPrice } from "@/lib/shipping/easypost";
+import { listService } from "@/lib/shipping/list";
 import { SOURCE_NAMES } from "@/lib/shipping/sources/types";
 import { CarrierMark } from "../carrier-mark";
 import { getCalcRates, type CalcState } from "../rates-actions";
@@ -15,7 +17,9 @@ type Box = { id: string; name: string; length: string; width: string; height: st
 
 /**
  * The rate calculator: a ZIP, a box and a weight, priced on every connected
- * postage account. Only for looking: there is no button here that buys.
+ * postage account. Nothing here buys: "Ship with this" opens a new
+ * shipment filled in with what was priced, and its label is priced again and
+ * bought on that shipment's own page.
  */
 export function RateCalculator({
   slug,
@@ -43,6 +47,8 @@ export function RateCalculator({
     signature: "none",
   });
   const [state, setState] = useState<CalcState>({});
+  // What the prices on screen were for, so "Ship with this" carries those.
+  const [priced, setPriced] = useState(form);
   const [asking, startAsk] = useTransition();
   const set = (next: Partial<typeof form>) => setForm((before) => ({ ...before, ...next }));
   const size = (name: "length" | "width" | "height", label: string) => (
@@ -66,7 +72,7 @@ export function RateCalculator({
         <CardTitle>Rate calculator</CardTitle>
         <CardDescription>
           Price a parcel from one ZIP to another. These are what you&apos;d pay on each of your
-          postage accounts. Nothing is bought, and nothing here is saved.
+          postage accounts. Nothing is bought here.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -85,7 +91,9 @@ export function RateCalculator({
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
+            const asked = form;
             startAsk(async () => {
+              setPriced(asked);
               setState(
                 await getCalcRates(slug, form).catch(() => ({
                   error: "We couldn't reach the carriers just now. Try again.",
@@ -262,11 +270,24 @@ export function RateCalculator({
                     <span className="text-base font-extrabold tabular-nums">
                       {formatPrice(row.price, row.currency)}
                     </span>
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        href={calcHref(`/w/${slug}/shipping`, {
+                          ...priced,
+                          service: listService(row.carrier, row.service),
+                        })}
+                        aria-label={`Ship with ${row.service} via ${SOURCE_NAMES[row.source]}`}
+                      >
+                        Ship with this
+                      </Link>
+                    </Button>
                   </li>
                 ))}
               </ul>
               <p className="text-muted-foreground text-xs">
-                Prices for looking at. To buy a label, open the order it&apos;s for.
+                To buy a label for a shop order, open that order. For anything else, “Ship with
+                this” starts a new shipment with this box, weight and service; add the address and
+                its label is priced again before you buy.
               </p>
             </>
           )}

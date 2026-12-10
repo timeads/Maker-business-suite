@@ -82,6 +82,7 @@ import { OrderSteps } from "../../order-steps";
 import { PartPicker } from "../../part-picker";
 import { LabelPrint, SlipsButton } from "../../print-ui";
 import { TogetherNote } from "../../together-ui";
+import { ByHandNote } from "../../by-hand-ui";
 
 const saleOf = (order: OrderWithSale): Sale | null =>
   (Array.isArray(order.sale) ? order.sale[0] : order.sale) ?? null;
@@ -361,7 +362,7 @@ export default async function ShippingOrderPage({
       orderId={order.id}
       lines={left}
       defaultCarrier={setup.settings.default_carrier}
-      shopOffered={setup.canSend}
+      shopOffered={setup.canSend && order.provider !== "manual"}
       shopDefault={setup.settings.mark_sent_in_shop}
       notifyDefault={setup.settings.notify_customer}
       currency={tenant.currency}
@@ -695,6 +696,13 @@ export default async function ShippingOrderPage({
           <Badge>International</Badge>
         )}
       </PageHeader>
+      {order.provider === "manual" && (
+        <ByHandNote
+          slug={tenant.slug}
+          id={order.id}
+          removable={entitlements.canWrite && sent.length === 0 && unfinished.length === 0}
+        />
+      )}
       {hold === "back" && entitlements.canWrite && (
         <SeenBackFromHold slug={tenant.slug} orderId={order.id} />
       )}
@@ -962,7 +970,7 @@ export default async function ShippingOrderPage({
               method: order.shipping_method,
             }}
             shop={{
-              offered: setup.canSend,
+              offered: setup.canSend && order.provider !== "manual",
               markSent: setup.settings.mark_sent_in_shop,
               notify: setup.settings.notify_customer,
             }}

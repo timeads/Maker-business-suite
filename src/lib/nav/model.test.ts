@@ -85,13 +85,14 @@ describe("buildNav: the rail", () => {
 });
 
 describe("buildNav: each tool's menu", () => {
-  it("Shipping has its six places and its guided setup", () => {
+  it("Shipping has its seven places and its guided setup", () => {
     const shipping = tool(buildNav(viewer()), "shipping");
     expect(labels(shipping)).toEqual([
       "To ship",
       "All orders",
       "Scan & pack",
       "Label batches",
+      "New shipment",
       "Rate calculator",
       "Sent",
       "Set up",
