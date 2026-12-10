@@ -197,6 +197,8 @@ export type ButtonBlock = Base & {
   corners?: number;
   /** This button's own color; absent follows the email's buttons. Its words' color is `styles.color`. */
   fill?: string;
+  /** This button's own outline; absent follows the email's buttons. */
+  outline?: { width: number; color: string };
 };
 export type DividerBlock = Base & { type: "divider" };
 export type SpacerBlock = Base & { type: "spacer"; height: number };
@@ -281,15 +283,43 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   logo: "Logo",
 };
 
+/** A column's own look: a colored box, with rounded corners and room inside, around its blocks. */
+export interface ColumnStyles {
+  background?: string;
+  radius?: number;
+  padding?: number;
+}
 export interface Column {
   id: string;
   blocks: Block[];
+  styles?: ColumnStyles;
+}
+export type VAlign = "top" | "middle" | "bottom";
+/**
+ * How a row is set out beyond its layout. `widths` are whole percents, one per column, in place of
+ * the layout's shares; when they add up to less than 100 the room left over stays empty and `align`
+ * says where the columns sit. `valign` lines the columns up against each other, `gap` is the room
+ * between them, and the rest makes the row a card: its own color, border, corners, room inside,
+ * and room around it.
+ */
+export interface RowStyles {
+  widths?: number[];
+  align?: Align;
+  valign?: VAlign;
+  gap?: number;
+  background?: string;
+  border?: Border;
+  radius?: number;
+  padding?: Box;
+  /** Room around the card, outside its color. */
+  margin?: Box;
 }
 export interface Row {
   id: string;
   layout: RowLayout;
   columns: Column[];
   stackOnMobile: boolean;
+  styles?: RowStyles;
 }
 /**
  * How one section differs from the rest of the email. `background` and `image` fill the band
@@ -911,6 +941,42 @@ export const columnWidths = (layout: RowLayout, width = CONTENT_WIDTH): number[]
   return shares.map((s) => Math.round((width * s) / total));
 };
 
+/**
+ * How a row's width is shared out, in pixels: each column's width, the empty room before the first
+ * and after the last, and the gap between columns. `width` is the room the section gives the row.
+ */
+export function rowLayout(
+  row: Row,
+  width = CONTENT_WIDTH,
+): { widths: number[]; before: number; after: number; gap: number; inner: number } {
+  const s = row.styles ?? {};
+  const border = s.border && s.border.style !== "none" ? s.border.width * 2 : 0;
+  const pad =
+    (s.padding ? s.padding.left + s.padding.right : 0) +
+    (s.margin ? s.margin.left + s.margin.right : 0);
+  const n = row.columns.length;
+  const gap = n > 1 ? (s.gap ?? 0) : 0;
+  const inner = Math.max(60, width - border - pad);
+  const room = Math.max(40, inner - gap * (n - 1));
+  const given = s.widths && s.widths.length === n ? s.widths : null;
+  const shares = given ?? LAYOUT_SHARES[row.layout];
+  const total = given ? 100 : shares.reduce((a, b) => a + b, 0);
+  const widths = shares.map((x) => Math.max(20, Math.round((room * x) / total)));
+  const left = Math.max(0, room - widths.reduce((a, b) => a + b, 0));
+  const align = s.align ?? "left";
+  const before = !given
+    ? 0
+    : align === "center"
+      ? Math.floor(left / 2)
+      : align === "right"
+        ? left
+        : 0;
+  return { widths, before, after: given ? left - before : 0, gap, inner };
+}
+
+/** Whether a row has any look of its own beyond its layout. */
+export const rowStyled = (row: Row) => !!row.styles && Object.keys(row.styles).length > 0;
+
 /** The width left for a section's rows once its own padding and border are taken off. */
 export const sectionWidth = (section: Section, width = CONTENT_WIDTH): number => {
   const s = section.styles;
@@ -996,7 +1062,9 @@ export function buttonLook(
           : BUTTON_RADIUS[g.shape],
     bg: block.fill ?? g.bg,
     color: block.styles.color ?? g.color,
-    border: borderCss(g.border),
+    border: block.outline
+      ? `${block.outline.width}px solid ${block.outline.color}`
+      : borderCss(g.border),
     font: fontStack(doc, g.font, "body"),
     fontSize: ownSize(block, device) ?? BUTTON_FONT[sizes.size],
     bold: g.bold,

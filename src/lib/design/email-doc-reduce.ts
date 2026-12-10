@@ -18,10 +18,12 @@ import {
   type Block,
   type BlockStyles,
   type Column,
+  type ColumnStyles,
   type EmailDoc,
   type GlobalStyles,
   type Row,
   type RowLayout,
+  type RowStyles,
   type Section,
   type SectionStyles,
 } from "./email-doc";
@@ -48,6 +50,8 @@ export type DocAction =
   | { type: "setRowStack"; id: string; stack: boolean }
   | { type: "deleteRow"; id: string }
   | { type: "setRowLayout"; id: string; layout: RowLayout }
+  | { type: "setRowStyles"; id: string; patch: Partial<RowStyles> }
+  | { type: "setColumnStyles"; id: string; patch: Partial<ColumnStyles> }
   | { type: "setGlobalStyles"; patch: Partial<GlobalStyles> }
   | { type: "setMeta"; patch: Partial<EmailDoc["meta"]> }
   | { type: "setTitle"; title: string }
@@ -231,6 +235,15 @@ function moveRowTo(doc: EmailDoc, id: string, sectionId: string, index: number):
   });
 }
 
+/** A row with some of its look changed; a key set to undefined goes, and a row left with no look has none. */
+function withStyles(row: Row, patch: Partial<RowStyles>): Row {
+  const styles: RowStyles = { ...row.styles, ...patch };
+  for (const k of Object.keys(styles) as (keyof RowStyles)[])
+    if (styles[k] === undefined) delete styles[k];
+  const { styles: _old, ...rest } = row;
+  return Object.keys(styles).length ? { ...rest, styles } : rest;
+}
+
 function setRowLayout(doc: EmailDoc, id: string, layout: RowLayout): EmailDoc {
   const from = findRow(doc, id);
   if (!from || from.row.layout === layout || !LAYOUT_SHARES[layout]) return doc;
@@ -244,7 +257,12 @@ function setRowLayout(doc: EmailDoc, id: string, layout: RowLayout): EmailDoc {
   while (columns.length < count) columns.push({ id: docId("c"), blocks: [] });
   return mapSection(doc, from.section.id, (s) => ({
     ...s,
-    rows: s.rows.map((r) => (r.id === id ? { ...r, layout, columns } : r)),
+    // Widths of their own belong to the columns there were; a new layout starts from its own shares.
+    rows: s.rows.map((r) =>
+      r.id === id
+        ? withStyles({ ...r, layout, columns }, { widths: undefined, align: undefined })
+        : r,
+    ),
   }));
 }
 
@@ -332,6 +350,36 @@ export function reduceDoc(doc: EmailDoc, action: DocAction): EmailDoc {
     }
     case "setRowLayout":
       return setRowLayout(doc, action.id, action.layout);
+    case "setRowStyles": {
+      const from = findRow(doc, action.id);
+      if (!from) return doc;
+      return mapSection(doc, from.section.id, (s) => ({
+        ...s,
+        rows: s.rows.map((r) => (r.id === action.id ? withStyles(r, action.patch) : r)),
+      }));
+    }
+    case "setColumnStyles":
+      return {
+        ...doc,
+        sections: doc.sections.map((s) => ({
+          ...s,
+          rows: s.rows.map((r) =>
+            r.columns.some((c) => c.id === action.id)
+              ? {
+                  ...r,
+                  columns: r.columns.map((c) => {
+                    if (c.id !== action.id) return c;
+                    const styles: ColumnStyles = { ...c.styles, ...action.patch };
+                    for (const k of Object.keys(styles) as (keyof ColumnStyles)[])
+                      if (styles[k] === undefined) delete styles[k];
+                    const { styles: _old, ...rest } = c;
+                    return Object.keys(styles).length ? { ...rest, styles } : rest;
+                  }),
+                }
+              : r,
+          ),
+        })),
+      };
     case "setGlobalStyles":
       return { ...doc, globalStyles: { ...doc.globalStyles, ...action.patch } };
     case "setMeta": {

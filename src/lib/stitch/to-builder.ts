@@ -1,7 +1,7 @@
 import {
   LINE_HEIGHTS,
   UNSUBSCRIBE_TAG,
-  columnWidths,
+  LAYOUT_SHARES,
   docId,
   escapeHtml,
   plainSectionStyles,
@@ -9,10 +9,13 @@ import {
   type Align,
   type Block,
   type BlockStyles,
+  type Box,
+  type Column as DocColumn,
   type EmailDoc,
   type FontId,
   type Row,
   type RowLayout,
+  type RowStyles,
   type Section,
   type TextStyle,
 } from "@/lib/design/email-doc";
@@ -31,10 +34,12 @@ import {
  * An email kept from a Stitch design (`emails.fixed`) rebuilt from the builder's own blocks
  * (`emails.doc`), so it can be changed in the full editor and kept as a template or a look for
  * "Write with Claude". Pure, no model: a coloured band becomes a section, a row becomes a row of up
- * to three columns, words become headings and paragraphs, a rounded coloured run of words a pill,
- * a coloured link box a button, a picture an image. The design's own colours, sizes, alignment and
- * spacing are kept on each block; what the builder has no setting for (web typefaces, rounded
- * corners on cards, borders inside a band) gives way to the nearest it has.
+ * to three columns at the design's own widths, lined up as they were, a card (its own colour,
+ * border or rounded corners) a row drawn as a card, a small coloured box beside words (a date
+ * tile) a column with a colour box, words headings and paragraphs, a rounded coloured run of words
+ * a pill, a link box a button (filled or outlined), a picture an image. The design's own colours,
+ * sizes, alignment and spacing are kept on each block; what the builder has no setting for (web
+ * typefaces, one-sided borders, columns inside columns) gives way to the nearest it has.
  *
  * `base` is a new email of the workspace (its brand, logo and brand typefaces); its sections are
  * replaced.
@@ -73,7 +78,7 @@ export function docFromFixed(input: FixedEmail, base: EmailDoc, title: string): 
       };
     }
   }
-  const firstButton = findButton(email.root);
+  const firstButton = findButton(email.root, (b) => !!b.bg);
   if (firstButton) {
     const label = onlyText(firstButton)!;
     const p = firstButton.padding ?? [12, 24, 12, 24];
@@ -206,8 +211,9 @@ function onlyText(box: FixedBox): FixedText | null {
 const isFiller = (n: FixedNode): boolean =>
   n.t === "box" && n.children.length === 0 && !n.bg && !n.bgImage && !n.borderWidth;
 
+/** A link box around words: filled with a colour, outlined, or both. */
 const isButton = (n: FixedNode): boolean =>
-  n.t === "box" && !!n.href && !!n.bg && !n.bgImage && onlyText(n) !== null;
+  n.t === "box" && !!n.href && (!!n.bg || hasBorder(n)) && !n.bgImage && onlyText(n) !== null;
 
 /** Words on their own rounded colour: a badge. */
 const isPill = (n: FixedNode): boolean => {
@@ -216,11 +222,11 @@ const isPill = (n: FixedNode): boolean => {
   return !!t && (n.radius ?? 0) >= 12 && t.runs.reduce((a, r) => a + r.text.length, 0) <= 60;
 };
 
-function findButton(node: FixedNode): FixedBox | null {
-  if (isButton(node)) return node as FixedBox;
+function findButton(node: FixedNode, also: (b: FixedBox) => boolean = () => true): FixedBox | null {
+  if (isButton(node) && also(node as FixedBox)) return node as FixedBox;
   if (node.t !== "box") return null;
   for (const c of node.children) {
-    const found = findButton(c);
+    const found = findButton(c, also);
     if (found) return found;
   }
   return null;
@@ -253,6 +259,8 @@ interface Place {
   right: number;
   /** A card's colour behind its blocks. */
   bg?: string;
+  /** The colour behind, whoever draws it (a band, a card row), for an outlined button's fill. */
+  ground?: string;
   /** Where a box's link goes, for the pictures in it. */
   href?: string;
   align?: Align;
@@ -340,7 +348,13 @@ class Maker {
       const rows: Row[] = [];
       const col = new Column();
       const pad = box.padding ?? [0, 0, 0, 0];
-      const inner: Place = { width, left: pad[3], right: pad[1], align: box.align };
+      const inner: Place = {
+        width,
+        left: pad[3],
+        right: pad[1],
+        align: box.align,
+        ...(box.bg ? { ground: box.bg } : {}),
+      };
       if (box.dir === "row") this.row(box, inner, rows, col);
       else this.children(box, inner, rows, col);
       this.endRow(rows, col);
@@ -443,8 +457,11 @@ class Maker {
           .trim()
           .slice(0, 60),
         url: box.href ?? "",
-        fill: box.bg,
+        fill: box.bg ?? place.bg ?? place.ground ?? this.doc.globalStyles.contentBg,
         corners: Math.round(Math.min(60, box.radius ?? 0)),
+        ...(borderOf(box)
+          ? { outline: { width: Math.min(8, borderOf(box)!.width), color: borderOf(box)!.color } }
+          : {}),
         styles: {
           ...plainStyles(),
           align: place.align ?? "left",
@@ -461,6 +478,10 @@ class Maker {
       if (block.type === "paragraph") block.pill = { bg: box.bg!, color: t.color };
       block.styles.align = place.align ?? t.align;
       col.add(block, place);
+      return;
+    }
+    if (rows && isCard(box, place) && !box.bgImage && !box.href && !hasColumns(box, true)) {
+      this.cardRow(box, place, rows, col);
       return;
     }
     const pad = box.padding ?? [0, 0, 0, 0];
@@ -497,20 +518,69 @@ class Maker {
     col.addBelow(pad[2]);
   }
 
-  /** Things side by side: a row of up to three columns, or words joined on one line. */
-  row(box: FixedBox, place: Place, rows: Row[] | null, col: Column) {
+  /**
+   * A card (its own colour, border or rounded corners) as one row drawn as a card: side by side
+   * things become its columns, anything else one column inside it.
+   */
+  cardRow(box: FixedBox, place: Place, rows: Row[], col: Column) {
+    const above = col.gap;
+    col.gap = 0;
+    this.endRow(rows, col);
+    const pad = box.padding ?? [0, 0, 0, 0];
+    const border = borderOf(box);
+    const styles: RowStyles = {
+      ...(box.bg && box.bg !== place.ground ? { background: box.bg } : {}),
+      ...(border ? { border: { style: "solid", ...border } } : {}),
+      ...(box.radius ? { radius: Math.round(Math.min(40, box.radius)) } : {}),
+      padding: boxOf(pad),
+      margin: { top: px(above), right: px(place.right), bottom: 0, left: px(place.left) },
+    };
+    const ground = box.bg ?? place.ground;
+    const width = Math.max(
+      60,
+      place.width - place.left - place.right - pad[1] - pad[3] - (border ? border.width * 2 : 0),
+    );
+    const inner: Place = {
+      width,
+      left: 0,
+      right: 0,
+      ...(ground ? { ground } : {}),
+      ...(box.align ? { align: box.align } : {}),
+    };
     const kids = box.children.filter((c) => !isFiller(c));
-    if (kids.length <= 1) {
+    if (box.dir === "row" && kids.length > 1 && !joinable(box)) {
+      this.row(box, inner, rows, col, styles);
+      return;
+    }
+    const c = new Column();
+    if (box.dir === "row") this.row(box, inner, null, c);
+    else this.children(box, inner, null, c);
+    if (!c.blocks.length) {
+      col.gap = above;
+      return;
+    }
+    if (c.gap > 0 && styles.padding) styles.padding.bottom = px(styles.padding.bottom + c.gap);
+    rows.push({
+      id: docId("r"),
+      layout: "1",
+      stackOnMobile: true,
+      columns: [{ id: docId("c"), blocks: c.blocks }],
+      styles: tidyRow(styles),
+    });
+  }
+
+  /**
+   * Things side by side: a row of up to three columns at the design's own widths, or words joined
+   * on one line. `card` is the look of a card the row is drawn as.
+   */
+  row(box: FixedBox, place: Place, rows: Row[] | null, col: Column, card?: RowStyles) {
+    const kids = box.children.filter((c) => !isFiller(c));
+    if (kids.length <= 1 && !card) {
       kids.forEach((k) => this.place(k, place, rows, col));
       return;
     }
     // Several short pieces of words side by side (links along the top): one line of words.
-    const short = (k: FixedNode) =>
-      k.t === "text" && k.runs.reduce((a, r) => a + r.text.length, 0) <= 24 && !isHeading(k);
-    if (
-      (kids.length > 3 && kids.every((k) => k.t === "text")) ||
-      (kids.length === 3 && kids.every(short))
-    ) {
+    if (joinable(box)) {
       const texts = kids as FixedText[];
       const block = this.textBlock(texts[0]);
       if (block.type === "paragraph" || block.type === "heading") {
@@ -531,38 +601,158 @@ class Maker {
       });
       return;
     }
-    const groups = kids.length <= 3 ? kids.map((k) => [k]) : [[kids[0]], [kids[1]], kids.slice(2)];
-    const widths = groups.map((g) =>
-      g.reduce(
-        (a, k) => a + (k.t === "text" ? (k.w ?? 0) : (k.w ?? (k.t === "img" ? k.width : 0))),
-        0,
-      ),
-    );
-    const layout = layoutFor(widths);
-    const total = place.width;
-    const cols = columnWidths(layout, total);
-    const gap = box.gap ?? 0;
+    const room = Math.max(60, place.width - place.left - place.right);
+    // Things side by side with a plain row of their own inside (a logo beside a name) take their
+    // places in this row, while that leaves three or fewer.
+    type Item = { node: FixedNode; w: number; space: number };
+    const items: Item[] = [];
+    let before = 0;
+    const flat = (b: FixedBox, outer: boolean) => {
+      const own = b.children.filter((c) => !isFiller(c));
+      const inner = Math.round(b.gap ?? 0);
+      b.children.forEach((k, i) => {
+        const w = widthOf(k);
+        if (isFiller(k)) {
+          if (!items.length) before += w;
+          else items[items.length - 1].space += w;
+          return;
+        }
+        const others = box.children.filter((c) => !isFiller(c)).length;
+        const opens =
+          outer &&
+          k.t === "box" &&
+          k.dir === "row" &&
+          !k.bg &&
+          !k.href &&
+          !borderOf(k) &&
+          !joinable(k) &&
+          others - 1 + k.children.filter((c) => !isFiller(c)).length <= 3;
+        if (opens) flat(k, false);
+        else items.push({ node: k, w, space: 0 });
+        const last = items[items.length - 1];
+        if (last && own.indexOf(k) < own.length - 1 && i < b.children.length - 1)
+          last.space += outer ? Math.round(box.gap ?? 0) : inner;
+      });
+    };
+    flat(box, true);
+    // The trailing space of the last thing is the room left after the row.
+    let after = items.length ? items[items.length - 1].space : 0;
+    if (items.length) items[items.length - 1].space = 0;
+    // The same space between every two: the smallest of them; more than that goes to the one before.
+    const spaces = items.slice(0, -1).map((it) => it.space);
+    const gap = Math.round(Math.min(60, spaces.length ? Math.min(...spaces) : 0));
+    const parts: { kids: FixedNode[]; w: number; spare: number }[] = [];
+    items.forEach((it, i) => {
+      const extra = i < items.length - 1 ? it.space - gap : 0;
+      if (parts.length < 3) parts.push({ kids: [it.node], w: it.w + extra, spare: extra });
+      else {
+        const last = parts[2];
+        last.kids.push(it.node);
+        last.w += gap + it.w + extra;
+      }
+    });
     const above = col.gap;
     col.gap = 0;
     this.endRow(rows, col);
-    const columns = groups.map((group, i) => {
+    const avail = Math.max(40, room - gap * (parts.length - 1));
+    // Our typefaces run wider than a design's web ones: words and buttons get a little more room,
+    // from the empty space after the row, then from the space a neighbour was given.
+    parts.forEach((p, i) => {
+      const words = p.kids.every((k) => k.t === "text" || isButton(k) || isPill(k));
+      if (!words) return;
+      let want = Math.round(p.w * 0.15);
+      const fromAfter = Math.min(want, after);
+      after -= fromAfter;
+      want -= fromAfter;
+      p.w += fromAfter;
+      const left = parts[i - 1];
+      if (want > 0 && left) {
+        const take = Math.min(want, left.spare);
+        left.spare -= take;
+        left.w -= take;
+        p.w += take;
+      }
+    });
+    const used = parts.reduce((a, p) => a + p.w, 0);
+    const scale = used > avail ? avail / used : 1;
+    const percents = parts.map((p) => Math.max(5, Math.floor(((p.w * scale) / avail) * 100)));
+    while (percents.reduce((a, b) => a + b, 0) > 100)
+      percents[percents.indexOf(Math.max(...percents))] -= 1;
+    const layout = layoutFor(parts.map((p) => p.w));
+    const columns: DocColumn[] = parts.map((part, i) => {
       const c = new Column();
-      c.gap = above;
-      const p: Place = {
-        ...place,
-        width: cols[i],
-        left: i === 0 ? place.left : gap / 2,
-        right: i === groups.length - 1 ? place.right : gap / 2,
-      };
-      group.forEach((k, j) => {
+      const width = Math.round((avail * percents[i]) / 100);
+      const only = part.kids.length === 1 ? part.kids[0] : null;
+      // A small coloured box beside words (a date tile): the column's own colour box.
+      if (
+        only &&
+        only.t === "box" &&
+        only.bg &&
+        !only.href &&
+        !isButton(only) &&
+        !isPill(only) &&
+        !only.bgImage
+      ) {
+        const pad = only.padding ?? [0, 0, 0, 0];
+        const inside = Math.round(Math.min(40, (pad[0] + pad[1] + pad[2] + pad[3]) / 4));
+        const p: Place = {
+          width: width - inside * 2,
+          left: 0,
+          right: 0,
+          ground: only.bg,
+          align: only.align ?? "center",
+        };
+        if (only.dir === "row") this.row(only, p, null, c);
+        else this.children(only, p, null, c);
+        return {
+          id: docId("c"),
+          blocks: c.blocks,
+          styles: {
+            background: only.bg,
+            ...(only.radius ? { radius: Math.round(Math.min(40, only.radius)) } : {}),
+            ...(inside ? { padding: inside } : {}),
+          },
+        };
+      }
+      const p: Place = { ...place, width, left: 0, right: 0, align: place.align ?? "left" };
+      part.kids.forEach((k, j) => {
         if (j > 0) c.gap += gap;
         this.place(k, p, null, c);
       });
       return { id: docId("c"), blocks: c.blocks };
     });
-    if (columns.some((c) => c.blocks.length)) {
-      rows.push({ id: docId("r"), layout, stackOnMobile: true, columns });
+    if (!columns.some((c) => c.blocks.length)) {
+      col.gap = above;
+      return;
     }
+    const shares = LAYOUT_SHARES[layout];
+    const total = shares.reduce((a, b) => a + b, 0);
+    const own =
+      percents.length !== shares.length ||
+      percents.some((w, i) => Math.abs(w - (shares[i] / total) * 100) > 3);
+    const styles: RowStyles = {
+      ...card,
+      ...(own ? { widths: percents } : {}),
+      ...(own && before > after + 8 ? { align: before > 8 && after > 8 ? "center" : "right" } : {}),
+      ...(box.valign && box.valign !== "top" ? { valign: box.valign } : {}),
+      ...(gap && parts.length > 1 ? { gap } : {}),
+    };
+    if (!card) {
+      if (place.bg) styles.background = place.bg;
+      const outside = { top: px(above), right: px(place.right), bottom: 0, left: px(place.left) };
+      if (outside.top || outside.left || outside.right) styles.margin = outside;
+    }
+    // A small colour box (a date tile) or a short line of buttons keeps its place beside the rest on a phone.
+    const keepSideBySide =
+      columns.some((c, i) => c.styles && (room * percents[i]) / 100 <= 120) ||
+      (parts.every((p) => p.kids.every(isButton)) && used <= 360);
+    rows.push({
+      id: docId("r"),
+      layout: layoutForCount(parts.length, layout),
+      stackOnMobile: !keepSideBySide,
+      columns,
+      styles: tidyRow(styles),
+    });
   }
 
   textBlock(t: FixedText): Block {
@@ -604,6 +794,67 @@ function firstLink(node: FixedNode): string | null {
 
 const hasBorder = (b: FixedBox) =>
   !!b.borderColor && ((b.borderWidth ?? 0) > 0 || (b.borderSides ?? []).some((w) => w > 0));
+
+/** A border the same on every side, as the builder can draw it, or nothing. */
+function borderOf(b: FixedBox): { width: number; color: string } | null {
+  if (!b.borderColor) return null;
+  const sides = b.borderSides;
+  const width = b.borderWidth ?? (sides ? Math.max(...sides) : 0);
+  if (width <= 0 || (sides && !sides.every((w) => w > 0))) return null;
+  return { width: Math.max(1, Math.round(Math.min(8, width))), color: b.borderColor };
+}
+
+const boxOf = (p: [number, number, number, number]): Box => ({
+  top: px(p[0]),
+  right: px(p[1]),
+  bottom: px(p[2]),
+  left: px(p[3]),
+});
+
+/** A box drawn as a card: its own colour, or a border all round. */
+const isCard = (b: FixedBox, place: Place) =>
+  (!!b.bg && b.bg !== place.bg && b.bg !== place.ground) || !!borderOf(b);
+
+/** Several short pieces of words side by side, read as one line of words. */
+function joinable(box: FixedBox): boolean {
+  const kids = box.children.filter((c) => !isFiller(c));
+  const short = (k: FixedNode) =>
+    k.t === "text" && k.runs.reduce((a, r) => a + r.text.length, 0) <= 24 && !isHeading(k);
+  return (
+    (kids.length > 3 && kids.every((k) => k.t === "text")) ||
+    (kids.length === 3 && kids.every(short))
+  );
+}
+
+/** Whether there are things side by side inside (that would need columns of their own). */
+function hasColumns(node: FixedNode, top = false): boolean {
+  if (node.t !== "box") return false;
+  const kids = node.children.filter((c) => !isFiller(c));
+  if (!top && node.dir === "row" && kids.length > 1 && !joinable(node)) return true;
+  // A card that is itself a row is drawn as that row; only rows further in count.
+  return kids.some((k) => hasColumns(k));
+}
+
+const widthOf = (k: FixedNode) =>
+  k.t === "img" ? (k.w ?? k.width) : k.t === "text" ? (k.w ?? 0) : (k.w ?? 0);
+
+/** A layout with as many columns as there are. */
+const layoutForCount = (n: number, nearest: RowLayout): RowLayout =>
+  n >= 3 ? "3" : n === 2 ? (nearest === "1" || nearest === "3" ? "2" : nearest) : "1";
+
+/** A row's look with what says nothing left out. */
+function tidyRow(s: RowStyles): RowStyles | undefined {
+  const out = { ...s };
+  for (const k of Object.keys(out) as (keyof RowStyles)[]) if (out[k] === undefined) delete out[k];
+  if (
+    out.padding &&
+    !(out.padding.top || out.padding.right || out.padding.bottom || out.padding.left)
+  )
+    delete out.padding;
+  if (out.margin && !(out.margin.top || out.margin.right || out.margin.bottom || out.margin.left))
+    delete out.margin;
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** The builder's arrangement nearest to how the design shares the width. */
 export function layoutFor(widths: number[]): RowLayout {

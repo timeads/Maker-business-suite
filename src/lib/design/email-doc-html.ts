@@ -21,6 +21,8 @@ import {
   imageLook,
   linkLook,
   logoLook,
+  rowLayout,
+  rowStyled,
   sectionWidth,
   spacingOf,
   textLook,
@@ -30,6 +32,7 @@ import {
   type Box,
   type ButtonAlign,
   type EmailDoc,
+  type Row,
   type Section,
   type TextLook,
 } from "./email-doc";
@@ -355,6 +358,60 @@ function blockRow(ctx: Ctx, block: Block, columns: number, width: number): strin
   return `<tr><td${phone.attr(marginOnPhone)} style="padding:${px(desk.margin)};">${TABLE}><tr>${cell}</tr></table></td></tr>`;
 }
 
+/** A column's blocks, inside its own colored box when it has one. */
+function columnHtml(ctx: Ctx, row: Row, i: number, width: number): string {
+  const column = row.columns[i];
+  const c = column.styles;
+  const pad = c?.background ? (c.padding ?? 0) : 0;
+  const blocks = column.blocks
+    .map((b) => blockHtml(ctx, b, row.columns.length, width - pad * 2))
+    .join("");
+  if (!blocks) return "";
+  if (!c?.background) return `${TABLE}>${blocks}</table>`;
+  return (
+    `${TABLE}><tr><td bgcolor="${c.background}" style="background:${c.background};${c.radius ? `border-radius:${c.radius}px;` : ""}padding:${pad}px;">` +
+    `${TABLE}>${blocks}</table></td></tr></table>`
+  );
+}
+
+/**
+ * A row with a look of its own: columns at their own widths with room between them, lined up
+ * against each other, and the whole row as a card with its color, border, corners and room inside.
+ * Empty cells hold the room left over; on a phone they go and the columns stack, unless the row
+ * keeps them side by side.
+ */
+function styledRowHtml(ctx: Ctx, row: Row, width: number): string {
+  const s = row.styles ?? {};
+  const { widths, before, after, gap } = rowLayout(row, width);
+  const cells = row.columns.map((_c, i) => columnHtml(ctx, row, i, widths[i]));
+  if (cells.every((c) => !c)) return "";
+  const valign = s.valign ?? "top";
+  const stack = row.columns.length > 1 && row.stackOnMobile;
+  const space = (w: number, cls: string) =>
+    w > 0
+      ? `<td${cls ? ` class="${cls}"` : ""} width="${w}" style="width:${w}px;font-size:0;line-height:0;">&nbsp;</td>`
+      : "";
+  const hideOnPhone = stack ? ctx.phone.name("display:none!important;") : "";
+  const tds: string[] = [];
+  if (before) tds.push(space(before, hideOnPhone));
+  cells.forEach((cell, i) => {
+    if (i > 0 && gap) tds.push(space(gap, hideOnPhone));
+    const gapOnPhone = stack && i > 0 && gap ? `padding-top:${gap}px!important;` : "";
+    tds.push(
+      `<td${ctx.phone.attr(gapOnPhone, stack ? STACK : "")} width="${widths[i]}" valign="${valign}" style="width:${widths[i]}px;vertical-align:${valign};">${cell}</td>`,
+    );
+  });
+  if (after) tds.push(space(after, hideOnPhone));
+  const inside = `${TABLE}><tr>${tds.join("")}</tr></table>`;
+  const border = s.border ? borderCss(s.border) : "";
+  const card =
+    s.background || border || s.radius || s.padding
+      ? `${TABLE}><tr><td${s.background ? ` bgcolor="${s.background}"` : ""} style="${s.background ? `background:${s.background};` : ""}${border ? `border:${border};` : ""}${s.radius ? `border-radius:${s.radius}px;` : ""}${s.padding ? `padding:${px(s.padding)};` : ""}">${inside}</td></tr></table>`
+      : inside;
+  const outside = s.margin ? ` style="padding:${px(s.margin)};"` : "";
+  return `<tr><td${outside}>${card}</td></tr>`;
+}
+
 function sectionHtml(
   doc: EmailDoc,
   phone: PhoneRules,
@@ -366,6 +423,8 @@ function sectionHtml(
   const width = sectionWidth(section);
   const rows = section.rows
     .map((row) => {
+      if (rowStyled(row) || row.columns.some((c) => c.styles))
+        return styledRowHtml(ctx, row, width);
       const widths = columnWidths(row.layout, width);
       const cells = row.columns.map((column, i) =>
         column.blocks.map((b) => blockHtml(ctx, b, widths.length, widths[i])).join(""),

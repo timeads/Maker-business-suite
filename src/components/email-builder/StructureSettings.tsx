@@ -9,12 +9,17 @@ import {
   FONTS,
   FONT_IDS,
   LAYOUT_NAMES,
+  LAYOUT_SHARES,
   ROW_LAYOUTS,
   findRow,
   findSection,
   plainSectionStyles,
+  type Align,
+  type ColumnStyles,
   type FontId,
+  type RowStyles,
   type SectionStyles,
+  type VAlign,
 } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { useBuilder } from "./context";
@@ -24,6 +29,7 @@ import {
   ColorField,
   Field,
   ImageField,
+  NumberField,
   PaddingField,
   SelectField,
   ToggleField,
@@ -76,6 +82,7 @@ export function RowSettings({ id }: { id: string }) {
           </p>
         </div>
       )}
+      <RowLook id={id} />
       <div className="flex gap-2">
         <Button
           type="button"
@@ -109,6 +116,194 @@ export function RowSettings({ id }: { id: string }) {
         <Trash2 className="h-3.5 w-3.5" /> Delete this row and what is in it
       </Button>
     </div>
+  );
+}
+
+const ALIGN_CHOICES: { value: Align; label: string }[] = [
+  { value: "left", label: "Left" },
+  { value: "center", label: "Center" },
+  { value: "right", label: "Right" },
+];
+const VALIGN_CHOICES: { value: VAlign; label: string }[] = [
+  { value: "top", label: "Top" },
+  { value: "middle", label: "Middle" },
+  { value: "bottom", label: "Bottom" },
+];
+
+/** A row's own look: its columns' widths and lining up, and the row as a card. */
+function RowLook({ id }: { id: string }) {
+  const { doc, dispatch } = useBuilder();
+  const found = findRow(doc, id);
+  if (!found) return null;
+  const { row } = found;
+  const st = row.styles ?? {};
+  const set = (patch: Partial<RowStyles>) => dispatch({ type: "setRowStyles", id, patch });
+  const several = row.columns.length > 1;
+  const shares = LAYOUT_SHARES[row.layout];
+  const total = shares.reduce((a, b) => a + b, 0);
+  const evenWidths = shares.map((x) => Math.round((x * 100) / total));
+  const widths = st.widths ?? evenWidths;
+  const used = widths.reduce((a, b) => a + b, 0);
+  return (
+    <Accordion
+      type="single"
+      collapsible
+      defaultValue={st.widths ? "layout" : st.background ? "card" : undefined}
+    >
+      {several && (
+        <AccordionItem value="layout">
+          <AccordionTrigger className="py-3 text-sm">Column widths and lining up</AccordionTrigger>
+          <AccordionContent className="space-y-4">
+            <ToggleField
+              label="Set the widths myself"
+              checked={!!st.widths}
+              onChange={(on) => set({ widths: on ? evenWidths : undefined, align: undefined })}
+            />
+            {st.widths && (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {widths.map((w, i) => (
+                    <NumberField
+                      key={i}
+                      label={`Column ${i + 1}`}
+                      unit="%"
+                      value={w}
+                      min={5}
+                      max={100}
+                      onChange={(n) => {
+                        const next = widths.map((x, j) => (j === i ? n : x));
+                        const other = next.reduce((a, b) => a + b, 0) - n;
+                        next[i] = Math.max(5, Math.min(n, 100 - other));
+                        set({ widths: next });
+                      }}
+                    />
+                  ))}
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {used < 100
+                    ? `The columns take ${used}% of the row. The rest stays empty.`
+                    : "The columns fill the row."}
+                </p>
+                {used < 100 && (
+                  <SelectField
+                    label="Where the columns sit"
+                    value={st.align ?? "left"}
+                    options={ALIGN_CHOICES}
+                    onChange={(align) => set({ align: align === "left" ? undefined : align })}
+                  />
+                )}
+              </>
+            )}
+            <SelectField
+              label="Line the columns up at the"
+              value={st.valign ?? "top"}
+              options={VALIGN_CHOICES}
+              onChange={(valign) => set({ valign: valign === "top" ? undefined : valign })}
+            />
+            <NumberField
+              label="Space between columns"
+              value={st.gap ?? 0}
+              min={0}
+              max={60}
+              onChange={(gap) => set({ gap: gap || undefined })}
+            />
+          </AccordionContent>
+        </AccordionItem>
+      )}
+      <AccordionItem value="card">
+        <AccordionTrigger className="py-3 text-sm">Make this row a card</AccordionTrigger>
+        <AccordionContent className="space-y-4">
+          <ColorField
+            label="Card color"
+            brand={doc.brand}
+            value={st.background}
+            onChange={(background) => set({ background })}
+            onClear={() => set({ background: undefined })}
+          />
+          <BorderField
+            value={st.border ?? { style: "none", color: "#d9d5d0", width: 1 }}
+            brand={doc.brand}
+            onChange={(border) => set({ border: border.style === "none" ? undefined : border })}
+          />
+          <NumberField
+            label="Rounded corners"
+            value={st.radius ?? 0}
+            min={0}
+            max={40}
+            onChange={(radius) => set({ radius: radius || undefined })}
+          />
+          <PaddingField
+            label="Space inside the card"
+            value={st.padding ?? { top: 0, right: 0, bottom: 0, left: 0 }}
+            onChange={(padding) =>
+              set({
+                padding:
+                  padding.top || padding.right || padding.bottom || padding.left
+                    ? padding
+                    : undefined,
+              })
+            }
+          />
+          <PaddingField
+            label="Space around the card"
+            value={st.margin ?? { top: 0, right: 0, bottom: 0, left: 0 }}
+            onChange={(margin) =>
+              set({
+                margin:
+                  margin.top || margin.right || margin.bottom || margin.left ? margin : undefined,
+              })
+            }
+          />
+        </AccordionContent>
+      </AccordionItem>
+      <AccordionItem value="columns">
+        <AccordionTrigger className="py-3 text-sm">
+          {several ? "A color box for a column" : "A color box for the column"}
+        </AccordionTrigger>
+        <AccordionContent className="space-y-5">
+          <p className="text-muted-foreground text-tiny">
+            A box of color around what is in a column, as tall as what is in it. Good for a date
+            tile or a badge beside words.
+          </p>
+          {row.columns.map((column, i) => {
+            const c = column.styles ?? {};
+            const setC = (patch: Partial<ColumnStyles>) =>
+              dispatch({ type: "setColumnStyles", id: column.id, patch });
+            return (
+              <div key={column.id} className="space-y-2">
+                <ColorField
+                  label={several ? `Column ${i + 1}` : "Box color"}
+                  brand={doc.brand}
+                  value={c.background}
+                  onChange={(background) => setC({ background })}
+                  onClear={() =>
+                    setC({ background: undefined, radius: undefined, padding: undefined })
+                  }
+                />
+                {c.background && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <NumberField
+                      label="Corners"
+                      value={c.radius ?? 0}
+                      min={0}
+                      max={40}
+                      onChange={(radius) => setC({ radius })}
+                    />
+                    <NumberField
+                      label="Space inside"
+                      value={c.padding ?? 0}
+                      min={0}
+                      max={40}
+                      onChange={(padding) => setC({ padding })}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 

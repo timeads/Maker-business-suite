@@ -163,23 +163,34 @@ changes only) makes a NEW builder email from it and opens it; the Stitch email
 stays as it is. `docFromFixed` (`src/lib/stitch/to-builder.ts`, pure, no
 model) rebuilds the kept model from the builder's own blocks on a new email of
 the brand (its logo, typefaces and footer details): a band with its own color,
-picture or border becomes a section, plain bands run together; things side by
-side become a row of up to three columns (`layoutFor`), a row of short links a
-line of links on the side it sat; words become headings (by size) or
-paragraphs, rounded colored words a pill, a colored box with a link a button
-(its color, corners and words' color), pictures images as wide as they were; a
-card's color goes behind each of its blocks. Colors, sizes, alignment and the
-space between things are kept on the blocks; the email's own type, link and
-button settings come from the design's most-used words, biggest headline and
-first button. What the builder can't hold gives way: a web typeface becomes
-the nearest safe one (`fontOf`), and rounded cards, borders inside a band and
-color on part of a line are dropped. From there it is an ordinary builder email,
+picture or border becomes a section, plain bands run together; things side
+by side become a row of up to three columns at the design's own widths
+(`RowStyles.widths`, empty space between two given to the one before it, at
+the ends left empty on the side it was), lined up as they were (`valign`) with
+the same gap between them; a plain row inside one (a logo beside a name) takes
+its places in it while that leaves three or fewer; words and buttons get a
+little extra room, since the safe typefaces run wider; a row of short links a
+line of links on the side it sat. A card (its own color, or a border all
+round) becomes a row drawn as a card (color, border, corners, room inside, and
+the space above it as the row's margin, so no spacer); a small colored box
+beside words (a date tile) a column with its own color box (`ColumnStyles`),
+kept side by side on a phone. Words become headings (by size) or paragraphs,
+rounded colored words a pill, a link box a button (filled, or outlined with
+`outline`, its fill the color behind it), pictures images as wide as they
+were. Colors, sizes, alignment and the space between things are kept on the
+blocks; the email's own type, link and button settings come from the design's
+most-used words, biggest headline and first filled button. What the builder
+can't hold gives way: a web typeface becomes the nearest safe one (`fontOf`),
+one-sided borders and color on part of a line are dropped, and a card that
+holds things side by side further in keeps its color on its blocks instead.
+From there it is an ordinary builder email,
 so "Save as a template" and "Save as a look for Write with Claude" work on it.
 
 ## Tests
 
 `src/lib/stitch/client.test.ts` (client, connection, frame),
 `src/lib/stitch/convert.test.ts` (converter, model, HTML),
-`src/lib/stitch/to-builder.test.ts` (into the builder's blocks) and
+`src/lib/stitch/to-builder.test.ts` (into the builder's blocks),
+`src/lib/design/email-doc-rows.test.ts` (rows with a look of their own) and
 `tests/db/stitch-designs.test.ts` (workspaces, limits, the worker's side,
 keeping and saving, per-person tools).

@@ -16,7 +16,7 @@ import {
   CONTENT_WIDTH,
   LAYOUT_NAMES,
   PAGE_SPACE,
-  LAYOUT_SHARES,
+  rowLayout,
   borderCss,
   type Box,
   type Column,
@@ -170,6 +170,8 @@ function ColumnView({
   );
 }
 
+const VALIGN_FLEX = { top: "flex-start", middle: "center", bottom: "flex-end" } as const;
+
 function RowView({ row, section }: { row: Row; section: Section }) {
   const { selection, select, device, dispatch } = useBuilder();
   const data: DragSource = { source: "row", id: row.id };
@@ -177,8 +179,8 @@ function RowView({ row, section }: { row: Row; section: Section }) {
     id: `row:${row.id}`,
     data,
   });
-  const shares = LAYOUT_SHARES[row.layout];
-  const total = shares.reduce((a, b) => a + b, 0);
+  const look = rowLayout(row);
+  const st = row.styles ?? {};
   const several = row.columns.length > 1;
   // On a phone the columns stack, unless this row has been told to keep them side by side.
   const sideBySide = several && (device === "desktop" || !row.stackOnMobile);
@@ -187,7 +189,6 @@ function RowView({ row, section }: { row: Row; section: Section }) {
     <div
       className={cn(
         "group/row relative",
-        sideBySide && "flex items-start",
         selected && "outline-ochre z-10 outline outline-2",
         isDragging && "opacity-40",
       )}
@@ -253,21 +254,64 @@ function RowView({ row, section }: { row: Row; section: Section }) {
           </button>
         </div>
       )}
-      {row.columns.map((column, i) => (
+      <div
+        style={{
+          padding: st.margin
+            ? `${st.margin.top}px ${st.margin.right}px ${st.margin.bottom}px ${st.margin.left}px`
+            : undefined,
+        }}
+      >
         <div
-          key={column.id}
-          className="min-w-0"
-          style={{ width: sideBySide ? `${(shares[i] / total) * 100}%` : "100%" }}
-          data-column={column.id}
+          className={cn(sideBySide && "flex")}
+          style={{
+            background: st.background,
+            border: st.border ? borderCss(st.border) || undefined : undefined,
+            borderRadius: st.radius,
+            padding: st.padding
+              ? `${st.padding.top}px ${st.padding.right}px ${st.padding.bottom}px ${st.padding.left}px`
+              : undefined,
+            gap: sideBySide ? look.gap : undefined,
+            alignItems: VALIGN_FLEX[st.valign ?? "top"],
+            justifyContent:
+              st.align === "center" ? "center" : st.align === "right" ? "flex-end" : "flex-start",
+          }}
         >
-          <ColumnView
-            column={column}
-            columns={row.columns.length}
-            section={section}
-            rowId={row.id}
-          />
+          {row.columns.map((column, i) => {
+            const c = column.styles;
+            return (
+              <div
+                key={column.id}
+                className="min-w-0"
+                style={{
+                  width: sideBySide ? `${(look.widths[i] / look.inner) * 100}%` : "100%",
+                  flexShrink: 1,
+                  marginTop: !sideBySide && i > 0 && look.gap ? look.gap : undefined,
+                }}
+                data-column={column.id}
+              >
+                <div
+                  style={
+                    c?.background
+                      ? {
+                          background: c.background,
+                          borderRadius: c.radius,
+                          padding: c.padding,
+                        }
+                      : undefined
+                  }
+                >
+                  <ColumnView
+                    column={column}
+                    columns={row.columns.length}
+                    section={section}
+                    rowId={row.id}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
-      ))}
+      </div>
     </div>
   );
 }

@@ -389,6 +389,23 @@ export function BlockContent({ block }: { block: Block }) {
               onChange={(corners) => patch({ corners })}
             />
           )}
+          <ColorField
+            label="Outline"
+            brand={doc.brand}
+            value={block.outline?.color}
+            onChange={(color) => patch({ outline: { width: block.outline?.width ?? 2, color } })}
+            onClear={() => patch({ outline: undefined })}
+          />
+          {block.outline && (
+            <NumberField
+              label="Outline thickness"
+              value={block.outline.width}
+              min={1}
+              max={8}
+              unit="px"
+              onChange={(width) => patch({ outline: { ...block.outline!, width } })}
+            />
+          )}
           <Note>
             You can also change the words by clicking the button on the email. To change the color
             or corners of every button at once, go to Styles on the left, then Buttons.

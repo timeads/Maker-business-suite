@@ -14,6 +14,7 @@ import {
   FONT_IDS,
   SOCIAL_NETWORKS,
   LAYOUT_SHARES,
+  NO_BORDER,
   ROW_LAYOUTS,
   defaultGlobalStyles,
   docId,
@@ -39,11 +40,13 @@ import {
   type ButtonSize,
   type ButtonSizes,
   type Column,
+  type ColumnStyles,
   type EmailDoc,
   type FontId,
   type GlobalStyles,
   type Row,
   type RowLayout,
+  type RowStyles,
   type SavedSection,
   type SocialNetwork,
   type Section,
@@ -205,6 +208,7 @@ function blockOf(raw: unknown, brand: BrandId): Block | null {
           ? { corners: num(r.corners, 0, 60, 0) }
           : {}),
         ...(typeof r.fill === "string" && /^#[0-9a-f]{6}$/i.test(r.fill) ? { fill: r.fill } : {}),
+        ...(outlineOf(r.outline) ? { outline: outlineOf(r.outline) } : {}),
       };
     case "divider":
       return { ...base, type: "divider" };
@@ -279,6 +283,63 @@ function blockOf(raw: unknown, brand: BrandId): Block | null {
   }
 }
 
+/** A button's own outline: a thickness of 1 to 8 pixels and a color, or nothing. */
+function outlineOf(v: unknown): { width: number; color: string } | undefined {
+  const o = part(v);
+  const color = hexOr(o.color, "");
+  const width = num(o.width, 0, 8, 0);
+  return color && width > 0 ? { width, color } : undefined;
+}
+
+function columnStylesOf(v: unknown): ColumnStyles | undefined {
+  const c = part(v);
+  const out: ColumnStyles = {};
+  const background = hexOr(c.background, undefined);
+  if (background) out.background = background;
+  if (c.radius !== undefined) out.radius = num(c.radius, 0, 40, 0);
+  if (c.padding !== undefined) out.padding = num(c.padding, 0, 40, 0);
+  if (!out.background) {
+    delete out.radius;
+    delete out.padding;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A row's own look, kept only where it says something; nothing at all for a plain row. */
+function rowStylesOf(v: unknown, count: number): RowStyles | undefined {
+  const r = part(v);
+  const out: RowStyles = {};
+  if (Array.isArray(r.widths) && r.widths.length === count) {
+    const widths = r.widths.map((w) => num(w, 5, 100, 0));
+    const total = widths.reduce((a, b) => a + b, 0);
+    if (widths.every((w) => w >= 5) && total <= 100) out.widths = widths;
+  }
+  const align = alignOr(r.align, undefined);
+  if (align && out.widths) out.align = align;
+  if (r.valign === "middle" || r.valign === "bottom") out.valign = r.valign;
+  if (r.gap !== undefined && count > 1) {
+    const gap = num(r.gap, 0, 60, 0);
+    if (gap) out.gap = gap;
+  }
+  const background = hexOr(r.background, undefined);
+  if (background) out.background = background;
+  if (r.border !== undefined) {
+    const border = borderOf(r.border, { ...NO_BORDER, width: 1 });
+    if (border.style !== "none" && border.width > 0)
+      out.border = { ...border, width: Math.min(8, border.width) };
+  }
+  if (r.radius !== undefined) {
+    const radius = num(r.radius, 0, 40, 0);
+    if (radius) out.radius = radius;
+  }
+  const padding = boxOf(r.padding, 80);
+  if (padding && (padding.top || padding.right || padding.bottom || padding.left))
+    out.padding = padding;
+  const margin = boxOf(r.margin, 80);
+  if (margin && (margin.top || margin.right || margin.bottom || margin.left)) out.margin = margin;
+  return Object.keys(out).length ? out : undefined;
+}
+
 function rowOf(raw: unknown, brand: BrandId): Row {
   const r = part(raw);
   const layout: RowLayout = ROW_LAYOUTS.includes(r.layout as RowLayout)
@@ -291,9 +352,17 @@ function rowOf(raw: unknown, brand: BrandId): Row {
       .slice(0, 40)
       .map((b) => blockOf(b, brand))
       .filter((b): b is Block => b !== null);
-    return { id: idOf(c.id, "c"), blocks };
+    const styles = columnStylesOf(c.styles);
+    return { id: idOf(c.id, "c"), blocks, ...(styles ? { styles } : {}) };
   });
-  return { id: idOf(r.id, "r"), layout, stackOnMobile: bool(r.stackOnMobile, true), columns };
+  const styles = rowStylesOf(r.styles, columns.length);
+  return {
+    id: idOf(r.id, "r"),
+    layout,
+    stackOnMobile: bool(r.stackOnMobile, true),
+    columns,
+    ...(styles ? { styles } : {}),
+  };
 }
 
 function sectionStylesOf(raw: unknown): SectionStyles {

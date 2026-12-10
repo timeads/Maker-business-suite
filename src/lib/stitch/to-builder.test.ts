@@ -215,7 +215,7 @@ describe("docFromFixed", () => {
     expect(nav!.styles.align).toBe("right");
   });
 
-  it("lays things side by side as builder columns, with each card's color behind its blocks", () => {
+  it("lays things side by side as builder columns, each card a color box", () => {
     const rows = doc.sections.flatMap((s) => s.rows);
     expect(rows.some((r) => r.layout === "2:1" || r.layout === "2")).toBe(true);
     const cards = rows.find((r) =>
@@ -226,7 +226,9 @@ describe("docFromFixed", () => {
     expect(cards.layout).toBe("2");
     const words = cards.columns.flatMap((c) => c.blocks).filter((b) => b.type === "paragraph");
     expect(words.length).toBe(4);
-    for (const b of words) expect(b.styles.background).toBe("#ffffff");
+    for (const c of cards.columns) expect(c.styles?.background).toBe("#ffffff");
+    // Cards this wide still stack on a phone.
+    expect(cards.stackOnMobile).toBe(true);
   });
 
   it("keeps pictures as wide as they were and spacing on the blocks", () => {
@@ -276,5 +278,232 @@ describe("layoutFor", () => {
     expect(layoutFor([150, 380])).toBe("1:2");
     expect(layoutFor([0, 0])).toBe("2");
     expect(layoutFor([1, 1, 1])).toBe("3");
+  });
+});
+
+/** A class listing shaped like a studio's workshop email: made-up words throughout. */
+function classes() {
+  const session = (month: string, day: string, title: string) =>
+    box(
+      [
+        box(
+          [
+            text(month, { size: 11, weight: 700, color: "#ffffff", align: "center", w: 48 }),
+            text(day, { size: 22, weight: 700, color: "#ffffff", align: "center", w: 48 }),
+          ],
+          { bg: "#1f2a44", radius: 10, padding: [8, 8, 8, 8], w: 64 },
+        ),
+        box(
+          [
+            box([text("BEGINNER", { size: 10, weight: 700, color: "#1f2a44" })], {
+              bg: "#dde6f5",
+              radius: 400,
+              padding: [2, 8, 2, 8],
+            }),
+            text(title, { size: 17, weight: 700, color: "#1c1c1c", w: 280 }),
+            text("6–9 PM · 3 seats left", { size: 13, color: "#5a5a5a", w: 280 }),
+          ],
+          { w: 300, gap: 4 },
+        ),
+        box([], { w: 74, height: 1 }),
+        text(
+          "Reserve spot",
+          { size: 13, weight: 700, color: "#2f4fd8", w: 96 },
+          "https://studio.example/book",
+        ),
+      ],
+      {
+        dir: "row",
+        bg: "#f2eeeb",
+        borderColor: "#e3dbd2",
+        borderWidth: 1,
+        radius: 16,
+        padding: [16, 16, 16, 16],
+        gap: 16,
+        valign: "middle",
+        w: 552,
+      },
+    );
+  return parseFixedEmail({
+    v: 1,
+    width: 600,
+    pageBg: "#ece8e3",
+    pageSpace: 24,
+    fonts: [],
+    preheader: "",
+    root: box(
+      [
+        box(
+          [
+            box(
+              [
+                {
+                  t: "img",
+                  id: id(),
+                  src: "https://cdn.studio.example/logo.png",
+                  alt: "Studio",
+                  width: 36,
+                  height: 36,
+                  w: 36,
+                },
+                text("RIVER STREET STUDIO", { size: 11, weight: 700, w: 200 }),
+              ],
+              { dir: "row", gap: 10, valign: "middle", w: 246 },
+            ),
+            box([], { w: 226, height: 1 }),
+            text("ALL DATES", { size: 11, weight: 700, w: 80 }, "https://studio.example/dates"),
+          ],
+          { dir: "row", padding: [20, 24, 20, 24], valign: "middle" },
+        ),
+        box(
+          [
+            box(
+              [
+                box([text("WINTER CLASSES", { size: 11, weight: 700, color: "#ffffff" })], {
+                  bg: "#2f4fd8",
+                  radius: 400,
+                  padding: [4, 12, 4, 12],
+                  w: 140,
+                }),
+                text("come make with us!", { size: 18, color: "#2f4fd8", w: 170 }),
+              ],
+              { dir: "row", gap: 12, valign: "middle" },
+            ),
+            space(16),
+            text("Make a rug this winter", {
+              size: 44,
+              weight: 700,
+              font: SERIF,
+              color: "#1c1c1c",
+            }),
+            space(20),
+            box(
+              [
+                box([text("Book a workshop", { size: 15, weight: 700, color: "#ffffff" })], {
+                  bg: "#2f4fd8",
+                  radius: 400,
+                  padding: [12, 22, 12, 22],
+                  href: "https://studio.example/book",
+                  w: 170,
+                }),
+                box([text("Open studio hours", { size: 15, weight: 700, color: "#1c1c1c" })], {
+                  borderColor: "#1c1c1c",
+                  borderWidth: 2,
+                  radius: 400,
+                  padding: [12, 22, 12, 22],
+                  href: "https://studio.example/open",
+                  w: 180,
+                }),
+                box([], { w: 190, height: 1 }),
+              ],
+              { dir: "row", gap: 12 },
+            ),
+            space(32),
+            box(
+              [
+                text("Upcoming sessions", { size: 24, weight: 700, font: SERIF, w: 260 }),
+                box([], { w: 162, height: 1 }),
+                text("SMALL GROUPS · MAX 8", { size: 11, weight: 700, color: "#5a5a5a", w: 130 }),
+              ],
+              { dir: "row", valign: "bottom" },
+            ),
+            space(16),
+            session("DEC", "12", "Intro to tufting"),
+            space(12),
+            session("DEC", "19", "Tufted mirror"),
+          ],
+          { padding: [0, 24, 32, 24] },
+        ),
+      ],
+      { bg: "#fbf8f4" },
+    ),
+  })!;
+}
+
+describe("docFromFixed: rows of the design's own shape", () => {
+  const doc = docFromFixed(classes(), defaultDoc("ttw"), "Winter classes");
+  const rows = doc.sections.flatMap((s) => s.rows);
+  const rowWith = (words: string) =>
+    rows.find((r) =>
+      r.columns.some((c) =>
+        c.blocks.some(
+          (b) =>
+            ((b.type === "paragraph" || b.type === "heading") && b.html.includes(words)) ||
+            (b.type === "button" && b.label === words),
+        ),
+      ),
+    )!;
+
+  it("keeps the header's two sides apart, the logo beside the name, at their own widths", () => {
+    const header = rowWith("ALL DATES");
+    // The logo and the name sat in a row of their own: they take their places in this one.
+    expect(header.columns.length).toBe(3);
+    expect(header.columns[0].blocks[0].type).toBe("image");
+    expect(header.columns[1].blocks[0].type).toBe("paragraph");
+    const widths = header.styles?.widths ?? [];
+    expect(widths.length).toBe(3);
+    // The empty space before ALL DATES goes to the name, so ALL DATES ends at the right.
+    expect(widths[1]).toBeGreaterThan(55);
+    expect(widths[2]).toBeLessThan(22);
+    expect(header.styles?.gap).toBe(10);
+    expect(header.styles?.valign).toBe("middle");
+  });
+
+  it("puts a pill and words beside it side by side, as wide as they were and lined up", () => {
+    const row = rowWith("come make with us!");
+    expect(row.columns.length).toBe(2);
+    expect(row.styles?.widths?.reduce((a, b) => a + b, 0)).toBeLessThan(70);
+    expect(row.styles?.valign).toBe("middle");
+    expect(row.styles?.gap).toBe(12);
+    const pill = row.columns[0].blocks[0];
+    expect(pill.type === "paragraph" && pill.pill?.bg).toBe("#2f4fd8");
+  });
+
+  it("sets two buttons next to each other, the second outlined", () => {
+    const row = rowWith("Book a workshop");
+    expect(row.columns.length).toBe(2);
+    expect(row.styles?.align ?? "left").toBe("left");
+    expect(row.styles?.widths?.reduce((a, b) => a + b, 0)).toBeLessThan(80);
+    expect(row.styles?.gap).toBe(12);
+    // Too wide for a phone side by side, so they go one under the other there.
+    expect(row.stackOnMobile).toBe(true);
+    const [first, second] = row.columns.map((c) => c.blocks[0]);
+    expect(first.type === "button" && first.fill).toBe("#2f4fd8");
+    expect(first.type === "button" && first.outline).toBeUndefined();
+    expect(second.type === "button" && second.outline).toEqual({ width: 2, color: "#1c1c1c" });
+    // Its fill is the color behind it, so it reads as an outline.
+    expect(second.type === "button" && second.fill).toBe("#fbf8f4");
+  });
+
+  it("makes each session a card row: a date tile, the words, and the link, lined up", () => {
+    const card = rowWith("Intro to tufting");
+    expect(card.columns.length).toBe(3);
+    expect(card.styles).toMatchObject({
+      background: "#f2eeeb",
+      border: { style: "solid", width: 1, color: "#e3dbd2" },
+      radius: 16,
+      valign: "middle",
+      gap: 16,
+      padding: { top: 16, right: 16, bottom: 16, left: 16 },
+    });
+    const tile = card.columns[0];
+    expect(tile.styles).toEqual({ background: "#1f2a44", radius: 10, padding: 8 });
+    expect(tile.blocks.map((b) => b.type)).toEqual(["paragraph", "heading"]);
+    expect(card.stackOnMobile).toBe(false);
+    // The second card sits under the first with the design's space between, not a spacer.
+    const second = rowWith("Tufted mirror");
+    expect(second.styles?.margin?.top).toBe(12);
+    expect(rows.some((r) => r.columns.some((c) => c.blocks.some((b) => b.type === "spacer")))).toBe(
+      false,
+    );
+  });
+
+  it("survives tidying and writes the cards out as tables", () => {
+    expect(normalizeDoc(doc)).toEqual(doc);
+    const html = renderDocHtml(doc);
+    expect(html).toContain("border-radius:16px");
+    expect(html).toContain('valign="middle"');
+    expect(html).toContain("border:2px solid #1c1c1c");
+    expect(html).toContain("background:#1f2a44;border-radius:10px;padding:8px;");
   });
 });

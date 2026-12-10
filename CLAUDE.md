@@ -1501,7 +1501,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   built-in templates recoloured to the workspace's brand kit
   (`lib/brand/email.ts`). We don't send email: the person copies the HTML
   into their own email tool. Saved sections and templates are `configs`
-  (module `social`), so only owners and admins can change them. Pictures
+  (module `social`), so only owners and admins can change them. A row can
+  have a look of its own (`Row.styles`: column widths in percents, where
+  the columns sit, lining up, the gap, and the row as a card with color,
+  border, corners and room inside and around; `rowLayout` shares the width
+  for the canvas and the export alike) and a column a color box
+  (`Column.styles`); a button can be outlined (`outline`). Plain rows carry
+  no `styles` at all; keep `email-doc-rows.test.ts` passing. Pictures
   with words on them (email banners, slides for posts) are made in the
   designer (`components/slides`, drawn in the browser with the workspace's
   kit and the app's own fonts) and uploaded as ordinary assets with their
