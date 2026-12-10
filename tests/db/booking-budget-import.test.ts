@@ -372,3 +372,56 @@ describe("classroom vendors and supplies", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("money in from workshops sold through the shop", () => {
+  const revenue = (who: User, tenant: string) =>
+    as<{ r: { revenue_cents: number; seats: number; orders: number } }>(
+      who,
+      "select public.booking_shop_revenue($1, now() - interval '30 days', now() + interval '1 day') as r",
+      [tenant],
+    ).then((rows) => rows[0].r);
+
+  it("adds up the workshop items in the shop's orders, as the earlier app did", async () => {
+    await db.query(
+      "update public.services set shop_product_id = '111' where tenant_id = $1 and name = 'Mini tufting'",
+      [tenantA],
+    );
+    const order = async (
+      ext: string,
+      extra: string,
+      lines: [string | null, string, number, number][],
+    ) => {
+      const { rows } = await db.query<{ id: string }>(
+        `insert into public.orders (tenant_id, provider, external_id, processed_at, cancelled_at, is_test)
+         values ($1, 'shopify', $2, ${extra}) returning id`,
+        [tenantA, ext],
+      );
+      for (const [i, [product, title, qty, price]] of lines.entries()) {
+        await db.query(
+          `insert into public.order_lines (tenant_id, order_id, external_id, product_external_id, title, quantity, unit_price)
+           values ($1, $2, $3, $4, $5, $6, $7)`,
+          [tenantA, rows[0].id, `${ext}-${i}`, product, title, qty, price],
+        );
+      }
+    };
+    await order("o1", "now() - interval '2 days', null, false", [
+      ["111", "Mini tufting", 2, 95.5],
+      ["999", "Yarn", 3, 10],
+    ]);
+    await order("o2", "now() - interval '3 days', null, false", [
+      [null, "Mini Tufting (old listing)", 1, 80],
+      [null, "Mini tufting private party", 1, 500],
+    ]);
+    await order("o3", "now() - interval '3 days', now(), false", [["111", "Mini tufting", 1, 95]]);
+    await order("o4", "now() - interval '3 days', null, true", [["111", "Mini tufting", 1, 95]]);
+    await order("o5", "now() - interval '90 days', null, false", [["111", "Mini tufting", 1, 95]]);
+
+    expect(await revenue(alice, tenantA)).toEqual({ revenue_cents: 27100, seats: 3, orders: 2 });
+  });
+
+  it("owners and admins of that workspace only", async () => {
+    await expect(revenue(member, tenantA)).rejects.toThrow(/owners and admins/i);
+    await expect(revenue(bob, tenantA)).rejects.toThrow(/owners and admins/i);
+    expect(await revenue(bob, tenantB)).toEqual({ revenue_cents: 0, seats: 0, orders: 0 });
+  });
+});
