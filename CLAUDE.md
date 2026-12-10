@@ -731,6 +731,14 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `book_from_eventbrite` does (matched by earlier id, then Eventbrite order,
   then shop order and date), and keep `customer_phone` / `text_opt_in`
   (texts follow them only once texts are switched on). Keep `tests/db/booking-imports.test.ts` passing.
+  The budget comes across the same way (five more kinds in the same box:
+  fixed costs with their months, material rates, other income, workshop
+  sizes, each date's own costs) through ONE function,
+  `import_booking_budget(p_kind, …)`, matched by `import_ref` on the
+  `budget_*` tables, else by what a row says; sizes and date costs land only
+  on workshops and dates already here, and a date cost the file leaves
+  empty stays as it is. Teaching rates stay a person's typing. Keep
+  `tests/db/booking-budget-import.test.ts` passing.
   A workshop can instead be sold through the business's own shop
   (`services.shop_product_id`): the date picker on the product page
   (`public/booking-widget.js`, plain JS in a shadow root, reads

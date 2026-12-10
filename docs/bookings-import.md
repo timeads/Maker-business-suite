@@ -205,6 +205,48 @@ where (c.channel = 'email' and coalesce(t.body_email, '') <> '')
 order by t.key, c.channel;
 ```
 
+## 5. Budget
+
+Your earlier app's Budget page, in five files, chosen under "Budget" in the same box. Bring them after workshops and dates: sizes point at workshops and each date's costs at dates. Every file is matched by the earlier app's id, so bringing one in again changes nothing.
+
+The teaching rates (yours and a contractor's, by the hour) and the hours added on top of each class are three numbers: type them once under Settings → Bookings → Budget. The earlier app's "me" is the first teacher there (You) and "contractor" the second. A date with no flat fee of its own is priced at its teacher's rate, as before.
+
+Fixed costs, with the months each amount applied (a rent that changed is two rows):
+
+```sql
+select id, name, amount, active, effective_from, effective_to
+from fixed_expenses
+order by name, effective_from;
+```
+
+Material rates by the square foot:
+
+```sql
+select id, name, cost_per_sqft, active from material_costs order by name;
+```
+
+Other income:
+
+```sql
+select id, label, amount, received_on from other_income order by received_on;
+```
+
+Workshop sizes:
+
+```sql
+select id as workshop_id, title as workshop, frame_width_in, frame_height_in
+from workshops
+where frame_width_in > 0 and frame_height_in > 0;
+```
+
+Each date's own costs (only the dates that have one; an empty cell leaves that cost as it is here):
+
+```sql
+select id as session_id, teaching_cost, taught_by, frame_width_in, frame_height_in
+from sessions
+where teaching_cost is not null or taught_by is not null or frame_width_in is not null;
+```
+
 ## Running the queries
 
 The queries only read. Run them against the earlier app's database, either way:

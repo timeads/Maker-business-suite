@@ -47,11 +47,17 @@ const OOPS = "That didn't work, and nothing was changed. Please try again.";
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SHOWN_PROBLEMS = 200;
 
-const FUNCTIONS: Record<BookingImportKind, string> = {
+const FUNCTIONS: Partial<Record<BookingImportKind, string>> = {
   workshops: "import_booking_workshops",
   dates: "import_booking_dates",
   bookings: "import_bookings",
 };
+
+/** The database function for a kind of file, and what it takes beyond the rows. The budget's files share one. */
+const call = (kind: BookingImportKind) =>
+  FUNCTIONS[kind]
+    ? { fn: FUNCTIONS[kind], extra: {} }
+    : { fn: "import_booking_budget", extra: { p_kind: kind } };
 
 async function context(slug: string) {
   const user = await requireUser(`/w/${slug}/settings/bookings/import`);
@@ -105,7 +111,9 @@ async function look(
   const read = readBookingImport(kind, text, { timeZone: ctx.tenant.timezone });
   if (!read.ok) return { error: read.error };
 
-  const { data, error } = await ctx.supabase.rpc(FUNCTIONS[kind], {
+  const { fn, extra } = call(kind);
+  const { data, error } = await ctx.supabase.rpc(fn, {
+    ...extra,
     p_tenant_id: ctx.tenant.id,
     p_request_key: null,
     p_rows: read.payload,
@@ -192,7 +200,9 @@ export async function runBookingImport(
     return { error: "There is nothing in that file we can bring in." };
   }
 
-  const { data, error } = await ctx.supabase.rpc(FUNCTIONS[kind], {
+  const { fn, extra } = call(kind);
+  const { data, error } = await ctx.supabase.rpc(fn, {
+    ...extra,
     p_tenant_id: ctx.tenant.id,
     p_request_key: requestKey,
     p_rows: result.payload,

@@ -1,4 +1,5 @@
 import { parseCsv, type CsvRow } from "../../stock/import/csv";
+import { plural } from "../../stock/import/words";
 import { zonedTimeToUtc } from "../slots";
 
 /**
@@ -15,7 +16,16 @@ import { zonedTimeToUtc } from "../slots";
  * Stock's imports (lib/stock/import), whose CSV reader this uses.
  */
 
-export const BOOKING_IMPORT_KINDS = ["workshops", "dates", "bookings"] as const;
+export const BOOKING_IMPORT_KINDS = [
+  "workshops",
+  "dates",
+  "bookings",
+  "fixed_costs",
+  "material_rates",
+  "other_income",
+  "workshop_sizes",
+  "date_costs",
+] as const;
 export type BookingImportKind = (typeof BOOKING_IMPORT_KINDS)[number];
 export const isBookingImportKind = (value: string): value is BookingImportKind =>
   (BOOKING_IMPORT_KINDS as readonly string[]).includes(value);
@@ -82,6 +92,37 @@ export const BOOKING_ALIASES: Record<BookingImportKind, Record<string, string[]>
     followup_text_sent_at: ["followup_24h_sms_sent_at", "followup_sms_sent_at"],
     amount_paid: ["paid", "amount"],
   },
+  fixed_costs: {
+    id: ["expense_id", "fixed_expense_id"],
+    name: ["expense", "label"],
+    amount: ["monthly", "monthly_amount", "per_month"],
+    effective_from: ["from_month", "from", "starts"],
+    effective_to: ["to_month", "until", "ends"],
+  },
+  material_rates: {
+    id: ["material_id", "material_cost_id"],
+    name: ["material"],
+    cost_per_sqft: ["per_sqft", "rate", "cost"],
+  },
+  other_income: {
+    id: ["income_id"],
+    label: ["name", "description"],
+    amount: ["paid"],
+    received_on: ["received", "date", "day"],
+  },
+  workshop_sizes: {
+    workshop_id: ["id"],
+    workshop: ["name", "title", "workshop_name"],
+    frame_width_in: ["width", "width_in"],
+    frame_height_in: ["height", "height_in"],
+  },
+  date_costs: {
+    session_id: ["date_id"],
+    teaching_cost: ["teaching_fee", "flat_fee"],
+    taught_by: ["teacher"],
+    frame_width_in: ["width", "width_in"],
+    frame_height_in: ["height", "height_in"],
+  },
 };
 
 /** The columns a file can't do without. `workshop` means a workshop id, or its name. */
@@ -89,12 +130,34 @@ const REQUIRED: Record<BookingImportKind, string[]> = {
   workshops: ["name"],
   dates: ["workshop", "starts_at"],
   bookings: ["session_id", "seats"],
+  fixed_costs: ["name", "amount"],
+  material_rates: ["name", "cost_per_sqft"],
+  other_income: ["label", "amount", "received_on"],
+  workshop_sizes: ["workshop", "frame_width_in", "frame_height_in"],
+  date_costs: ["session_id", "cost"],
+};
+
+/** A needed "column" any one of several columns can stand for, and how to name it. */
+const EITHER: Partial<Record<BookingImportKind, Record<string, [string[], string]>>> = {
+  dates: { workshop: [["workshop_id", "workshop"], "“workshop_id” (or “workshop”)"] },
+  workshop_sizes: { workshop: [["workshop_id", "workshop"], "“workshop_id” (or “name”)"] },
+  date_costs: {
+    cost: [
+      ["teaching_cost", "taught_by", "frame_width_in"],
+      "at least one of “teaching_cost”, “taught_by” or “frame_width_in”",
+    ],
+  },
 };
 
 const FILE_WORDS: Record<BookingImportKind, string> = {
   workshops: "workshops",
   dates: "dates",
   bookings: "bookings",
+  fixed_costs: "fixed costs",
+  material_rates: "material rates",
+  other_income: "other income",
+  workshop_sizes: "workshop sizes",
+  date_costs: "date costs",
 };
 
 function present(kind: BookingImportKind, headers: string[]) {
@@ -102,20 +165,32 @@ function present(kind: BookingImportKind, headers: string[]) {
   const source = (column: string): string | null =>
     [column, ...(BOOKING_ALIASES[kind][column] ?? [])].find((name) => set.has(name)) ?? null;
   const has = (column: string) => source(column) !== null;
-  const needs = (column: string) =>
-    kind === "dates" && column === "workshop" ? has("workshop_id") || has("workshop") : has(column);
+  const needs = (column: string) => {
+    const either = EITHER[kind]?.[column];
+    return either ? either[0].some(has) : has(column);
+  };
   return { source, has, needs };
 }
 
-/** Which kind of file these headings belong to; bookings first, as they name the most. */
+/** Whether these headings have every column a kind of file can't do without. */
+export function fitsBookingImportKind(kind: BookingImportKind, headers: string[]): boolean {
+  const { needs } = present(kind, headers);
+  return REQUIRED[kind].every(needs);
+}
+
+/** Which kind of file these headings belong to; the ones that name the most first. */
 export function guessBookingImportKind(headers: string[]): BookingImportKind | null {
-  const order: BookingImportKind[] = ["bookings", "dates", "workshops"];
-  return (
-    order.find((kind) => {
-      const { needs } = present(kind, headers);
-      return REQUIRED[kind].every(needs);
-    }) ?? null
-  );
+  const order: BookingImportKind[] = [
+    "bookings",
+    "date_costs",
+    "other_income",
+    "material_rates",
+    "fixed_costs",
+    "workshop_sizes",
+    "dates",
+    "workshops",
+  ];
+  return order.find((kind) => fitsBookingImportKind(kind, headers)) ?? null;
 }
 
 type Row = { line: number; has: (column: string) => boolean; get: (column: string) => string };
@@ -144,9 +219,7 @@ function open(
   const { source, has, needs } = present(kind, file.headers);
   const missing = REQUIRED[kind].filter((column) => !needs(column));
   if (missing.length > 0) {
-    const names = missing.map((column) =>
-      kind === "dates" && column === "workshop" ? "“workshop_id” (or “workshop”)" : `“${column}”`,
-    );
+    const names = missing.map((column) => EITHER[kind]?.[column]?.[1] ?? `“${column}”`);
     return {
       ok: false,
       error: `A ${FILE_WORDS[kind]} file needs ${names.length === 1 ? "a column called" : "columns called"} ${names.join(" and ")}. This file's columns are: ${file.headers.join(", ")}.`,
@@ -579,6 +652,235 @@ function readBookings(rows: Row[], timeZone: string) {
   return { payload, problems, notes };
 }
 
+// ---------------------------------------------------------------------------
+// The budget's files
+// ---------------------------------------------------------------------------
+
+/** "2026-03", "2026-03-01", "3/1/2026", "3/2026" → "2026-03-01". */
+export function readMonth(typed: string): string | null {
+  const text = typed.trim();
+  let y: number, m: number;
+  let match = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?:[T ].*)?$/.exec(text);
+  if (match) {
+    [y, m] = [Number(match[1]), Number(match[2])];
+    if (match[3] !== undefined && !realDay(y, m, Number(match[3]))) return null;
+  } else {
+    match = /^(\d{1,2})\/(?:(\d{1,2})\/)?(\d{4})$/.exec(text);
+    if (!match) return null;
+    [m, y] = [Number(match[1]), Number(match[3])];
+    if (match[2] !== undefined && !realDay(y, m, Number(match[2]))) return null;
+  }
+  return realDay(y, m, 1) ? `${y}-${pad(m)}-01` : null;
+}
+
+/** "2026-03-14" or "3/14/2026" → "2026-03-14". */
+export function readDay(typed: string): string | null {
+  const text = typed.trim();
+  let match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(text);
+  let y: number, m: number, d: number;
+  if (match) [y, m, d] = [1, 2, 3].map((i) => Number(match![i]));
+  else {
+    match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    if (!match) return null;
+    [m, d, y] = [1, 2, 3].map((i) => Number(match![i]));
+  }
+  return realDay(y, m, d) ? `${y}-${pad(m)}-${pad(d)}` : null;
+}
+
+function month(row: Row, column: string, what: string): string | null {
+  const typed = row.get(column);
+  if (typed.trim() === "") return null;
+  return (
+    readMonth(typed) ?? bad(`“${typed}” isn't a month we can read (${what}). Write it like 2026-03`)
+  );
+}
+
+/** "$0.0125" → 125, in hundredths of a cent; anything finer is rounded. */
+export function readCentiCents(typed: string): number | null {
+  const text = typed.replace(/[$,\s]/g, "");
+  if (!/^\d{1,5}(\.\d{1,8})?$/.test(text)) return null;
+  const [units, part = ""] = text.split(".");
+  const four = Number(part.slice(0, 4).padEnd(4, "0"));
+  const up = part.length > 4 && Number(part[4]) >= 5 ? 1 : 0;
+  return Number(units) * 10_000 + four + up;
+}
+
+/** A size in inches, to two places: "36", "24.5". */
+function inches(row: Row, column: string, what: string): number | null {
+  const typed = row.get(column).replace(/["\s]|in$/gi, "");
+  if (typed === "") return null;
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(typed) || Number(typed) > 1000) {
+    return bad(`“${row.get(column)}” isn't a size in inches (${what})`);
+  }
+  return Number(typed);
+}
+
+function label(row: Row, column: string, what: string): string {
+  const value = row.get(column).replace(/\s+/g, " ").trim();
+  if (!value) return bad(`${what} is empty`);
+  if (value.length > 120) return bad(`${what} is longer than 120 characters`);
+  return value;
+}
+
+function readFixedCosts(rows: Row[]) {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  let earliest = 0;
+  const payload = eachRow(rows, problems, (row) => {
+    const id = ref(row, "id");
+    onceEach(seen, id, "cost");
+    const name = label(row, "name", "The name");
+    const amount = cents(row, "amount", "amount a month");
+    if (amount === null) return bad("A fixed cost needs its amount a month");
+    let from = month(row, "effective_from", "first month") ?? "2000-01-01";
+    // The earlier app's "since forever" is the first of January 2000.
+    if (from < "2000-01-01") from = "2000-01-01";
+    if (from === "2000-01-01") earliest += 1;
+    const to = month(row, "effective_to", "last month");
+    if (to !== null && to < from) return bad("Its last month is before its first");
+    const out: Record<string, unknown> = {
+      line: row.line,
+      name,
+      monthly_cents: amount,
+      from_month: from,
+      to_month: to,
+    };
+    if (id) out.ref = id;
+    const active = yesNo(row, "active");
+    if (active !== null) out.active = active;
+    return out;
+  });
+  const notes = [
+    "Each cost counts in the months between its first and last month, as in your earlier app.",
+  ];
+  if (earliest > 0) {
+    notes.push(
+      `${plural(earliest, "cost has", "costs have")} no first month, so ${earliest === 1 ? "it counts" : "they count"} in every month back to the start.`,
+    );
+  }
+  return { payload, problems, notes };
+}
+
+function readMaterialRates(rows: Row[]) {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  const payload = eachRow(rows, problems, (row) => {
+    const id = ref(row, "id");
+    onceEach(seen, id, "material");
+    const name = label(row, "name", "The name");
+    const typed = row.get("cost_per_sqft");
+    if (typed.trim() === "") return bad("A material needs its cost per square foot");
+    const rate = readCentiCents(typed);
+    if (rate === null || rate > 100_000_000) {
+      return bad(`“${typed}” isn't an amount (cost per square foot)`);
+    }
+    const out: Record<string, unknown> = { line: row.line, name, centi_cents_per_sqft: rate };
+    if (id) out.ref = id;
+    const active = yesNo(row, "active");
+    if (active !== null) out.active = active;
+    return out;
+  });
+  return { payload, problems, notes: [] as string[] };
+}
+
+function readOtherIncome(rows: Row[]) {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  const payload = eachRow(rows, problems, (row) => {
+    const id = ref(row, "id");
+    onceEach(seen, id, "income");
+    const words = label(row, "label", "What it was for");
+    const amount = cents(row, "amount", "amount");
+    if (amount === null) return bad("Income needs its amount");
+    const typed = row.get("received_on");
+    const day =
+      readDay(typed) ??
+      bad(
+        typed.trim() === ""
+          ? "Income needs the day it came in"
+          : `“${typed}” isn't a day we can read (received). Write it like 2026-03-04`,
+      );
+    const out: Record<string, unknown> = {
+      line: row.line,
+      label: words,
+      amount_cents: amount,
+      received_on: day,
+    };
+    if (id) out.ref = id;
+    return out;
+  });
+  return { payload, problems, notes: [] as string[] };
+}
+
+function readWorkshopSizes(rows: Row[]) {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  const payload = eachRow(rows, problems, (row) => {
+    const id = ref(row, "workshop_id");
+    const name = row.get("workshop").replace(/\s+/g, " ").trim();
+    if (!id && !name) return bad("Say which workshop: its id or its name");
+    onceEach(seen, id ?? name, "workshop");
+    const width = inches(row, "frame_width_in", "width");
+    const height = inches(row, "frame_height_in", "height");
+    if (width === null || height === null) return bad("A size needs both its width and height");
+    const out: Record<string, unknown> = {
+      line: row.line,
+      frame_width_in: width,
+      frame_height_in: height,
+    };
+    if (id) out.workshop_ref = id;
+    if (name) out.workshop = name.slice(0, 80);
+    return out;
+  });
+  return { payload, problems, notes: [] as string[] };
+}
+
+const TEACHER = /^[a-z0-9-]{1,20}$/;
+
+function readDateCosts(rows: Row[], has: (column: string) => boolean) {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  let nothing = 0;
+  const payload = eachRow(rows, problems, (row) => {
+    const id = ref(row, "session_id");
+    if (!id) return bad("Say which date: its session_id");
+    onceEach(seen, id, "date");
+    const out: Record<string, unknown> = { line: row.line, session_ref: id };
+    const fee = cents(row, "teaching_cost", "flat teaching fee");
+    if (fee !== null) out.teaching_cents = fee;
+    const who = row.get("taught_by").trim().toLowerCase();
+    if (who) {
+      if (!TEACHER.test(who)) return bad(`“${row.get("taught_by")}” isn't a teacher we can read`);
+      out.teacher = who;
+    }
+    if (has("frame_width_in") || has("frame_height_in")) {
+      const width = inches(row, "frame_width_in", "width");
+      const height = inches(row, "frame_height_in", "height");
+      if ((width === null) !== (height === null)) {
+        return bad("A size needs both its width and height");
+      }
+      if (width !== null) {
+        out.frame_width_in = width;
+        out.frame_height_in = height;
+      }
+    }
+    if (Object.keys(out).length === 2) {
+      nothing += 1;
+      return null;
+    }
+    return out;
+  });
+  const notes = [
+    "Who taught is matched to the teachers in Settings → Bookings → Budget: “me” is you and “contractor” is a teacher you pay. A date with no flat fee is priced at that teacher's hourly rate, so check the rates there. A cost the file leaves empty stays as it is here.",
+  ];
+  if (nothing > 0) {
+    notes.push(
+      `${plural(nothing, "date has", "dates have")} nothing of ${nothing === 1 ? "its" : "their"} own to bring in, so ${nothing === 1 ? "it was" : "they were"} skipped.`,
+    );
+  }
+  return { payload, problems, notes };
+}
+
 export function readBookingImport(
   kind: BookingImportKind,
   input: string,
@@ -592,7 +894,17 @@ export function readBookingImport(
       ? readWorkshops(rows, has)
       : kind === "dates"
         ? readDates(rows, has, context.timeZone)
-        : readBookings(rows, context.timeZone);
+        : kind === "bookings"
+          ? readBookings(rows, context.timeZone)
+          : kind === "fixed_costs"
+            ? readFixedCosts(rows)
+            : kind === "material_rates"
+              ? readMaterialRates(rows)
+              : kind === "other_income"
+                ? readOtherIncome(rows)
+                : kind === "workshop_sizes"
+                  ? readWorkshopSizes(rows)
+                  : readDateCosts(rows, has);
   return { ok: true, kind, read: rows.length, ...result };
 }
 
@@ -650,4 +962,9 @@ export const BOOKING_COLUMNS: Record<BookingImportKind, string[]> = {
     "followup_text_sent_at",
     "amount_paid",
   ],
+  fixed_costs: ["id", "name", "amount", "effective_from", "effective_to", "active"],
+  material_rates: ["id", "name", "cost_per_sqft", "active"],
+  other_income: ["id", "label", "amount", "received_on"],
+  workshop_sizes: ["workshop_id", "workshop", "frame_width_in", "frame_height_in"],
+  date_costs: ["session_id", "teaching_cost", "taught_by", "frame_width_in", "frame_height_in"],
 };

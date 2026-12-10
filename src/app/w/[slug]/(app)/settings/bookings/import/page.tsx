@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { isBookingImportKind } from "@/lib/bookings/import/files";
-import { BOOKING_IMPORT_GUIDE, BOOKING_IMPORT_ORDER } from "@/lib/bookings/import/guide";
+import {
+  BOOKING_IMPORT_GUIDE,
+  BOOKING_IMPORT_ORDER,
+  BUDGET_IMPORT_ORDER,
+} from "@/lib/bookings/import/guide";
 import { bookingCountLines } from "@/lib/bookings/import/words";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
@@ -43,7 +47,7 @@ export default async function BookingImportPage({ params }: { params: Promise<{ 
       <SectionHeading
         back={{ href: `/w/${tenant.slug}/bookings`, label: "Bookings" }}
         title="Bring your bookings across"
-        description="Workshops, dates and who's booked, from the booking app you used before, as spreadsheets saved as CSV."
+        description="Workshops, dates, who's booked and your budget, from the booking app you used before, as spreadsheets saved as CSV."
       />
       <Card>
         <CardHeader>
@@ -88,19 +92,21 @@ export default async function BookingImportPage({ params }: { params: Promise<{ 
         <CardHeader>
           <CardTitle>What each file needs</CardTitle>
           <CardDescription>
-            Bring them in this order: dates point at workshops, and bookings at dates. The first
-            line of a file names its columns; their order doesn&apos;t matter, and ones we
-            don&apos;t know are ignored. Times with no time zone are read on your workspace&apos;s
-            clock ({tenant.timezone.replace(/_/g, " ")}).
+            Bring them in this order: dates point at workshops, and bookings at dates. The
+            budget&apos;s files come after: sizes point at workshops and each date&apos;s costs at
+            dates. The first line of a file names its columns; their order doesn&apos;t matter, and
+            ones we don&apos;t know are ignored. Times with no time zone are read on your
+            workspace&apos;s clock ({tenant.timezone.replace(/_/g, " ")}).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {BOOKING_IMPORT_ORDER.map((kind, index) => {
+          {[...BOOKING_IMPORT_ORDER, ...BUDGET_IMPORT_ORDER].map((kind, index) => {
             const guide = BOOKING_IMPORT_GUIDE[kind];
             return (
               <details key={kind} className="border-border rounded-lg border px-3 py-2">
                 <summary className="cursor-pointer text-sm font-semibold">
-                  {index + 1}. {guide.title}
+                  {index < BOOKING_IMPORT_ORDER.length ? `${index + 1}. ` : ""}
+                  {guide.title}
                 </summary>
                 <p className="font-read text-muted-foreground mt-2 text-sm">
                   {guide.about} {guide.matchedBy}

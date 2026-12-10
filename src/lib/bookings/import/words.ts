@@ -19,6 +19,11 @@ const NOUN: Record<BookingImportKind, [string, string]> = {
   workshops: ["workshop", "workshops"],
   dates: ["date", "dates"],
   bookings: ["booking", "bookings"],
+  fixed_costs: ["fixed cost", "fixed costs"],
+  material_rates: ["material rate", "material rates"],
+  other_income: ["income entry", "income entries"],
+  workshop_sizes: ["workshop size", "workshop sizes"],
+  date_costs: ["date's costs", "dates' costs"],
 };
 
 /** What the counts mean, in the words on the page. */

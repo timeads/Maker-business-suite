@@ -3,16 +3,21 @@ import {
   BOOKING_ALIASES,
   BOOKING_COLUMNS,
   BOOKING_IMPORT_KINDS,
+  fitsBookingImportKind,
   guessBookingImportKind,
+  readCentiCents,
+  readDay,
+  readMonth,
   readBookingImport,
   readMoment,
   readTags,
+  type BookingImportKind,
 } from "./files";
 import { BOOKING_IMPORT_GUIDE } from "./guide";
 import { bookingCountLines } from "./words";
 
 const NY = "America/New_York";
-const read = (kind: "workshops" | "dates" | "bookings", text: string) => {
+const read = (kind: BookingImportKind, text: string) => {
   const result = readBookingImport(kind, text, { timeZone: NY });
   if (!result.ok) throw new Error(result.error);
   return result;
@@ -282,5 +287,117 @@ describe("the words for the counts", () => {
     expect(
       bookingCountLines("bookings", { new: 0, changed: 0, same: 0, refused: [] }, true),
     ).toEqual(["Nothing in this file would change anything."]);
+  });
+});
+
+describe("the budget's files", () => {
+  it("reads months, days and rates by the square foot", () => {
+    expect(readMonth("2026-03")).toBe("2026-03-01");
+    expect(readMonth("2026-03-01")).toBe("2026-03-01");
+    expect(readMonth("3/1/2026")).toBe("2026-03-01");
+    expect(readMonth("3/2026")).toBe("2026-03-01");
+    expect(readMonth("2026-13")).toBeNull();
+    expect(readDay("2026-05-02")).toBe("2026-05-02");
+    expect(readDay("5/2/2026")).toBe("2026-05-02");
+    expect(readDay("2026-02-30")).toBeNull();
+    expect(readCentiCents("0.0125")).toBe(125);
+    expect(readCentiCents("$1.5")).toBe(15000);
+    expect(readCentiCents("0.012345")).toBe(123);
+    expect(readCentiCents("0.01235")).toBe(124);
+    expect(readCentiCents("abc")).toBeNull();
+  });
+
+  it("reads fixed costs as the earlier app wrote them", () => {
+    const r = read(
+      "fixed_costs",
+      [
+        "id,name,amount,active,effective_from,effective_to",
+        "f1,Rent,1800,true,2000-01-01,2026-01-01",
+        "f2,Rent,1950.50,true,2026-02-01,null",
+        "f3,Internet,,true,,",
+        "f4,Storage,40,true,2026-05-01,2026-01-01",
+      ].join("\n"),
+    );
+    expect(r.payload).toEqual([
+      {
+        line: 2,
+        ref: "f1",
+        name: "Rent",
+        monthly_cents: 180000,
+        from_month: "2000-01-01",
+        to_month: "2026-01-01",
+        active: true,
+      },
+      {
+        line: 3,
+        ref: "f2",
+        name: "Rent",
+        monthly_cents: 195050,
+        from_month: "2026-02-01",
+        to_month: null,
+        active: true,
+      },
+    ]);
+    expect(r.problems.map((p) => p.line)).toEqual([4, 5]);
+    expect(r.notes.join(" ")).toMatch(/1 cost has no first month/);
+  });
+
+  it("reads material rates and other income", () => {
+    expect(
+      read("material_rates", "id,name,cost_per_sqft,active\nm1,Yarn,0.0125,true").payload,
+    ).toEqual([{ line: 2, ref: "m1", name: "Yarn", centi_cents_per_sqft: 125, active: true }]);
+    const income = read(
+      "other_income",
+      "id,label,amount,received_on\ni1,Private class,450,2026-05-02\ni2,Gift,20,",
+    );
+    expect(income.payload).toEqual([
+      {
+        line: 2,
+        ref: "i1",
+        label: "Private class",
+        amount_cents: 45000,
+        received_on: "2026-05-02",
+      },
+    ]);
+    expect(income.problems.map((p) => p.line)).toEqual([3]);
+  });
+
+  it("reads sizes, and each date's own costs leaving empty ones alone", () => {
+    expect(
+      read("workshop_sizes", "id,name,frame_width_in,frame_height_in\nw1,Mini,24,18").payload,
+    ).toEqual([
+      { line: 2, workshop_ref: "w1", workshop: "Mini", frame_width_in: 24, frame_height_in: 18 },
+    ]);
+    const r = read(
+      "date_costs",
+      [
+        "session_id,teaching_cost,taught_by,frame_width_in,frame_height_in",
+        "11111111-1111-4111-8111-111111111111,150,Contractor,,",
+        "s2,,,,",
+        "s3,,me,12,",
+      ].join("\n"),
+    );
+    expect(r.payload).toEqual([
+      {
+        line: 2,
+        session_ref: "11111111-1111-4111-8111-111111111111",
+        teaching_cents: 15000,
+        teacher: "contractor",
+      },
+    ]);
+    expect(r.problems.map((p) => p.line)).toEqual([4]);
+    expect(r.notes.join(" ")).toMatch(/1 date has nothing of its own/);
+  });
+
+  it("are told apart from the bookings files, and a chosen kind that fits is kept", () => {
+    expect(guessBookingImportKind(["id", "name", "amount", "effective_from"])).toBe("fixed_costs");
+    expect(guessBookingImportKind(["id", "name", "cost_per_sqft"])).toBe("material_rates");
+    expect(guessBookingImportKind(["id", "label", "amount", "received_on"])).toBe("other_income");
+    expect(guessBookingImportKind(["id", "name", "frame_width_in", "frame_height_in"])).toBe(
+      "workshop_sizes",
+    );
+    expect(guessBookingImportKind(["session_id", "teaching_cost", "taught_by"])).toBe("date_costs");
+    const workshopsWithSizes = ["id", "name", "capacity", "frame_width_in", "frame_height_in"];
+    expect(fitsBookingImportKind("workshops", workshopsWithSizes)).toBe(true);
   });
 });

@@ -16,6 +16,15 @@ export type BookingImportGuide = {
 /** Later files lean on earlier ones. */
 export const BOOKING_IMPORT_ORDER: BookingImportKind[] = ["workshops", "dates", "bookings"];
 
+/** The budget's files, from Bookings → Budget in the earlier app. Sizes and date costs lean on workshops and dates. */
+export const BUDGET_IMPORT_ORDER: BookingImportKind[] = [
+  "fixed_costs",
+  "material_rates",
+  "other_income",
+  "workshop_sizes",
+  "date_costs",
+];
+
 export const BOOKING_IMPORT_GUIDE: Record<BookingImportKind, BookingImportGuide> = {
   workshops: {
     title: "Workshops",
@@ -109,6 +118,70 @@ export const BOOKING_IMPORT_GUIDE: Record<BookingImportKind, BookingImportGuide>
       { name: "day_of_text_sent_at", about: "When the day-of reminder text went, if it did" },
       { name: "followup_text_sent_at", about: "When the thank-you text went, if it did" },
       { name: "amount_paid", about: "What they paid, if you know" },
+    ],
+  },
+  fixed_costs: {
+    title: "Budget: fixed costs",
+    about:
+      "What the studio costs each month whatever happens (rent, internet), with the months each amount applied.",
+    matchedBy:
+      "Matched by the id from your earlier app, else by name and first month. A rent that changed is two rows, each with its months.",
+    columns: [
+      { name: "id", about: "The cost's id in your earlier app" },
+      { name: "name", needed: true, about: "What it is, like Rent" },
+      { name: "amount", needed: true, about: "What it costs a month" },
+      { name: "effective_from", about: "The first month it applies; empty means always" },
+      { name: "effective_to", about: "The last month it applies; empty means still going" },
+      { name: "active", about: "no for a cost you've switched off" },
+    ],
+  },
+  material_rates: {
+    title: "Budget: material rates",
+    about: "What materials cost by the square foot of a project (yarn, backing, glue).",
+    matchedBy: "Matched by the id from your earlier app, else by name.",
+    columns: [
+      { name: "id", about: "The material's id in your earlier app" },
+      { name: "name", needed: true, about: "What it is, like Yarn" },
+      { name: "cost_per_sqft", needed: true, about: "What it costs a square foot, like 0.0125" },
+      { name: "active", about: "no for a material you no longer count" },
+    ],
+  },
+  other_income: {
+    title: "Budget: other income",
+    about: "Money in that wasn't a booking, like a private class paid by invoice.",
+    matchedBy:
+      "Matched by the id from your earlier app, else by what it was for, its amount and its day.",
+    columns: [
+      { name: "id", about: "The entry's id in your earlier app" },
+      { name: "label", needed: true, about: "What it was for" },
+      { name: "amount", needed: true, about: "How much came in" },
+      { name: "received_on", needed: true, about: "The day it came in" },
+    ],
+  },
+  workshop_sizes: {
+    title: "Budget: workshop sizes",
+    about: "Each workshop's project size, so materials can be counted by the square foot.",
+    matchedBy:
+      "Matched to a workshop already here by the id from your earlier app, else by name. Bring your workshops in first.",
+    columns: [
+      { name: "workshop_id", needed: true, about: "The workshop's id (id is fine too), or name" },
+      { name: "workshop", about: "The workshop's name, when there's no id" },
+      { name: "frame_width_in", needed: true, about: "Project width in inches" },
+      { name: "frame_height_in", needed: true, about: "Project height in inches" },
+    ],
+  },
+  date_costs: {
+    title: "Budget: each date's costs",
+    about:
+      "What a date has of its own: who taught it, a flat teaching fee, a different project size.",
+    matchedBy:
+      "Matched to a date already here by the id from your earlier app. Bring your dates in first. A cost the file leaves empty stays as it is.",
+    columns: [
+      { name: "session_id", needed: true, about: "The date's id, as in the dates file" },
+      { name: "teaching_cost", about: "A flat fee for teaching it, instead of the hourly rate" },
+      { name: "taught_by", about: "me or contractor" },
+      { name: "frame_width_in", about: "This date's project width in inches" },
+      { name: "frame_height_in", about: "This date's project height in inches" },
     ],
   },
 };

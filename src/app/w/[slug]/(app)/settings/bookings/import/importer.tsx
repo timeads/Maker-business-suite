@@ -6,12 +6,14 @@ import { FormMessage } from "@/components/ui/form-message";
 import { Label, Select } from "@/components/ui/input";
 import {
   MAX_BOOKING_IMPORT_BYTES as MAX_IMPORT_BYTES,
+  fitsBookingImportKind,
   guessBookingImportKind as guessImportKind,
   type BookingImportKind as ImportKind,
 } from "@/lib/bookings/import/files";
 import {
   BOOKING_IMPORT_GUIDE as IMPORT_GUIDE,
   BOOKING_IMPORT_ORDER as IMPORT_ORDER,
+  BUDGET_IMPORT_ORDER,
 } from "@/lib/bookings/import/guide";
 import { bookingCountLines as countLines } from "@/lib/bookings/import/words";
 import { parseCsv } from "@/lib/stock/import/csv";
@@ -59,8 +61,12 @@ export function BookingImporter({ slug, only }: { slug: string; only?: ImportKin
     const text = await picked.text();
     // The headings say what the file is. If they plainly say another kind than the
     // one chosen, read it as what it is and say so, rather than as the wrong thing.
+    // A file that has what the chosen kind needs is read as that kind.
     const parsed = parseCsv(text);
-    const guess = parsed.ok ? guessImportKind(parsed.headers) : null;
+    const guess =
+      parsed.ok && !fitsBookingImportKind(kind, parsed.headers)
+        ? guessImportKind(parsed.headers)
+        : null;
     let as = kind;
     setSwitched(null);
     if (guess && guess !== kind) {
@@ -99,11 +105,20 @@ export function BookingImporter({ slug, only }: { slug: string; only?: ImportKin
                 reset();
               }}
             >
-              {IMPORT_ORDER.map((value, index) => (
-                <option key={value} value={value}>
-                  {index + 1}. {IMPORT_GUIDE[value].title}
-                </option>
-              ))}
+              <optgroup label="Bookings">
+                {IMPORT_ORDER.map((value, index) => (
+                  <option key={value} value={value}>
+                    {index + 1}. {IMPORT_GUIDE[value].title}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Budget">
+                {BUDGET_IMPORT_ORDER.map((value) => (
+                  <option key={value} value={value}>
+                    {IMPORT_GUIDE[value].title}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
           </div>
         )}
