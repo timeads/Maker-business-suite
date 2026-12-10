@@ -737,7 +737,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `import_booking_budget(p_kind, …)`, matched by `import_ref` on the
   `budget_*` tables, else by what a row says; sizes and date costs land only
   on workshops and dates already here, and a date cost the file leaves
-  empty stays as it is. Teaching rates stay a person's typing. Keep
+  empty stays as it is. Teaching rates stay a person's typing. Classroom
+  vendors (by name) and supplies come in through
+  `import_booking_supplies(p_kind, …)` (`class_supplies.import_ref`): a new
+  supply starts from the file's count as one added by hand, one already here
+  keeps its count, and its workshops are the earlier app's ids. Keep
   `tests/db/booking-budget-import.test.ts` passing.
   A workshop can instead be sold through the business's own shop
   (`services.shop_product_id`): the date picker on the product page

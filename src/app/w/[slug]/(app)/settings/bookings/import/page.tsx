@@ -47,7 +47,7 @@ export default async function BookingImportPage({ params }: { params: Promise<{ 
       <SectionHeading
         back={{ href: `/w/${tenant.slug}/bookings`, label: "Bookings" }}
         title="Bring your bookings across"
-        description="Workshops, dates, who's booked and your budget, from the booking app you used before, as spreadsheets saved as CSV."
+        description="Workshops, dates, who's booked, your budget and classroom supplies, from the booking app you used before, as spreadsheets saved as CSV."
       />
       <Card>
         <CardHeader>
@@ -92,11 +92,11 @@ export default async function BookingImportPage({ params }: { params: Promise<{ 
         <CardHeader>
           <CardTitle>What each file needs</CardTitle>
           <CardDescription>
-            Bring them in this order: dates point at workshops, and bookings at dates. The
-            budget&apos;s files come after: sizes point at workshops and each date&apos;s costs at
-            dates. The first line of a file names its columns; their order doesn&apos;t matter, and
-            ones we don&apos;t know are ignored. Times with no time zone are read on your
-            workspace&apos;s clock ({tenant.timezone.replace(/_/g, " ")}).
+            Bring them in this order: dates point at workshops, and bookings at dates. The budget
+            and classroom files come after: sizes and supplies point at workshops, and each
+            date&apos;s costs at dates. The first line of a file names its columns; their order
+            doesn&apos;t matter, and ones we don&apos;t know are ignored. Times with no time zone
+            are read on your workspace&apos;s clock ({tenant.timezone.replace(/_/g, " ")}).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">

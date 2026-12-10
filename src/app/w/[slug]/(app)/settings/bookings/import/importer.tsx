@@ -112,7 +112,7 @@ export function BookingImporter({ slug, only }: { slug: string; only?: ImportKin
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Budget">
+              <optgroup label="Budget and classroom">
                 {BUDGET_IMPORT_ORDER.map((value) => (
                   <option key={value} value={value}>
                     {IMPORT_GUIDE[value].title}

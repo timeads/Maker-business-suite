@@ -23,6 +23,8 @@ export const BUDGET_IMPORT_ORDER: BookingImportKind[] = [
   "other_income",
   "workshop_sizes",
   "date_costs",
+  "vendors",
+  "supplies",
 ];
 
 export const BOOKING_IMPORT_GUIDE: Record<BookingImportKind, BookingImportGuide> = {
@@ -182,6 +184,41 @@ export const BOOKING_IMPORT_GUIDE: Record<BookingImportKind, BookingImportGuide>
       { name: "taught_by", about: "me or contractor" },
       { name: "frame_width_in", about: "This date's project width in inches" },
       { name: "frame_height_in", about: "This date's project height in inches" },
+    ],
+  },
+  vendors: {
+    title: "Classroom: vendors",
+    about: "Where your classroom supplies come from, with how to reach them and how to order.",
+    matchedBy: "Matched by name. A column that isn't in the file is left alone.",
+    columns: [
+      { name: "name", needed: true, about: "The vendor's name" },
+      { name: "email", about: "Their email" },
+      { name: "website", needed: true, about: "Their website (can be empty)" },
+      { name: "note", about: "How you order: a portal, a rep's name, a minimum" },
+    ],
+  },
+  supplies: {
+    title: "Classroom: supplies",
+    about:
+      "What classes use up: what one costs, how much each student uses, which workshops use it and how many are on the shelf.",
+    matchedBy:
+      "Matched by the id from your earlier app, else by name. Bring your workshops (and vendors) in first. A new supply starts from the count in the file; one already here keeps its own count.",
+    columns: [
+      { name: "id", about: "The supply's id in your earlier app" },
+      { name: "name", needed: true, about: "What it is, like Backing cloth" },
+      { name: "vendor", about: "Who you buy it from, by name" },
+      { name: "per_student", needed: true, about: "How much one student uses (0.5 is fine)" },
+      { name: "unit_cost", about: "What one costs, for the budget's materials" },
+      { name: "qty_on_hand", about: "How many are on the shelf now" },
+      { name: "lead_time_days", about: "Days an order takes to arrive" },
+      { name: "safety_stock", about: "A buffer to keep on hand" },
+      { name: "coverage_days", about: "Days an order should last" },
+      { name: "notes", about: "Your notes" },
+      { name: "active", about: "no for a supply you no longer use" },
+      {
+        name: "workshop_ids",
+        about: "The workshops that use it: their ids from the workshops file, with ; between",
+      },
     ],
   },
 };

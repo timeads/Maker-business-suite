@@ -247,6 +247,34 @@ from sessions
 where teaching_cost is not null or taught_by is not null or frame_width_in is not null;
 ```
 
+## 6. Classroom vendors and supplies
+
+What classes use up, from the earlier app's Supplies page, in two files chosen under "Budget and classroom". Bring workshops in first, then vendors, then supplies. A supply's cost of one and how much each student uses feed the budget's materials, as before.
+
+A new supply starts from the count on hand in the file and is used up by classes from then on, like one you add by hand. A supply already here keeps its own count: bringing the file in again never resets the shelf. Run `select consume_supplies();` in the earlier app first (or open its Supplies page), so the counts include today's classes. Open orders aren't brought across; add them under Bookings → Classroom.
+
+Vendors:
+
+```sql
+select name, coalesce(email, '') as email, coalesce(website, '') as website,
+       coalesce(note, '') as note
+from vendors
+order by name;
+```
+
+Supplies, with the workshops that use each (by the earlier app's ids):
+
+```sql
+select s.id, s.name, coalesce(v.name, s.vendor) as vendor, s.per_student, s.unit_cost,
+       s.qty_on_hand, s.lead_time_days, s.safety_stock, s.coverage_days,
+       coalesce(s.notes, '') as notes, s.active,
+       (select string_agg(sw.workshop_id::text, ';') from supply_workshops sw
+        where sw.supply_id = s.id) as workshop_ids
+from supplies s
+left join vendors v on v.id = s.vendor_id
+order by s.name;
+```
+
 ## Running the queries
 
 The queries only read. Run them against the earlier app's database, either way:

@@ -291,3 +291,84 @@ describe("between workspaces", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("classroom vendors and supplies", () => {
+  const supplies = (): Record<string, unknown>[] => [
+    {
+      line: 2,
+      ref: "s-backing",
+      name: "Backing cloth",
+      vendor: "Cloth Co",
+      per_student: 0.5,
+      unit_cost_cents: 1200,
+      on_hand: 30,
+      workshop_refs: ["w-mini", "w-gone"],
+    },
+    { line: 3, name: "Glue", per_student: 1, on_hand: 4 },
+  ];
+
+  it("vendors come in by name and are matched again", async () => {
+    const vendors = [{ line: 2, name: "Yarn House", email: "orders@example.com", website: "" }];
+    await expect(
+      as(
+        member,
+        "select public.import_booking_supplies($1, 'vendors', null, '[]'::jsonb, '', false)",
+        [tenantA],
+      ),
+    ).rejects.toThrow(/owners and admins/i);
+    const run2 = (rows: Record<string, unknown>[], k: string | null) =>
+      as<{ r: Counts }>(
+        alice,
+        "select public.import_booking_supplies($1, 'vendors', $2, $3::jsonb, 'v.csv', $4) as r",
+        [tenantA, k, JSON.stringify(rows), k !== null],
+      ).then((rows) => rows[0].r);
+    expect(await run2(vendors, key())).toMatchObject({ new: 1 });
+    expect(await run2(vendors, key())).toMatchObject({ same: 1 });
+  });
+
+  it("a supply starts from the file's count, links its workshops, and keeps its count later", async () => {
+    const runS = (rows: Record<string, unknown>[], k: string | null) =>
+      as<{ r: Counts & { vendors_added: number; workshops_not_found: number } }>(
+        alice,
+        "select public.import_booking_supplies($1, 'supplies', $2, $3::jsonb, 's.csv', $4) as r",
+        [tenantA, k, JSON.stringify(rows), k !== null],
+      ).then((rows) => rows[0].r);
+    const look = await runS(supplies(), null);
+    expect(look).toMatchObject({ new: 2, vendors_added: 1, workshops_not_found: 1 });
+    expect(
+      await as(alice, "select id from public.class_supplies where tenant_id = $1", [tenantA]),
+    ).toHaveLength(0);
+
+    expect(await runS(supplies(), key())).toMatchObject({ new: 2, vendors_added: 1 });
+    const [s] = await as<{ id: string; unit_cost_cents: number; links: number; qty: string }>(
+      alice,
+      `select s.id, s.unit_cost_cents,
+              (select count(*)::int from public.class_supply_services l where l.supply_id = s.id) as links,
+              (select sum(e.qty)::text from public.class_supply_entries e where e.supply_id = s.id) as qty
+       from public.class_supplies s where s.tenant_id = $1 and s.import_ref = 's-backing'`,
+      [tenantA],
+    );
+    expect(s).toMatchObject({ unit_cost_cents: 1200, links: 1 });
+    expect(Number(s.qty)).toBe(30);
+
+    // Again, with a different count: matched, count untouched.
+    const again = supplies().map((row) => ({ ...row, on_hand: 99 }));
+    expect(await runS(again, key())).toMatchObject({
+      new: 0,
+      changed: 0,
+      same: 2,
+      vendors_added: 0,
+    });
+    const [after] = await as<{ qty: string }>(
+      alice,
+      "select sum(qty)::text as qty from public.class_supply_entries where supply_id = $1",
+      [s.id],
+    );
+    expect(Number(after.qty)).toBe(30);
+
+    // Bob's workspace can't see them.
+    expect(
+      await as(bob, "select id from public.class_supplies where tenant_id = $1", [tenantA]),
+    ).toHaveLength(0);
+  });
+});

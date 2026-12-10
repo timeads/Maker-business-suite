@@ -13,6 +13,8 @@ export type BookingImportCounts = {
   oversold?: number;
   emails_marked?: number;
   texts_marked?: number;
+  vendors_added?: number;
+  workshops_not_found?: number;
 };
 
 const NOUN: Record<BookingImportKind, [string, string]> = {
@@ -24,6 +26,8 @@ const NOUN: Record<BookingImportKind, [string, string]> = {
   other_income: ["income entry", "income entries"],
   workshop_sizes: ["workshop size", "workshop sizes"],
   date_costs: ["date's costs", "dates' costs"],
+  vendors: ["vendor", "vendors"],
+  supplies: ["supply", "supplies"],
 };
 
 /** What the counts mean, in the words on the page. */
@@ -70,6 +74,12 @@ export function bookingCountLines(
     counts.texts_marked,
     (n) =>
       `${plural(n, "text")} noted as already sent (or not needed), so ${n === 1 ? "it isn't" : "they aren't"} sent again`,
+  );
+  add(counts.vendors_added, (n) => `${plural(n, "vendor")} ${done ? "added" : "to add"} by name`);
+  add(
+    counts.workshops_not_found,
+    (n) =>
+      `${plural(n, "workshop link")} to a workshop that isn't here, left off: bring your workshops in first`,
   );
   add(
     counts.refused?.length,

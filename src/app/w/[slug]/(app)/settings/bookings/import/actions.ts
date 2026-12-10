@@ -57,7 +57,13 @@ const FUNCTIONS: Partial<Record<BookingImportKind, string>> = {
 const call = (kind: BookingImportKind) =>
   FUNCTIONS[kind]
     ? { fn: FUNCTIONS[kind], extra: {} }
-    : { fn: "import_booking_budget", extra: { p_kind: kind } };
+    : {
+        fn:
+          kind === "vendors" || kind === "supplies"
+            ? "import_booking_supplies"
+            : "import_booking_budget",
+        extra: { p_kind: kind },
+      };
 
 async function context(slug: string) {
   const user = await requireUser(`/w/${slug}/settings/bookings/import`);
@@ -89,6 +95,8 @@ const tidyCounts = (raw: unknown): BookingImportCounts & { repeated: boolean } =
     ...("oversold" in value ? { oversold: n("oversold") } : {}),
     ...("emails_marked" in value ? { emails_marked: n("emails_marked") } : {}),
     ...("texts_marked" in value ? { texts_marked: n("texts_marked") } : {}),
+    ...("vendors_added" in value ? { vendors_added: n("vendors_added") } : {}),
+    ...("workshops_not_found" in value ? { workshops_not_found: n("workshops_not_found") } : {}),
     repeated: value.repeated === true,
   };
 };

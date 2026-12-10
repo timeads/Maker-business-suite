@@ -25,6 +25,8 @@ export const BOOKING_IMPORT_KINDS = [
   "other_income",
   "workshop_sizes",
   "date_costs",
+  "vendors",
+  "supplies",
 ] as const;
 export type BookingImportKind = (typeof BOOKING_IMPORT_KINDS)[number];
 export const isBookingImportKind = (value: string): value is BookingImportKind =>
@@ -123,6 +125,21 @@ export const BOOKING_ALIASES: Record<BookingImportKind, Record<string, string[]>
     frame_width_in: ["width", "width_in"],
     frame_height_in: ["height", "height_in"],
   },
+  vendors: {
+    name: ["vendor", "vendor_name"],
+    email: ["vendor_email"],
+    website: ["url", "site"],
+    note: ["notes", "how_to_order"],
+  },
+  supplies: {
+    id: ["supply_id"],
+    name: ["supply", "supply_name"],
+    vendor: ["vendor_name"],
+    per_student: ["per_person", "use_per_student"],
+    unit_cost: ["cost", "cost_each"],
+    qty_on_hand: ["on_hand", "count"],
+    workshop_ids: ["workshops"],
+  },
 };
 
 /** The columns a file can't do without. `workshop` means a workshop id, or its name. */
@@ -135,6 +152,8 @@ const REQUIRED: Record<BookingImportKind, string[]> = {
   other_income: ["label", "amount", "received_on"],
   workshop_sizes: ["workshop", "frame_width_in", "frame_height_in"],
   date_costs: ["session_id", "cost"],
+  vendors: ["name", "website"],
+  supplies: ["name", "per_student"],
 };
 
 /** A needed "column" any one of several columns can stand for, and how to name it. */
@@ -158,6 +177,8 @@ const FILE_WORDS: Record<BookingImportKind, string> = {
   other_income: "other income",
   workshop_sizes: "workshop sizes",
   date_costs: "date costs",
+  vendors: "vendors",
+  supplies: "supplies",
 };
 
 function present(kind: BookingImportKind, headers: string[]) {
@@ -183,10 +204,12 @@ export function guessBookingImportKind(headers: string[]): BookingImportKind | n
   const order: BookingImportKind[] = [
     "bookings",
     "date_costs",
+    "supplies",
     "other_income",
     "material_rates",
     "fixed_costs",
     "workshop_sizes",
+    "vendors",
     "dates",
     "workshops",
   ];
@@ -881,6 +904,107 @@ function readDateCosts(rows: Row[], has: (column: string) => boolean) {
   return { payload, problems, notes };
 }
 
+// ---------------------------------------------------------------------------
+// Classroom supplies and their vendors
+// ---------------------------------------------------------------------------
+
+/** A quantity that may be a fraction ("0.5" of a yard), to three places. */
+function amount(row: Row, column: string, max: number, what: string): number | null {
+  const typed = row.get(column).replace(/,/g, "").trim();
+  if (typed === "") return null;
+  if (!/^\d{1,7}(\.\d+)?$/.test(typed) || Number(typed) > max) {
+    return bad(`“${row.get(column)}” isn't a number we can use (${what})`);
+  }
+  return Math.round(Number(typed) * 1000) / 1000;
+}
+
+function readVendors(rows: Row[], has: (column: string) => boolean) {
+  const problems: Problem[] = [];
+  const names = new Set<string>();
+  let dropped = 0;
+  const payload = eachRow(rows, problems, (row) => {
+    const name = label(row, "name", "The vendor's name");
+    if (names.has(name.toLowerCase())) return bad("This vendor is in the file twice");
+    names.add(name.toLowerCase());
+    const out: Record<string, unknown> = { line: row.line, name };
+    if (has("email")) {
+      const email = row.get("email").trim();
+      if (email && !EMAIL.test(email)) return bad(`“${email}” isn't an email address`);
+      out.email = email.slice(0, 200);
+    }
+    if (has("website")) {
+      let site = row.get("website").trim();
+      if (site && !/^https?:\/\//i.test(site)) site = `https://${site}`;
+      site = site.replace(/^http:\/\//i, "https://");
+      if (site && (site.length > 300 || !/^https:\/\/[^\s]+\.[^\s]+$/i.test(site))) {
+        dropped += 1;
+        site = "";
+      }
+      out.website = site;
+    }
+    if (has("note")) out.note = text(row, "note", 2000, "The note");
+    return out;
+  });
+  const notes: string[] = [];
+  if (dropped > 0) {
+    notes.push(
+      `${plural(dropped, "website")} couldn't be read as a web address and ${dropped === 1 ? "is" : "are"} left empty.`,
+    );
+  }
+  return { payload, problems, notes };
+}
+
+function readSupplies(rows: Row[], has: (column: string) => boolean) {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  const names = new Set<string>();
+  const payload = eachRow(rows, problems, (row) => {
+    const id = ref(row, "id");
+    onceEach(seen, id, "supply");
+    const name = label(row, "name", "The supply's name");
+    if (!id) {
+      if (names.has(name.toLowerCase())) return bad("This supply is in the file twice");
+      names.add(name.toLowerCase());
+    }
+    const out: Record<string, unknown> = { line: row.line, name };
+    if (id) out.ref = id;
+    if (has("vendor")) out.vendor = row.get("vendor").replace(/\s+/g, " ").trim().slice(0, 120);
+    const per = amount(row, "per_student", 100_000, "used per student");
+    if (per !== null) out.per_student = per;
+    const cost = cents(row, "unit_cost", "cost of one");
+    if (cost !== null) out.unit_cost_cents = cost;
+    const onHand = amount(row, "qty_on_hand", 1_000_000, "on hand");
+    if (onHand !== null) out.on_hand = onHand;
+    const lead = whole(row, "lead_time_days", 0, 365, "days to arrive");
+    if (lead !== null) out.lead_time_days = lead;
+    const safety = amount(row, "safety_stock", 1_000_000, "safety stock");
+    if (safety !== null) out.safety_stock = safety;
+    const coverage = whole(row, "coverage_days", 1, 730, "days an order should last");
+    if (coverage !== null) out.coverage_days = coverage;
+    if (has("notes")) out.notes = text(row, "notes", 2000, "The notes");
+    const active = yesNo(row, "active");
+    if (active !== null) out.active = active;
+    if (has("workshop_ids")) {
+      out.workshop_refs = [
+        ...new Set(
+          row
+            .get("workshop_ids")
+            .replace(/^\{|\}$/g, "")
+            .split(/[;,\s]+/)
+            .map((value) => value.trim().replace(/^"|"$/g, ""))
+            .filter((value) => value !== "" && value.length <= 100)
+            .map((value) => (UUID.test(value) ? value.toLowerCase() : value)),
+        ),
+      ].slice(0, 200);
+    }
+    return out;
+  });
+  const notes = [
+    "A new supply starts from the count on hand in the file and is used up by classes from now on, as one you add by hand. A supply already here keeps its own count. A vendor named that isn't here yet is added by name.",
+  ];
+  return { payload, problems, notes };
+}
+
 export function readBookingImport(
   kind: BookingImportKind,
   input: string,
@@ -904,7 +1028,11 @@ export function readBookingImport(
                 ? readOtherIncome(rows)
                 : kind === "workshop_sizes"
                   ? readWorkshopSizes(rows)
-                  : readDateCosts(rows, has);
+                  : kind === "date_costs"
+                    ? readDateCosts(rows, has)
+                    : kind === "vendors"
+                      ? readVendors(rows, has)
+                      : readSupplies(rows, has);
   return { ok: true, kind, read: rows.length, ...result };
 }
 
@@ -967,4 +1095,19 @@ export const BOOKING_COLUMNS: Record<BookingImportKind, string[]> = {
   other_income: ["id", "label", "amount", "received_on"],
   workshop_sizes: ["workshop_id", "workshop", "frame_width_in", "frame_height_in"],
   date_costs: ["session_id", "teaching_cost", "taught_by", "frame_width_in", "frame_height_in"],
+  vendors: ["name", "email", "website", "note"],
+  supplies: [
+    "id",
+    "name",
+    "vendor",
+    "per_student",
+    "unit_cost",
+    "qty_on_hand",
+    "lead_time_days",
+    "safety_stock",
+    "coverage_days",
+    "notes",
+    "active",
+    "workshop_ids",
+  ],
 };
