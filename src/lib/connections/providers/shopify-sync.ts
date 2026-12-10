@@ -297,6 +297,8 @@ type ShopifyShipping = {
         barcode: string | null;
         inventoryItem?: {
           measurement?: { weight?: { unit: string; value: number } | null } | null;
+          harmonizedSystemCode?: string | null;
+          countryCodeOfOrigin?: string | null;
         } | null;
       } | null;
     }[];
@@ -323,7 +325,7 @@ const shippingQuery = (deliveryMethods: boolean) => `query Shipping($ids: [ID!]!
           id title variantTitle sku currentQuantity unfulfilledQuantity requiresShipping
           discountedUnitPriceAfterAllDiscountsSet { shopMoney { amount } }
           image { url(transform: { maxWidth: ${ITEM_PHOTO_WIDTH} }) }
-          variant { barcode inventoryItem { measurement { weight { unit value } } } }
+          variant { barcode inventoryItem { measurement { weight { unit value } } harmonizedSystemCode countryCodeOfOrigin } }
         }
       }
     }
@@ -351,6 +353,21 @@ export function unitGrams(
   const per = weight ? GRAMS_PER[weight.unit] : undefined;
   const grams = per ? Math.round(Number(weight!.value) * per) : Number.NaN;
   return Number.isFinite(grams) && grams > 0 ? grams : null;
+}
+
+/** A product's tariff code and country of origin, kept only when they look like one. */
+export function customsCodes(
+  item:
+    | { harmonizedSystemCode?: string | null; countryCodeOfOrigin?: string | null }
+    | null
+    | undefined,
+): { hs_code?: string; origin?: string } {
+  const hs = (item?.harmonizedSystemCode ?? "").replace(/[\s.\-]/g, "");
+  const origin = (item?.countryCodeOfOrigin ?? "").trim().toUpperCase();
+  return {
+    ...(/^\d{6,10}$/.test(hs) ? { hs_code: hs } : {}),
+    ...(/^[A-Z]{2}$/.test(origin) ? { origin } : {}),
+  };
 }
 
 export function mapShopifyShipping(orders: ShopifyShipping[]): ShippingOrderRow[] {
@@ -394,6 +411,8 @@ export function mapShopifyShipping(orders: ShopifyShipping[]): ShippingOrderRow[
             barcode: line.variant?.barcode?.trim() || null,
             // One unit's weight, so a box's weight can follow what's put in it.
             grams: unitGrams(line.variant?.inventoryItem?.measurement?.weight),
+            // For customs forms on parcels going abroad, where the shop has them.
+            ...customsCodes(line.variant?.inventoryItem),
             price: line.discountedUnitPriceAfterAllDiscountsSet
               ? money(line.discountedUnitPriceAfterAllDiscountsSet)
               : null,

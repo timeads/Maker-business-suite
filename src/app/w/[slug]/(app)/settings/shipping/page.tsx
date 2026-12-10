@@ -8,7 +8,7 @@ import { canManage } from "@/lib/tenants";
 import { ShopPermissionNote } from "../../connections/shop-permission-note";
 import { BoxesForm } from "../../shipping/box-forms";
 import { loadBoxes, loadShippingSetup } from "../../shipping/data";
-import { ShippingSettingsForm } from "../../shipping/forms";
+import { CustomsSettingsForm, ShippingSettingsForm } from "../../shipping/forms";
 import { shippingAccess } from "../../shipping/gate";
 
 export const metadata: Metadata = { title: "Shipping settings" };
@@ -70,6 +70,23 @@ export default async function ShippingSettingsPage({
             slug={tenant.slug}
             settings={setup.settings}
             canSend={setup.canSend}
+          />
+        </CardContent>
+      </Card>
+      <Card id="customs" className="scroll-mt-6">
+        <CardHeader>
+          <CardTitle>Customs forms</CardTitle>
+          <CardDescription>
+            Parcels going abroad need a customs form. It&apos;s filled in for you from each
+            order&apos;s items and prices, and these settings. You can change anything on the
+            order&apos;s page before buying.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CustomsSettingsForm
+            slug={tenant.slug}
+            customs={setup.settings.customs}
+            home={setup.settings.ship_from_country}
           />
         </CardContent>
       </Card>

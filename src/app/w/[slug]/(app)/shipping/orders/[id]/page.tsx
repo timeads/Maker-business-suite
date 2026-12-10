@@ -9,7 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { daysFromNow } from "@/lib/bookings/slots";
 import { formatMoney } from "@/lib/dashboard/format";
-import { hasAddress } from "@/lib/shipping/carriers";
+import { countryName, hasAddress } from "@/lib/shipping/carriers";
+import { goingItems, startingRows } from "@/lib/shipping/customs";
 import { gramsToTenthOz } from "@/lib/shipping/easypost";
 import { SOURCE_NAMES, isLabelSource } from "@/lib/shipping/sources/types";
 import {
@@ -114,9 +115,6 @@ const deskStart = (plan: OrderPlan): DeskStart => ({
   savedSignature: plan.signatureFrom === "saved" ? plan.signatureKind : null,
   savedService: plan.serviceFrom === "saved" ? plan.service : null,
 });
-
-const INTERNATIONAL_NOTE =
-  "International labels need a customs form, which isn't built yet. Buy this one elsewhere and record the parcel by hand.";
 
 /** A thumbnail is all the page needs of an item's picture. */
 const THUMB_WIDTH = 120;
@@ -428,6 +426,47 @@ export default async function ShippingOrderPage({
       .filter((file) => file.content_type === "text/plain")
       .map((file) => file.id),
   );
+  // A parcel going abroad may have its customs paperwork kept beside the label (box 0).
+  const customsForms = new Map<string, string>();
+  if (isInternational(order.country_code, home) && sent.some((parcel) => parcel.label_provider)) {
+    const { data: quotes } = await supabase
+      .from("shipping_label_quotes")
+      .select("id, tracking_number")
+      .eq("tenant_id", tenant.id)
+      .eq("shipping_order_id", order.id)
+      .in("status", ["bought", "recorded"]);
+    const tracked = new Map(
+      ((quotes ?? []) as { id: string; tracking_number: string | null }[]).map((quote) => [
+        quote.id,
+        quote.tracking_number ?? "",
+      ]),
+    );
+    const { data: forms } = tracked.size
+      ? await supabase
+          .from("shipping_label_files")
+          .select("id, quote_id")
+          .eq("tenant_id", tenant.id)
+          .eq("box", 0)
+          .in("quote_id", [...tracked.keys()])
+      : { data: [] };
+    for (const form of (forms ?? []) as { id: string; quote_id: string }[]) {
+      const tracking = tracked.get(form.quote_id);
+      if (tracking) customsForms.set(tracking, form.id);
+    }
+  }
+  const customsFormLink = (parcel: (typeof sent)[number]) => {
+    const id = customsForms.get(String(parcel.tracking_number ?? ""));
+    return id ? (
+      <a
+        href={`/api/shipping/label-file/${id}`}
+        target="_blank"
+        rel="noreferrer"
+        className="text-link text-sm font-medium hover:underline"
+      >
+        Print the customs form
+      </a>
+    ) : null;
+  };
   const isZpl = (href: string) => zplFiles.has(fileIdOf(href) ?? "") || /\.zpl(\?|$)/i.test(href);
   /** Each box's label to open in the browser, said as what it is. */
   const labelLinks = (parcel: (typeof sent)[number]) => {
@@ -460,16 +499,14 @@ export default async function ShippingOrderPage({
   const posting = todo && entitlements.canWrite && !order.pickup;
   const abroad = isInternational(order.country_code, home);
   const fromGaps = missingShipFrom(setup.settings);
-  const labelCard: "builder" | "reconnect" | "abroad" | "unfinished" | null =
+  const labelCard: "builder" | "reconnect" | "unfinished" | null =
     !posting || (postage.active.length === 0 && postage.needsReconnect.length === 0)
       ? null
       : unfinished.length > 0
         ? "unfinished"
         : postage.active.length === 0
           ? "reconnect"
-          : abroad
-            ? "abroad"
-            : "builder";
+          : "builder";
   const desk = labelCard === "builder";
   // The order's own page in the shop's admin, when both halves of its address are plain.
   const shopHandle = /^([a-z0-9][a-z0-9-]*)\.myshopify\.com$/.exec(
@@ -590,8 +627,6 @@ export default async function ShippingOrderPage({
         "Ask an owner or admin to reconnect it."
       )}
     </>
-  ) : labelCard === "abroad" ? (
-    INTERNATIONAL_NOTE
   ) : labelCard === "unfinished" ? (
     "A label for this order is waiting to be finished above. Finish that one rather than buying again."
   ) : null;
@@ -770,6 +805,7 @@ export default async function ShippingOrderPage({
                   auto
                   primary
                 />
+                {customsFormLink(fresh)}
                 {freshBoxes.length > 1 && (
                   <p className="text-muted-foreground w-full text-xs">
                     One label for each box. Print them all before you move on.
@@ -943,6 +979,25 @@ export default async function ShippingOrderPage({
                     items: part,
                     leaving: leftBehind(left, part),
                     exitHref: `${base}/orders/${order.id}${carry}`,
+                  }
+                : null
+            }
+            customs={
+              abroad && !group
+                ? {
+                    start: {
+                      contents: setup.settings.customs.contents,
+                      explanation: "",
+                      rows: startingRows(
+                        goingItems(sendingLines, null),
+                        setup.settings.customs,
+                        home,
+                      ),
+                    },
+                    signer: setup.settings.customs.signer,
+                    nonDelivery: setup.settings.customs.non_delivery,
+                    country: countryName((order.country_code ?? "").toUpperCase()),
+                    settingsHref: manager ? `/w/${tenant.slug}/settings/shipping#customs` : null,
                   }
                 : null
             }
@@ -1141,6 +1196,7 @@ export default async function ShippingOrderPage({
                                 printedOf(parcel) ? when.format(new Date(printedOf(parcel)!)) : null
                               }
                             />
+                            {customsFormLink(parcel)}
                             {splitParcels.has(parcel.id as string) && (
                               <SlipsButton
                                 slug={tenant.slug}

@@ -1,4 +1,5 @@
 import { ReconnectRequiredError, type Fetch } from "../connections/types";
+import type { CustomsDeclaration } from "./customs";
 
 /**
  * EasyPost's REST API: rates, buying a label, asking for a refund. Nothing
@@ -400,7 +401,12 @@ export type BoughtBox = {
   zplUrl?: string | null;
 };
 
+/** A form the carrier made to go with the parcel, such as a commercial invoice. */
+export type CarrierForm = { kind: string; url: string };
+
 export type BoughtLabel = {
+  /** Customs paperwork to print and attach, for a parcel going abroad. */
+  forms?: CarrierForm[];
   /** The shipment's id, or the order's when there are several boxes. */
   shipmentId: string;
   kind: LabelKind;
@@ -435,6 +441,7 @@ type RawShipment = {
   postage_label?: { label_url?: unknown; label_zpl_url?: unknown } | null;
   selected_rate?: RawRate | null;
   refund_status?: unknown;
+  forms?: unknown;
 };
 
 type RawOrder = {
@@ -541,6 +548,30 @@ const parcelBody = (parcel: LabelParcel) => ({
   weight: Math.max(1, Math.round(parcel.weightTenthOz)) / 10,
 });
 
+/** The customs form as EasyPost takes it. Each item's value and weight are for all of them together. */
+export function customsInfo(customs: CustomsDeclaration) {
+  return {
+    contents_type: customs.contents,
+    ...(customs.explanation ? { contents_explanation: customs.explanation } : {}),
+    customs_certify: true,
+    customs_signer: customs.signer,
+    non_delivery_option: customs.non_delivery,
+    restriction_type: "none",
+    ...(customs.eel_pfc ? { eel_pfc: customs.eel_pfc } : {}),
+    customs_items: customs.lines.map((line) => ({
+      description: line.description,
+      quantity: line.quantity,
+      value: (line.value_cents / 100).toFixed(2),
+      currency: customs.currency,
+      // Ounces, to one decimal place.
+      weight: Math.max(1, line.weight_tenth_oz) / 10,
+      origin_country: line.origin,
+      ...(line.hs_code ? { hs_tariff_number: line.hs_code } : {}),
+      ...(line.sku ? { code: line.sku.slice(0, 35) } : {}),
+    })),
+  };
+}
+
 /**
  * Asks every carrier on the account what this would cost to send. One box is
  * a shipment; several boxes are an order, whose rates already price all the
@@ -558,6 +589,8 @@ export async function getRates(
     signature?: Signature;
     /** "zpl" asks for the label in a Zebra's own format; EasyPost keeps that with the shipment. */
     labelFormat?: "zpl";
+    /** A parcel going abroad: its customs form. One box only. */
+    customs?: CustomsDeclaration;
   },
   fetchImpl: Fetch = fetch,
 ): Promise<RateQuote> {
@@ -580,6 +613,13 @@ export async function getRates(
   const none = () =>
     new EasyPostError("EasyPost didn't send any rates back. Try again.", null, false);
 
+  if (input.customs && parcels.length !== 1) {
+    throw new EasyPostError(
+      "A parcel going abroad goes on its own label, one box at a time.",
+      null,
+      false,
+    );
+  }
   if (parcels.length === 1) {
     const shipment = await call<RawShipment>(fetchImpl, key, "POST", "/shipments", {
       shipment: {
@@ -588,6 +628,7 @@ export async function getRates(
         parcel: parcelBody(parcels[0]),
         options,
         reference,
+        ...(input.customs ? { customs_info: customsInfo(input.customs) } : {}),
       },
     });
     const shipmentId = text(shipment.id);
@@ -731,7 +772,19 @@ function boughtFrom(shipment: RawShipment): BoughtLabel | null {
     price: cents === null ? "0.00" : centsToPrice(cents),
     currency: text(rate.currency) || "USD",
     mode: modeOf(shipment.mode) ?? "live",
+    ...formsOf(shipment.forms),
   };
+}
+
+/** The forms EasyPost made with a label (a commercial invoice for a parcel going abroad). */
+function formsOf(raw: unknown): { forms?: CarrierForm[] } {
+  const forms = (Array.isArray(raw) ? raw : [])
+    .map((form) => ({
+      kind: text((form as { form_type?: unknown })?.form_type),
+      url: httpsOnly(text((form as { form_url?: unknown })?.form_url)) ?? "",
+    }))
+    .filter((form) => form.kind && form.url);
+  return forms.length > 0 ? { forms } : {};
 }
 
 /**

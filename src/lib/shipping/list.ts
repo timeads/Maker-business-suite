@@ -90,7 +90,7 @@ export type NoQuote =
 
 export const NO_QUOTE_WORDS: Record<NoQuote, string> = {
   pickup: "No label needed: this one is being collected.",
-  abroad: "International labels aren't quoted here yet.",
+  abroad: "Going abroad: priced on its own page, with its customs form.",
   address: "This order needs a full address first.",
   source: "Connect a postage account to see prices here.",
   ship_from: "Finish your ship-from address in Shipping settings to see prices here.",

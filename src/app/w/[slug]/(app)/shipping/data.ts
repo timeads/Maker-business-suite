@@ -77,6 +77,9 @@ export type ShippingOrder = {
     grams?: number | null;
     /** A small picture of the option that was ordered, on orders synced since it was kept. */
     image?: string | null;
+    /** The product's tariff code and country of origin, for customs forms, where the shop has them. */
+    hs_code?: string | null;
+    origin?: string | null;
     qty: number;
     left: number;
   }[];

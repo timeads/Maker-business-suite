@@ -197,6 +197,10 @@ export function upsSource(fetchImpl: Fetch = fetch): LabelSource<UpsAccess> {
           const contentType = sniffed === "text/plain" || sniffed === "image/gif" ? sniffed : asked;
           return [{ box: index + 1, contentType, data: box.label }];
         }),
+        // Box 0: the commercial invoice for a parcel going abroad, kept beside the labels.
+        ...(made.form && labelKind(made.form) === "application/pdf"
+          ? { customsForm: { contentType: "application/pdf" as const, data: made.form } }
+          : {}),
       };
     },
     async lookUp() {
@@ -233,6 +237,15 @@ export function redoSource(fetchImpl: Fetch = fetch): LabelSource<RedoAccess> {
     canLookUp: false,
     maxBoxes: MAX_BOXES,
     async quote(access, request, quoteRef) {
+      // Redo's labels from here go within the country, with no customs form.
+      if (request.customs || request.to.country !== request.from.country) {
+        return {
+          shipmentId: null,
+          mode: null,
+          rates: [],
+          note: "Redo labels here only go within the country, so its prices are left out for parcels going abroad.",
+        };
+      }
       // A price without the signature that was asked for would be the wrong price.
       if (request.signature !== "none" && !(await redoSignatureOption(access, fetchImpl))) {
         return {

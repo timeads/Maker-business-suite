@@ -43,7 +43,7 @@ export function orderRefusal(order: BulkOrderFacts): string | null {
   if (order.ruleHold !== null) return `A rule holds it: ${order.ruleHold}`;
   if (!order.paid) return "It hasn't been paid for yet.";
   if (order.pickup) return "It's being collected, so it needs no label.";
-  if (order.abroad) return "It's going abroad, which needs a customs form.";
+  if (order.abroad) return "It's going abroad: check its customs form on its own page.";
   if (order.partSent) return "Part of it has already gone. Open the order to send the rest.";
   if (order.togetherWith.length > 0) {
     return `It could go in one parcel with ${order.togetherWith.join(" and ")}. Ship them together, or say “not now” first.`;

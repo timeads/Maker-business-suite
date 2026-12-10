@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_CUSTOMS, customsSettingsSchema } from "./customs";
 
 /**
  * How a workspace packs and posts. Data, like every other setting: stored in
@@ -77,6 +78,8 @@ export const shippingSettingsSchema = z.object({
   remember_packing: z
     .object({ exact: z.boolean().default(true), similar: z.boolean().default(true) })
     .default({ exact: true, similar: true }),
+  /** What customs forms start with, for parcels going abroad (`customs.ts`). */
+  customs: customsSettingsSchema.default(DEFAULT_CUSTOMS),
 });
 export type ShippingSettings = z.infer<typeof shippingSettingsSchema>;
 

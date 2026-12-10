@@ -142,8 +142,8 @@ export function NewShipmentForm({
             </Select>
             {form.country !== "US" && (
               <p className="text-muted-foreground text-xs">
-                Labels outside the US need a customs form, which isn&apos;t built yet. You can still
-                save it and record the parcel by hand.
+                A parcel going abroad needs a customs form. You&apos;ll fill it in on the next page,
+                with what each item is worth, before getting rates.
               </p>
             )}
           </div>

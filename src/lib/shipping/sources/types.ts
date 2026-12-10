@@ -1,3 +1,4 @@
+import type { CustomsDeclaration } from "../customs";
 import type {
   BoughtLabel,
   LabelAddress,
@@ -53,6 +54,12 @@ export type LabelRequest = {
    * of what is fingerprinted: what is bought is the format that was priced.
    */
   labelFormat?: "zpl";
+  /**
+   * The customs form, only for a parcel going abroad (one box). Left out
+   * otherwise, so a request within the country is exactly what it always
+   * was. Fingerprinted with the rest: what is bought is what was declared.
+   */
+  customs?: CustomsDeclaration;
 };
 
 /**
@@ -92,7 +99,12 @@ export type LabelFile = {
   data: string;
 };
 
-export type SourceLabel = BoughtLabel & { source: LabelSourceKey; files: LabelFile[] };
+export type SourceLabel = BoughtLabel & {
+  source: LabelSourceKey;
+  files: LabelFile[];
+  /** The customs paperwork a source handed back as a file (UPS's commercial invoice). */
+  customsForm?: Pick<LabelFile, "contentType" | "data">;
+};
 
 export type Purchase = {
   /** The rate exactly as the server stored it when it was quoted. */

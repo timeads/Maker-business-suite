@@ -59,7 +59,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   };
   const raw = new URL(request.url).searchParams.get("raw") === "1";
   const picture = file.content_type === "image/gif" || file.content_type === "image/png";
-  if (picture && !raw) {
+  // Box 0 is a customs form, printed as it is on a letter sheet, never as a 4 × 6 label.
+  if (picture && !raw && file.box > 0) {
     // Redo's pictures can sit inside wide white margins; the page trims them before it prints.
     const { data: quote } = await supabase
       .from("shipping_label_quotes")
@@ -89,7 +90,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     headers: {
       ...safe,
       "content-type": file.content_type,
-      "content-disposition": `inline; filename="label-${file.box}.${TYPES[file.content_type]}"`,
+      "content-disposition": `inline; filename="${file.box === 0 ? "customs-form" : `label-${file.box}`}.${TYPES[file.content_type]}"`,
     },
   });
 }

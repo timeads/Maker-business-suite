@@ -8,6 +8,7 @@ import {
   type LabelParcel,
   type Signature,
 } from "../easypost";
+import { declaredCents, type CustomsDeclaration } from "../customs";
 import { SourceError, StaleTokenError, poundsOf, type LabelRequest } from "./types";
 
 /**
@@ -272,9 +273,78 @@ export function buildRateRequest(account: string, request: LabelRequest) {
         // The account's own agreed prices, not the list price.
         ShipmentRatingOptions: { NegotiatedRatesIndicator: "" },
         NumOfPieces: String(request.parcels.length),
+        // Going abroad: what the parcel is worth, which UPS needs to price some countries.
+        ...(request.customs ? { InvoiceLineTotal: invoiceTotal(request.customs) } : {}),
         Package: request.parcels.map((parcel) => pkg(parcel, "PackagingType", request.signature)),
       },
     },
+  };
+}
+
+const invoiceTotal = (customs: CustomsDeclaration) => ({
+  CurrencyCode: customs.currency,
+  // Whole dollars, at least one: what UPS takes here.
+  MonetaryValue: String(Math.max(1, Math.ceil(declaredCents(customs) / 100))),
+});
+
+const REASONS: Record<CustomsDeclaration["contents"], string> = {
+  merchandise: "SALE",
+  gift: "GIFT",
+  sample: "SAMPLE",
+  documents: "DOCUMENTS",
+  returned_goods: "RETURN",
+  other: "OTHER",
+};
+
+/** "20261210": UPS's way of writing a day. */
+const upsDate = (day: Date) => day.toISOString().slice(0, 10).replace(/-/g, "");
+
+/** Words split into UPS's lines of 35 characters, at most three. */
+const upsLines = (words: string) =>
+  (words.match(/.{1,35}(\s|$)|\S{1,35}/g) ?? [words]).map((line) => line.trim()).slice(0, 3);
+
+/**
+ * The commercial invoice UPS makes for a parcel going abroad: every item with
+ * what one is worth, its tariff code and where it was made. UPS hands back a
+ * PDF of it to print and put on the box.
+ */
+export function internationalForms(
+  customs: CustomsDeclaration,
+  to: LabelAddress,
+  reference: string | undefined,
+  today: Date,
+) {
+  return {
+    FormType: "01",
+    ...(reference ? { InvoiceNumber: trunc(reference, 35) } : {}),
+    InvoiceDate: upsDate(today),
+    ReasonForExport:
+      customs.contents === "other" && customs.explanation
+        ? trunc(customs.explanation.toUpperCase(), 20)
+        : REASONS[customs.contents],
+    CurrencyCode: customs.currency,
+    DeclarationStatement:
+      `I hereby certify that the information on this invoice is true and correct. ${customs.signer}`.slice(
+        0,
+        550,
+      ),
+    Contacts: { SoldTo: party(to, to.residential ?? true) },
+    Product: customs.lines.map((line) => ({
+      Description: upsLines(line.description),
+      Unit: {
+        Number: String(line.quantity),
+        // One of them: UPS multiplies by the number itself.
+        Value: String(Number((line.value_cents / line.quantity / 100).toFixed(6))),
+        UnitOfMeasurement: { Code: "PCS" },
+      },
+      ...(line.hs_code ? { CommodityCode: line.hs_code } : {}),
+      OriginCountryCode: line.origin,
+      ...(line.sku ? { PartNumber: trunc(line.sku, 10) } : {}),
+      ProductWeight: {
+        UnitOfMeasurement: { Code: "LBS" },
+        Weight: String(Math.max(0.1, Math.round(line.weight_tenth_oz / 16) / 10)),
+      },
+    })),
   };
 }
 
@@ -340,13 +410,34 @@ export async function getUpsRates(
   return parseRates(json);
 }
 
-export function buildShipRequest(account: string, request: LabelRequest, serviceCode: string) {
+export function buildShipRequest(
+  account: string,
+  request: LabelRequest,
+  serviceCode: string,
+  today: Date = new Date(),
+) {
   const several = request.parcels.length > 1;
+  const customs = request.customs;
   return {
     ShipmentRequest: {
       Request: { RequestOption: "nonvalidate" },
       Shipment: {
-        Description: "Merchandise",
+        Description: customs
+          ? trunc(customs.lines[0]?.description || "Merchandise", 50)
+          : "Merchandise",
+        ...(customs
+          ? {
+              InvoiceLineTotal: invoiceTotal(customs),
+              ShipmentServiceOptions: {
+                InternationalForms: internationalForms(
+                  customs,
+                  request.to,
+                  request.reference,
+                  today,
+                ),
+              },
+            }
+          : {}),
         Shipper: { ...party(request.from), ShipperNumber: account },
         ShipFrom: party(request.from),
         ShipTo: toParty(request.to),
@@ -382,6 +473,8 @@ export function buildShipRequest(account: string, request: LabelRequest, service
 export type UpsShipment = {
   /** What a void is asked for by. */
   shipmentId: string;
+  /** The commercial invoice, base64, for a parcel going abroad. */
+  form?: string | null;
   boxes: { trackingNumber: string; label: string | null }[];
   price: string;
   currency: string;
@@ -393,6 +486,7 @@ type ShipmentResults = {
   PackageResults?: PackageResult | PackageResult[];
   NegotiatedRateCharges?: { TotalCharge?: Money };
   ShipmentCharges?: { TotalCharges?: Money };
+  Form?: { Image?: { GraphicImage?: unknown } } | null;
 };
 
 /**
@@ -430,6 +524,9 @@ export function parseShipResponse(json: unknown): UpsShipment | null {
     })),
     price: cents === null ? "0.00" : centsToPrice(cents),
     currency: typeof total?.CurrencyCode === "string" ? total.CurrencyCode : "USD",
+    ...(results.Form?.Image?.GraphicImage
+      ? { form: labelData(results.Form.Image.GraphicImage) }
+      : {}),
   };
 }
 

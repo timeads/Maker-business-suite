@@ -4,15 +4,17 @@ import { useActionState, useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CARRIERS, guessCarrier } from "@/lib/shipping/carriers";
 import { shipFromParts } from "@/lib/shipping/config";
+import { CONTENTS, CONTENTS_NAMES, type CustomsSettings } from "@/lib/shipping/customs";
 import { formatHoldDate } from "@/lib/shipping/queue";
 import {
   markPickedUp,
   markPickupReady,
   recordParcel,
+  saveCustomsSettings,
   saveShippingSettings,
   seenBackFromHold,
   setHold,
@@ -686,6 +688,108 @@ export function ShippingSettingsForm({
       <Result state={state} />
       <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
         Save settings
+      </SubmitButton>
+    </form>
+  );
+}
+
+/** Settings → Shipping → Customs forms. */
+export function CustomsSettingsForm({
+  slug,
+  customs,
+  home,
+}: {
+  slug: string;
+  customs: CustomsSettings;
+  /** Where parcels leave from, for the origin's placeholder. */
+  home: string;
+}) {
+  const [state, action] = useActionState(saveCustomsSettings.bind(null, slug), {});
+  return (
+    <form action={action} className="flex flex-col gap-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="customs-signer">Who signs the forms</Label>
+          <Input
+            id="customs-signer"
+            name="customs_signer"
+            maxLength={60}
+            placeholder="Your full name"
+            defaultValue={customs.signer}
+          />
+          <span className="text-muted-foreground text-xs">
+            A person&apos;s name. It goes on every customs form, saying what&apos;s declared is
+            true.
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="customs-contents">What you usually send</Label>
+          <Select id="customs-contents" name="customs_contents" defaultValue={customs.contents}>
+            {CONTENTS.filter((kind) => kind !== "other").map((kind) => (
+              <option key={kind} value={kind}>
+                {CONTENTS_NAMES[kind]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="customs-description">Describe every item as</Label>
+          <Input
+            id="customs-description"
+            name="customs_description"
+            maxLength={45}
+            placeholder="Each item's own name"
+            defaultValue={customs.description}
+          />
+          <span className="text-muted-foreground text-xs">
+            Plain words customs officers understand, like “Wool yarn” or “Handmade rug”. Leave empty
+            to use each item&apos;s name from your shop.
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="customs-hs">Tariff code (HS code)</Label>
+          <Input
+            id="customs-hs"
+            name="customs_hs_code"
+            inputMode="numeric"
+            maxLength={14}
+            placeholder="Like 5703.30"
+            defaultValue={customs.hs_code}
+          />
+          <span className="text-muted-foreground text-xs">
+            Used for items whose product has no code in your shop. Products can carry their own in
+            your shop&apos;s product settings.
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="customs-origin">Where things are made</Label>
+          <Input
+            id="customs-origin"
+            name="customs_origin"
+            maxLength={2}
+            placeholder={home}
+            defaultValue={customs.origin}
+            className="uppercase"
+          />
+          <span className="text-muted-foreground text-xs">
+            Two letters. Used for items whose product doesn&apos;t say. Empty means {home}.
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="customs-non-delivery">If a parcel can&apos;t be delivered</Label>
+          <Select
+            id="customs-non-delivery"
+            name="customs_non_delivery"
+            defaultValue={customs.non_delivery}
+          >
+            <option value="return">Send it back to me</option>
+            <option value="abandon">Leave it (don&apos;t send it back)</option>
+          </Select>
+        </div>
+      </div>
+      <Result state={state} />
+      <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
+        Save customs settings
       </SubmitButton>
     </form>
   );

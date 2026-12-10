@@ -37,12 +37,18 @@ import {
   type MemoryItem,
 } from "@/lib/shipping/memory";
 import { groupName, parseWith } from "@/lib/shipping/merge";
+import {
+  buildDeclaration,
+  goingItems,
+  type CustomsDeclaration,
+  type CustomsEdit,
+} from "@/lib/shipping/customs";
 import { cleanPart, samePart, type PartItem } from "@/lib/shipping/part";
 import { isWholeOrder, memoryItems } from "@/lib/shipping/plan";
 import { isInternational, todayIn } from "@/lib/shipping/queue";
 import { sizeName } from "@/lib/shipping/slip-boxes";
 import { boughtForZebra, easyPostZplFiles, labelSource } from "@/lib/shipping/sources";
-import { filesForKeeping } from "@/lib/shipping/sources/files";
+import { downloadEasyPostLabel, filesForKeeping } from "@/lib/shipping/sources/files";
 import { mergeRates } from "@/lib/shipping/sources/rates";
 import {
   SOURCE_NAMES,
@@ -85,8 +91,10 @@ export const NOTHING_CONNECTED =
   "No postage account is connected. An owner or admin can connect EasyPost, UPS or Redo under Connections.";
 export const needsConnecting = (source: LabelSourceKey) =>
   `${SOURCE_NAMES[source]} needs connecting again. An owner or admin can do that under Connections.`;
-const INTERNATIONAL =
-  "International labels need a customs form, which isn't built yet. Buy this one elsewhere and record it below.";
+const ABROAD_TOGETHER =
+  "Orders going abroad each go on their own label, with their own customs form. Open each one on its own.";
+const ABROAD_ONE_BOX =
+  "A parcel going abroad goes one box per label, with its own customs form. Use one box, or send each box as its own part of the order.";
 const UUID = /^[0-9a-f-]{36}$/i;
 const done = (slug: string) => revalidatePath(`/w/${slug}/shipping`, "layout");
 
@@ -171,6 +179,8 @@ export type RatesInput = {
   part?: PartItem[];
   /** With `part`: leave what's left in the queue rather than putting it on hold. */
   holdRest?: boolean;
+  /** Going abroad: what a person changed on the customs form. Checked against the order. */
+  customs?: CustomsEdit;
 };
 
 const TOGETHER_CHANGED =
@@ -246,10 +256,11 @@ export async function prepareRequest(
       error: "Orders going together are sent whole. Open this order on its own to send part of it.",
     };
   }
-  if (isInternational(stored.country_code, home)) return { error: INTERNATIONAL };
   // What a person changed on the screen goes on this label and nowhere else.
   const order = withShipToEdit(stored, input.shipTo);
   if (!order) return { error: "That address doesn't look right. Check each box and try again." };
+  const abroad = isInternational(order.country_code, home);
+  if (abroad && riders.length > 0) return { error: ABROAD_TOGETHER };
   const fromGaps = missingShipFrom(setup.settings);
   if (fromGaps.length > 0) {
     return {
@@ -285,6 +296,7 @@ export async function prepareRequest(
       return { error: "That box isn't on your list any more. Pick another." };
     }
   }
+  if (abroad && asked.length > 1) return { error: ABROAD_ONE_BOX };
   const parsed = parcelsFrom(
     asked.map((box) => ({
       box: box.boxId ? (saved.get(String(box.boxId)) ?? null) : null,
@@ -296,6 +308,21 @@ export async function prepareRequest(
     })),
   );
   if ("error" in parsed) return { error: parsed.error };
+
+  // Going abroad: the customs form, from what is going (never quantities from the screen).
+  let customs: CustomsDeclaration | undefined;
+  if (abroad) {
+    const declared = buildDeclaration({
+      items: goingItems(stored.items, parted.part),
+      edit: input.customs,
+      settings: setup.settings.customs,
+      home,
+      to: (order.country_code ?? "").toUpperCase(),
+      parcelTenthOz: parsed.parcels[0].weightTenthOz,
+    });
+    if ("error" in declared) return { error: declared.error };
+    customs = declared.declaration;
+  }
 
   return {
     stored,
@@ -321,6 +348,8 @@ export async function prepareRequest(
       signature: isSignature(input.signature) ? input.signature : "none",
       // Left out entirely for a picture, so that request is what it always was.
       ...(input.labelFormat === "zpl" ? { labelFormat: "zpl" as const } : {}),
+      // Left out within the country, so that request is what it always was.
+      ...(customs ? { customs } : {}),
     },
   };
 }
@@ -565,6 +594,7 @@ export async function keepLabel(
     const { data, error } = await save(attempt);
     if (!error && (label.source === "easypost" || data === true)) {
       if (label.source === "easypost" && forZebra) await keepEasyPostZpl(tenantId, quoteId, label);
+      await keepCustomsForm(tenantId, quoteId, label);
       return true;
     }
     console.error("could not keep bought label", error?.message ?? "the quote was not waiting");
@@ -590,6 +620,32 @@ async function keepEasyPostZpl(tenantId: string, quoteId: string, label: SourceL
     if (error) console.error("could not keep label file", error.message);
   } catch (err) {
     console.error("could not keep label file", err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * The customs paperwork for a parcel going abroad (a commercial invoice),
+ * kept beside the label so it can be printed and put on the box. The label
+ * is already written down, so this is tried once and never stands in the
+ * way: a form that won't come is still in the carrier's or EasyPost's account.
+ */
+async function keepCustomsForm(tenantId: string, quoteId: string, label: SourceLabel) {
+  try {
+    let file = label.customsForm ?? null;
+    if (!file && label.forms?.length) {
+      const form = label.forms.find((each) => /invoice/i.test(each.kind)) ?? label.forms[0];
+      file = await downloadEasyPostLabel(form.url, fetch, 10_000);
+    }
+    if (!file || !["application/pdf", "image/png", "image/gif"].includes(file.contentType)) return;
+    const { error } = await getAdminClient().rpc("keep_customs_form", {
+      p_tenant_id: tenantId,
+      p_quote_id: quoteId,
+      p_content_type: file.contentType,
+      p_data: file.data,
+    });
+    if (error) console.error("could not keep customs form", error.message);
+  } catch (err) {
+    console.error("could not keep customs form", err instanceof Error ? err.message : err);
   }
 }
 

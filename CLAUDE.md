@@ -1283,8 +1283,24 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `src/lib/shipping/sources/` and shown as one price list: a label
   is only ever bought against a quote the server stored for that order
   (`shipping_label_quotes`), and a paid label is written there before the
-  parcel is recorded, so it cannot be bought twice or lost. No customs or
-  international labels yet. Labels can print straight to a Zebra
+  parcel is recorded, so it cannot be bought twice or lost. Parcels going
+  abroad carry a customs form (`lib/shipping/customs.ts`, pure, tested):
+  `prepareRequest` builds it from what is going (quantities only ever from
+  the order), the sync's prices, weights and each product's tariff code and
+  country of origin (`items.hs_code` / `origin`), the `customs` settings
+  (Settings → Shipping → Customs forms: signer, contents, words, code,
+  origin, non-delivery) and the person's changes on the order page
+  (`CustomsCard`, sent as `RatesInput.customs` and checked again); it rides
+  on `LabelRequest.customs`, so it is fingerprinted with the rest. One box
+  per label and never orders going together; over $2,500 a kind needs an
+  export filing, which isn't built (refused in words). EasyPost takes it as
+  `customs_info`, UPS as a commercial invoice (`internationalForms`), Redo
+  leaves its prices out. Paperwork a carrier hands back is kept beside the
+  label as box 0 of `shipping_label_files` (`keep_customs_form`, server
+  only, tried once after the label is kept; never on a parcel's boxes) and
+  linked as "Print the customs form". Bulk runs and Scan & pack still leave
+  parcels going abroad to a person. Keep `tests/db/shipping-customs.test.ts`
+  passing. Labels can print straight to a Zebra
   (`lib/shipping/zebra`): which printer is that computer's own choice, kept in
   its browser and never in the database; such a computer asks for ZPL with
   the rate request (`labelFormat`, part of the fingerprint), the browser sends

@@ -264,6 +264,9 @@ export type ShippingOrderRow = {
     price: number | null;
     /** A small picture of the option that was ordered, on the shop's image servers. */
     image?: string | null;
+    /** The product's tariff code and country of origin, for customs forms, where the shop has them. */
+    hs_code?: string;
+    origin?: string;
     qty: number;
     left: number;
   }[];

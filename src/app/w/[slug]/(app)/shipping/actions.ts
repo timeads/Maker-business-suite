@@ -16,6 +16,7 @@ import {
   slipLayoutSchema,
   type SlipSection,
 } from "@/lib/shipping/config";
+import { cleanHsCode, customsSettingsSchema, isHsCode } from "@/lib/shipping/customs";
 import { EasyPostError } from "@/lib/shipping/easypost";
 import { getLabelAccess, withLabelSource, type Held } from "@/lib/shipping/label-access";
 import { labelBoxes } from "@/lib/shipping/labels";
@@ -511,6 +512,8 @@ export async function saveShippingSettings(
         : before.tell_shop_pickups,
     // Set on its own form ("Remember how I pack"); carried along here.
     remember_packing: before.remember_packing,
+    // Set on its own form ("Customs forms"); carried along here.
+    customs: before.customs,
   });
   if (!parsed.success) {
     return { error: "Keep each address line under 120 characters, and the phone number under 30." };
@@ -520,6 +523,53 @@ export async function saveShippingSettings(
     p_module: SHIPPING_MODULE,
     p_key: SHIPPING_SETTINGS_KEY,
     p_body: parsed.data,
+  });
+  if (error) return { error: OOPS };
+  done(slug);
+  return { message: "Saved." };
+}
+
+/** Settings → Shipping → Customs forms: what every customs form starts with. */
+export async function saveCustomsSettings(
+  slug: string,
+  _prev: ShippingState,
+  formData: FormData,
+): Promise<ShippingState> {
+  const ctx = await context(slug, true);
+  if ("error" in ctx) return { error: ctx.error };
+  const hs = cleanHsCode(text(formData, "customs_hs_code"));
+  if (hs && !isHsCode(hs)) {
+    return { error: "A tariff code is 6 to 10 digits, like 5703.30. Leave it empty if unsure." };
+  }
+  const origin = text(formData, "customs_origin").toUpperCase();
+  if (origin && !/^[A-Z]{2}$/.test(origin)) {
+    return { error: "Where things are made is two letters, like US. Leave it empty for your own." };
+  }
+  const parsed = customsSettingsSchema.safeParse({
+    signer: text(formData, "customs_signer"),
+    contents: text(formData, "customs_contents") || "merchandise",
+    description: text(formData, "customs_description"),
+    hs_code: hs,
+    origin,
+    non_delivery: text(formData, "customs_non_delivery") === "abandon" ? "abandon" : "return",
+  });
+  if (!parsed.success) {
+    return {
+      error: "Keep the signer's name under 60 characters and the description under 45.",
+    };
+  }
+  const { data: saved } = await ctx.supabase
+    .from("configs")
+    .select("body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", SHIPPING_MODULE)
+    .eq("key", SHIPPING_SETTINGS_KEY)
+    .maybeSingle();
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: SHIPPING_MODULE,
+    p_key: SHIPPING_SETTINGS_KEY,
+    p_body: { ...parseShippingSettings(saved?.body), customs: parsed.data },
   });
   if (error) return { error: OOPS };
   done(slug);

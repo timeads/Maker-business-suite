@@ -122,6 +122,10 @@ const TOOLS: Def[] = [
           "recording parcels",
           "signature",
           "carrier",
+          "customs",
+          "international",
+          "tariff",
+          "hs code",
         ],
       },
       {

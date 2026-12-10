@@ -46,6 +46,7 @@ import {
 } from "@/lib/shipping/sources/types";
 import { printSettings, wantedLabelFormat } from "@/lib/shipping/zebra/settings";
 import { MARK_TONES } from "./carrier-mark";
+import { CustomsCard, customsEdit, type CustomsForm } from "./customs-card";
 import { buyLabel, checkLabelAddress, getLabelRates, type RatesInput } from "./label-actions";
 import { saveOrderChoice } from "./plan-actions";
 import { PrintsToZebraNote } from "./print-ui";
@@ -251,6 +252,7 @@ export function LabelDesk({
   off = null,
   part = null,
   partPicker = null,
+  customs = null,
   children,
 }: {
   slug: string;
@@ -326,6 +328,14 @@ export function LabelDesk({
   } | null;
   /** The form for choosing how many of each item go now. */
   partPicker?: React.ReactNode;
+  /** Going abroad: the customs form as it starts, and who signs it. */
+  customs?: {
+    start: CustomsForm;
+    signer: string;
+    nonDelivery: "return" | "abandon";
+    country: string;
+    settingsHref: string | null;
+  } | null;
   /** The items in the order, shown under the box. */
   children: React.ReactNode;
 }) {
@@ -428,6 +438,9 @@ export function LabelDesk({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the same items are the same part
     [partKey],
   );
+  /** The customs form on screen, for a parcel going abroad. Sent with every rate request. */
+  const [customsForm, setCustomsForm] = useState<CustomsForm | null>(customs?.start ?? null);
+  const customsNow = useRef(customsForm);
   const recordRef = useRef<HTMLDivElement>(null);
   const [quoting, startQuote] = useTransition();
   const [buying, startBuy] = useTransition();
@@ -479,6 +492,8 @@ export function LabelDesk({
           labelFormat: wantedLabelFormat(printSettings()),
           // Only these items are going; the server keeps them with the prices.
           ...(partItems ? { part: partItems } : {}),
+          // Going abroad: the customs form as it stands. The server checks it against the order.
+          ...(customsNow.current ? { customs: customsEdit(customsNow.current) } : {}),
         };
         const result = await getLabelRates(slug, orderId, input);
         // The details changed while the carriers were answering: these prices are for something else.
@@ -569,6 +584,11 @@ export function LabelDesk({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const editCustoms = (next: CustomsForm) => {
+    customsNow.current = next;
+    setCustomsForm(next);
+    stale();
+  };
   const typeAddress = (key: keyof ShipToEdit, value: string) => {
     setTo((before) => ({ ...before, [key]: value }));
     setChecked({ state: "edited" });
@@ -1495,6 +1515,18 @@ export function LabelDesk({
           )}
         </CardContent>
       </Card>
+
+      {!off && customs && customsForm && (
+        <CustomsCard
+          form={customsForm}
+          onChange={editCustoms}
+          signer={customs.signer}
+          nonDelivery={customs.nonDelivery}
+          country={customs.country}
+          settingsHref={customs.settingsHref}
+          locked={locked}
+        />
+      )}
 
       {(!off || off.service) && (
         <Card>
