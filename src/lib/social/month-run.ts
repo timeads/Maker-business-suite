@@ -93,6 +93,8 @@ type Loaded = {
   kit: BrandKit | null;
   /** The logos the brand's kit names, if any (else the tagged ones are used). */
   kitLogos: KitLogos | null;
+  /** Every brand's kit and logos, for topics designed as another brand ("Designed as"). */
+  designs: Map<string, { kit: BrandKit | null; logos: KitLogos | null }>;
   learned: string;
   lessons: ReturnType<typeof editLessons>;
   recent: string[];
@@ -190,6 +192,12 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
         brief: brandBrief(kitConfig),
         kit: kitConfig ? toDesignKit(kitConfig) : null,
         kitLogos: kitConfig,
+        designs: new Map(
+          rows<Brand>(brands.data).map((b) => {
+            const own = parseBrandKit(config(BRAND_MODULE, b.kit_key ?? "kit"));
+            return [b.id, { kit: own ? toDesignKit(own) : null, logos: own }];
+          }),
+        ),
         learned: parseStyleNotes(config(SOCIAL_MODULE, styleNotesKey(brand))).notes,
         lessons: editLessons(rows<{ before: string; after: string }>(edits.data)),
         recent: allPosts
@@ -299,8 +307,8 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
     const assetUrl = deps.assetUrl ?? publicAssetUrl;
     const home = assetUrl(`${run.tenant_id}/`);
     const readings = earlierReadings(loaded.posts);
-    const logo = (onDark: boolean) => {
-      const logos = brandLogoAssets(tagged, loaded.kitLogos, (asset) => asset.storage_path);
+    const logo = (onDark: boolean, kitLogos: KitLogos | null = loaded.kitLogos) => {
+      const logos = brandLogoAssets(tagged, kitLogos, (asset) => asset.storage_path);
       const found = onDark ? logos.onDark : logos.onLight;
       return found ? assetUrl(found.storage_path) : null;
     };
@@ -342,15 +350,19 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
         counts.empty += 1;
         continue;
       }
+      // A topic designed as another brand draws its slides in that brand's kit and logos.
+      const design = (topic?.design_brand_id && loaded.designs.get(topic.design_brand_id)) || null;
+      const kit = design?.kit ?? loaded.kit;
+      const kitLogos = design ? design.logos : loaded.kitLogos;
       const draftDeps = {
         write: deps.write,
         writeSlides: deps.writeSlides,
         loadPhoto,
         assetUrl,
         home,
-        logos: { dark: logo(false), light: logo(true) },
+        logos: { dark: logo(false, kitLogos), light: logo(true, kitLogos) },
       };
-      const asSlides = writesSlides({ makes: slot.makes, kit: loaded.kit }, draftDeps);
+      const asSlides = writesSlides({ makes: slot.makes, kit }, draftDeps);
       const about = topic ? `${topic.name} ${topic.about}` : "";
       // A caption post takes one photo whose tags fit; slides are offered a few to choose from.
       const match = !pick && topic && !asSlides ? pickPhoto(tagged, about, taken) : null;
@@ -384,7 +396,7 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
                 : null,
             },
             makes: slot.makes,
-            kit: loaded.kit,
+            kit,
             assets,
           },
           draftDeps,

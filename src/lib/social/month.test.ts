@@ -8,6 +8,7 @@ import {
   monthDue,
   monthEnd,
   monthSlots,
+  monthTimes,
   nthWeekday,
   planProjects,
   projectTopic,
@@ -170,6 +171,52 @@ const photo = (
     hidden: false,
     ...over,
   }) satisfies ProjectPhoto;
+
+describe("times filled by kind", () => {
+  // The Content Hub's posting days: Claude topics in turn, any project photos.
+  const plan = socialPlanSchema.parse({
+    version: 1,
+    topics: [
+      { id: "bts", name: "Behind the scenes", from: "projects" },
+      { id: "history", name: "History", from: "claude", makes: "slides" },
+      { id: "pricing", name: "Pricing", from: "claude" },
+    ],
+    slots: [
+      { weekday: 2, time: "10:00", fill: "claude" },
+      { weekday: 4, time: "10:00", fill: "projects" },
+    ],
+  });
+  const january = { start: "2027-01-04", end: "2027-01-31" };
+
+  it("gives the Claude times the Claude topics in turn, and the project times any project", () => {
+    const times = monthTimes(plan, january, MAIN, TZ);
+    expect(times.filter((t) => t.fill === "claude").map((t) => [t.day, t.topic, t.makes])).toEqual([
+      ["2027-01-05", "history", "slides"],
+      ["2027-01-12", "pricing", "caption"],
+      ["2027-01-19", "history", "slides"],
+      ["2027-01-26", "pricing", "caption"],
+    ]);
+    const projects = times.filter((t) => t.fill === "projects");
+    expect(projects).toHaveLength(4);
+    expect(projects.every((t) => t.kind === "project" && t.topic === null)).toBe(true);
+  });
+
+  it("keeps each time's turn when earlier ones are taken or past", () => {
+    const now = new Date("2027-01-10T12:00:00Z");
+    const open = monthSlots(plan, january, MAIN, [], now, TZ).filter((t) => t.kind === "topic");
+    expect(open.map((t) => [t.day, t.topic])).toEqual([
+      ["2027-01-12", "pricing"],
+      ["2027-01-19", "history"],
+      ["2027-01-26", "pricing"],
+    ]);
+  });
+
+  it("leaves a Claude time without a topic when there are no Claude topics", () => {
+    const only = socialPlanSchema.parse({ ...plan, topics: [plan.topics[0]] });
+    const times = monthTimes(only, january, MAIN, TZ).filter((t) => t.fill === "claude");
+    expect(times.every((t) => t.topic === null && t.kind === "topic")).toBe(true);
+  });
+});
 
 describe("carousels", () => {
   it("spreads evenly and keeps the first and the last", () => {

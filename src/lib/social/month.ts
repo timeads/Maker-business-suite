@@ -91,6 +91,70 @@ export type MonthSlot = {
   makes: "caption" | "slides";
 };
 
+export type MonthTime = MonthSlot & {
+  /** How the plan fills this time ("claude": the Claude topics take turns). */
+  fill: "topic" | "claude" | "projects";
+};
+
+/**
+ * Every posting time of the plan for this brand inside the month, taken or
+ * not, past or not, with the topic each one gets. Times filled by "Claude
+ * topics, in turn" take the topics Claude writes one after another, counted
+ * from the month's first such time, so a run and the plan page agree.
+ */
+export function monthTimes(
+  plan: SocialPlan,
+  window: MonthWindow,
+  brand: BrandRef,
+  timeZone: string,
+): MonthTime[] {
+  const fromProjects = new Set(
+    plan.topics.filter((topic) => topic.from === "projects").map((topic) => topic.id),
+  );
+  const asSlides = new Set(
+    plan.topics.filter((topic) => topic.makes === "slides").map((topic) => topic.id),
+  );
+  const claudeTopics = plan.topics.filter((topic) => topic.from === "claude");
+  const times: (Omit<MonthTime, "topic" | "kind" | "makes"> & { named: string | null })[] = [];
+  const seen = new Set<number>();
+  const last = asDate(window.end).getTime();
+  for (let time = asDate(window.start).getTime(); time <= last; time += DAY_MS) {
+    const date = new Date(time);
+    const day = ymd(date);
+    for (const slot of plan.slots) {
+      if (slot.weekday !== date.getUTCDay() || !forBrand(slot.brand_id, brand)) continue;
+      const [hours, minutes] = slot.time.split(":").map(Number);
+      const at = zonedTimeToUtc(day, hours * 60 + minutes, timeZone);
+      if (!at || seen.has(at.getTime())) continue;
+      seen.add(at.getTime());
+      times.push({
+        at: at.toISOString(),
+        day,
+        time: slot.time,
+        fill: slot.fill ?? "topic",
+        named: slot.topic,
+      });
+    }
+  }
+  times.sort((a, b) => a.at.localeCompare(b.at));
+  let turn = 0;
+  return times.map(({ named, ...rest }) => {
+    let topic: string | null = rest.fill === "topic" ? named : null;
+    if (rest.fill === "claude" && claudeTopics.length > 0) {
+      topic = claudeTopics[turn % claudeTopics.length].id;
+      turn += 1;
+    }
+    const kind: MonthSlot["kind"] =
+      rest.fill === "projects" || (topic !== null && fromProjects.has(topic)) ? "project" : "topic";
+    return {
+      ...rest,
+      topic,
+      kind,
+      makes: topic && asSlides.has(topic) ? ("slides" as const) : ("caption" as const),
+    };
+  });
+}
+
 /**
  * The plan's times for this brand inside the month that nothing is lined up
  * for: in the future, and with no post of the brand (scheduled, or a draft
@@ -111,34 +175,12 @@ export function monthSlots(
       .filter((at): at is string => Boolean(at))
       .map((at) => new Date(at).getTime()),
   );
-  const fromProjects = new Set(
-    plan.topics.filter((topic) => topic.from === "projects").map((topic) => topic.id),
-  );
-  const asSlides = new Set(
-    plan.topics.filter((topic) => topic.makes === "slides").map((topic) => topic.id),
-  );
-  const slots: MonthSlot[] = [];
-  const last = asDate(window.end).getTime();
-  for (let time = asDate(window.start).getTime(); time <= last; time += DAY_MS) {
-    const date = new Date(time);
-    const day = ymd(date);
-    for (const slot of plan.slots) {
-      if (slot.weekday !== date.getUTCDay() || !forBrand(slot.brand_id, brand)) continue;
-      const [hours, minutes] = slot.time.split(":").map(Number);
-      const at = zonedTimeToUtc(day, hours * 60 + minutes, timeZone);
-      if (!at || at.getTime() <= now.getTime() || taken.has(at.getTime())) continue;
-      taken.add(at.getTime());
-      slots.push({
-        at: at.toISOString(),
-        day,
-        time: slot.time,
-        topic: slot.topic,
-        kind: slot.topic && fromProjects.has(slot.topic) ? "project" : "topic",
-        makes: slot.topic && asSlides.has(slot.topic) ? "slides" : "caption",
-      });
-    }
-  }
-  return slots.sort((a, b) => a.at.localeCompare(b.at));
+  return monthTimes(plan, window, brand, timeZone)
+    .filter((slot) => {
+      const at = new Date(slot.at).getTime();
+      return at > now.getTime() && !taken.has(at);
+    })
+    .map(({ fill: _fill, ...slot }) => slot);
 }
 
 // ---------------------------------------------------------------------------

@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { loadBrands } from "@/lib/brand/brands";
 import { getEntitlements } from "@/lib/entitlements";
-import { PLAN_KEY, SOCIAL_MODULE, parsePlan, socialPlanSchema } from "@/lib/social/plan";
+import {
+  LINKS_KEY,
+  PLAN_KEY,
+  SOCIAL_MODULE,
+  linkPageSchema,
+  socialPlanSchema,
+} from "@/lib/social/plan";
 import {
   SUGGEST_FROM,
   addNotes,
@@ -46,64 +52,94 @@ const done = (slug: string) => {
 };
 
 /**
- * Saves each brand's review day, and whether the month drafts itself. The
- * rest of the plan is kept as it is. Owners and admins only (and
- * `save_config` checks again).
+ * Saves the whole content plan as the plan page edits it (it saves as you
+ * go). Checked against the plan's schema here and again by `save_config`.
+ * Owners and admins only.
  */
-export async function saveReviewDays(
-  slug: string,
-  _prev: MonthState,
-  formData: FormData,
-): Promise<MonthState> {
+export async function savePlanWhole(slug: string, body: unknown): Promise<MonthState> {
   const got = await managerContext(slug, `/w/${slug}/social/plan`);
   if ("error" in got) return { error: got.error };
-  const { ctx, supabase } = got;
-  const [{ data: row }, brands] = await Promise.all([
-    supabase
-      .from("configs")
-      .select("body")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("module", SOCIAL_MODULE)
-      .eq("key", PLAN_KEY)
-      .maybeSingle(),
-    loadBrands(supabase, ctx.tenant.id),
-  ]);
-  const plan = parsePlan(row?.body);
-  const reviewDays = brands
-    .filter((brand) => !brand.archived_at && formData.get(`week_${brand.id}`))
-    .flatMap((brand) => {
-      const week = Number(formData.get(`week_${brand.id}`));
-      if (!week) return [];
-      return [
-        {
-          // The main brand's day names no brand, so it follows whichever brand is main.
-          brand_id: brand.is_default ? null : brand.id,
-          week,
-          weekday: Number(formData.get(`weekday_${brand.id}`) ?? 1),
-          lead_days: Number(formData.get(`lead_${brand.id}`) ?? 0),
-          auto: formData.get(`auto_${brand.id}`) === "on",
-        },
-      ];
-    });
-  const parsed = socialPlanSchema.safeParse({ ...plan, review_days: reviewDays });
+  const parsed = socialPlanSchema.safeParse(body);
   if (!parsed.success) {
-    return { error: "Check the review days: a week of the month, a day, and 0 to 21 days ahead." };
+    return {
+      error:
+        "Check the plan: up to 12 topics with names under 40 characters, notes under 300, and a time for each posting day.",
+    };
   }
-  const { error } = await supabase.rpc("save_config", {
-    p_tenant_id: ctx.tenant.id,
+  const plan = parsed.data;
+  if (new Set(plan.topics.map((topic) => topic.id)).size !== plan.topics.length) {
+    return { error: "Two topics have the same name. Give each its own." };
+  }
+  const known = new Set(plan.topics.map((topic) => topic.id));
+  const tidy = {
+    ...plan,
+    slots: plan.slots.map((slot) =>
+      slot.fill !== "topic" || (slot.topic && !known.has(slot.topic))
+        ? { ...slot, topic: null }
+        : slot,
+    ),
+  };
+  const { error } = await got.supabase.rpc("save_config", {
+    p_tenant_id: got.ctx.tenant.id,
     p_module: SOCIAL_MODULE,
     p_key: PLAN_KEY,
+    p_body: tidy,
+  });
+  if (error) return { error: OOPS };
+  done(slug);
+  return { message: "Saved" };
+}
+
+/**
+ * Saves the whole link page as its editor changes it (it saves as you go).
+ * Checked against the page's schema here and again by `save_config`: https
+ * links only, plain colors. Owners and admins only.
+ */
+export async function saveLinkPageWhole(slug: string, body: unknown): Promise<MonthState> {
+  const got = await managerContext(slug, `/w/${slug}/social/links`);
+  if ("error" in got) return { error: got.error };
+  const parsed = linkPageSchema.safeParse(body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue?.path.join(".") ?? "";
+    return {
+      error: where.endsWith("url")
+        ? "Each link needs a web address starting with https://"
+        : where.endsWith("label")
+          ? "Each link needs a title (up to 60 characters)."
+          : where.startsWith("heading")
+            ? "Keep the name under 80 characters."
+            : where.startsWith("intro")
+              ? "Keep the bio under 300 characters."
+              : "That didn't save: check the page and try again.",
+    };
+  }
+  if (new Set(parsed.data.links.map((link) => link.id)).size !== parsed.data.links.length) {
+    return { error: "Two blocks got mixed up. Reload the page and try again." };
+  }
+  if (parsed.data.links.some((link) => link.image_asset_id)) {
+    // A card's picture must be one of this workspace's own photos.
+    const ids = parsed.data.links.flatMap((link) =>
+      link.image_asset_id ? [link.image_asset_id] : [],
+    );
+    const { data } = await got.supabase
+      .from("social_assets")
+      .select("id")
+      .eq("tenant_id", got.ctx.tenant.id)
+      .in("id", ids);
+    if ((data ?? []).length !== new Set(ids).size) {
+      return { error: "Pick the card's picture from your own photos." };
+    }
+  }
+  const { error } = await got.supabase.rpc("save_config", {
+    p_tenant_id: got.ctx.tenant.id,
+    p_module: SOCIAL_MODULE,
+    p_key: LINKS_KEY,
     p_body: parsed.data,
   });
   if (error) return { error: OOPS };
   done(slug);
-  const auto = reviewDays.filter((day) => day.auto).length;
-  return {
-    message:
-      auto > 0
-        ? "Saved. The month will be drafted by itself for you to review."
-        : "Saved. Nothing is drafted by itself until you switch it on.",
-  };
+  return { message: "Saved" };
 }
 
 const RUN_REFUSALS: Record<string, string> = {

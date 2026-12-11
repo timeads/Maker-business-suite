@@ -34,6 +34,12 @@ export const socialPlanSchema = z.object({
          * "projects" topic) with its caption. Always a draft for a person.
          */
         makes: z.enum(["caption", "slides"]).default("caption"),
+        /**
+         * The brand whose kit its slides are designed in ("Designed as"). Null:
+         * the brand the post is for. Only the look: the words still follow the
+         * post's own brand.
+         */
+        design_brand_id: z.string().uuid().nullable().default(null),
       }),
     )
     .max(12)
@@ -45,6 +51,12 @@ export const socialPlanSchema = z.object({
         weekday: z.number().int().min(0).max(6),
         time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
         topic: id.nullable().default(null),
+        /**
+         * How the time is filled when it names no topic: "topic" (the named
+         * topic, or anything), "claude" (the topics Claude writes, taking turns)
+         * or "projects" (a carousel from any project's new photos).
+         */
+        fill: z.enum(["topic", "claude", "projects"]).default("topic"),
         /** The brand this time is for. Null: the main brand. */
         brand_id: z.string().uuid().nullable().default(null),
       }),
@@ -86,6 +98,22 @@ export function parsePlan(body: unknown): SocialPlan {
   return parsed.success ? parsed.data : DEFAULT_PLAN;
 }
 
+const hexColor = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/)
+  .transform((value) => value.toLowerCase());
+
+/** How the page looks. Plain colors and a button shape: nothing that runs. */
+export const linkDesignSchema = z.object({
+  background: hexColor.default("#f3ecfa"),
+  text: hexColor.default("#1f1a2e"),
+  button: hexColor.default("#ffffff"),
+  button_text: hexColor.default("#1f1a2e"),
+  shape: z.enum(["pill", "rounded", "square"]).default("pill"),
+});
+export type LinkDesign = z.infer<typeof linkDesignSchema>;
+
 export const linkPageSchema = z.object({
   version: z.literal(1),
   published: z.boolean().default(false),
@@ -95,6 +123,8 @@ export const linkPageSchema = z.object({
     .array(
       z.object({
         id,
+        /** A plain link (a button), or a featured card with a picture and a line about it. */
+        kind: z.enum(["link", "card"]).default("link"),
         label: z.string().trim().min(1).max(60),
         // Only ordinary web links: nothing that could run script when tapped.
         url: z
@@ -102,17 +132,26 @@ export const linkPageSchema = z.object({
           .trim()
           .max(500)
           .regex(/^https:\/\/[^\s<>"']+$/),
+        /** Switched off: kept here, left off the page. */
+        on: z.boolean().default(true),
+        /** A card's line under its title. */
+        description: z.string().trim().max(200).default(""),
+        /** A card's picture: one of the workspace's own photos. */
+        image_asset_id: z.string().uuid().nullable().default(null),
       }),
     )
-    .max(20)
+    .max(30)
     .default([]),
   /**
    * The brand the page speaks for: its name heads the page, and its posts'
    * photos are the ones shown. Null: the workspace's main brand.
    */
   brand_id: z.string().uuid().nullable().default(null),
+  /** Show the brand's logo above its name. */
+  show_logo: z.boolean().default(true),
   /** Show the latest posted photos under the links. */
   show_posts: z.boolean().default(true),
+  design: linkDesignSchema.default(() => linkDesignSchema.parse({})),
 });
 export type LinkPage = z.infer<typeof linkPageSchema>;
 export const DEFAULT_LINKS: LinkPage = linkPageSchema.parse({ version: 1 });
@@ -121,32 +160,6 @@ export function parseLinkPage(body: unknown): LinkPage {
   const parsed = linkPageSchema.safeParse(body);
   return parsed.success ? parsed.data : DEFAULT_LINKS;
 }
-
-/** "Label | https://…" per line, the way the settings box is typed. */
-export function linksFromText(text: string): { links: LinkPage["links"] } | { error: string } {
-  const links: LinkPage["links"] = [];
-  for (const [index, raw] of text.split("\n").entries()) {
-    const line = raw.trim();
-    if (!line) continue;
-    const cut = line.lastIndexOf("|");
-    const label = (cut === -1 ? "" : line.slice(0, cut)).trim();
-    let url = (cut === -1 ? line : line.slice(cut + 1)).trim();
-    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(url)) url = `https://${url}`;
-    if (!/^https:\/\/[^\s<>"']+$/.test(url)) {
-      return { error: `Line ${index + 1} needs a web address starting with https://` };
-    }
-    links.push({
-      id: `l${index + 1}`,
-      label: (label || url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")).slice(0, 60),
-      url,
-    });
-  }
-  if (links.length > 20) return { error: "A link page can hold up to 20 links." };
-  return { links };
-}
-
-export const linksToText = (page: LinkPage) =>
-  page.links.map((link) => `${link.label} | ${link.url}`).join("\n");
 
 export type PlannedPost = {
   status: string;

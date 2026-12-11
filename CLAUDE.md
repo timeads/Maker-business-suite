@@ -982,11 +982,24 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   Posts are saved through `save_social_post_full` (up to ten photos in
   order, a caption per channel only where it differs, project, topic); it
   calls `save_social_post`, which still owns the rules about what can be
-  scheduled or changed. "Draft the month" writes drafts pencilled in with
-  `planned_for`, which is only a note: nothing goes out until a person
-  schedules it. The content plan and link page are `configs` (module
-  `social`); link-page links are https only. The public `/links/[slug]` page
-  reads through `lib/social/links-server.ts`, like the booking pages.
+  scheduled or changed. Drafts carry `planned_for`, which is only a note:
+  nothing goes out until a person schedules it. The content plan and link
+  page are `configs` (module `social`), each saved whole as it changes
+  (`savePlanWhole`, `saveLinkPageWhole`, owners and admins). Content plan
+  (Social → Content plan, laid out like the Content Hub's): a topic may be
+  "Designed as" another brand's kit for its slides (`design_brand_id`); a
+  posting time's `fill` is a topic, "Claude topics, in turn" or "any project
+  photos", and `monthTimes` (pure) is the one list of a month's times and
+  what fills each, read by the page's day-by-day list and the monthly run
+  alike. Link in bio (Social → Link in bio): blocks are links or featured
+  cards (a picture from the workspace's own photos), each switched on or
+  off, with a design (colors, button shape) drawn by one view,
+  `LinkPageView`, for the preview and the public page. Links are https only.
+  The public `/links/[slug]` page reads through `lib/social/links-server.ts`,
+  like the booking pages; each tap goes through `/links/[slug]/go/[id]`,
+  which counts it (`record_link_click`, service role, a count per link per
+  day in `social_link_clicks`, nothing about who) and sends the visitor on
+  to the link as saved. Keep `tests/db/social-link-clicks.test.ts` passing.
   Review (`social/review`, a menu row with a count): a draft is sent for
   review (`submit_social_post`), sent back with a note or approved, which
   schedules it (`approve_social_post`, "approve all" through the one checked

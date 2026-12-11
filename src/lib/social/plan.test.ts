@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  linkPageSchema,
-  linksFromText,
-  monthReview,
-  openSlots,
-  socialPlanSchema,
-  type PlannedPost,
-} from "./plan";
+import { linkPageSchema, monthReview, openSlots, socialPlanSchema, type PlannedPost } from "./plan";
 
 const plan = socialPlanSchema.parse({
   version: 1,
@@ -79,30 +72,25 @@ describe("the month in review", () => {
 });
 
 describe("link page", () => {
-  it("reads links typed one per line, adding https and a label where missing", () => {
-    expect(
-      linksFromText("Shop | https://wildthread.example/shop\nwildthread.example/classes\n\n"),
-    ).toEqual({
-      links: [
-        { id: "l1", label: "Shop", url: "https://wildthread.example/shop" },
-        {
-          id: "l2",
-          label: "wildthread.example/classes",
-          url: "https://wildthread.example/classes",
-        },
-      ],
+  it("reads a page saved before blocks and design, as switched-on links", () => {
+    const page = linkPageSchema.parse({
+      version: 1,
+      published: true,
+      links: [{ id: "l1", label: "Shop", url: "https://wildthread.example/shop" }],
     });
+    expect(page.links[0]).toMatchObject({ kind: "link", on: true, image_asset_id: null });
+    expect(page.design.shape).toBe("pill");
+    expect(page.show_logo).toBe(true);
   });
 
-  it("refuses anything that isn't an ordinary web link", () => {
-    expect(linksFromText("Click | javascript:alert(1)")).toEqual({
-      error: "Line 1 needs a web address starting with https://",
-    });
+  it("refuses anything that isn't an ordinary web link or a plain color", () => {
+    for (const url of ["http://plain.example", "javascript:alert(1)", "https://a b"]) {
+      expect(
+        linkPageSchema.safeParse({ version: 1, links: [{ id: "l1", label: "x", url }] }).success,
+      ).toBe(false);
+    }
     expect(
-      linkPageSchema.safeParse({
-        version: 1,
-        links: [{ id: "l1", label: "x", url: "http://plain.example" }],
-      }).success,
+      linkPageSchema.safeParse({ version: 1, design: { background: "red; x: url(y)" } }).success,
     ).toBe(false);
   });
 });
