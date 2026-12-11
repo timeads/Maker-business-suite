@@ -212,6 +212,52 @@ export async function syncNow(
 }
 
 /**
+ * Money's "Sync now": queues a read of the shop and of the books together,
+ * whichever of the two are connected, so the dashboard can be brought up to
+ * date without a trip to Connections. Same checks and queue as `syncNow`.
+ */
+export async function syncMoneyNow(slug: string, _prev: ConnectionState): Promise<ConnectionState> {
+  const user = await requireUser(`/w/${slug}/dashboard`);
+  const ctx = await getTenantContext(slug, user.id);
+  if (!ctx || !canManage(ctx.role)) return { error: NOT_ALLOWED };
+  if (!process.env.SUPABASE_SECRET_KEY) return { error: NOT_READY };
+
+  // Read as the signed-in person, so RLS confirms the connections are theirs.
+  const { data: rows } = await (
+    await createClient()
+  )
+    .from("connections")
+    .select("id, provider, status")
+    .eq("tenant_id", ctx.tenant.id)
+    .in("provider", ["shopify", "quickbooks"]);
+  const active = (rows ?? []).filter(
+    (row) => row.status === "active" && getAdapter(row.provider as ProviderKey).configured(),
+  );
+  if (active.length === 0) return { error: "Connect your shop or your books first." };
+
+  const names: string[] = [];
+  let started = 0;
+  for (const row of active) {
+    const { data: queued, error } = await getAdminClient().rpc("enqueue_sync", {
+      p_connection_id: row.id,
+      p_type: "incremental",
+    });
+    if (error) return { error: "We couldn't start a sync. Try again in a moment." };
+    names.push(row.provider === "shopify" ? "your shop" : "your books");
+    if (queued) started++;
+  }
+  revalidatePath(`/w/${slug}/dashboard`);
+  revalidatePath(`/w/${slug}/connections`);
+  const what = names.join(" and ");
+  return {
+    message:
+      started > 0
+        ? `Reading ${what} now. Give it a few minutes, then refresh the page.`
+        : `We're already reading ${what}.`,
+  };
+}
+
+/**
  * "Check again": asks the shop now which permissions it has really granted
  * and records that as the connection's scopes, so every gate (and the screen
  * the person pressed it on) tells the truth at once. Changes nothing in the

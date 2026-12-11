@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { PageHeader } from "@/components/ui/page-header";
+import { MoneySyncButton } from "./sync-button";
 import { HowWorkedOut } from "@/components/setup/how-worked-out";
 import { SetupCard } from "@/components/setup/setup-card";
 import { requireUser } from "@/lib/auth";
@@ -86,7 +87,7 @@ export default async function DashboardPage({
   // The monthly summary of the last complete month: owners and admins only
   // (the database hands nobody else one). Allowed to fail.
   const summaryMonth = addMonths(currentMonth(now, tenant.timezone), -1);
-  const [data, setup, summaryRow, people] = await Promise.all([
+  const [data, setup, summaryRow, people, synced] = await Promise.all([
     loadDashboardData(supabase, tenant, config, range, revenue),
     // "Finish setting up", for the people who can do it. Never stops the page.
     manager
@@ -116,7 +117,41 @@ export default async function DashboardPage({
           () => [] as Person[],
         )
       : Promise.resolve([] as Person[]),
+    // When the shop and the books were last read, beside "Sync now". Allowed to fail.
+    manager
+      ? supabase
+          .from("connections")
+          .select("provider, status, last_synced_at")
+          .eq("tenant_id", tenant.id)
+          .in("provider", ["shopify", "quickbooks"])
+          .then(
+            ({ data: rows }) =>
+              (rows ?? []) as {
+                provider: string;
+                status: string;
+                last_synced_at: string | null;
+              }[],
+            () => [],
+          )
+      : Promise.resolve([]),
   ]);
+  const readAt = new Intl.DateTimeFormat("en-US", {
+    timeZone: tenant.timezone,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const lastReadParts = synced
+    .filter((row) => row.status === "active")
+    .sort((a, b) => a.provider.localeCompare(b.provider, "en") * -1)
+    .map(
+      (row) =>
+        `${row.provider === "shopify" ? "Shop" : "Books"} ${
+          row.last_synced_at ? readAt.format(new Date(row.last_synced_at)) : "not read yet"
+        }`,
+    );
+  const lastRead = lastReadParts.length ? `Last read: ${lastReadParts.join(" · ")}` : null;
   const summary = summaryRow
     ? {
         sections: readSections(summaryRow.sections),
@@ -136,6 +171,9 @@ export default async function DashboardPage({
         title="Money"
         description={`Times and totals follow your workspace timezone and currency (${tenant.currency}).`}
       >
+        {manager && synced.some((row) => row.status === "active") && (
+          <MoneySyncButton slug={tenant.slug} lastRead={lastRead} />
+        )}
         {canManage(role) && entitlements.canWrite && (
           <TemplatePicker
             slug={tenant.slug}
