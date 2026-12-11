@@ -106,7 +106,11 @@ export default async function StockOrderPage({
       purchase_order_lines: unknown;
     }>();
   if (!order) notFound();
-  const supplier = order.suppliers as unknown as { name: string; email: string | null };
+  const supplier = order.suppliers as unknown as {
+    name: string;
+    email: string | null;
+    notes: string | null;
+  };
   const lines: OrderLine[] = (
     order.purchase_order_lines as unknown as {
       id: string;
@@ -614,6 +618,14 @@ export default async function StockOrderPage({
               Change anything, save, then print or download it to send to {supplier.name}
               {supplier.email ? ` (${supplier.email})` : ""}.
             </CardDescription>
+          )}
+          {editable && supplier.notes?.trim() && (
+            // The supplier's own notes (minimums, fees, how they like orders)
+            // beside the lines while the order can still change.
+            <div className="border-ochre bg-ochre-soft mt-2 rounded-md border-l-4 px-3 py-2">
+              <p className="text-xs font-semibold">Your notes on {supplier.name}</p>
+              <p className="font-read text-sm whitespace-pre-wrap">{supplier.notes.trim()}</p>
+            </div>
           )}
         </CardHeader>
         <CardContent>

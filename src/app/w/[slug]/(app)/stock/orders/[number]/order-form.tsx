@@ -57,6 +57,10 @@ function totalsOf(
   }
 }
 
+/** The table's boxes: smaller than a form's, so a long order reads as a list. */
+const CELL = "h-8 px-3 text-right tabular-nums max-md:h-10";
+const TEXT_CELL = "h-8 px-3 max-md:h-10";
+
 /**
  * An order's lines and money. Every quantity starts at what the sales history
  * suggests and can be changed; items bought by the case can be typed in cases
@@ -169,15 +173,16 @@ export function OrderForm({
       )}
       {lines.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="text-muted-foreground text-xs">
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead className="text-muted-foreground border-border border-b text-xs">
               <tr>
-                <th className="py-2 pr-3 font-semibold">Item</th>
-                <th className="w-28 py-2 pr-3 font-semibold">How many</th>
-                <th className="w-24 py-2 pr-3 font-semibold">Cases</th>
-                <th className="w-28 py-2 pr-3 font-semibold">Cost each ({currency})</th>
-                <th className="w-36 py-2 pr-3 font-semibold">Supplier&apos;s code</th>
-                <th className="w-52 py-2 font-semibold">Note</th>
+                <th className="py-2 pr-4 font-semibold">Item</th>
+                <th className="w-24 py-2 pr-2 font-semibold">How many</th>
+                <th className="w-20 py-2 pr-2 font-semibold">Cases</th>
+                <th className="w-24 py-2 pr-2 font-semibold">Cost each</th>
+                <th className="w-24 py-2 pr-4 text-right font-semibold">Line total</th>
+                <th className="w-32 py-2 pr-2 font-semibold">Supplier&apos;s code</th>
+                <th className="w-44 py-2 font-semibold">Note</th>
               </tr>
             </thead>
             <tbody className="divide-border divide-y">
@@ -185,24 +190,31 @@ export function OrderForm({
                 const draft = form.drafts[line.stock_item_id];
                 const qty = Number.parseInt(draft.qty || "0", 10) || 0;
                 const pack = line.case_pack;
+                const cost = Number.parseFloat(draft.cost || "0");
+                const lineTotal = Number.isFinite(cost) ? qty * cost : null;
                 return (
                   <tr key={line.id} className="align-top">
-                    <td className="py-2 pr-3">
-                      <span className="font-read">{line.name}</span>
+                    <td className="py-2.5 pr-4">
+                      <span className="font-medium">{line.name}</span>
                       {line.sku && (
-                        <span className="text-muted-foreground block text-xs">{line.sku}</span>
+                        <span className="text-muted-foreground ml-2 text-xs tabular-nums">
+                          {line.sku}
+                        </span>
                       )}
-                      <span className="text-muted-foreground font-read mt-1 block max-w-md text-xs">
-                        {line.why}
-                      </span>
+                      {line.why && (
+                        <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
+                          {line.why}
+                        </span>
+                      )}
                       {placed && line.qty_received > 0 && (
                         <span className="text-muted-foreground block text-xs tabular-nums">
                           {line.qty_received} arrived so far
                         </span>
                       )}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pr-2">
                       <Input
+                        className={CELL}
                         name={`qty_${line.stock_item_id}`}
                         type="number"
                         min={0}
@@ -214,7 +226,7 @@ export function OrderForm({
                       {line.suggested > 0 && line.suggested !== qty && (
                         <button
                           type="button"
-                          className="text-link mt-1 text-xs underline-offset-2 hover:underline"
+                          className="text-link mt-1 text-xs leading-tight underline-offset-2 hover:underline"
                           onClick={() =>
                             setDraft(line.stock_item_id, { qty: String(line.suggested) })
                           }
@@ -223,10 +235,11 @@ export function OrderForm({
                         </button>
                       )}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pr-2">
                       {pack ? (
                         <>
                           <Input
+                            className={CELL}
                             type="number"
                             min={0}
                             step="any"
@@ -244,21 +257,22 @@ export function OrderForm({
                             }}
                             aria-label={`Cases of ${line.name}`}
                           />
-                          <span className="text-muted-foreground mt-1 block text-xs whitespace-nowrap">
+                          <span className="text-muted-foreground mt-1 block text-xs leading-tight">
                             {caseLabel(qty, pack) ?? `${pack} to a case`}
                           </span>
                         </>
                       ) : (
                         <span
-                          className="text-muted-foreground block pt-2 text-xs"
+                          className="text-muted-foreground block pt-1.5 text-xs"
                           title="Set how many come in a case on the item's own page to order it by the case."
                         >
                           single units
                         </span>
                       )}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pr-2">
                       <Input
+                        className={CELL}
                         name={`cost_${line.stock_item_id}`}
                         type="number"
                         min={0}
@@ -268,8 +282,12 @@ export function OrderForm({
                         aria-label={`Cost of each ${line.name}`}
                       />
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2.5 pr-4 text-right font-medium tabular-nums">
+                      {lineTotal === null ? "—" : money(lineTotal)}
+                    </td>
+                    <td className="py-2 pr-2">
                       <Input
+                        className={TEXT_CELL}
                         name={`ssku_${line.stock_item_id}`}
                         maxLength={120}
                         defaultValue={line.supplier_sku ?? ""}
@@ -278,6 +296,7 @@ export function OrderForm({
                     </td>
                     <td className="py-2">
                       <Input
+                        className={TEXT_CELL}
                         name={`note_${line.stock_item_id}`}
                         maxLength={500}
                         defaultValue={line.note}
