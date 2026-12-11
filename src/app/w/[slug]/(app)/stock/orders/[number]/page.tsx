@@ -502,6 +502,9 @@ export default async function StockOrderPage({
     skipped: "not added to your shop",
     failed: "couldn't be added to your shop",
   };
+  const notInShop = (receipts ?? []).filter(
+    (receipt) => receipt.source !== "import" && receipt.shop_status === "failed",
+  );
   const leftOut = [
     count(flags.nosupplier) > 0 &&
       `${count(flags.nosupplier)} had no supplier (see Everything → No supplier)`,
@@ -863,14 +866,19 @@ export default async function StockOrderPage({
         </Card>
       )}
 
-      {(receipts ?? []).length > 0 && (
+      {/* Check-ins are in "What's happened"; this card is only for one that
+          didn't reach the shop, and carries the way to try it again. */}
+      {notInShop.length > 0 && (
         <Card className="print:hidden">
           <CardHeader>
-            <CardTitle>What&apos;s been checked in</CardTitle>
+            <CardTitle>Not added to your shop</CardTitle>
+            <CardDescription>
+              These were checked in here, but your shop&apos;s count didn&apos;t go up.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="flex flex-col gap-1.5 text-sm">
-              {(receipts ?? []).map((receipt) => (
+              {notInShop.map((receipt) => (
                 <li key={receipt.id}>
                   <span className="tabular-nums">{receipt.quantity}</span> ×{" "}
                   <span className="font-read">
@@ -881,9 +889,7 @@ export default async function StockOrderPage({
                   <span className="text-muted-foreground">
                     {" "}
                     · {when.format(new Date(receipt.created_at as string))} ·{" "}
-                    {receipt.source === "import"
-                      ? "from a spreadsheet, kept as history"
-                      : SHOP_NOTES[receipt.shop_status as string]}
+                    {SHOP_NOTES[receipt.shop_status as string]}
                     {receipt.shop_status === "failed" && receipt.shop_error
                       ? ` (${receipt.shop_error})`
                       : ""}
