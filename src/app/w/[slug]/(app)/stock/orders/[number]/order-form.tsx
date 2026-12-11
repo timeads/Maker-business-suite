@@ -86,6 +86,7 @@ export function OrderForm({
   supplierName,
   supplierId,
   supplierNotes,
+  intro,
   minimums,
   currency,
 }: {
@@ -105,6 +106,8 @@ export function OrderForm({
   supplierId: string;
   /** Your own notes on the supplier, shown with the minimums while the order can change. */
   supplierNotes: string;
+  /** A line of help shown beside the Save button (left of it on wide screens). */
+  intro: string;
   /** This supplier's minimums by weight (Settings live on the supplier's page). */
   minimums: OrderMinimum[];
   currency: string;
@@ -186,21 +189,24 @@ export function OrderForm({
 
   return (
     <form action={action} className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-end gap-3 print:hidden">
-        <span className="text-muted-foreground text-meta">
-          {changed
-            ? "You have changes that aren't saved yet."
-            : placed
-              ? "Everything here is saved."
-              : "This draft is saved. Nothing goes to the supplier until you send it."}
-        </span>
-        <SubmitButton
-          variant={changed ? "default" : "outline"}
-          pendingText="Saving…"
-          disabled={!changed}
-        >
-          {saveLabel}
-        </SubmitButton>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 print:hidden">
+        {intro && <p className="text-muted-foreground text-sm">{intro}</p>}
+        <div className="flex flex-wrap items-center gap-3 sm:ml-auto sm:shrink-0">
+          <span className="text-muted-foreground text-meta">
+            {changed
+              ? "You have changes that aren't saved yet."
+              : placed
+                ? "Everything here is saved."
+                : "This draft is saved. Nothing goes to the supplier until you send it."}
+          </span>
+          <SubmitButton
+            variant={changed ? "default" : "outline"}
+            pendingText="Saving…"
+            disabled={!changed}
+          >
+            {saveLabel}
+          </SubmitButton>
+        </div>
       </div>
       {(supplierNotes || checks.length > 0) && (
         // The supplier's own notes (minimums, fees, how they like orders) and,

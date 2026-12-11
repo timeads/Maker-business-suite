@@ -634,7 +634,7 @@ export default async function StockOrderPage({
       <Card>
         <CardHeader>
           <CardTitle>{isDraft ? "What's on it" : "The order"}</CardTitle>
-          {isDraft && (
+          {isDraft && !editable && (
             <CardDescription>
               Change anything, save, then print or download it to send to {supplier.name}
               {supplier.email ? ` (${supplier.email})` : ""}.
@@ -657,6 +657,11 @@ export default async function StockOrderPage({
               supplierName={supplier.name}
               supplierId={order.supplier_id}
               supplierNotes={supplier.notes?.trim() ?? ""}
+              intro={
+                isDraft
+                  ? `Change anything, save, then print or download it to send to ${supplier.name}${supplier.email ? ` (${supplier.email})` : ""}.`
+                  : ""
+              }
               minimums={minimums}
               currency={tenant.currency}
             />
