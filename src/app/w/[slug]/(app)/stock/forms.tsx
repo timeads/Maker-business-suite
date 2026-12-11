@@ -48,20 +48,22 @@ export function Result({ state }: { state: StockState }) {
  * and after the form clears itself.
  */
 export function RequestKey({ resetOn = "" }: { resetOn?: string }) {
+  // Kept in state, not written into the input by hand: React sets a hidden
+  // input's default value again on every render, which would wipe a key
+  // written straight onto it (an empty key, and the send is refused).
+  const [key, setKey] = useState("");
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const input = ref.current;
-    if (!input) return;
-    input.value = crypto.randomUUID();
-    const form = input.form;
-    const again = () =>
-      window.setTimeout(() => {
-        input.value = crypto.randomUUID();
-      }, 0);
+    const form = ref.current?.form;
+    const again = () => window.setTimeout(() => setKey(crypto.randomUUID()), 0);
+    const first = again();
     form?.addEventListener("reset", again);
-    return () => form?.removeEventListener("reset", again);
+    return () => {
+      window.clearTimeout(first);
+      form?.removeEventListener("reset", again);
+    };
   }, [resetOn]);
-  return <input ref={ref} type="hidden" name="request_key" defaultValue="" />;
+  return <input ref={ref} type="hidden" name="request_key" value={key} readOnly />;
 }
 
 /** The button on a suggested order; it greys out while the order is being drafted. */
