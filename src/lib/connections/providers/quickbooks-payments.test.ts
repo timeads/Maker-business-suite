@@ -77,13 +77,29 @@ describe("payments to suppliers in QuickBooks", () => {
             TotalAmt: 25,
             EntityRef: { name: "A Helper", type: "Employee" },
           },
+          {
+            Id: "13",
+            TxnDate: "2026-12-01",
+            TotalAmt: 146.79,
+            Line: [{ Description: "Bank pay- Hill Mill 10070222" }],
+          },
+          {
+            Id: "14",
+            TxnDate: "2026-12-01",
+            TotalAmt: 20,
+            PrivateNote: "refund 10070222",
+            EntityRef: { name: "A Customer", type: "Customer" },
+          },
         ],
       },
     });
     expect(rows.map((row) => [row.external_id, row.payee, row.amount])).toEqual([
       ["7", "Dye Works", 88.1],
       ["11", "Hill Mill", 25],
+      // No payee at all: kept for its memo, where Stock looks for an invoice number.
+      ["13", "", 146.79],
     ]);
+    expect(rows.find((row) => row.external_id === "13")?.memo).toBe("Bank pay- Hill Mill 10070222");
     expect(parsePayments("Purchase", {})).toEqual([]);
     expect(parsePayments("Purchase", { QueryResponse: { Purchase: "nope" } })).toEqual([]);
   });

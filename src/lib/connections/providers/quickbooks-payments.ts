@@ -31,6 +31,8 @@ type QboRecord = {
   TxnDate?: unknown;
   TotalAmt?: unknown;
   PrivateNote?: unknown;
+  Memo?: unknown;
+  Line?: unknown;
   VendorRef?: Ref;
   EntityRef?: Ref;
   /** On a card purchase: true means money came back (a refund). */
@@ -39,6 +41,18 @@ type QboRecord = {
 export type PaymentsResponse = { QueryResponse?: Record<string, unknown> | null };
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** The record's note: its own memo, else its first line's description. */
+function memoOf(record: QboRecord): string {
+  const own = text(record.PrivateNote) || text(record.Memo);
+  if (own) return own;
+  if (!Array.isArray(record.Line)) return "";
+  for (const line of record.Line as { Description?: unknown }[]) {
+    const words = text(line?.Description);
+    if (words) return words;
+  }
+  return "";
+}
 
 /** The records of one kind in an answer, as rows for Stock. Anything unclear is left out. */
 export function parsePayments(entity: PaymentEntity, response: PaymentsResponse): BookPaymentRow[] {
@@ -55,10 +69,15 @@ export function parsePayments(entity: PaymentEntity, response: PaymentsResponse)
           ["vendor", ""].includes(text(record.EntityRef?.type).toLowerCase())
           ? text(record.EntityRef?.name)
           : "";
+    const memo = memoOf(record);
+    // A purchase with no payee at all (a bank-feed payment, say) is kept for its
+    // memo, where Stock looks for an invoice number; one made out to a customer
+    // or an employee never is.
+    const noPayee = entity === "Purchase" && !record.EntityRef && memo !== "";
     const id = text(record.Id);
     const date = text(record.TxnDate).slice(0, 10);
     const amount = Number(record.TotalAmt);
-    if (!id || !payee || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (!id || (!payee && !noPayee) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     if (!Number.isFinite(amount) || amount <= 0) continue;
     if (entity === "Purchase" && record.Credit === true) continue;
     rows.push({
@@ -67,7 +86,7 @@ export function parsePayments(entity: PaymentEntity, response: PaymentsResponse)
       date,
       payee: payee.slice(0, 200),
       amount: Math.round(amount * 100) / 100,
-      memo: text(record.PrivateNote).slice(0, 300),
+      memo: memo.slice(0, 300),
     });
   }
   return rows;

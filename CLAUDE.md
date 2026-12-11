@@ -1210,8 +1210,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   workspace's `payments_from_books` setting is on does the QuickBooks sync
   ask for bill payments and purchases (`quickbooks-payments.ts`, read-only)
   and hand them to `import_book_payments`, which files a payment on the
-  supplier of the same name, once (`external_key`), never one already typed
-  in, and never one a manager took off (`supplier_ledger_skips`).
+  supplier of the same name (its `books_name` first), once (`external_key`),
+  never one already typed in, and never one a manager took off
+  (`supplier_ledger_skips`). With no payee, or one no supplier goes by, an
+  invoice number in the memo names the supplier, only when every number
+  found is one supplier's own (`private.ledger_suppliers_in_memo`); a
+  purchase made out to a customer or employee is never read.
   Bills by email (docs/bills-by-email.md; `lib/stock/mail`; set up under
   Settings → Stock → Balances & bills by email, `settings/stock/bills`; the
   working lists are `stock/balances/mail-*`): invoices, statements and

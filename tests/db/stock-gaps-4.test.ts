@@ -661,6 +661,48 @@ describe("payments read from the books", () => {
     ).toEqual({ books_name: null });
   });
 
+  it("finds the supplier by an invoice number in the memo when the books name no payee", async () => {
+    await as(
+      alice,
+      "select public.save_ledger_entry($1, $2, 'invoice', '2026-11-05', 146.79, null, '10070222', '')",
+      [tenantA, mill],
+    );
+    const bank = (id: string, memo: string, payee = "") => ({
+      ...payment(id, "2026-12-01", 146.79, payee, memo),
+      kind: "Purchase",
+    });
+    // No payee: the invoice number on Hill Mill's account names it.
+    expect(
+      await file(tenantA, [bank("30", "WF Direct Pay-Payment- Mill 10070222-Tran ID DPAAAW5HWD")]),
+    ).toMatchObject({ added: 1 });
+    // A payee nobody goes by falls back the same way.
+    expect(await file(tenantA, [bank("31", "pay 10070222", "Someone Else")])).toMatchObject({
+      added: 1,
+    });
+    // A number inside a longer one, an unknown number, or no memo: left out.
+    expect(
+      await file(tenantA, [
+        bank("32", "ref 9910070222"),
+        bank("33", "ref 55555555"),
+        bank("34", ""),
+      ]),
+    ).toMatchObject({ added: 0, no_supplier: 3 });
+    // Numbers of two suppliers: not a guess between them.
+    const other = await newSupplier(alice, tenantA, "Dye Works");
+    await as(
+      alice,
+      "select public.save_ledger_entry($1, $2, 'invoice', '2026-11-05', 10, null, 'DW-50012', '')",
+      [tenantA, other],
+    );
+    expect(await file(tenantA, [bank("35", "10070222 and DW-50012")])).toMatchObject({
+      added: 0,
+      no_supplier: 1,
+    });
+    const keys = (await ledger(mill)).map((row) => row.key);
+    expect(keys).toEqual(expect.arrayContaining(["qbo:Purchase:30", "qbo:Purchase:31"]));
+    expect(keys).not.toContain("qbo:Purchase:35");
+  });
+
   it("is for the sync only, and never crosses workspaces", async () => {
     const call = "select public.import_book_payments($1, 'quickbooks', '[]'::jsonb)";
     await expect(as(alice, call, [tenantA])).rejects.toThrow(/permission denied/);
