@@ -11,6 +11,7 @@ import { googleMailConfigured } from "@/lib/connections/providers/google-mail";
 import { formatMoney } from "@/lib/dashboard/format";
 import { nameOf, type Person } from "@/lib/messages/format";
 import { STOCK_MODULE } from "@/lib/stock/config";
+import { parseOrderMinimums, STOCK_ORDER_MINIMUMS_KEY } from "@/lib/stock/po/minimums";
 import { trackingUrl } from "@/lib/shipping/carriers";
 import { caseLabel, casePackOf, startingQty } from "@/lib/stock/engine";
 import { ORDER_STATUS, explainSuggestion, isPlanned, itemName } from "@/lib/stock/plan";
@@ -201,12 +202,31 @@ export default async function StockOrderPage({
     ups?.status === "active" && (ups.metadata as { mode?: string } | null)?.mode !== "test";
   const { settings, link, rows, today } = stock;
   const rowById = new Map(rows.map((row) => [row.item.id, row]));
+  // The shop's product name of each line, for the supplier's minimums by weight.
+  const productOf = new Map(
+    (order.purchase_order_lines as unknown as { stock_item_id: string; stock_items: Item }[]).map(
+      (line) => [line.stock_item_id, line.stock_items.title],
+    ),
+  );
+  const { data: minimumsConfig } = editable
+    ? await supabase
+        .from("configs")
+        .select("body")
+        .eq("tenant_id", tenant.id)
+        .eq("module", STOCK_MODULE)
+        .eq("key", STOCK_ORDER_MINIMUMS_KEY)
+        .maybeSingle()
+    : { data: null };
+  const minimums = parseOrderMinimums(minimumsConfig?.body).rules.filter(
+    (rule) => rule.supplier_id === order.supplier_id,
+  );
   const editLines: EditLine[] = lines.map((line) => {
     const row = rowById.get(line.stock_item_id);
     // Once an order has gone out its own units count as "on the way", so a
     // fresh suggestion would be for a further order: only drafts show one.
     return {
       ...line,
+      product: productOf.get(line.stock_item_id) ?? row?.item.title ?? "",
       suggested: row && isDraft ? row.suggestedQty : 0,
       why: row && isDraft ? explainSuggestion(row, today) : "",
     };
@@ -217,6 +237,7 @@ export default async function StockOrderPage({
   const toAddable = (row: (typeof rows)[number], theirs: boolean): AddableItem => ({
     id: row.item.id,
     name: row.name,
+    product: row.item.title,
     sku: row.item.sku,
     cost: row.unitCost,
     start: startingQty(row.suggestedQty, row.casePack, row.minimum),
@@ -619,14 +640,6 @@ export default async function StockOrderPage({
               {supplier.email ? ` (${supplier.email})` : ""}.
             </CardDescription>
           )}
-          {editable && supplier.notes?.trim() && (
-            // The supplier's own notes (minimums, fees, how they like orders)
-            // beside the lines while the order can still change.
-            <div className="border-ochre bg-ochre-soft mt-2 rounded-md border-l-4 px-3 py-2">
-              <p className="text-xs font-semibold">Your notes on {supplier.name}</p>
-              <p className="font-read text-sm whitespace-pre-wrap">{supplier.notes.trim()}</p>
-            </div>
-          )}
         </CardHeader>
         <CardContent>
           {editable ? (
@@ -642,6 +655,9 @@ export default async function StockOrderPage({
               adjustments={adjustments}
               addable={addable}
               supplierName={supplier.name}
+              supplierId={order.supplier_id}
+              supplierNotes={supplier.notes?.trim() ?? ""}
+              minimums={minimums}
               currency={tenant.currency}
             />
           ) : lines.length === 0 ? (

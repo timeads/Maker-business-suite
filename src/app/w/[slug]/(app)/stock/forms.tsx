@@ -1,5 +1,6 @@
 "use client";
 
+import { WEIGHT_UNITS, WEIGHT_UNIT_WORDS } from "@/lib/stock/po/minimums";
 import { useActionState, useEffect, useRef } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
   retryShopCount,
   saveItemCost,
   saveItemPlan,
+  saveOrderMinimum,
   saveStockSettings,
   saveSupplierClosure,
   saveSupplier,
@@ -953,6 +955,87 @@ export function StockSettingsForm({
       <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save settings
       </SaveButton>
+    </form>
+  );
+}
+
+/** Adds a minimum order by weight for one supplier. */
+export function OrderMinimumForm({
+  slug,
+  supplierId,
+  products,
+}: {
+  slug: string;
+  supplierId: string;
+  /** The supplier's products in the shop, by name. */
+  products: string[];
+}) {
+  const [state, action] = useActionState(saveOrderMinimum.bind(null, slug, supplierId), {});
+  const units = (name: string, start: string) => (
+    <Select name={name} defaultValue={start} className="w-24">
+      {WEIGHT_UNITS.map((unit) => (
+        <option key={unit} value={unit}>
+          {WEIGHT_UNIT_WORDS[unit]}
+        </option>
+      ))}
+    </Select>
+  );
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1 text-sm font-semibold">Products that count toward it</legend>
+        <div className="grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2">
+          {products.map((product) => (
+            <label key={product} className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="product" value={product} className="mt-1" />
+              {product}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="min-each">One weighs</Label>
+          <div className="flex gap-1.5">
+            <Input
+              id="min-each"
+              name="unit_weight"
+              inputMode="decimal"
+              placeholder="1"
+              className="w-24"
+              required
+            />
+            {units("unit_weight_unit", "lb")}
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="min-total">Minimum per order</Label>
+          <div className="flex gap-1.5">
+            <Input
+              id="min-total"
+              name="minimum"
+              inputMode="decimal"
+              placeholder="200"
+              className="w-24"
+              required
+            />
+            {units("minimum_unit", "kg")}
+          </div>
+        </div>
+        <div className="flex min-w-60 flex-1 flex-col gap-1.5">
+          <Label htmlFor="min-short">Below it they… (optional)</Label>
+          <Input
+            id="min-short"
+            name="short_words"
+            maxLength={200}
+            placeholder="charge a $30 processing fee"
+          />
+        </div>
+      </div>
+      <Result state={state} />
+      <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
+        Add this minimum
+      </SubmitButton>
     </form>
   );
 }

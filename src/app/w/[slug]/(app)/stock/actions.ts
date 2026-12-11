@@ -35,6 +35,13 @@ import {
   type StockRow,
 } from "@/lib/stock/plan";
 import { parseEmailList, parseWhole } from "@/lib/stock/suppliers/table";
+import {
+  orderMinimumSchema,
+  orderMinimumsSchema,
+  parseOrderMinimums,
+  STOCK_ORDER_MINIMUMS_KEY,
+  type OrderMinimum,
+} from "@/lib/stock/po/minimums";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { loadIncoming, loadStock } from "./data";
@@ -1727,4 +1734,95 @@ export async function startSeasonOrder(
   if (error || numbers.length === 0) return;
   done(slug);
   redirect(`/w/${slug}/stock/orders/${numbers[0]}?drafted=1`);
+}
+
+async function readOrderMinimums(ctx: {
+  supabase: Awaited<ReturnType<typeof createClient>>;
+  tenant: { id: string };
+}) {
+  const { data, error } = await ctx.supabase
+    .from("configs")
+    .select("body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", STOCK_MODULE)
+    .eq("key", STOCK_ORDER_MINIMUMS_KEY)
+    .maybeSingle();
+  if (error) return null;
+  return parseOrderMinimums(data?.body);
+}
+
+async function writeOrderMinimums(
+  ctx: { supabase: Awaited<ReturnType<typeof createClient>>; tenant: { id: string } },
+  rules: OrderMinimum[],
+) {
+  const parsed = orderMinimumsSchema.safeParse({ version: 1, rules });
+  if (!parsed.success) return false;
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: STOCK_MODULE,
+    p_key: STOCK_ORDER_MINIMUMS_KEY,
+    p_body: parsed.data,
+  });
+  return !error;
+}
+
+/**
+ * A supplier's minimum order by weight: which of their products count, what
+ * one weighs and the minimum. Kept with the workspace's Stock settings; the
+ * order page adds up each order against it as the quantities are typed.
+ */
+export async function saveOrderMinimum(
+  slug: string,
+  supplierId: string,
+  _prev: StockState,
+  formData: FormData,
+): Promise<StockState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!UUID.test(supplierId)) return { error: OOPS };
+  const products = [
+    ...new Set(
+      formData
+        .getAll("product")
+        .map((p) => String(p).trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (products.length === 0) return { error: "Tick the products that count toward it." };
+  const unitWeight = Number(text(formData, "unit_weight"));
+  const minimum = Number(text(formData, "minimum"));
+  if (!(unitWeight > 0) || !(minimum > 0)) {
+    return { error: "Type what one weighs and the minimum, like 1 and 200." };
+  }
+  const now = await readOrderMinimums(ctx);
+  if (!now) return { error: OOPS };
+  const rule = orderMinimumSchema.safeParse({
+    id: crypto.randomUUID().replace(/-/g, "").slice(0, 12),
+    supplier_id: supplierId,
+    products,
+    unit_weight: unitWeight,
+    unit_weight_unit: text(formData, "unit_weight_unit"),
+    minimum,
+    minimum_unit: text(formData, "minimum_unit"),
+    short_words: text(formData, "short_words").slice(0, 200),
+  });
+  if (!rule.success) return { error: "Check the weights and units." };
+  if (!(await writeOrderMinimums(ctx, [...now.rules, rule.data]))) return { error: OOPS };
+  done(slug);
+  return { message: "Saved. Orders from this supplier now show where they stand." };
+}
+
+/** Takes a minimum by weight off. */
+export async function removeOrderMinimum(slug: string, ruleId: string): Promise<void> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return;
+  const now = await readOrderMinimums(ctx);
+  if (!now) return;
+  if (
+    await writeOrderMinimums(
+      ctx,
+      now.rules.filter((rule) => rule.id !== ruleId),
+    )
+  )
+    done(slug);
 }

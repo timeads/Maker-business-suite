@@ -6,14 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { type Closure } from "@/lib/stock/engine/closures";
+import { STOCK_MODULE } from "@/lib/stock/config";
 import { orderCountsBySupplier } from "@/lib/stock/po/list";
+import {
+  parseOrderMinimums,
+  STOCK_ORDER_MINIMUMS_KEY,
+  WEIGHT_UNIT_WORDS,
+} from "@/lib/stock/po/minimums";
 import { joinEmails } from "@/lib/stock/suppliers/table";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { removeSupplierClosure } from "../../actions";
+import { removeOrderMinimum, removeSupplierClosure } from "../../actions";
 import { TermsForm } from "../../balances/forms";
 import { loadIncoming, loadStock } from "../../data";
-import { ClosureForm, SupplierForm } from "../../forms";
+import { ClosureForm, OrderMinimumForm, SupplierForm } from "../../forms";
 import { stockAccess } from "../../gate";
 import { closureDay, closureWords } from "../closure-words";
 
@@ -42,6 +48,7 @@ export default async function SupplierPage({
     { leadTimes },
     { data: orderRows },
     terms,
+    { data: minimumsConfig },
   ] = await Promise.all([
     loadStock(supabase, tenant),
     loadIncoming(supabase, tenant),
@@ -60,6 +67,13 @@ export default async function SupplierPage({
           .eq("id", id)
           .maybeSingle()
       : null,
+    supabase
+      .from("configs")
+      .select("body")
+      .eq("tenant_id", tenant.id)
+      .eq("module", STOCK_MODULE)
+      .eq("key", STOCK_ORDER_MINIMUMS_KEY)
+      .maybeSingle(),
   ]);
   const s = suppliers.find((supplier) => supplier.id === id.toLowerCase());
   if (!s) notFound();
@@ -79,6 +93,13 @@ export default async function SupplierPage({
       })),
     ).get(s.id) ?? 0;
   const items = rows.filter((row) => row.item.supplier_id === s.id).length;
+  const products = [
+    ...new Set(rows.filter((row) => row.item.supplier_id === s.id).map((row) => row.item.title)),
+  ].sort((a, b) => a.localeCompare(b));
+  const minimums = parseOrderMinimums(minimumsConfig?.body).rules.filter(
+    (rule) => rule.supplier_id === s.id,
+  );
+  const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const emails = joinEmails(s.email, s.more_emails);
   const termsDays = (terms?.data as { payment_terms_days: number } | null)?.payment_terms_days;
   const fact = "flex flex-col gap-0.5";
@@ -221,6 +242,59 @@ export default async function SupplierPage({
               </ul>
             )}
             {canEdit && <ClosureForm slug={tenant.slug} supplierId={s.id} />}
+          </CardContent>
+        </Card>
+      )}
+
+      {(canEdit || minimums.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Minimum order by weight</CardTitle>
+            <CardDescription>
+              When they need a certain weight per order. Their orders add up the weight as you type
+              and say whether it&apos;s met.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {minimums.length > 0 && (
+              <ul className="divide-border flex flex-col divide-y text-sm">
+                {minimums.map((rule) => (
+                  <li
+                    key={rule.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                  >
+                    <span>
+                      <span className="font-semibold">
+                        {fmt(rule.minimum)} {WEIGHT_UNIT_WORDS[rule.minimum_unit]}
+                      </span>{" "}
+                      of {rule.products.join(", ")}, at {fmt(rule.unit_weight)}{" "}
+                      {WEIGHT_UNIT_WORDS[rule.unit_weight_unit]} each
+                      {rule.short_words && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · below it they {rule.short_words}
+                        </span>
+                      )}
+                    </span>
+                    {canEdit && (
+                      <form action={removeOrderMinimum.bind(null, tenant.slug, rule.id)}>
+                        <Button type="submit" variant="ghost" size="sm">
+                          Take off
+                        </Button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canEdit &&
+              (products.length > 0 ? (
+                <OrderMinimumForm slug={tenant.slug} supplierId={s.id} products={products} />
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  None of your items come from them yet.
+                </p>
+              ))}
           </CardContent>
         </Card>
       )}

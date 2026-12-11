@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { checkMinimums, minimumWords, type OrderMinimum } from "@/lib/stock/po/minimums";
 import { formatMoney } from "@/lib/dashboard/format";
 import { caseLabel, casesFor } from "@/lib/stock/engine";
 import { computePoTotals, type PoTotals } from "@/lib/stock/po/totals";
@@ -11,6 +13,8 @@ import { saveOrder } from "../../actions";
 import { Result, type OrderLine } from "../../forms";
 
 export type EditLine = OrderLine & {
+  /** The shop's product name, for the supplier's minimums by weight. */
+  product: string;
   /** What the sales history says to order now, in whole cases. Zero when there's enough. */
   suggested: number;
   /** How that number was reached, in plain words. */
@@ -19,6 +23,8 @@ export type EditLine = OrderLine & {
 export type AddableItem = {
   id: string;
   name: string;
+  /** The shop's product name, for the supplier's minimums by weight. */
+  product: string;
   sku: string | null;
   cost: number;
   /** Where "how many" starts: the suggestion, else one case, else one. */
@@ -78,6 +84,9 @@ export function OrderForm({
   adjustments,
   addable,
   supplierName,
+  supplierId,
+  supplierNotes,
+  minimums,
   currency,
 }: {
   slug: string;
@@ -93,6 +102,11 @@ export function OrderForm({
   addable: AddableItem[];
   /** Who the order is for, to head their own items in the "add" list. */
   supplierName: string;
+  supplierId: string;
+  /** Your own notes on the supplier, shown with the minimums while the order can change. */
+  supplierNotes: string;
+  /** This supplier's minimums by weight (Settings live on the supplier's page). */
+  minimums: OrderMinimum[];
   currency: string;
 }) {
   const [state, action] = useActionState(saveOrder.bind(null, slug, orderId), {});
@@ -157,6 +171,15 @@ export function OrderForm({
     form.adjustments,
   );
 
+  // Worked out as the quantities change, from what's typed (saved or not).
+  const checks = checkMinimums(minimums, supplierId, [
+    ...lines.map((line) => ({
+      product: line.product,
+      qty: Number(form.drafts[line.stock_item_id]?.qty || 0),
+    })),
+    ...(adding ? [{ product: adding.product, qty: Number(form.add.qty || adding.start) }] : []),
+  ]);
+
   // Something typed that isn't saved yet: the Save button at the top lights up.
   const changed = JSON.stringify(form) !== JSON.stringify(fresh());
   const saveLabel = placed ? "Save changes" : "Save draft";
@@ -179,6 +202,24 @@ export function OrderForm({
           {saveLabel}
         </SubmitButton>
       </div>
+      {(supplierNotes || checks.length > 0) && (
+        // The supplier's own notes (minimums, fees, how they like orders) and,
+        // for a minimum by weight, where this order stands as it's typed.
+        <div className="border-ochre bg-ochre-soft rounded-md border-l-4 px-3 py-2">
+          <p className="text-xs font-semibold">Your notes on {supplierName}</p>
+          {supplierNotes && (
+            <p className="font-read text-sm whitespace-pre-wrap">{supplierNotes}</p>
+          )}
+          {checks.map((check) => (
+            <p key={check.rule.id} className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+              <Badge tone={check.met ? "good" : "waiting"}>
+                {check.met ? "Meets the minimum" : "Under the minimum"}
+              </Badge>
+              <span>{minimumWords(check)}</span>
+            </p>
+          ))}
+        </div>
+      )}
       {placed && (
         <p className="bg-panel font-read rounded-md px-3 py-2 text-sm">
           This order has gone out. You can still change it to match what you agreed with the

@@ -1088,6 +1088,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   own figure always wins. Own costs are set for ticked items in the bulk
   bar, and an order's "Keep these costs for next time" writes each line's
   cost as the item's own (both through `set_stock_items_planning`).
+  A supplier's minimum order by weight is a config (`stock` /
+  `order_minimums`, `lib/stock/po/minimums.ts`, set on the supplier's page):
+  which shop products count (by name, chosen by a person; never a product
+  word in code), what one weighs, the minimum and what they do below it.
+  `checkMinimums` (pure, compared in grams) runs in the order form as the
+  quantities are typed, beside the supplier's notes; nothing is stored.
   Planning figures are changed in the grid ("Change figures": one box at a
   time) or for the ticked items, both through `set_stock_items_planning`,
   which changes only the keys it is handed (the older `plan_stock_items`

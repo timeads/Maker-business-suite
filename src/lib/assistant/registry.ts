@@ -187,6 +187,11 @@ import {
 } from "../shipping/config";
 import { DEFAULT_SHIPPING_RULES, SHIPPING_RULES_KEY, shippingRulesSchema } from "../shipping/rules";
 import {
+  DEFAULT_ORDER_MINIMUMS,
+  orderMinimumsSchema,
+  STOCK_ORDER_MINIMUMS_KEY,
+} from "@/lib/stock/po/minimums";
+import {
   DEFAULT_HIDDEN_NOTICES,
   DEFAULT_SAVED_VIEWS,
   DEFAULT_SEASONS,
@@ -590,6 +595,16 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       "The notices on Stock's Balances tab that someone has hidden (an old statement, a payment that may not be in a statement yet, a statement that doesn't add up), as a list of keys. Each key names the notice and its facts, so a notice comes back by itself when its facts change. An empty list shows every notice again.",
     schema: hiddenNoticesSchema,
     defaultBody: () => DEFAULT_HIDDEN_NOTICES,
+  },
+  {
+    module: STOCK_MODULE,
+    key: STOCK_ORDER_MINIMUMS_KEY,
+    feature: "stock",
+    name: "Suppliers' minimum orders by weight",
+    description:
+      "Minimum orders by weight, each for one supplier (supplier_id): the shop's product names that count (products, matched whole), what one of them weighs (unit_weight and unit_weight_unit: kg, lb, g or oz), the minimum per order (minimum and minimum_unit) and, optionally, what the supplier does below it in the business's words (short_words). Each needs a short id of lowercase letters and digits. Orders only show where they stand; nothing is changed by itself.",
+    schema: orderMinimumsSchema,
+    defaultBody: () => DEFAULT_ORDER_MINIMUMS,
   },
   {
     module: STOCK_MODULE,
