@@ -65,9 +65,11 @@ const styles = () =>
       paddingTop: 3,
     },
     td: { borderBottom: 0.5, borderColor: "#ddd", paddingVertical: 3 },
-    cSku: { width: "15%", paddingRight: 4 },
-    cSupSku: { width: "15%", paddingRight: 4 },
-    cTitle: { width: "32%", paddingRight: 4 },
+    // Codes have no spaces to wrap at, so their columns are wide enough for
+    // a long one; the item name takes whatever room is left.
+    cSku: { width: "22%", paddingRight: 6 },
+    cSupSku: { width: "18%", paddingRight: 6 },
+    cTitle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingRight: 4 },
     cMoq: { width: "8%", textAlign: "right" },
     cQty: { width: "8%", textAlign: "right" },
     cCost: { width: "10%", textAlign: "right" },
@@ -137,35 +139,37 @@ export async function renderPoPdf(doc: PoDocument, logo: PoLogo | null = null): 
 
         <View style={s.section}>
           <View style={[s.row, s.th]} fixed>
-            <Text style={s.cSku}>SKU</Text>
-            <Text style={s.cSupSku}>Supplier SKU</Text>
+            {doc.columns.sku && <Text style={s.cSku}>SKU</Text>}
+            {doc.columns.supplierSku && <Text style={s.cSupSku}>Supplier SKU</Text>}
             <Text style={s.cTitle}>Item</Text>
-            <Text style={s.cMoq}>MOQ</Text>
+            {doc.columns.moq && <Text style={s.cMoq}>MOQ</Text>}
             <Text style={s.cQty}>Qty</Text>
-            <Text style={s.cCost}>Unit</Text>
-            <Text style={s.cTotal}>Total</Text>
+            {doc.columns.prices && <Text style={s.cCost}>Unit</Text>}
+            {doc.columns.prices && <Text style={s.cTotal}>Total</Text>}
           </View>
           {doc.lines.map((line, index) => (
             <View key={index} style={[s.row, s.td]} wrap={false}>
-              <Text style={s.cSku}>{line.sku}</Text>
-              <Text style={s.cSupSku}>{line.supplierSku}</Text>
+              {doc.columns.sku && <Text style={s.cSku}>{line.sku}</Text>}
+              {doc.columns.supplierSku && <Text style={s.cSupSku}>{line.supplierSku}</Text>}
               <Text style={s.cTitle}>{line.item}</Text>
-              <Text style={s.cMoq}>{line.moq}</Text>
+              {doc.columns.moq && <Text style={s.cMoq}>{line.moq}</Text>}
               <Text style={s.cQty}>{line.qty}</Text>
-              <Text style={s.cCost}>{line.unit}</Text>
-              <Text style={s.cTotal}>{line.total}</Text>
+              {doc.columns.prices && <Text style={s.cCost}>{line.unit}</Text>}
+              {doc.columns.prices && <Text style={s.cTotal}>{line.total}</Text>}
             </View>
           ))}
         </View>
 
-        <View style={s.totals} wrap={false}>
-          {doc.totals.map((row) => (
-            <View key={row.label} style={row.strong ? [s.totalRow, s.grand] : s.totalRow}>
-              <Text>{row.label}</Text>
-              <Text>{row.value}</Text>
-            </View>
-          ))}
-        </View>
+        {doc.columns.prices && (
+          <View style={s.totals} wrap={false}>
+            {doc.totals.map((row) => (
+              <View key={row.label} style={row.strong ? [s.totalRow, s.grand] : s.totalRow}>
+                <Text>{row.label}</Text>
+                <Text>{row.value}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         {doc.notes ? (
           <View style={s.section}>

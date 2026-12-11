@@ -572,7 +572,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "stock",
     name: "Stock planning",
     description:
-      "The lead time and days of cover used when a supplier doesn't say, how often orders are reviewed, whether busy seasons are planned for, whether checked-in deliveries are added to the shop's count, the words in an item's name (skip_words) and the shop tags (skip_tags) that mean it is never reordered (gift cards and the like), and whether payments to suppliers are read from the connected books onto supplier balances (payments_from_books), and where an item's cost each comes from when nobody typed one (cost_from: the shop's cost or the average of deliveries).",
+      "The lead time and days of cover used when a supplier doesn't say, how often orders are reviewed, whether busy seasons are planned for, whether checked-in deliveries are added to the shop's count, the words in an item's name (skip_words) and the shop tags (skip_tags) that mean it is never reordered (gift cards and the like), and whether payments to suppliers are read from the connected books onto supplier balances (payments_from_books), and where an item's cost each comes from when nobody typed one (cost_from: the shop's cost or the average of deliveries), and which columns an order's PDF shows (po_columns: sku, supplier_sku, moq, prices).",
     schema: stockSettingsSchema,
     defaultBody: () => DEFAULT_STOCK_SETTINGS,
   },

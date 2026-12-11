@@ -1148,7 +1148,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   built-in fonts, with the Noto Sans SC file in `po/fonts/` as the fallback
   for names Helvetica can't draw; no font is ever fetched); the route is
   manager-only, the address is Shipping's ship-from, and the logo is the
-  `logo` asset read from our own storage. Every order has a `reference`
+  `logo` asset read from our own storage. Which columns it shows (SKU,
+  supplier's code, MOQ, prices and totals) is the `po_columns` setting
+  (`stock` / `settings`); names and quantities always show. Every order has a `reference`
   like `KE-202611-A7A950` (TuftStock's scheme: `po/reference.ts`, given by a
   trigger on insert, one of a kind per workspace); it is what people read,
   while the plain `number` still opens the order in its address.

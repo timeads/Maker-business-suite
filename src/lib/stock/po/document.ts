@@ -32,6 +32,8 @@ export type PoDocumentInput = {
     moq: number;
     moqAppliesTo: "order" | "sku";
   };
+  /** Which columns the supplier sees (Settings → Stock); all of them when not given. */
+  columns?: { sku: boolean; supplier_sku: boolean; moq: boolean; prices: boolean };
   lines: {
     sku: string | null;
     supplierSku: string | null;
@@ -53,6 +55,7 @@ export type PoDocument = {
   status: string;
   supplier: { name: string; contact: string | null; emails: string | null };
   dates: { created: string; sent: string; expected: string };
+  columns: { sku: boolean; supplierSku: boolean; moq: boolean; prices: boolean };
   lines: {
     sku: string;
     supplierSku: string;
@@ -161,6 +164,12 @@ export function buildPoDocument(input: PoDocumentInput): PoDocument {
       created: poDate(input.order.createdAt, input.timezone),
       sent: poDate(input.order.orderedAt, input.timezone),
       expected: poDate(input.order.expectedOn, input.timezone),
+    },
+    columns: {
+      sku: input.columns?.sku ?? true,
+      supplierSku: input.columns?.supplier_sku ?? true,
+      moq: input.columns?.moq ?? true,
+      prices: input.columns?.prices ?? true,
     },
     lines: lines.map((line, index) => {
       // The item's own smallest order, else the supplier's when it counts per item.

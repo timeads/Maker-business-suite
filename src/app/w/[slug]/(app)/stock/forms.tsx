@@ -776,6 +776,7 @@ export function StockSettingsForm({
     skip_tags: string[];
     payments_from_books: boolean;
     cost_from: "deliveries" | "shop";
+    po_columns: { sku: boolean; supplier_sku: boolean; moq: boolean; prices: boolean };
   };
   canPush: boolean;
   /** The workspace has its books connected, so payments can be read from them. */
@@ -920,6 +921,28 @@ export function StockSettingsForm({
           A cost you type for an item yourself always comes first. New orders start from this
           figure; orders you&apos;ve already drafted keep their costs.
         </p>
+      </fieldset>
+      <fieldset className="flex flex-col gap-2 text-sm">
+        <legend className="mb-1 font-semibold">What your order PDF shows</legend>
+        <p className="text-muted-foreground text-xs">
+          Item names and how many are always on it. This is the PDF you download and the one
+          attached when you email an order.
+        </p>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {(
+            [
+              ["po_sku", "Your SKU", settings.po_columns.sku],
+              ["po_supplier_sku", "Supplier's code", settings.po_columns.supplier_sku],
+              ["po_moq", "Smallest order (MOQ)", settings.po_columns.moq],
+              ["po_prices", "Prices and totals", settings.po_columns.prices],
+            ] as const
+          ).map(([name, label, on]) => (
+            <label key={name} className="flex items-center gap-2">
+              <input type="checkbox" name={name} defaultChecked={on} />
+              {label}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <div className="flex flex-col gap-1.5 sm:max-w-md">
         <Label htmlFor="set-skip">Never reorder anything with these words in its name</Label>

@@ -42,7 +42,21 @@ export const stockSettingsSchema = z.object({
    * the average). A person's own figure always wins either way.
    */
   cost_from: z.enum(["deliveries", "shop"]).default("deliveries"),
+  /**
+   * What an order's PDF (downloaded, or attached when it is emailed) shows
+   * beside the item names and quantities, which are always there.
+   */
+  po_columns: z
+    .object({
+      sku: z.boolean().default(true),
+      supplier_sku: z.boolean().default(true),
+      moq: z.boolean().default(true),
+      /** Cost each, line totals and the totals under them. */
+      prices: z.boolean().default(true),
+    })
+    .default({ sku: true, supplier_sku: true, moq: true, prices: true }),
 });
+export type PoColumns = StockSettings["po_columns"];
 export type StockSettings = z.infer<typeof stockSettingsSchema>;
 
 export const DEFAULT_STOCK_SETTINGS: StockSettings = stockSettingsSchema.parse({ version: 1 });

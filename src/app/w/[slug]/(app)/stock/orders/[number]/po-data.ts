@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseStockSettings, STOCK_MODULE, STOCK_SETTINGS_KEY } from "@/lib/stock/config";
 import {
   SHIPPING_MODULE,
   SHIPPING_SETTINGS_KEY,
@@ -91,7 +92,7 @@ export async function loadPoForSupplier(
       "id, number, reference, status, notes, created_at, ordered_at, expected_on, shipping_cost, tax_rate_pct, adjustments, suppliers(name, email, contact_name, more_emails, moq, moq_applies_to), purchase_order_lines(id, stock_item_id, qty_ordered, unit_cost, supplier_sku, stock_items(title, variant_title, sku, moq))",
     )
     .eq("tenant_id", tenant.id);
-  const [{ data: order }, { data: config }] = await Promise.all([
+  const [{ data: order }, { data: config }, { data: stockConfig }] = await Promise.all([
     ("id" in which ? orders.eq("id", which.id) : orders.eq("number", which.number)).maybeSingle(),
     supabase
       .from("configs")
@@ -99,6 +100,13 @@ export async function loadPoForSupplier(
       .eq("tenant_id", tenant.id)
       .eq("module", SHIPPING_MODULE)
       .eq("key", SHIPPING_SETTINGS_KEY)
+      .maybeSingle(),
+    supabase
+      .from("configs")
+      .select("body")
+      .eq("tenant_id", tenant.id)
+      .eq("module", STOCK_MODULE)
+      .eq("key", STOCK_SETTINGS_KEY)
       .maybeSingle(),
   ]);
   if (!order) return null;
@@ -168,6 +176,7 @@ export async function loadPoForSupplier(
         moq: supplier.moq,
         moqAppliesTo: supplier.moq_applies_to,
       },
+      columns: parseStockSettings(stockConfig?.body).po_columns,
       lines: lines.map((line) => ({
         sku: line.stock_items.sku,
         supplierSku: line.supplier_sku,

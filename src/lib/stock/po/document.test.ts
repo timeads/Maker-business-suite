@@ -83,6 +83,20 @@ describe("a purchase order as the supplier receives it", () => {
     expect(doc.title).toBe("Purchase order HI-202611-A7A950");
   });
 
+  it("shows every column unless the settings leave some out", () => {
+    expect(buildPoDocument(input()).columns).toEqual({
+      sku: true,
+      supplierSku: true,
+      moq: true,
+      prices: true,
+    });
+    const doc = buildPoDocument({
+      ...input(),
+      columns: { sku: true, supplier_sku: false, moq: false, prices: true },
+    });
+    expect(doc.columns).toEqual({ sku: true, supplierSku: false, moq: false, prices: true });
+  });
+
   it("lays out who, when, what and how much", () => {
     const doc = buildPoDocument(input());
     expect(doc.business).toEqual({

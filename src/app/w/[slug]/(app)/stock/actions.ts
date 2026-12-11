@@ -1473,6 +1473,12 @@ export async function saveStockSettings(
     push_to_shop: formData.get("push_to_shop") === "on",
     payments_from_books: formData.get("payments_from_books") === "on",
     cost_from: text(formData, "cost_from") === "shop" ? "shop" : "deliveries",
+    po_columns: {
+      sku: formData.get("po_sku") === "on",
+      supplier_sku: formData.get("po_supplier_sku") === "on",
+      moq: formData.get("po_moq") === "on",
+      prices: formData.get("po_prices") === "on",
+    },
     skip_words: [
       ...new Set(
         text(formData, "skip_words")
