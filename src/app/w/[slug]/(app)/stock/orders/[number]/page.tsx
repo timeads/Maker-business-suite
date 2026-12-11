@@ -575,9 +575,6 @@ export default async function StockOrderPage({
         <Card className="print:hidden">
           <CardHeader>
             <CardTitle>Check in a delivery</CardTitle>
-            <CardDescription>
-              Type what arrived. If it&apos;s only part of the order, the rest stays open.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <ReceiveForm

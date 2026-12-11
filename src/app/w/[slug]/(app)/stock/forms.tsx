@@ -1,11 +1,12 @@
 "use client";
 
 import { WEIGHT_UNITS, WEIGHT_UNIT_WORDS } from "@/lib/stock/po/minimums";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SaveButton } from "@/components/ui/save-button";
 import { joinEmails } from "@/lib/stock/suppliers/table";
@@ -694,35 +695,98 @@ export function ReceiveForm({
   pushDefault: boolean;
 }) {
   const [state, action] = useActionState(receiveDelivery.bind(null, slug, orderId), {});
-  const waiting = lines.filter((line) => line.qty_received < line.qty_ordered);
+  // What's typed in "Receive now", by line. Empty until a person types or
+  // presses "Fully", so nothing is checked in by accident.
+  const [now, setNow] = useState<Record<string, string>>({});
+  const left = (line: OrderLine) => Math.max(0, line.qty_ordered - line.qty_received);
+  const ordered = lines.reduce((sum, line) => sum + line.qty_ordered, 0);
+  const here = lines.reduce((sum, line) => sum + Math.min(line.qty_received, line.qty_ordered), 0);
+  const pct = ordered > 0 ? Math.round((here / ordered) * 100) : 0;
+  const open = lines.filter((line) => left(line) > 0);
+  // A check-in that went through clears the boxes for the next delivery.
+  const received = lines.map((line) => `${line.id}:${line.qty_received}`).join(",");
+  const [seen, setSeen] = useState(received);
+  if (seen !== received) {
+    setSeen(received);
+    setNow({});
+  }
   return (
     <form action={action} className="flex flex-col gap-3">
       {/* One key per delivery: a second press finds the first, and a new key
           is made once what's arrived has changed. */}
-      <RequestKey resetOn={lines.map((line) => `${line.id}:${line.qty_received}`).join(",")} />
-      <ul className="divide-border flex flex-col divide-y">
-        {waiting.map((line) => (
-          <li key={line.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-            <span className="min-w-0 flex-1 basis-48">
-              <span className="font-read text-sm">{line.name}</span>
-              <span className="text-muted-foreground block text-xs tabular-nums">
-                {line.qty_received} of {line.qty_ordered} here so far
-              </span>
-            </span>
-            <span className="flex items-center gap-2 text-sm">
-              <Label htmlFor={`got-${line.id}`}>Arrived</Label>
-              <Input
-                id={`got-${line.id}`}
-                name={`got_${line.id}`}
-                type="number"
-                min={0}
-                defaultValue={line.qty_ordered - line.qty_received}
-                className="w-24"
-              />
-            </span>
-          </li>
-        ))}
-      </ul>
+      <RequestKey resetOn={received} />
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm tabular-nums">
+          {here} of {ordered} units here · {pct}%
+        </span>
+        <div
+          className="bg-muted h-2 overflow-hidden rounded-full"
+          role="progressbar"
+          aria-label="Units here so far"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
+          <div className="bg-teal h-full rounded-full" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <TableScroll>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Item</Th>
+              <Th numeric>Ordered</Th>
+              <Th numeric>Received</Th>
+              <Th>Receive now</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => {
+              const rest = left(line);
+              return (
+                <tr key={line.id}>
+                  <Td>
+                    <span className="font-read block">{line.name}</span>
+                    {line.sku && (
+                      <span className="text-muted-foreground block text-xs">{line.sku}</span>
+                    )}
+                  </Td>
+                  <Td numeric>{line.qty_ordered}</Td>
+                  <Td numeric>{line.qty_received}</Td>
+                  <Td>
+                    {rest > 0 ? (
+                      <span className="flex items-center gap-2">
+                        <Input
+                          aria-label={`Receive now: ${line.name}`}
+                          name={`got_${line.id}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          value={now[line.id] ?? ""}
+                          onChange={(event) =>
+                            setNow((was) => ({ ...was, [line.id]: event.target.value }))
+                          }
+                          className="w-24"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setNow((was) => ({ ...was, [line.id]: String(rest) }))}
+                        >
+                          Fully
+                        </Button>
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground text-sm">All here</span>
+                    )}
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      </TableScroll>
       {pushOffered && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="push" defaultChecked={pushDefault} />
@@ -730,10 +794,27 @@ export function ReceiveForm({
         </label>
       )}
       <Result state={state} />
-      {/* The one filled button: checking stock in is what this page is for. */}
-      <SubmitButton pendingText="Checking in…" className="sm:w-fit">
-        Check these in
-      </SubmitButton>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* The one filled button: checking stock in is what this page is for. */}
+        <SubmitButton pendingText="Checking in…" className="sm:w-fit">
+          Check these in
+        </SubmitButton>
+        {open.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              setNow(Object.fromEntries(open.map((line) => [line.id, String(left(line))])))
+            }
+          >
+            Fill all remaining
+          </Button>
+        )}
+      </div>
+      <p className="text-muted-foreground text-xs">
+        Type how many came in this delivery, or press Fully for everything still owed. If it&apos;s
+        only part of the order, the rest stays open.
+      </p>
     </form>
   );
 }
