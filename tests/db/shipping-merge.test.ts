@@ -333,6 +333,43 @@ describe("what people decide about a group", () => {
     ).rejects.toThrow(/Order not found/);
   });
 
+  it("keeps the boxes a person split a group into, on the group only, in its own workspace", async () => {
+    const choice = {
+      v: 1,
+      boxes: [
+        { box_id: null, length: 12, width: 10, height: 8, weight_tenth_oz: null, items: { a: 1 } },
+        { box_id: null, length: 12, width: 10, height: 8, weight_tenth_oz: null, items: { b: 2 } },
+      ],
+      signature: null,
+      service: null,
+    };
+    const keep = (user: User, tenant: string, ids: string[], body: object | null) =>
+      as(user, "select public.save_shipping_group_choice($1, $2::uuid[], $3::jsonb)", [
+        tenant,
+        ids,
+        body === null ? null : JSON.stringify(body),
+      ]);
+    const kept = async () =>
+      (
+        await db.query<{ saved_choice: { boxes: unknown[] } | null }>(
+          "select saved_choice from public.shipping_groups where tenant_id = $1 and order_key = $2",
+          [tenantA, groupKey([o2, o3])],
+        )
+      ).rows[0]?.saved_choice ?? null;
+    // Kept whatever order the ids come in, on a group nobody had saved yet.
+    await keep(carol, tenantA, [o3, o2], choice);
+    expect((await kept())?.boxes).toHaveLength(2);
+    // Nothing for another workspace's orders, under either workspace.
+    await expect(keep(bob, tenantA, [o2, o3], choice)).rejects.toThrow(/Workspace not found/);
+    await expect(keep(alice, tenantA, [o2, otherB], choice)).rejects.toThrow(/Order not found/);
+    await expect(keep(alice, tenantA, [o2, o3], { boxes: [] })).rejects.toThrow(
+      /Not a saved choice/,
+    );
+    // Reset forgets it.
+    await keep(carol, tenantA, [o2, o3], null);
+    expect(await kept()).toBeNull();
+  });
+
   it("forgets a group when one of its orders goes", async () => {
     const gone = await shopOrder(tenantA, "2004", 4);
     await setGroup(carol, tenantA, [o1, gone], "save");

@@ -28,6 +28,7 @@ import {
   signatureExplained,
 } from "@/lib/shipping/explain";
 import { choiceOf, planFor, type OrderPlan } from "@/lib/shipping/plan";
+import type { SavedChoice } from "@/lib/shipping/choices";
 import { pickupTells, undoWords } from "@/lib/shipping/shop-steps";
 import { boughtBoxes, slipBoxes } from "@/lib/shipping/slip-boxes";
 import { combineOrders, groupHref, groupKey, parseWith, sumAmounts } from "@/lib/shipping/merge";
@@ -57,6 +58,7 @@ import {
   loadOrderExtras,
   loadPackingMemory,
   loadParcelBoxes,
+  loadGroupChoice,
   loadPlans,
   parcelTracking,
   planSetupOf,
@@ -233,12 +235,15 @@ export default async function ShippingOrderPage({
   const riders = parseWith(query.with, id);
   let group: OrderWithSale[] | null = null;
   let groupSaved = false;
+  let groupChoice: SavedChoice | null = null;
   if (riders.length > 0) {
     const ids = [own.id, ...riders];
-    const [loaded, stored] = await Promise.all([
+    const [loaded, stored, kept] = await Promise.all([
       loadGroup(supabase, tenant.id, ids, today),
       loadGroups(supabase, tenant.id),
+      loadGroupChoice(supabase, tenant.id, ids),
     ]);
+    groupChoice = kept;
     if (!loaded.check.ok) redirect(`${base}/orders/${own.id}?apart=1`);
     if (loaded.orders[0].id !== own.id) {
       redirect(
@@ -542,8 +547,9 @@ export default async function ShippingOrderPage({
     tenant.currency,
   );
   const total = sale ? Number(sale.total) : null;
-  // What a person saved is for the whole order; part of it starts from the plan alone.
-  const choice = group || part ? {} : choiceOf(plans.get(order.id));
+  // What a person saved is for the whole order (or, for orders going together, the group);
+  // part of it starts from the plan alone.
+  const choice = part ? {} : group ? { saved: groupChoice } : choiceOf(plans.get(order.id));
   const plan = planFor(sending, choice, total, planSetup);
   // Where "Reset" goes back to: the plan with nothing saved, and the usual box.
   const planOnly = choice.saved || choice.boxId ? planFor(order, {}, total, planSetup) : plan;
@@ -1314,7 +1320,15 @@ export default async function ShippingOrderPage({
                           selection: group
                             ? { together: group.map((each) => each.id).join(",") }
                             : { order: order.id },
-                          label: group ? "One packing slip" : "Packing slip",
+                          // Split into boxes: a slip for each box, listing what goes in it.
+                          label:
+                            plan.boxes.filter((box) =>
+                              Object.values(box.items).some((qty) => qty > 0),
+                            ).length > 1
+                              ? "Packing slips, one per box"
+                              : group
+                                ? "One packing slip"
+                                : "Packing slip",
                           printed: !group && Boolean(order.slip_printed_at),
                         }
                       : null

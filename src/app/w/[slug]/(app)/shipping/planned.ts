@@ -25,6 +25,7 @@ import { benchChoice, type BenchBox } from "@/lib/shipping/scan";
 import {
   loadBoxes,
   loadGroup,
+  loadGroupChoice,
   loadGroups,
   loadLabelConnections,
   loadOpenLabelOrders,
@@ -255,6 +256,7 @@ export async function benchAssess(ctx: Ctx, orderId: string, ask: BenchAsk): Pro
   let sending: ShippingOrder = order;
   let total = order.order_total ?? null;
   let part: PartItem[] | null = null;
+  let groupSaved: SavedChoice | null = null;
   if (riders.length > 0) {
     if (ask.part) return { refusal: "Orders going together are sent whole." };
     const today = todayIn(ctx.tenant.timezone, new Date());
@@ -268,6 +270,12 @@ export async function benchAssess(ctx: Ctx, orderId: string, ask: BenchAsk): Pro
       return { refusal: "One of these orders hasn't been paid for yet." };
     }
     const combined = combineOrders(group.orders);
+    // What was set up on the group's page (its boxes), as one order's saved choice.
+    groupSaved = await loadGroupChoice(
+      ctx.supabase,
+      ctx.tenant.id,
+      group.orders.map((each) => each.id),
+    );
     sending = { ...order, ...combined };
     total = sumAmounts(
       group.orders.map((each) => (Array.isArray(each.sale) ? each.sale[0] : each.sale)?.total),
@@ -282,9 +290,12 @@ export async function benchAssess(ctx: Ctx, orderId: string, ask: BenchAsk): Pro
   const setup: PlanSetup = whole
     ? checked.setup
     : { ...checked.setup, memory: await loadPackingMemory(ctx.supabase, ctx.tenant.id, [sending]) };
-  // What a person saved is for the whole order; part of it, or a group, starts from the plan alone.
-  const base = whole ? checked.plan : planFor(sending, {}, total, setup);
-  const saved = whole ? (parseSavedChoice(stored?.saved_choice) ?? null) : null;
+  // What a person saved is for the whole order (a group keeps its own); part of it starts
+  // from the plan alone.
+  const base = whole
+    ? checked.plan
+    : planFor(sending, groupSaved ? { saved: groupSaved } : {}, total, setup);
+  const saved = whole ? (parseSavedChoice(stored?.saved_choice) ?? null) : groupSaved;
   const typed = ask.box ? benchChoice(ask.box, base, saved) : null;
   const plan = typed ? planFor(sending, { saved: typed }, total, setup) : base;
   const refusal = planRefusal({

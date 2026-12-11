@@ -278,6 +278,34 @@ export async function saveOrderChoice(
 }
 
 /**
+ * The same for orders going out together: what was set up on the group's page
+ * is kept on the group, so its slips come out a box at a time. Quiet too.
+ */
+export async function saveGroupChoice(
+  slug: string,
+  orderIds: string[],
+  choice: unknown,
+): Promise<{ ok: boolean }> {
+  const ctx = await context(slug);
+  const ids = [...new Set(Array.isArray(orderIds) ? orderIds : [])];
+  if (!ctx || ids.length < 2 || ids.length > 10 || !ids.every((id) => UUID.test(id))) {
+    return { ok: false };
+  }
+  let body: unknown = null;
+  if (choice !== null && choice !== undefined) {
+    const parsed = savedChoiceSchema.safeParse(choice);
+    if (!parsed.success) return { ok: false };
+    body = parsed.data;
+  }
+  const { error } = await ctx.supabase.rpc("save_shipping_group_choice", {
+    p_tenant_id: ctx.tenant.id,
+    p_order_ids: ids,
+    p_choice: body,
+  });
+  return { ok: !error };
+}
+
+/**
  * Writes down the holds the workspace's rules call for, so every screen sees
  * them. The rules are read and applied here, on the server: nothing is taken
  * from the browser. Safe to run any number of times: an order a rule has

@@ -41,6 +41,7 @@ import {
   signatureOverName,
 } from "@/lib/shipping/rules";
 import type { QueueFacts } from "@/lib/shipping/queue";
+import { parseSavedChoice, type SavedChoice } from "@/lib/shipping/choices";
 import { pickLogoAsset } from "@/lib/social/photo-match";
 import { shopPhotoAddress } from "@/lib/social/product-photos";
 import { publicAssetUrl } from "@/lib/social/worker";
@@ -412,6 +413,26 @@ export const loadQueueSteps = (supabase: SupabaseClient, tenantId: string): Prom
  * What the list remembers about these orders (box, best price, address
  * check), by order id. Allowed to fail: the list still opens without it.
  */
+/**
+ * What a person set up for orders going out together (boxes and what goes in
+ * each), kept on their group. Null when nothing was, or it can't be read.
+ */
+export async function loadGroupChoice(
+  supabase: SupabaseClient,
+  tenantId: string,
+  orderIds: string[],
+): Promise<SavedChoice | null> {
+  const key = [...new Set(orderIds)].sort().join(",");
+  const { data, error } = await supabase
+    .from("shipping_groups")
+    .select("saved_choice")
+    .eq("tenant_id", tenantId)
+    .eq("order_key", key)
+    .maybeSingle();
+  if (error || !data) return null;
+  return parseSavedChoice((data as { saved_choice: unknown }).saved_choice);
+}
+
 export async function loadPlans(
   supabase: SupabaseClient,
   tenantId: string,

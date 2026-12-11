@@ -48,7 +48,7 @@ import { printSettings, wantedLabelFormat } from "@/lib/shipping/zebra/settings"
 import { MARK_TONES } from "./carrier-mark";
 import { CustomsCard, customsEdit, type CustomsForm } from "./customs-card";
 import { buyLabel, checkLabelAddress, getLabelRates, type RatesInput } from "./label-actions";
-import { saveOrderChoice } from "./plan-actions";
+import { saveGroupChoice, saveOrderChoice } from "./plan-actions";
 import { PrintsToZebraNote } from "./print-ui";
 
 /** An item in the order, as the bench needs it for dividing between boxes. */
@@ -393,8 +393,12 @@ export function LabelDesk({
   });
   /** Counts a person's own changes to boxes, weights, split, signature or service: each is saved. */
   const [edits, setEdits] = useState(0);
-  // What is set up for part of an order says nothing about the order itself.
-  const canSave = !off && !withIds?.length && !part;
+  // What is set up for part of an order says nothing about the order itself. Orders going
+  // out together keep theirs on the group, so their slips come out a box at a time.
+  const canSave = !off && !part;
+  const groupIds = withIds?.length ? [orderId, ...withIds] : null;
+  const keepChoice = (choice: unknown) =>
+    groupIds ? saveGroupChoice(slug, groupIds, choice) : saveOrderChoice(slug, orderId, choice);
   const touched = () => {
     if (!canSave) return;
     setMode("saved");
@@ -713,7 +717,7 @@ export function LabelDesk({
       });
       // A box still being typed isn't a set-up yet; the next change saves it.
       if (kept.some((box) => box === null)) return;
-      void saveOrderChoice(slug, orderId, {
+      void keepChoice({
         v: 1,
         boxes: kept,
         signature: chose.current.signature,
@@ -739,7 +743,7 @@ export function LabelDesk({
       chose.current = { signature: null, service: null };
       setMode("plan");
       setEdits(0);
-      void saveOrderChoice(slug, orderId, null).catch(() => undefined);
+      void keepChoice(null).catch(() => undefined);
     } else {
       // Choosing the usual box over what was remembered is a choice, and is kept.
       touched();

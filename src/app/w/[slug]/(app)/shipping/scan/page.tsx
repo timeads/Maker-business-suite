@@ -14,6 +14,7 @@ import {
   ORDER_FIELDS,
   loadBoxes,
   loadGroup,
+  loadGroupChoice,
   loadItemPhotos,
   loadKnownGroup,
   loadLabelConnections,
@@ -143,6 +144,17 @@ export default async function ScanPage({
   let boxes: SlipBox[] = bought ? boughtIn(bought) : [];
   if (row && open && !waitingWith && !row.pickup) {
     boxes = slipBoxes((await plannedBoxes(supabase, tenant, setup, [row])).get(row.id) ?? []);
+  }
+  // Orders going together that a person split into boxes on their page: packed a box at a time too.
+  if (row && open && together && !row.pickup) {
+    const kept = await loadGroupChoice(
+      supabase,
+      tenant.id,
+      together.map((each) => each.id),
+    );
+    boxes = slipBoxes(
+      (kept?.boxes ?? []).map((box) => ({ name: null, tracking: null, items: box.items })),
+    );
   }
   const boxGone =
     row && found.box !== null && boxes.length > 0 && !boxes.some((box) => box.n === found.box)

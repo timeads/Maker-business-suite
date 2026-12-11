@@ -16,6 +16,7 @@ import {
   ORDER_FIELDS,
   loadBoxes,
   loadGroup,
+  loadGroupChoice,
   loadGroups,
   loadLabelConnections,
   loadPackingMemory,
@@ -288,31 +289,48 @@ export async function loadSlipRun(
       ? await plannedBoxes(supabase, tenant, setup, shown)
       : new Map<string, BoxContents[]>();
   let split = 0;
+  // Orders going together that a person split into boxes: a slip for each box, as one order's.
+  const groupBoxes =
+    combined && together && shown.length > 0
+      ? slipBoxes(
+          (
+            (await loadGroupChoice(
+              supabase,
+              tenant.id,
+              together.map((order) => order.id),
+            )) ?? { boxes: [] }
+          ).boxes.map((box) => ({ name: null, tracking: null, items: box.items })),
+        )
+      : [];
+  const groupEntry = (box?: SlipBox): SlipEntry => {
+    const name = combined!.name;
+    return {
+      key: together!.map((order) => order.id).join("+") + (box ? `:${box.n}` : ""),
+      order: {
+        ...together![0],
+        name,
+        items: combined!.items,
+        units_left: combined!.units_left,
+      },
+      // Every order's number, which opens the group at the bench; when that is too
+      // long for a barcode, the first order's own, which leads to the group.
+      code: groupSlipCode(
+        combined!.order_ids.map((id) => together!.find((order) => order.id === id)?.name ?? null),
+      ),
+      from: new Map(combined!.items.map((item) => [item.line_id, item.order_name])),
+      ...(box ? { box } : {}),
+      orderIds: shown.map((order) => order.id),
+      name: box ? `${name} (box ${box.n} of ${box.of})` : name,
+    };
+  };
+  if (groupBoxes.length > 0) split = 1;
   const entries: SlipEntry[] =
     shown.length === 0
       ? []
       : combined && together
-        ? [
-            {
-              key: together.map((order) => order.id).join("+"),
-              order: {
-                ...together[0],
-                name: combined.name,
-                items: combined.items,
-                units_left: combined.units_left,
-              },
-              // Every order's number, which opens the group at the bench; when that is too
-              // long for a barcode, the first order's own, which leads to the group.
-              code: groupSlipCode(
-                combined.order_ids.map(
-                  (id) => together.find((order) => order.id === id)?.name ?? null,
-                ),
-              ),
-              from: new Map(combined.items.map((item) => [item.line_id, item.order_name])),
-              orderIds: shown.map((order) => order.id),
-              name: combined.name,
-            },
-          ]
+        ? groupBoxes.length > 0
+          ? groupBoxes.map((box) => groupEntry(box))
+          : [groupEntry()]
         : shown.flatMap((order): SlipEntry[] => {
             const name = order.name ?? "Order";
             const plan = planned.get(order.id) ?? [];

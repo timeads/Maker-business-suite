@@ -1468,7 +1468,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   per order in one transaction (riders point at the label's parcel with
   `merged_with`, carry no cost, and are undone only by voiding that parcel).
   `shipping_groups` holds only what people decided before buying (saved,
-  "not now", approved as one place).
+  "not now", approved as one place) and the boxes set up on the group's page
+  (`saved_choice`, written only by `save_shipping_group_choice`, read by
+  `loadGroupChoice`): the group's plan, its slips (one per box) and the
+  bench's boxes start from it, as one order's do from its own.
   Shipping history comes across from a spreadsheet (Settings → Shipping →
   Bring your shipping history across, owners and admins;
   docs/shipping-import.md): Redo's export (a row per box, added up by order,
