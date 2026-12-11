@@ -73,12 +73,18 @@ export function resolveCost(input: {
   ownCost: Money.Value | null | undefined;
   received: ReceivedCost | null | undefined;
   shopCost: Money.Value | null | undefined;
+  /** The workspace's `cost_from` setting: which comes first after your own figure. */
+  prefer?: "deliveries" | "shop";
 }): ItemCost {
   const own = amount(input.ownCost);
   const average = averageCost(input.received);
   const shop = amount(input.shopCost);
   const parts = { own, average, shop };
   if (own) return { cost: own, source: "own", ...parts };
+  // A shop cost of 0 means "never filled in" there, so it never beats a real average.
+  if (input.prefer === "shop" && shop && !shop.isZero()) {
+    return { cost: shop, source: "shop", ...parts };
+  }
   if (average) return { cost: average, source: "average", ...parts };
   if (shop) return { cost: shop, source: "shop", ...parts };
   return { cost: new Money(0), source: "none", ...parts };

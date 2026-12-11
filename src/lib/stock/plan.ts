@@ -438,6 +438,7 @@ export function buildStockRows(input: {
       ownCost: item.own_cost,
       received: receivedByItem.get(item.id),
       shopCost: item.unit_cost,
+      prefer: input.settings.cost_from,
     });
     const due =
       suggestedQty > 0 &&

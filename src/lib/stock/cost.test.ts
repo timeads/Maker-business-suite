@@ -51,4 +51,18 @@ describe("what an item costs", () => {
     expect(averageCost({ units: 2, total: "not a number" })).toBeNull();
     expect(resolveCost({ ownCost: "-1", received: null, shopCost: "" }).source).toBe("none");
   });
+
+  it("puts the shop's cost before the deliveries' average when the workspace prefers it", () => {
+    // Camo yarn: old deliveries at 12.70 pull the average to 9.21; the shop says 7.50.
+    const received = { units: 123, total: "1132.68" };
+    const base = { ownCost: null, received, shopCost: "7.50" };
+    expect(resolveCost(base).cost.toFixed(2)).toBe("9.21");
+    expect(resolveCost({ ...base, prefer: "deliveries" }).source).toBe("average");
+    const shop = resolveCost({ ...base, prefer: "shop" });
+    expect([shop.cost.toFixed(2), shop.source]).toEqual(["7.50", "shop"]);
+    // Your own figure still wins, and a shop cost of 0 or none falls back to the average.
+    expect(resolveCost({ ...base, prefer: "shop", ownCost: "8.00" }).source).toBe("own");
+    expect(resolveCost({ ...base, prefer: "shop", shopCost: "0" }).source).toBe("average");
+    expect(resolveCost({ ...base, prefer: "shop", shopCost: null }).source).toBe("average");
+  });
 });

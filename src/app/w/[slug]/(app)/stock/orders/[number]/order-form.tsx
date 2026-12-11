@@ -157,8 +157,28 @@ export function OrderForm({
     form.adjustments,
   );
 
+  // Something typed that isn't saved yet: the Save button at the top lights up.
+  const changed = JSON.stringify(form) !== JSON.stringify(fresh());
+  const saveLabel = placed ? "Save changes" : "Save draft";
+
   return (
     <form action={action} className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-end gap-3 print:hidden">
+        <span className="text-muted-foreground text-meta">
+          {changed
+            ? "You have changes that aren't saved yet."
+            : placed
+              ? "Everything here is saved."
+              : "This draft is saved. Nothing goes to the supplier until you send it."}
+        </span>
+        <SubmitButton
+          variant={changed ? "default" : "outline"}
+          pendingText="Saving…"
+          disabled={!changed}
+        >
+          {saveLabel}
+        </SubmitButton>
+      </div>
       {placed && (
         <p className="bg-panel font-read rounded-md px-3 py-2 text-sm">
           This order has gone out. You can still change it to match what you agreed with the
@@ -556,9 +576,19 @@ export function OrderForm({
         </dl>
       </div>
 
+      <label className="flex items-start gap-2 text-sm print:hidden">
+        <input type="checkbox" name="remember_costs" className="mt-1" />
+        <span>
+          Keep these costs for next time
+          <span className="text-muted-foreground block text-xs">
+            Each item&apos;s cost each becomes your own figure, so your next orders start from it.
+            You can take it off again under Everything.
+          </span>
+        </span>
+      </label>
       <Result state={state} />
       <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit print:hidden">
-        Save changes
+        {saveLabel}
       </SubmitButton>
     </form>
   );

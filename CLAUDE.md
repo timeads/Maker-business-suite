@@ -1083,6 +1083,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   workspace's own figure (`stock_items.own_cost`, a planning column), else
   the average of checked-in deliveries (summed by `stock_received_costs`,
   divided in the app), else the shop's cost; the average is never stored.
+  The `cost_from` setting (`stock` / `settings`, default `deliveries`) can
+  put the shop's cost (when not 0) before the average instead; a person's
+  own figure always wins. Own costs are set for ticked items in the bulk
+  bar, and an order's "Keep these costs for next time" writes each line's
+  cost as the item's own (both through `set_stock_items_planning`).
   Planning figures are changed in the grid ("Change figures": one box at a
   time) or for the ticked items, both through `set_stock_items_planning`,
   which changes only the keys it is handed (the older `plan_stock_items`

@@ -773,6 +773,7 @@ export function StockSettingsForm({
     skip_words: string[];
     skip_tags: string[];
     payments_from_books: boolean;
+    cost_from: "deliveries" | "shop";
   };
   canPush: boolean;
   /** The workspace has its books connected, so payments can be read from them. */
@@ -879,6 +880,45 @@ export function StockSettingsForm({
           <input type="hidden" name="payments_from_books" value="on" />
         )
       )}
+      <fieldset className="flex flex-col gap-2 text-sm">
+        <legend className="mb-1 font-semibold">Cost each comes from</legend>
+        <label className="flex items-start gap-2">
+          <input
+            type="radio"
+            name="cost_from"
+            value="shop"
+            defaultChecked={settings.cost_from === "shop"}
+            className="mt-1"
+          />
+          <span>
+            My shop&apos;s cost per item
+            <span className="text-muted-foreground block text-xs">
+              The “Cost per item” on each product in your shop, read with every sync. When an item
+              has none there, the average of its deliveries is used.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2">
+          <input
+            type="radio"
+            name="cost_from"
+            value="deliveries"
+            defaultChecked={settings.cost_from !== "shop"}
+            className="mt-1"
+          />
+          <span>
+            The average of what my deliveries cost
+            <span className="text-muted-foreground block text-xs">
+              Every delivery you&apos;ve checked in, old prices included, as TuftStock worked it
+              out. Your shop&apos;s cost is used when nothing has arrived yet.
+            </span>
+          </span>
+        </label>
+        <p className="text-muted-foreground text-xs">
+          A cost you type for an item yourself always comes first. New orders start from this
+          figure; orders you&apos;ve already drafted keep their costs.
+        </p>
+      </fieldset>
       <div className="flex flex-col gap-1.5 sm:max-w-md">
         <Label htmlFor="set-skip">Never reorder anything with these words in its name</Label>
         <textarea

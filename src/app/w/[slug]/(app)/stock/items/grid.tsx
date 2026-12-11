@@ -894,6 +894,21 @@ export function ItemsGrid({
                           />
                         </div>
                       ))}
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="set-cost">Cost each</Label>
+                        <Input
+                          id="set-cost"
+                          name="set_cost"
+                          inputMode="decimal"
+                          maxLength={14}
+                          placeholder="Leave as is"
+                          className="w-32"
+                        />
+                      </div>
+                      <label className="flex h-9 items-center gap-2 text-sm">
+                        <input type="checkbox" name="clear_cost" />
+                        Go back to the usual cost
+                      </label>
                       <DoButton
                         value="plan"
                         variant="outline"
@@ -903,8 +918,9 @@ export function ItemsGrid({
                         {ticked.length > 0 ? `Set for ${ticked.length}` : "Set"}
                       </DoButton>
                       <p className="text-muted-foreground basis-full text-xs">
-                        Only the boxes you fill in are changed. To clear a figure, press “Change
-                        figures” and empty its box in the table.
+                        Only the boxes you fill in are changed. “Go back to the usual cost” takes
+                        off a cost you typed, so the item follows Settings → Stock again. To clear
+                        another figure, press “Change figures” and empty its box in the table.
                       </p>
                     </div>
                   </details>

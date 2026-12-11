@@ -712,6 +712,15 @@ export async function bulkItems(
       if ("error" in parsed) return { error: parsed.error };
       changes[FIGURES[field].key] = parsed.value;
     }
+    const typedCost = text(formData, "set_cost");
+    if (formData.get("clear_cost") === "on") {
+      if (typedCost !== "") return { error: "Type a cost or go back to the usual one, not both." };
+      changes.own_cost = null;
+    } else if (typedCost !== "") {
+      const cost = amount(typedCost);
+      if (cost === null) return { error: "Type the cost like 12.50." };
+      changes.own_cost = Number(cost);
+    }
     if (Object.keys(changes).length === 0) {
       return { error: "Fill in at least one figure to set for the ticked items." };
     }
@@ -985,8 +994,33 @@ export async function saveOrder(
           : OOPS,
     };
   }
+  let kept = 0;
+  if (formData.get("remember_costs") === "on" && lines.length > 0) {
+    // One call per cost, so twenty yarns at the same price are one write.
+    const byCost = new Map<string, string[]>();
+    for (const line of lines) {
+      byCost.set(line.unit_cost, [...(byCost.get(line.unit_cost) ?? []), line.stock_item_id]);
+    }
+    for (const [cost, ids] of byCost) {
+      const { data, error: costError } = await ctx.supabase.rpc("set_stock_items_planning", {
+        p_tenant_id: ctx.tenant.id,
+        p_item_ids: ids,
+        p_changes: { own_cost: Number(cost) },
+      });
+      if (costError) {
+        done(slug);
+        return { error: "The order is saved, but we couldn't keep the costs. Try again." };
+      }
+      kept += (data as number) ?? 0;
+    }
+  }
   done(slug);
-  return { message: "Saved." };
+  return {
+    message:
+      kept > 0
+        ? `Saved. Your next orders start from these costs for ${plural(kept, "item")}.`
+        : "Saved.",
+  };
 }
 
 /**
@@ -1431,6 +1465,7 @@ export async function saveStockSettings(
     seasonality: formData.get("seasonality") === "on",
     push_to_shop: formData.get("push_to_shop") === "on",
     payments_from_books: formData.get("payments_from_books") === "on",
+    cost_from: text(formData, "cost_from") === "shop" ? "shop" : "deliveries",
     skip_words: [
       ...new Set(
         text(formData, "skip_words")

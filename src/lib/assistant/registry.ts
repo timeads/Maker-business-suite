@@ -567,7 +567,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "stock",
     name: "Stock planning",
     description:
-      "The lead time and days of cover used when a supplier doesn't say, how often orders are reviewed, whether busy seasons are planned for, whether checked-in deliveries are added to the shop's count, the words in an item's name (skip_words) and the shop tags (skip_tags) that mean it is never reordered (gift cards and the like), and whether payments to suppliers are read from the connected books onto supplier balances (payments_from_books).",
+      "The lead time and days of cover used when a supplier doesn't say, how often orders are reviewed, whether busy seasons are planned for, whether checked-in deliveries are added to the shop's count, the words in an item's name (skip_words) and the shop tags (skip_tags) that mean it is never reordered (gift cards and the like), and whether payments to suppliers are read from the connected books onto supplier balances (payments_from_books), and where an item's cost each comes from when nobody typed one (cost_from: the shop's cost or the average of deliveries).",
     schema: stockSettingsSchema,
     defaultBody: () => DEFAULT_STOCK_SETTINGS,
   },
@@ -1166,6 +1166,9 @@ export function describeConfig(entry: ConfigEntry, body: unknown): string[] {
       value.payments_from_books
         ? "Payments to suppliers are read from the books"
         : "Payments to suppliers are typed in",
+      value.cost_from === "shop"
+        ? "Cost each comes from the shop's cost per item"
+        : "Cost each comes from the average of checked-in deliveries",
     ];
   }
   if (entry.key === EMAILS_KEY) {

@@ -35,6 +35,13 @@ export const stockSettingsSchema = z.object({
    * itself (`book_payments_wanted`).
    */
   payments_from_books: z.boolean().default(false),
+  /**
+   * Where an item's cost each comes from when nobody typed their own:
+   * "deliveries" (the average of what checked-in deliveries cost, then the
+   * shop's cost, as TuftStock did) or "shop" (the shop's cost first, then
+   * the average). A person's own figure always wins either way.
+   */
+  cost_from: z.enum(["deliveries", "shop"]).default("deliveries"),
 });
 export type StockSettings = z.infer<typeof stockSettingsSchema>;
 
