@@ -32,7 +32,7 @@ type Photo = { id: string; url: string };
 const TABS = ["Profile", "Blocks", "Design"] as const;
 type Tab = (typeof TABS)[number];
 
-const COLOR_FIELDS: { key: keyof Omit<LinkDesign, "shape">; label: string }[] = [
+const COLOR_FIELDS: { key: keyof Omit<LinkDesign, "shape" | "logo_shape">; label: string }[] = [
   { key: "background", label: "Background" },
   { key: "text", label: "Words" },
   { key: "button", label: "Buttons" },
@@ -580,6 +580,28 @@ export function LinkEditor({
                       onClick={() => change({ ...page, design: { ...page.design, shape } }, true)}
                     >
                       {shape === "pill" ? "Round" : shape === "rounded" ? "Soft corners" : "Square"}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-text-2 w-36 text-xs leading-tight font-semibold">Logo</span>
+                  {(["whole", "circle", "rounded"] as const).map((logoShape) => (
+                    <Button
+                      key={logoShape}
+                      type="button"
+                      size="sm"
+                      variant={page.design.logo_shape === logoShape ? "dark" : "outline"}
+                      aria-pressed={page.design.logo_shape === logoShape}
+                      disabled={disabled}
+                      onClick={() =>
+                        change({ ...page, design: { ...page.design, logo_shape: logoShape } }, true)
+                      }
+                    >
+                      {logoShape === "whole"
+                        ? "Whole, not cropped"
+                        : logoShape === "circle"
+                          ? "Circle"
+                          : "Rounded square"}
                     </Button>
                   ))}
                 </div>

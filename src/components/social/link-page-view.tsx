@@ -55,7 +55,13 @@ export function LinkPageView({
             <img
               src={logoUrl}
               alt=""
-              className={`${compact ? "size-12" : "size-20"} rounded-full object-contain`}
+              className={
+                design.logo_shape === "whole"
+                  ? `${compact ? "h-14 max-w-40" : "h-24 max-w-64"} w-auto object-contain`
+                  : `${compact ? "size-14" : "size-24"} object-cover ${
+                      design.logo_shape === "circle" ? "rounded-full" : "rounded-2xl"
+                    }`
+              }
             />
           )}
           <h1

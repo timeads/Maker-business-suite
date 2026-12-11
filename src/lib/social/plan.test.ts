@@ -80,6 +80,7 @@ describe("link page", () => {
     });
     expect(page.links[0]).toMatchObject({ kind: "link", on: true, image_asset_id: null });
     expect(page.design.shape).toBe("pill");
+    expect(page.design.logo_shape).toBe("whole");
     expect(page.show_logo).toBe(true);
   });
 

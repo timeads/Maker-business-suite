@@ -111,6 +111,8 @@ export const linkDesignSchema = z.object({
   button: hexColor.default("#ffffff"),
   button_text: hexColor.default("#1f1a2e"),
   shape: z.enum(["pill", "rounded", "square"]).default("pill"),
+  /** How the logo sits: whole (never cropped), or cut to a circle or a rounded square. */
+  logo_shape: z.enum(["whole", "circle", "rounded"]).default("whole"),
 });
 export type LinkDesign = z.infer<typeof linkDesignSchema>;
 

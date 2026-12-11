@@ -135,23 +135,34 @@ export default async function DashboardPage({
           )
       : Promise.resolve([]),
   ]);
-  const readAt = new Intl.DateTimeFormat("en-US", {
+  // When the shop and the books were last read: just the time if it was today.
+  const dayOf = new Intl.DateTimeFormat("en-CA", { timeZone: tenant.timezone });
+  const timeOnly = new Intl.DateTimeFormat("en-US", {
+    timeZone: tenant.timezone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const dayAndTime = new Intl.DateTimeFormat("en-US", {
     timeZone: tenant.timezone,
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
   });
-  const lastReadParts = synced
-    .filter((row) => row.status === "active")
-    .sort((a, b) => a.provider.localeCompare(b.provider, "en") * -1)
-    .map(
-      (row) =>
-        `${row.provider === "shopify" ? "Shop" : "Books"} ${
-          row.last_synced_at ? readAt.format(new Date(row.last_synced_at)) : "not read yet"
-        }`,
-    );
-  const lastRead = lastReadParts.length ? `Last read: ${lastReadParts.join(" · ")}` : null;
+  const readWhen = (at: string | null) => {
+    if (!at) return "not read yet";
+    const when = new Date(at);
+    return dayOf.format(when) === dayOf.format(now)
+      ? timeOnly.format(when)
+      : dayAndTime.format(when);
+  };
+  const lastReadParts = (["shopify", "quickbooks"] as const).flatMap((provider) => {
+    const row = synced.find((r) => r.provider === provider && r.status === "active");
+    return row
+      ? [`${provider === "shopify" ? "Shop" : "Books"} ${readWhen(row.last_synced_at)}`]
+      : [];
+  });
+  const lastRead = lastReadParts.length ? `Read ${lastReadParts.join(" · ")}` : null;
   const summary = summaryRow
     ? {
         sections: readSections(summaryRow.sections),
