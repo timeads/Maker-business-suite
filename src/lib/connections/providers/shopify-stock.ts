@@ -14,6 +14,20 @@ export class StockWriteError extends Error {}
  * not have added them, so this one is never offered to the shop again.
  */
 export class StockWriteUnsureError extends StockWriteError {}
+/**
+ * The shop refused the whole request without running it (it answered with
+ * errors and no data, as it does for a request it can't accept): nothing was
+ * added, so it is a plain no, with the shop's own words kept.
+ */
+class ShopRefusedError extends StockWriteError {}
+
+function refusalWords(errors: unknown): string {
+  const first = Array.isArray(errors) ? (errors[0] as { message?: unknown } | undefined) : null;
+  const words = typeof first?.message === "string" ? first.message.trim() : "";
+  return words
+    ? `The shop turned the request down: ${words}`.slice(0, 300)
+    : "The shop turned the request down";
+}
 
 const LOCATIONS = `{ locations(first: 10) { nodes { id name isActive } } }`;
 // The shop asks for a key with every change to a count (required since its
@@ -44,9 +58,8 @@ export function createShopifyStockWriter(fetchImpl: Fetch = fetch) {
           body: JSON.stringify({ query, variables }),
         },
       );
-      if (result.errors || !result.data) {
-        throw new StockWriteError("The shop turned the request down");
-      }
+      if (!result.data) throw new ShopRefusedError(refusalWords(result.errors));
+      if (result.errors) throw new StockWriteUnsureError(refusalWords(result.errors));
       return result.data;
     } catch (err) {
       if (err instanceof ProviderHttpError && err.status === 401) {
@@ -90,6 +103,10 @@ export function createShopifyStockWriter(fetchImpl: Fetch = fetch) {
             referenceDocumentUri: change.reference,
             changes: [
               {
+                // Shopify asks every change (since 2026-04) whether to check
+                // the count first. An arrival only adds, and the key above
+                // already stops it counting twice, so no check: null says so.
+                changeFromQuantity: null,
                 delta: change.delta,
                 inventoryItemId: change.inventoryItemId,
                 locationId: active[0].id,
@@ -98,8 +115,9 @@ export function createShopifyStockWriter(fetchImpl: Fetch = fetch) {
           },
         });
       } catch (err) {
-        // Signed out means the shop did nothing. Anything else: we can't know.
-        if (err instanceof ReconnectRequiredError) throw err;
+        // Signed out, or a request refused whole, means the shop did nothing.
+        // Anything else: we can't know.
+        if (err instanceof ReconnectRequiredError || err instanceof ShopRefusedError) throw err;
         throw new StockWriteUnsureError(
           `We couldn't tell whether your shop added it (${
             err instanceof Error ? err.message : "no answer"

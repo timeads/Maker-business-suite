@@ -50,6 +50,7 @@ describe("adding a delivery to the shop's count", () => {
         referenceDocumentUri: "app://po/2",
         changes: [
           {
+            changeFromQuantity: null,
             delta: 5,
             inventoryItemId: "gid://shopify/InventoryItem/1",
             locationId: "gid://shopify/Location/1",
@@ -111,6 +112,25 @@ describe("adding a delivery to the shop's count", () => {
     }) as unknown as Fetch);
     const before = await early.add("s.myshopify.com", token, change).catch((e) => e);
     expect(before).not.toBeInstanceOf(StockWriteUnsureError);
+  });
+
+  it("a request the shop refuses whole is a clean failure, in the shop's words", async () => {
+    let calls = 0;
+    const writer = createShopifyStockWriter((async () => {
+      calls += 1;
+      const answer =
+        calls === 1
+          ? { data: { locations: { nodes: [{ id: "a", name: "Studio", isActive: true }] } } }
+          : { errors: [{ message: "changeFromQuantity is required" }] };
+      return new Response(JSON.stringify(answer), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as Fetch);
+    const no = await writer.add("s.myshopify.com", token, change).catch((e) => e);
+    expect(no).toBeInstanceOf(StockWriteError);
+    expect(no).not.toBeInstanceOf(StockWriteUnsureError);
+    expect(no.message).toMatch(/changeFromQuantity is required/);
   });
 
   it("needs both permissions before it is offered", () => {
