@@ -18,8 +18,10 @@ const TYPES: Record<string, { ext: string; max: number }> = {
   "video/quicktime": { ext: "mov", max: 50 * 1024 * 1024 },
 };
 
-const go = (request: Request, path: string) =>
-  new Response(null, { status: 303, headers: { Location: new URL(path, request.url).toString() } });
+// A relative address: behind the host's proxy `request.url` names the
+// server's own inside address (localhost), which a phone can't open.
+const go = (_request: Request, path: string) =>
+  new Response(null, { status: 303, headers: { Location: path } });
 
 export async function POST(request: Request) {
   // A share comes from the phone itself, never from another website.
