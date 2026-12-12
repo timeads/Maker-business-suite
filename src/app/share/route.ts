@@ -7,8 +7,8 @@ import { listMyTenants } from "@/lib/tenants";
 
 /**
  * Where a phone's Share menu sends photos and videos. They are added to the
- * workspace's Assets, tagged "shared", and the person lands on them to name,
- * tag or file them. Signed-in members only; the same type and size limits as
+ * workspace's Assets, tagged "shared", and the person is asked whether to keep
+ * them there or put them under a project. Signed-in members only; the same type and size limits as
  * any other upload.
  */
 const TYPES: Record<string, { ext: string; max: number }> = {
@@ -97,7 +97,10 @@ export async function POST(request: Request) {
   }
   return go(
     request,
-    added > 0 ? `/w/${target.slug}/social/library?tag=shared` : `/w/${target.slug}/social/library`,
+    // Ask where they go: Assets as they are, or a project.
+    added > 0
+      ? `/w/${target.slug}/social/shared?ids=${ids.join(",")}`
+      : `/w/${target.slug}/social/library`,
   );
 }
 

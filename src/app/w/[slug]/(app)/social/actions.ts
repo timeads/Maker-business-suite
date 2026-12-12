@@ -763,6 +763,51 @@ export async function uploadPhotos(
   return { message: `${stored.ids.length} photo${stored.ids.length === 1 ? "" : "s"} added.` };
 }
 
+/**
+ * Files what was just shared from a phone: kept in Assets as it is, or put
+ * under a project (one already here, or a new one named on the spot).
+ */
+export async function fileSharedFiles(
+  slug: string,
+  ids: string[],
+  _prev: SocialState,
+  formData: FormData,
+): Promise<SocialState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const assets = ids.filter((id) => UUID.test(id)).slice(0, 20);
+  const where = String(formData.get("where") ?? "");
+  if (assets.length === 0 || where === "assets") {
+    redirect(`/w/${slug}/social/library?tag=shared`);
+  }
+  let projectId = String(formData.get("project") ?? "");
+  if (where === "new") {
+    const name = String(formData.get("name") ?? "").trim();
+    if (!name || name.length > 80)
+      return { error: "Give the project a name (up to 80 characters)." };
+    const { data, error } = await ctx.supabase.rpc("save_social_project", {
+      p_tenant_id: ctx.tenant.id,
+      p_project_id: null,
+      p_name: name,
+      p_note: "",
+      p_topic: "",
+    });
+    if (error || !data) return { error: OOPS };
+    projectId = data as string;
+  } else if (where !== "project" || !UUID.test(projectId)) {
+    return { error: "Pick a project first." };
+  }
+  const { error } = await ctx.supabase.rpc("file_social_assets", {
+    p_tenant_id: ctx.tenant.id,
+    p_asset_ids: assets,
+    p_project_id: projectId,
+    p_add_tags: [],
+  });
+  if (error) return { error: OOPS };
+  done(slug);
+  redirect(`/w/${slug}/social/projects/${projectId}`);
+}
+
 export async function updatePhoto(
   slug: string,
   assetId: string,
