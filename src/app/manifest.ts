@@ -10,7 +10,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Maker Business Suite",
     short_name: "Maker Suite",
     description: "Money, customers, bookings and social for small maker businesses.",
+    // The app's identity on a phone. Changed once (from the start address)
+    // because Android kept a leftover of an earlier install and refused a
+    // new one with the same identity. Keep it as it is now.
+    id: "/maker-suite",
     start_url: "/app",
+    scope: "/",
     display: "standalone",
     background_color: "#f8f6f3",
     theme_color: "#213838",
