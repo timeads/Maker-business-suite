@@ -15,7 +15,7 @@ import {
   getTextOffer,
 } from "@/lib/bookings/server";
 import { formatDay, formatTime, formatWhen } from "@/lib/bookings/slots";
-import { BookingShell, NOTICES, durationLabel, priceLabel } from "../../shell";
+import { BookingShell, NOTICES, durationLabel, priceWords } from "../../shell";
 
 export const metadata: Metadata = { title: "Book", robots: { index: false } };
 
@@ -98,9 +98,7 @@ export default async function ServicePage({
         )}
         <h1 className="text-3xl font-semibold tracking-tight">{service.name}</h1>
         <p className="text-muted-foreground text-sm">
-          {durationLabel(service.duration_minutes)} ·{" "}
-          {priceLabel(service.price_cents, tenant.currency)}
-          {service.kind === "workshop" && service.price_cents > 0 ? " per place" : ""}
+          {durationLabel(service.duration_minutes)} · {priceWords(service, tenant.currency)}
         </p>
         {service.kind === "workshop" && service.location && (
           <p className="text-sm">Where: {service.location}</p>

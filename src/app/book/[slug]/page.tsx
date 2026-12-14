@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { bookingsConfigured, getPublicWorkspace, listPublicServices } from "@/lib/bookings/server";
-import { BookingShell, durationLabel, priceLabel } from "../shell";
+import { BookingShell, durationLabel, priceWords } from "../shell";
 
 export const metadata: Metadata = { title: "Book", robots: { index: false } };
 
@@ -40,8 +40,7 @@ export default async function BookPage({
                     <CardDescription>
                       {service.kind === "workshop" ? "Workshop" : "Appointment"} ·{" "}
                       {durationLabel(service.duration_minutes)} ·{" "}
-                      {priceLabel(service.price_cents, tenant.currency)}
-                      {service.kind === "workshop" && service.price_cents > 0 ? " per place" : ""}
+                      {priceWords(service, tenant.currency)}
                     </CardDescription>
                     {service.description && (
                       <p className="text-sm whitespace-pre-line">{service.description}</p>
