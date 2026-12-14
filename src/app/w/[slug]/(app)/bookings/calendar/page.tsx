@@ -150,7 +150,10 @@ export default async function BookingsCalendarPage({
                 key={day}
                 className={cn(
                   "border-border flex min-h-24 min-w-0 flex-col gap-1 border-r p-1.5 last:border-r-0",
-                  !day.startsWith(month) && "bg-panel",
+                  // Days of the months either side: soft stripes, so they read apart from
+                  // both this month's days and the page behind the calendar.
+                  !day.startsWith(month) &&
+                    "bg-[repeating-linear-gradient(135deg,var(--tuft-sunken)_0_6px,var(--tuft-hover)_6px_12px)]",
                 )}
               >
                 <span
