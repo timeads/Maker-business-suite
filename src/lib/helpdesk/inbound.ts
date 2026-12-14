@@ -9,6 +9,8 @@ export type PostmarkInbound = {
   From?: string;
   FromName?: string;
   FromFull?: { Email?: string; Name?: string };
+  /** The email's Reply-To, as written ("Name <a@b>", or several with commas). */
+  ReplyTo?: string;
   To?: string;
   ToFull?: { Email?: string; MailboxHash?: string }[];
   Cc?: string;
@@ -203,8 +205,12 @@ export function parseInboundEmail(email: PostmarkInbound, domain: string): Inbou
   const target = recipients.map((r) => parseSupportAddress(r, domain)).find(Boolean);
   if (!target) return null;
 
-  const fromEmail = (email.FromFull?.Email ?? email.From ?? "").trim().toLowerCase();
-  if (!fromEmail.includes("@")) return null;
+  const senderEmail = (email.FromFull?.Email ?? email.From ?? "").trim().toLowerCase();
+  if (!senderEmail.includes("@")) return null;
+  // A website's contact form (a shop's, for one) sends from its own address
+  // and names the customer in Reply-To: the person is whoever replies go to.
+  const replyTo = replyToPerson(email.ReplyTo ?? header(email, "Reply-To"), domain, senderEmail);
+  const fromEmail = replyTo?.email ?? senderEmail;
 
   const text = chooseBody(email);
   const to = others(email.ToFull, domain, [fromEmail]);
@@ -217,14 +223,17 @@ export function parseInboundEmail(email: PostmarkInbound, domain: string): Inbou
   const automated =
     (autoSubmitted !== null && autoSubmitted.toLowerCase() !== "no") ||
     header(email, "X-Autoreply") !== null ||
-    /^(mailer-daemon|postmaster|no-?reply)@/.test(fromEmail);
+    /^(mailer-daemon|postmaster|no-?reply)@/.test(senderEmail);
 
   return {
     providerMessageId: email.MessageID,
     slug: target.slug,
     replyKey: target.replyKey,
     fromEmail,
-    fromName: email.FromFull?.Name?.trim() || email.FromName?.trim() || null,
+    // The form's own name ("Your shop (Shopify)") isn't the customer's.
+    fromName: replyTo
+      ? replyTo.name
+      : email.FromFull?.Name?.trim() || email.FromName?.trim() || null,
     subject: (email.Subject ?? "").trim(),
     body: text.slice(0, MAX_BODY),
     to,
@@ -236,9 +245,40 @@ export function parseInboundEmail(email: PostmarkInbound, domain: string): Inbou
       automated ||
       looksAutomated(
         Object.fromEntries((email.Headers ?? []).map((h) => [h.Name ?? "", h.Value ?? ""])),
-        fromEmail,
+        senderEmail,
       ),
   };
+}
+
+/**
+ * The one person a Reply-To names, when it names exactly one address that
+ * isn't the sender's own and isn't ours. Several addresses, or none, and the
+ * sender stays the person.
+ */
+export function replyToPerson(
+  value: string | null | undefined,
+  domain: string,
+  senderEmail: string,
+): { email: string; name: string | null } | null {
+  if (!value) return null;
+  const parts = value
+    .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length !== 1) return null;
+  const part = parts[0];
+  const angled = part.match(/<([^<>\s]+)>\s*$/);
+  const email = (angled ? angled[1] : part).trim().toLowerCase();
+  if (!ADDRESS.test(email) || email.length > 254) return null;
+  if (email === senderEmail || email.endsWith(`@${domain}`)) return null;
+  const name = angled
+    ? part
+        .slice(0, part.lastIndexOf("<"))
+        .trim()
+        .replace(/^"(.*)"$/, "$1")
+        .trim()
+    : "";
+  return { email, name: name && !name.includes("@") ? name.slice(0, 120) : null };
 }
 
 export type IngestResult = {

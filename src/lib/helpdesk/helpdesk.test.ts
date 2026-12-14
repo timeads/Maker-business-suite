@@ -384,3 +384,43 @@ describe("drafting a reply", () => {
     });
   });
 });
+
+describe("a website form's email", () => {
+  const form = (replyTo: string | undefined, headers: { Name: string; Value: string }[] = []) =>
+    parseInboundEmail(
+      inbound({
+        FromFull: { Email: "mailer@shopify.com", Name: "Wild Thread (Shopify)" },
+        ReplyTo: replyTo,
+        Headers: [{ Name: "Message-ID", Value: "<form@shopify.com>" }, ...headers],
+      }),
+      DOMAIN,
+    );
+
+  it("is from the customer the Reply-To names, not the form's sender", () => {
+    expect(form("emma@example.com")).toMatchObject({
+      fromEmail: "emma@example.com",
+      fromName: null,
+    });
+    expect(form('"Emma K" <Emma@Example.com>')).toMatchObject({
+      fromEmail: "emma@example.com",
+      fromName: "Emma K",
+    });
+    // Postmark left it out of its own field: the header says the same.
+    expect(form(undefined, [{ Name: "Reply-To", Value: "emma@example.com" }])?.fromEmail).toBe(
+      "emma@example.com",
+    );
+  });
+
+  it("stays with the sender when Reply-To is missing, several, the sender, or ours", () => {
+    expect(form(undefined)?.fromEmail).toBe("mailer@shopify.com");
+    expect(form("a@example.com, b@example.com")?.fromEmail).toBe("mailer@shopify.com");
+    expect(form("Mailer@Shopify.com")?.fromEmail).toBe("mailer@shopify.com");
+    expect(form(`support-wild-thread@${DOMAIN}`)?.fromEmail).toBe("mailer@shopify.com");
+    expect(form("not an address")?.fromEmail).toBe("mailer@shopify.com");
+  });
+
+  it("an ordinary email with its own Reply-To set to itself is unchanged", () => {
+    const plain = parseInboundEmail(inbound({ ReplyTo: "sam@example.com" }), DOMAIN);
+    expect(plain).toMatchObject({ fromEmail: "sam@example.com", fromName: "Sam Shopper" });
+  });
+});
