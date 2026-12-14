@@ -57,7 +57,9 @@ export default async function ServicePage({
   const [{ data: sessions }, { data: rules }] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, starts_at, ends_at, capacity, private, bookings_closed, bookings(seats, status)")
+      .select(
+        "id, starts_at, ends_at, capacity, private, bookings_closed, seat_group_id, bookings(seats, status)",
+      )
       .eq("service_id", service.id)
       .is("cancelled_at", null)
       .gte("starts_at", new Date().toISOString())
@@ -71,6 +73,42 @@ export default async function ServicePage({
     supabase,
     (sessions ?? []).map((s) => s.id as string),
   );
+  // What the add form offers for sharing places: the other workshops, and
+  // (as its starting choice) the one this workshop's latest shared date is with.
+  const { data: otherRows } = await supabase
+    .from("services")
+    .select("id, name")
+    .eq("tenant_id", tenant.id)
+    .eq("kind", "workshop")
+    .eq("active", true)
+    .neq("id", service.id)
+    .order("name");
+  const others = (otherRows ?? []) as { id: string; name: string }[];
+  const lastGroup = [...(sessions ?? [])].reverse().find((s) => s.seat_group_id)?.seat_group_id as
+    string | undefined;
+  let sharesWith: { id: string; limit: number } | null = null;
+  if (lastGroup && others.length > 0) {
+    const [{ data: partner }, { data: group }] = await Promise.all([
+      supabase
+        .from("sessions")
+        .select("service_id")
+        .eq("tenant_id", tenant.id)
+        .eq("seat_group_id", lastGroup)
+        .neq("service_id", service.id)
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("session_seat_groups")
+        .select("capacity")
+        .eq("tenant_id", tenant.id)
+        .eq("id", lastGroup)
+        .maybeSingle(),
+    ]);
+    const id = partner?.service_id as string | undefined;
+    if (id && others.some((o) => o.id === id)) {
+      sharesWith = { id, limit: (group?.capacity as number | undefined) ?? service.capacity };
+    }
+  }
   const hours: Record<number, [string, string]> = {};
   for (const rule of rules ?? []) {
     hours[rule.weekday as number] = [clock(rule.start_minute), clock(rule.end_minute)];
@@ -117,6 +155,8 @@ export default async function ServicePage({
                   serviceId={service.id}
                   capacity={service.capacity}
                   timezone={tenant.timezone}
+                  others={others}
+                  sharesWith={sharesWith}
                 />
               </section>
             )}

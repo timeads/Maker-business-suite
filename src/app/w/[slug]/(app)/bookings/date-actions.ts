@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { readEmailSettings } from "@/lib/bookings/email-settings";
 import { bookingEmail } from "@/lib/bookings/words";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
+import { sameTimePairs } from "@/lib/bookings/share-pairs";
 import { sendEmail } from "@/lib/email";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
@@ -271,4 +272,116 @@ export async function raiseToFit(
         ? `Done: this date now has ${result.capacity} places, and the shared room ${result.shared_capacity}.`
         : `Done: this date now has ${result.capacity} places.`,
   };
+}
+
+/**
+ * Ties every coming date of two workshops that starts at the same time, and
+ * isn't sharing yet, under one limit of places between them. Each pair goes
+ * through `share_session_seats`, so its checks still hold; a pair it refuses
+ * (more already booked than the limit) is left as it was and named.
+ */
+async function shareSameTimes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  tenantId: string,
+  timezone: string,
+  first: string,
+  second: string,
+  limit: number,
+): Promise<{ shared: number; refused: string[] }> {
+  const read = (serviceId: string) =>
+    supabase
+      .from("sessions")
+      .select("id, starts_at, ends_at, seat_group_id")
+      .eq("tenant_id", tenantId)
+      .eq("service_id", serviceId)
+      .is("cancelled_at", null)
+      .gt("ends_at", new Date().toISOString())
+      .order("starts_at")
+      .limit(1000);
+  const [{ data: a, error: ae }, { data: b, error: be }] = await Promise.all([
+    read(first),
+    read(second),
+  ]);
+  if (ae || be) throw new Error("Could not read the dates.");
+  const starts = new Map((a ?? []).map((d) => [d.id as string, d.starts_at as string]));
+  let shared = 0;
+  const refused: string[] = [];
+  for (const pair of sameTimePairs(a ?? [], b ?? [])) {
+    const { error } = await supabase.rpc("share_session_seats", {
+      p_session_ids: pair,
+      p_capacity: limit,
+    });
+    if (error) {
+      refused.push(
+        `${new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric" }).format(new Date(starts.get(pair[0]) ?? 0))}: ${sharedRefusal(error.message)}`,
+      );
+    } else shared += 1;
+  }
+  return { shared, refused };
+}
+
+const sharedWords = (shared: number, refused: string[], limit: number) => {
+  const head =
+    shared === 0
+      ? "There were no dates at the same time left to tie."
+      : `${shared === 1 ? "1 date now shares" : `${shared} dates now share`} ${limit} places with the other class.`;
+  return refused.length ? `${head} Not tied: ${refused.join(" ")}` : head;
+};
+
+/** Ties two workshops' dates at the same times, from Workshops & dates. */
+export async function shareWorkshops(
+  slug: string,
+  _prev: BookingsState,
+  formData: FormData,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const first = String(formData.get("first") ?? "");
+  const second = String(formData.get("second") ?? "");
+  if (!ID.test(first) || !ID.test(second)) return { error: "Pick the two workshops." };
+  if (first === second) return { error: "Pick two different workshops." };
+  const limit = limitFrom(formData);
+  if (!(limit >= 1 && limit <= 1000)) return { error: "How many places do they share?" };
+  try {
+    const { shared, refused } = await shareSameTimes(
+      ctx.supabase,
+      ctx.tenant.id,
+      ctx.tenant.timezone,
+      first,
+      second,
+      limit,
+    );
+    done(slug);
+    return shared === 0 && refused.length
+      ? { error: sharedWords(shared, refused, limit) }
+      : { message: sharedWords(shared, refused, limit) };
+  } catch {
+    return { error: OOPS };
+  }
+}
+
+/** For the add-date form: after adding, tie the new dates to the other class. */
+export async function shareAfterAdding(
+  slug: string,
+  serviceId: string,
+  other: string,
+  limit: number,
+): Promise<string> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return ctx.error ?? OOPS;
+  if (!ID.test(other) || other === serviceId || !(limit >= 1 && limit <= 1000)) return "";
+  try {
+    const { shared, refused } = await shareSameTimes(
+      ctx.supabase,
+      ctx.tenant.id,
+      ctx.tenant.timezone,
+      serviceId,
+      other,
+      limit,
+    );
+    done(slug);
+    return sharedWords(shared, refused, limit);
+  } catch {
+    return "The dates were added, but sharing places didn't save. Try again from Workshops & dates.";
+  }
 }

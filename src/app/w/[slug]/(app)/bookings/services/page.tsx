@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatMoney } from "@/lib/dashboard/format";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { ServiceForm } from "../forms";
 import { bookingsAccess } from "../gate";
+import { ShareWorkshopsForm } from "../shared-seats";
 
 export const metadata: Metadata = { title: "Workshops & dates" };
 
@@ -26,6 +27,7 @@ type DateRow = {
   starts_at: string;
   private: boolean;
   bookings_closed: boolean;
+  seat_group_id: string | null;
 };
 
 const dayWords = (instant: string, timeZone: string) =>
@@ -59,7 +61,7 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
       .order("name"),
     supabase
       .from("sessions")
-      .select("service_id, starts_at, private, bookings_closed")
+      .select("service_id, starts_at, private, bookings_closed, seat_group_id")
       .eq("tenant_id", tenant.id)
       .is("cancelled_at", null)
       .gt("starts_at", new Date().toISOString())
@@ -70,8 +72,38 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
   // Ones people can book first; hidden ones after, out of the way.
   const list = [...all.filter((s) => s.active), ...all.filter((s) => !s.active)];
   const byService = new Map<string, DateRow[]>();
+  const byGroup = new Map<string, string[]>();
   for (const d of (dates ?? []) as DateRow[]) {
     byService.set(d.service_id, [...(byService.get(d.service_id) ?? []), d]);
+    if (d.seat_group_id) {
+      byGroup.set(d.seat_group_id, [...(byGroup.get(d.seat_group_id) ?? []), d.service_id]);
+    }
+  }
+  const names = new Map(all.map((s) => [s.id, s.name]));
+  /** Who a workshop's dates share a room with, and how many of its dates do. */
+  const sharing = (serviceId: string) => {
+    const ahead = byService.get(serviceId) ?? [];
+    const tied = ahead.filter((d) => d.seat_group_id);
+    const partners = new Set(
+      tied.flatMap((d) => byGroup.get(d.seat_group_id!)!.filter((id) => id !== serviceId)),
+    );
+    return { tied: tied.length, of: ahead.length, with: [...partners].map((id) => names.get(id)) };
+  };
+  const workshops = list.filter((s) => s.kind === "workshop" && s.active);
+  // The pair that last shared, and their places, as the form's starting choice.
+  const lastShared = [...((dates ?? []) as DateRow[])].reverse().find((d) => d.seat_group_id);
+  let start: { first: string; second: string; limit: number } | null = null;
+  if (lastShared) {
+    const pair = byGroup.get(lastShared.seat_group_id!) ?? [];
+    const { data: group } = await supabase
+      .from("session_seat_groups")
+      .select("capacity")
+      .eq("tenant_id", tenant.id)
+      .eq("id", lastShared.seat_group_id!)
+      .maybeSingle();
+    if (pair.length >= 2 && pair[0] !== pair[1]) {
+      start = { first: pair[0], second: pair[1], limit: (group?.capacity as number) ?? 12 };
+    }
   }
 
   return (
@@ -130,6 +162,21 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
                           )}
                         </p>
                       )}
+                      {isWorkshop &&
+                        ahead.length > 0 &&
+                        (() => {
+                          const tie = sharing(service.id);
+                          if (tie.tied === 0) return null;
+                          return (
+                            <p className="text-sm">
+                              Shares places with {tie.with.join(" and ")} on{" "}
+                              {tie.tied === tie.of
+                                ? "every date"
+                                : `${tie.tied} of ${tie.of} dates`}
+                              .
+                            </p>
+                          );
+                        })()}
                       {isWorkshop && service.active && (
                         <p className="text-muted-foreground text-sm">
                           {service.shop_product_id
@@ -166,6 +213,23 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
                 );
               })}
             </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {canEdit && workshops.length >= 2 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Classes that share a room</CardTitle>
+            <CardDescription>
+              Two workshops running at the same time can share one number of places, so together
+              they never go over it. This ties every coming date where they start together. Dates
+              already sharing stay as they are. To share or untie one date, open it from the
+              calendar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ShareWorkshopsForm slug={tenant.slug} workshops={workshops} start={start} />
           </CardContent>
         </Card>
       )}

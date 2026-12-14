@@ -178,13 +178,20 @@ export function AddSessionForm({
   serviceId,
   capacity,
   timezone,
+  others = [],
+  sharesWith = null,
 }: {
   slug: string;
   serviceId: string;
   capacity: number;
   timezone: string;
+  /** The other workshops, to share a room's places with at the same times. */
+  others?: { id: string; name: string }[];
+  /** The workshop this one usually shares with, and how many places, if any. */
+  sharesWith?: { id: string; limit: number } | null;
 }) {
   const [state, action] = useActionState(addSession.bind(null, slug, serviceId), {});
+  const [shareWith, setShareWith] = useState(sharesWith?.id ?? "");
   return (
     <form action={action} className="flex flex-col gap-3">
       <div className="grid gap-4 sm:grid-cols-3">
@@ -225,6 +232,41 @@ export function AddSessionForm({
           Private (not on my booking page)
         </label>
       </div>
+      {others.length > 0 && (
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="session-share">Share places with</Label>
+            <Select
+              id="session-share"
+              name="share_with"
+              value={shareWith}
+              onChange={(e) => setShareWith(e.target.value)}
+              className="w-72"
+            >
+              <option value="">No one: this class has its own places</option>
+              {others.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}, when it runs at the same time
+                </option>
+              ))}
+            </Select>
+          </div>
+          {shareWith && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="session-share-limit">Places between them</Label>
+              <Input
+                id="session-share-limit"
+                name="share_limit"
+                type="number"
+                min={1}
+                max={1000}
+                defaultValue={sharesWith?.limit ?? capacity}
+                className="w-28"
+              />
+            </div>
+          )}
+        </div>
+      )}
       <p className="text-muted-foreground text-xs">
         Times are in your workspace&apos;s timezone ({timezone.replace(/_/g, " ")}). A weekly repeat
         keeps the same time on the clock all the way through.

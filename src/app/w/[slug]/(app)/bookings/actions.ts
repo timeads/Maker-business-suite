@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { shareAfterAdding } from "./date-actions";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import {
@@ -128,14 +129,22 @@ export async function addSession(
   const added = (data as number) ?? 0;
   revalidatePath(`/w/${slug}/bookings`, "layout");
   if (added === 0) return { error: "That date and time is already scheduled." };
-  return {
-    message:
-      weeks === 1
-        ? "Date added."
-        : added === weeks
-          ? `${added} dates added.`
-          : `${added} dates added. The rest were already scheduled.`,
-  };
+  const addedWords =
+    weeks === 1
+      ? "Date added."
+      : added === weeks
+        ? `${added} dates added.`
+        : `${added} dates added. The rest were already scheduled.`;
+  // Tie the new dates to the class that runs at the same time, if asked.
+  const shareWith = text(formData, "share_with");
+  if (!shareWith) return { message: addedWords };
+  const sharing = await shareAfterAdding(
+    slug,
+    serviceId,
+    shareWith,
+    Number.parseInt(text(formData, "share_limit"), 10),
+  );
+  return { message: sharing ? `${addedWords} ${sharing}` : addedWords };
 }
 
 /** Calls a date off and emails everyone who was booked on it. */

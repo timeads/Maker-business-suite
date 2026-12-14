@@ -5,7 +5,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { BookingsState } from "./actions";
-import { saveSharedLimit, shareSeats, unshareSeats } from "./date-actions";
+import { saveSharedLimit, shareSeats, shareWorkshops, unshareSeats } from "./date-actions";
 
 export type SharedDate = { id: string; label: string; taken: number; capacity: number };
 
@@ -114,5 +114,84 @@ export function SharedLimitForms({
       </form>
       <Result state={untied} />
     </div>
+  );
+}
+
+/**
+ * Two workshops that run in one room: ties every coming date of theirs at
+ * the same time, not sharing yet, under one number of places.
+ */
+export function ShareWorkshopsForm({
+  slug,
+  workshops,
+  start,
+}: {
+  slug: string;
+  workshops: { id: string; name: string }[];
+  /** The pair (and places) that last shared, as the starting choice. */
+  start: { first: string; second: string; limit: number } | null;
+}) {
+  const [state, action] = useActionState(shareWorkshops.bind(null, slug), {});
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="share-first">This workshop</Label>
+          <Select
+            id="share-first"
+            name="first"
+            required
+            defaultValue={start?.first ?? ""}
+            className="w-72"
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {workshops.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="share-second">and this one</Label>
+          <Select
+            id="share-second"
+            name="second"
+            required
+            defaultValue={start?.second ?? ""}
+            className="w-72"
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {workshops.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="share-places">Places between them</Label>
+          <Input
+            id="share-places"
+            name="limit"
+            type="number"
+            min={1}
+            max={1000}
+            required
+            defaultValue={start?.limit ?? 12}
+            className="w-28"
+          />
+        </div>
+      </div>
+      <FormMessage>{state.error}</FormMessage>
+      {state.message && <FormMessage kind="success">{state.message}</FormMessage>}
+      <SubmitButton variant="outline" size="sm" pendingText="Sharing…" className="w-fit">
+        Share places on every date they run together
+      </SubmitButton>
+    </form>
   );
 }
