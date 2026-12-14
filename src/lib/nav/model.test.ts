@@ -226,6 +226,7 @@ describe("buildNav: each tool's menu", () => {
     const tools = buildNav(viewer());
     expect(labels(tool(tools, "bookings"))).toEqual([
       "Coming up",
+      "Workshops & dates",
       "Calendar",
       "All bookings",
       "Runsheet",
@@ -243,6 +244,7 @@ describe("buildNav: each tool's menu", () => {
     expect(labels(waiting)).toEqual([
       "Coming up",
       "Needs a date",
+      "Workshops & dates",
       "Calendar",
       "All bookings",
       "Runsheet",
@@ -266,6 +268,11 @@ describe("buildNav: each tool's menu", () => {
       "Set up",
     ]);
     expect(placeName(tool(tools, "bookings"), at("bookings/setup"))).toBe("Set up");
+    // A workshop's own page sits under "Workshops & dates", where dates are added.
+    expect(placeName(tool(tools, "bookings"), at("bookings/services"))).toBe("Workshops & dates");
+    expect(placeName(tool(tools, "bookings"), at("bookings/services/abc"))).toBe(
+      "Workshops & dates",
+    );
     expect(placeName(tool(tools, "social"), at("social/setup"))).toBe("Set up");
     // Everyone with the tool walks it; what only owners and admins can do says so.
     const member = buildNav(viewer({ manager: false }));

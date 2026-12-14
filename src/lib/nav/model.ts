@@ -159,6 +159,18 @@ function shippingMenu(attention: Attention): NavGroup[] {
 function bookingsMenu(attention: Attention, viewer: NavViewer): NavGroup[] {
   const items = [
     first("bookings.coming-up", "Coming up", "bookings"),
+    // Where dates are added: every workshop, how its dates stand, "Add dates".
+    place("bookings.services", "Workshops & dates", "bookings/services", {
+      keywords: [
+        "add dates",
+        "add a date",
+        "new date",
+        "schedule",
+        "workshop",
+        "class",
+        "appointment",
+      ],
+    }),
     place("bookings.calendar", "Calendar", "bookings/calendar"),
     place("bookings.all", "All bookings", "bookings/all", {
       keywords: ["search", "find a booking", "order number", "cancelled"],

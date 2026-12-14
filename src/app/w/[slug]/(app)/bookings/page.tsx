@@ -172,6 +172,11 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
         title="Coming up"
         description="Your workshops and appointments, and who's coming."
       >
+        {canEdit && (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`${base}/services`}>Add dates</Link>
+          </Button>
+        )}
         <Button asChild variant="outline" size="sm">
           <a href={bookingUrl}>See your booking page</a>
         </Button>
@@ -314,6 +319,13 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
       <Card>
         <CardHeader>
           <CardTitle>What people can book</CardTitle>
+          <CardDescription>
+            Open one to add dates, or go to{" "}
+            <Link href={`${base}/services`} className="text-link font-medium hover:underline">
+              Workshops &amp; dates
+            </Link>
+            .
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {(services ?? []).length > 0 && (

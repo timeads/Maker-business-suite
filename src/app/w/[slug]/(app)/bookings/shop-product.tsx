@@ -42,6 +42,16 @@ export function ShopProductCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
+        {productId && (
+          <p className="bg-note border-note-border rounded-md border px-4 py-3 text-sm">
+            <span className="font-semibold">
+              Linked{known ? ` to ${products.find((p) => p.value === current)?.label}` : ""}.
+            </span>{" "}
+            Every date you add to this workshop shows in the date picker on that product page by
+            itself, as long as the picker snippet is in your theme. Private dates and dates not
+            taking bookings stay off it.
+          </p>
+        )}
         <form action={action} className="flex flex-col gap-3">
           {products.length > 0 ? (
             <div className="flex flex-col gap-1.5">

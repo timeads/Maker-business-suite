@@ -80,7 +80,7 @@ export default async function ServicePage({
   return (
     <>
       <PageHeader
-        back={{ href: base, label: "Bookings" }}
+        back={{ href: `${base}/services`, label: "Workshops & dates" }}
         title={service.name}
         description={
           service.kind === "workshop"
@@ -95,11 +95,33 @@ export default async function ServicePage({
         <Card>
           <CardHeader>
             <CardTitle>Dates</CardTitle>
-            <CardDescription>Each date can be booked until its places run out.</CardDescription>
+            <CardDescription>
+              Each date can be booked until its places run out.
+              {service.active && service.shop_product_id
+                ? " This workshop is sold in your shop, so a date you add here shows in the date picker on its product page by itself, unless you make it private or stop bookings for it."
+                : ""}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {canEdit && (
+              <section
+                id="add-dates"
+                className="bg-panel flex scroll-mt-24 flex-col gap-3 rounded-lg p-4"
+                aria-labelledby="add-dates-title"
+              >
+                <h3 id="add-dates-title" className="text-title-sm font-semibold">
+                  Add a date
+                </h3>
+                <AddSessionForm
+                  slug={tenant.slug}
+                  serviceId={service.id}
+                  capacity={service.capacity}
+                  timezone={tenant.timezone}
+                />
+              </section>
+            )}
             {(sessions ?? []).length === 0 ? (
-              <p className="text-muted-foreground text-sm">No dates scheduled yet.</p>
+              <p className="text-muted-foreground text-sm">No dates coming up yet.</p>
             ) : (
               <ul className="divide-border flex flex-col divide-y">
                 {(sessions ?? []).map((s) => (
@@ -126,14 +148,6 @@ export default async function ServicePage({
                   </li>
                 ))}
               </ul>
-            )}
-            {canEdit && (
-              <AddSessionForm
-                slug={tenant.slug}
-                serviceId={service.id}
-                capacity={service.capacity}
-                timezone={tenant.timezone}
-              />
             )}
           </CardContent>
         </Card>
