@@ -90,6 +90,10 @@ export function createMichaelsAdapter(fetchImpl?: Fetch): ProviderAdapter {
         ],
       },
     ],
+    accountLink: {
+      href: "https://www.michaels.com/developer-account/ApiKeys",
+      label: "Open your Michaels API keys",
+    },
     // Nothing of ours to configure: each workspace brings its own key.
     configured: () => true,
     pollEveryHours: null,

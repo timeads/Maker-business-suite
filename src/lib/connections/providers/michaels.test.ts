@@ -230,3 +230,17 @@ describe("a check Michaels turns away", () => {
     ).rejects.toThrow(/MCU_SOMETHING_ELSE/);
   });
 });
+
+describe("where to manage the key", () => {
+  it("links to the API keys page on Michaels' own site", () => {
+    const link = createMichaelsAdapter().accountLink;
+    expect(link?.href).toBe("https://www.michaels.com/developer-account/ApiKeys");
+  });
+
+  it("every provider's account link is a fixed https address", () => {
+    for (const key of PROVIDER_ORDER) {
+      const link = getAdapter(key).accountLink;
+      if (link) expect(new URL(link.href).protocol).toBe("https:");
+    }
+  });
+});

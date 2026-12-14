@@ -143,6 +143,17 @@ export default async function ConnectionsPage({
                   <StatusBadge status={status} />
                 </div>
                 <CardDescription>{adapter.blurb}</CardDescription>
+                {adapter.accountLink?.href.startsWith("https://") && (
+                  <a
+                    href={adapter.accountLink.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-link w-fit text-sm underline"
+                  >
+                    {adapter.accountLink.label}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                )}
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {live && row && (

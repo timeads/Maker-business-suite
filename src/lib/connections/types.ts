@@ -455,6 +455,12 @@ export interface ProviderAdapter {
     /** Never drawn on the Connections page: set by the screen that starts the connection. */
     hidden?: boolean;
   }[];
+  /**
+   * Where the business signs in to the provider's own site to make or check
+   * its keys. Shown on the Connections card as an outside link. A fixed
+   * https address of the provider's, never anything a person typed.
+   */
+  accountLink?: { href: string; label: string };
   /** True when this environment has the provider's app credentials. */
   configured(): boolean;
   /**
