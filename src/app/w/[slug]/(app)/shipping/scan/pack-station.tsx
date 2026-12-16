@@ -1378,6 +1378,12 @@ function BenchBuy({
                 Ship what&apos;s scanned
               </Button>
             )}
+            {box && offer && (
+              <span className="text-muted-foreground max-w-xs text-xs">
+                One purchase covers all {box.of} boxes at the price above. You won&apos;t buy again:
+                each other box&apos;s label prints when you scan its slip.
+              </span>
+            )}
             {plan && !offer && plan.needsWeight ? (
               <span className="text-muted-foreground text-xs">Enter the weight to print</span>
             ) : (
@@ -1393,8 +1399,8 @@ function BenchBuy({
                   ? "Buying…"
                   : box
                     ? verified
-                      ? `Buy ${box.of} labels & print box ${box.n}`
-                      : `Buy ${box.of} labels now & print box ${box.n}`
+                      ? `Buy postage for all ${box.of} boxes & print box ${box.n}`
+                      : `Buy postage for all ${box.of} boxes now & print box ${box.n}`
                     : verified
                       ? "Verify & print label"
                       : "Print label anyway"}

@@ -79,6 +79,45 @@ export default async function ScanPage({
     loadBoxes(supabase, tenant.id),
   ]);
   let row = found.row;
+  /**
+   * The orders that went out on one label with this one, the label's own
+   * order first; null when it went alone. Read from the parcels themselves:
+   * the others' parcels point at the label's (`merged_with`).
+   */
+  const loadSentTogether = async (order: ShippingOrder): Promise<ShippingOrder[] | null> => {
+    const { data: mine } = await supabase
+      .from("shipments")
+      .select("id, merged_with")
+      .eq("tenant_id", tenant.id)
+      .eq("shipping_order_id", order.id)
+      .is("voided_at", null)
+      .order("number", { ascending: false })
+      .limit(1);
+    const parcel = (mine ?? [])[0] as { id: string; merged_with: string | null } | undefined;
+    if (!parcel) return null;
+    const labelId = parcel.merged_with ?? parcel.id;
+    const { data: parcels } = await supabase
+      .from("shipments")
+      .select("shipping_order_id, merged_with")
+      .eq("tenant_id", tenant.id)
+      .is("voided_at", null)
+      .or(`id.eq.${labelId},merged_with.eq.${labelId}`);
+    const rows = (parcels ?? []) as { shipping_order_id: string; merged_with: string | null }[];
+    const leadId = rows.find((each) => each.merged_with === null)?.shipping_order_id;
+    const riderIds = rows
+      .filter((each) => each.merged_with !== null)
+      .map((each) => each.shipping_order_id);
+    if (!leadId || riderIds.length === 0) return null;
+    const { data: orders } = await supabase
+      .from("shipping_orders")
+      .select(ORDER_FIELDS)
+      .eq("tenant_id", tenant.id)
+      .in("id", [leadId, ...riderIds]);
+    const list = (orders ?? []) as unknown as ShippingOrder[];
+    const lead = list.find((each) => each.id === leadId);
+    if (!lead || list.length !== riderIds.length + 1) return null;
+    return [lead, ...list.filter((each) => each.id !== leadId)];
+  };
   const today = todayIn(tenant.timezone, new Date(daysFromNow(0)));
   const home = setup.settings.ship_from_country;
   const open = Boolean(row && !row.cancelled && !row.picked_up_at && row.units_left > 0);
@@ -106,7 +145,12 @@ export default async function ScanPage({
   // order's items on the bench, and the label bought on the oldest of them.
   const loaded = row && known ? await loadGroup(supabase, tenant.id, known.ids, today) : null;
   const together = loaded?.check.ok && loaded.orders.length > 1 ? loaded.orders : null;
-  const combined = together ? combineOrders(together) : null;
+  // Once the label is bought they are no longer a group waiting to go: the
+  // parcel knows the orders that rode on it, so a box's slip still checks
+  // against every order's lines.
+  const sent = row && !open && !together ? await loadSentTogether(row) : null;
+  if (sent) row = sent[0];
+  const combined = together ? combineOrders(together) : sent ? combineOrders(sent) : null;
   if (together) row = together[0];
   const waitingWith = together ? known : null;
   const held = row && !row.cancelled && !row.picked_up_at && holdState(row, today) === "held";
@@ -140,8 +184,24 @@ export default async function ScanPage({
       : [];
   const boughtIn = (parcel: (typeof parcels)[number]) =>
     slipBoxes(boughtBoxes(parcel.box_items, parcelTracking(parcel)));
-  const bought = open ? null : (parcels.find((parcel) => boughtIn(parcel).length > 0) ?? null);
+  let bought = open ? null : (parcels.find((parcel) => boughtIn(parcel).length > 0) ?? null);
   let boxes: SlipBox[] = bought ? boughtIn(bought) : [];
+  // Sent together: the parcel keeps no note of its boxes, so they are the ones set up for the group.
+  if (sent && !bought && parcels[0]) {
+    const kept = await loadGroupChoice(
+      supabase,
+      tenant.id,
+      sent.map((each) => each.id),
+    );
+    boxes = slipBoxes(
+      (kept?.boxes ?? []).map((box, index) => ({
+        name: null,
+        tracking: parcelTracking(parcels[0]!)[index] ?? null,
+        items: box.items,
+      })),
+    );
+    if (boxes.length > 0) bought = parcels[0];
+  }
   if (row && open && !waitingWith && !row.pickup) {
     boxes = slipBoxes((await plannedBoxes(supabase, tenant, setup, [row])).get(row.id) ?? []);
   }
@@ -188,7 +248,7 @@ export default async function ScanPage({
               ? []
               : hasLabel
                 ? // Nothing is left to send, but the box can still be checked against its slip.
-                  row.items.map((item) => lineOf(item, item.qty))
+                  (combined ? combined.items : row.items).map((item) => lineOf(item, item.qty))
                 : everyItem.map((item) => lineOf(item, item.left)),
           pickup: row.pickup,
           pickupReady: Boolean(row.pickup_ready_at),
