@@ -1,13 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
+import Link from "next/link";
+import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
-import { Input, Label, Select } from "@/components/ui/input";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
+  createCustomerInvite,
   endPlanGrant,
   endToolGrant,
   requeueSync,
+  revokeCustomerInvite,
   setChosenModules,
   setPlanGrant,
   setToolGrant,
@@ -19,6 +22,22 @@ function Outcome({ state }: { state: AdminState }) {
     <>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.done}</FormMessage>
+      {state.copy && (
+        <Input
+          readOnly
+          value={state.copy}
+          aria-label="Sign-up link to send"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      )}
+      {state.link && (
+        <Link
+          href={state.link.href}
+          className="text-link w-fit text-sm underline underline-offset-2"
+        >
+          {state.link.label}
+        </Link>
+      )}
     </>
   );
 }
@@ -298,6 +317,144 @@ export function ChosenModulesForm({
       </div>
       <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
         Set their pick
+      </SubmitButton>
+      <Outcome state={state} />
+    </form>
+  );
+}
+
+/**
+ * Invites a new customer by email with their plan decided up front. On plans
+ * with a choice of tools (Starter), the pick can be set here too, or left for
+ * them to make in Billing.
+ */
+export function CustomerInviteForm({
+  plans,
+}: {
+  plans: {
+    key: string;
+    name: string;
+    choices: number;
+    options: { key: string; name: string }[];
+  }[];
+}) {
+  const [state, action] = useActionState<AdminState, FormData>(createCustomerInvite, {});
+  const [planKey, setPlanKey] = useState(plans[0]?.key ?? "");
+  const plan = plans.find((p) => p.key === planKey);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="invite-email">Their email</Label>
+          <Input
+            id="invite-email"
+            name="email"
+            type="email"
+            required
+            autoComplete="off"
+            maxLength={254}
+            placeholder="name@example.com"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="invite-plan">Plan</Label>
+          <Select
+            id="invite-plan"
+            name="plan"
+            value={planKey}
+            onChange={(event) => setPlanKey(event.target.value)}
+            required
+          >
+            {plans.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {plan && plan.choices > 0 && (
+          <div className="flex flex-col gap-1">
+            {plan.choices === 1 ? (
+              <>
+                <Label htmlFor="invite-module">Their pick</Label>
+                <Select id="invite-module" name="module" defaultValue="">
+                  <option value="">Let them choose</option>
+                  {plan.options.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </>
+            ) : (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="text-label mb-1 font-medium">
+                  Their pick (up to {plan.choices}, or none to let them choose)
+                </legend>
+                {plan.options.map((option) => (
+                  <label key={option.key} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="module" value={option.key} />
+                    {option.name}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </div>
+        )}
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="invite-ends">Plan ends on (optional)</Label>
+          <Input id="invite-ends" name="ends_on" type="date" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="invite-note">Why (kept in the record, not sent)</Label>
+        <Input
+          id="invite-note"
+          name="note"
+          required
+          maxLength={500}
+          placeholder="First test customer, a friend's studio…"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="invite-message">A few words for the email (optional)</Label>
+        <Textarea
+          id="invite-message"
+          name="message"
+          rows={3}
+          maxLength={1000}
+          placeholder="Hi! Here's the booking app I mentioned…"
+        />
+      </div>
+      <SubmitButton pendingText="Inviting…" className="sm:w-fit">
+        Send invite
+      </SubmitButton>
+      <Outcome state={state} />
+    </form>
+  );
+}
+
+export function RevokeInviteButton({ inviteId, email }: { inviteId: string; email: string }) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    revokeCustomerInvite.bind(null, inviteId),
+    {},
+  );
+  return (
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (
+          !window.confirm(
+            `Withdraw the invite for ${email}? They can still sign up, without the plan.`,
+          )
+        ) {
+          event.preventDefault();
+        }
+      }}
+      className="flex flex-col gap-2"
+    >
+      <SubmitButton variant="outline" size="sm" pendingText="Withdrawing…" className="w-fit">
+        Withdraw
       </SubmitButton>
       <Outcome state={state} />
     </form>

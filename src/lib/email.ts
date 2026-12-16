@@ -106,3 +106,35 @@ export function sendInviteEmail(invite: InviteEmail): Promise<boolean> {
     ].join("\n"),
   });
 }
+
+/**
+ * The email for a new customer invited from the admin area: what they're
+ * getting, and where to sign up. The plan is matched to the address, so it
+ * says to use this one.
+ */
+export function customerInviteMessage(invite: {
+  to: string;
+  planName: string;
+  /** The day the internal plan ends, in words, or null for no end date. */
+  endsOn: string | null;
+  link: string;
+  /** A few words from whoever sent it, if they wrote any. */
+  message?: string;
+}): { to: string; subject: string; text: string } {
+  const personal = invite.message?.trim();
+  return {
+    to: invite.to,
+    subject: "You're invited to Maker Business Suite",
+    text: [
+      ...(personal ? [personal, ""] : []),
+      `You're invited to Maker Business Suite, on the ${invite.planName} plan at no cost${
+        invite.endsOn ? ` until ${invite.endsOn}` : ""
+      }. No card needed.`,
+      "",
+      `Sign up here, with this email address (${invite.to}), then set up your workspace:`,
+      invite.link,
+      "",
+      "Your plan is matched to this address, so use the same one when you sign in. If you weren't expecting this, you can ignore it.",
+    ].join("\n"),
+  };
+}

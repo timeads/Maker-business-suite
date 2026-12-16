@@ -176,6 +176,34 @@ export const personRowSchema = z.object({
 });
 export type PersonRow = z.infer<typeof personRowSchema>;
 
+/** One customer invite, for /admin/invites. */
+export const customerInviteRowSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  plan: z.string(),
+  selected_modules: z.array(z.string()),
+  ends_at: when,
+  note: z.string(),
+  invited_by_email: z.string().nullable(),
+  created_at: z.string(),
+  claimed_at: when,
+  claimed_tenant_id: z.string().nullable(),
+  claimed_tenant_name: z.string().nullable(),
+  revoked_at: when,
+});
+export type CustomerInviteRow = z.infer<typeof customerInviteRowSchema>;
+
+/** Where an invite stands: waiting for its person, used, or withdrawn. */
+export function inviteState(row: Pick<CustomerInviteRow, "claimed_at" | "revoked_at">): {
+  label: string;
+  tone: BadgeTone;
+  open: boolean;
+} {
+  if (row.claimed_at) return { label: "Used", tone: "good", open: false };
+  if (row.revoked_at) return { label: "Withdrawn", tone: "closed", open: false };
+  return { label: "Waiting for sign-up", tone: "waiting", open: true };
+}
+
 /** How many people a page of /admin/people shows. */
 export const PEOPLE_PAGE = 100;
 
@@ -370,6 +398,9 @@ const ACTION_WORDS: Record<string, string> = {
   "tool_grant.set": "Turned on an extra",
   "tool_grant.ended": "Ended an extra",
   "chosen_modules.set": "Set their pick of tools",
+  "customer_invite.created": "Invited a new customer",
+  "customer_invite.claimed": "Signed up from an invite",
+  "customer_invite.revoked": "Withdrew an invite",
 };
 
 const FEATURE_NAMES: Record<Exclude<ExtraKey, ModuleKey>, string> = {
@@ -483,6 +514,13 @@ export function auditWords(action: string, details: Record<string, unknown>): st
   if (action === "chosen_modules.set") {
     const modules = Array.isArray(details.modules) ? details.modules.map(String) : [];
     return `${base}: ${modules.length ? modules.map(extraName).join(", ") : "none"}`;
+  }
+  if (action === "customer_invite.claimed") {
+    const plan = isPlanKey(details.plan) ? PLANS[details.plan].name : "";
+    const until = typeof details.ends_at === "string" ? ` until ${formatDay(details.ends_at)}` : "";
+    const modules = Array.isArray(details.modules) ? details.modules.map(String) : [];
+    const pick = modules.length ? `, picked ${modules.map(extraName).join(", ")}` : "";
+    return `${base}: ${plan}${until || ", no end date"}${pick}`;
   }
   if (action === "sync.requeued") {
     const provider = typeof details.provider === "string" ? ` for ${details.provider}` : "";

@@ -5,6 +5,7 @@ import {
   endOfDayUtc,
   entitlementsFor,
   filterAndSort,
+  inviteState,
   planWords,
   rowEntitlements,
   toolSources,
@@ -157,6 +158,27 @@ describe("auditWords", () => {
       "Asked for a fresh sync for shopify",
     );
     expect(auditWords("plan_grant.ended", {})).toBe("Ended the internal plan");
+    expect(
+      auditWords("customer_invite.claimed", {
+        plan: "starter",
+        ends_at: null,
+        modules: ["bookings"],
+      }),
+    ).toBe("Signed up from an invite: Starter, no end date, picked Bookings");
+  });
+});
+
+describe("inviteState", () => {
+  it("is open only until it's used or withdrawn", () => {
+    expect(inviteState({ claimed_at: null, revoked_at: null })).toMatchObject({ open: true });
+    expect(inviteState({ claimed_at: "2027-01-02T00:00:00Z", revoked_at: null })).toMatchObject({
+      label: "Used",
+      open: false,
+    });
+    expect(inviteState({ claimed_at: null, revoked_at: "2027-01-02T00:00:00Z" })).toMatchObject({
+      label: "Withdrawn",
+      open: false,
+    });
   });
 });
 
