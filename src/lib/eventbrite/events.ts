@@ -46,10 +46,43 @@ export type ListingRow = {
   eb_sold: number | null;
   eb_hidden: boolean | null;
   seats_left: number | null;
+  event_starts_at: string | null;
+  move_tries: number;
+  move_detail: string;
 };
 
 export const LISTING_COLUMNS =
-  "id, session_id, event_id, ticket_class_id, event_name, status, detail, checked_at, eb_total, eb_sold, eb_hidden, seats_left";
+  "id, session_id, event_id, ticket_class_id, event_name, status, detail, checked_at, eb_total, eb_sold, eb_hidden, seats_left, event_starts_at, move_tries, move_detail";
+
+/** A date's event being made for it, as members read it. */
+export type NewEventRow = {
+  id: string;
+  session_id: string;
+  status: string;
+  detail: string;
+  tries: number;
+};
+export const NEW_EVENT_COLUMNS = "id, session_id, status, detail, tries";
+
+/** How a date's event being made stands, in the page's words (null once it's linked). */
+export function newEventState(
+  row: NewEventRow,
+): { tone: "waiting" | "bad"; label: string; detail: string; retry: boolean } | null {
+  if (row.status === "done") return null;
+  if (row.status === "unsure") {
+    return { tone: "bad", label: "Not sure it's on Eventbrite", detail: row.detail, retry: true };
+  }
+  if (row.status === "failed") {
+    const stopped = row.tries >= 3;
+    return {
+      tone: stopped ? "bad" : "waiting",
+      label: stopped ? "Couldn't put it on Eventbrite" : "Putting it on Eventbrite (trying again)",
+      detail: row.detail,
+      retry: stopped,
+    };
+  }
+  return { tone: "waiting", label: "Putting it on Eventbrite", detail: "", retry: false };
+}
 
 /** How a link stands, in the words the date's page shows. */
 export type LinkState = {

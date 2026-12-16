@@ -48,6 +48,19 @@ The same jobs, for every workspace, with no code for any one business.
 
 Migration: `supabase/migrations/20270124000100_booking_eventbrite.sql`. Tests: `tests/db/booking-eventbrite.test.ts` (cross-tenant, manager-only, once-only pushes, refusals and unsure, seats from every source and shared rooms, orders once, oversold, refunds and fewer tickets, moved and unlinked orders, the webhook's secret), `lib/eventbrite/*.test.ts` (the client with a fake `fetch`, the order and webhook parsing ported from the current app's tests, the ticket arithmetic, date ↔ event matching, the worker), the adapter and the webhook route.
 
+## 2a. Events made for you (the owner's choice, added later)
+
+Once one date of a workshop is linked to its Eventbrite event, the suite puts every new date of that workshop on Eventbrite by itself, and moves an event when its date moves here.
+
+- **Which dates.** A date added by hand or repeated weekly, coming, public, open, not called off and not linked, of a workshop switched on that has a linked date. Never a date an import brought, a private or closed one. A manager's "Put the coming dates on Eventbrite" on Bookings → Eventbrite queues every such date at once (`queue_eventbrite_new_events`).
+- **How.** The worker (`lib/eventbrite/new-events.ts`) first looks for an event of the same name at that very minute, linked to no date (one made by hand, or an earlier copy whose time was set), and links it if there is exactly one. Otherwise it copies the event the workshop's latest linked date sells through (`POST /events/{id}/copy/` with no body: its words, photos, venue, tickets and policies come along, as a draft), writes the copy's id down at once (`note_eventbrite_new_event`), sets its day and time (`POST /events/{id}/` with `event.start.utc`, `event.start.timezone`, `event.end.utc`, `event.end.timezone`, form-encoded like ticket changes), reads it back (`GET /events/{id}/?expand=ticket_classes`), publishes it if it is a draft (`POST /events/{id}/publish/`) and links it with the ticket type named like the source's, else the first (`finish_eventbrite_new_event`). From then on places and orders follow as for any linked date.
+- **Once only.** The copy is the one step that can't safely be asked twice. A copy we never heard back about (or a claim lost before its id was written down) is "unsure": the team is told to look in their Eventbrite drafts, and nothing is copied again until a manager presses "Try again". Setting the time and publishing are safe to repeat, so a refusal there is tried again by itself twice more, then waits for "Try again".
+- **Moves.** The link keeps the time its event was last set to (`event_starts_at` / `event_ends_at`; a link made by hand learns it the first time its date moves). When the date's start or end differs, the worker sets the event's time (`claim_eventbrite_moves` / `finish_eventbrite_move`), three tries, then "Try moving it again" on Bookings → Eventbrite. Eventbrite doesn't email the people already booked; the move here can (its own tick).
+- **Never.** Nothing is cancelled, unpublished or deleted on Eventbrite. A date removed or called off here leaves its event as it is, for a person to deal with there.
+- **Written from memory, not seen working in the current app:** every call in this section. Copy is asked with no body so that its field names can't be wrong; a yes without an id is treated as unclear.
+
+Migration: `supabase/migrations/20270322000100_eventbrite_new_events.sql`. Tests: `tests/db/booking-eventbrite-new-events.test.ts`, `lib/eventbrite/new-events.test.ts`, the new calls in `client.test.ts`.
+
 ## 3. Eventbrite's API: what is from the current app, and what isn't
 
 All calls go through `lib/eventbrite/client.ts` (plain `fetch`, one call at a time with a short gap, reads tried again on 429 / 5xx / lost connection, writes never). **From the current app's working code:** the base `https://www.eventbriteapi.com/v3`, the token as `Authorization: Bearer`, every path and query listed in section 1, the form-encoded dotted keys for ticket updates, the form fields for making a webhook, the fields read from a ticket type (`quantity_total`, `quantity_sold`, `hidden`), an event (`id`, `name.text`, `start.utc`, `ticket_classes[].id/name`), an organization (`id`, `name`), a webhook (`endpoint_url`), an order and its attendees (section 1), and the webhook body's `api_url` and `config.action`.
@@ -66,12 +79,12 @@ All calls go through `lib/eventbrite/client.ts` (plain `fetch`, one call at a ti
 
 1. Connections → Eventbrite: paste the private token.
 2. Settings → Bookings → Eventbrite: press "Switch on order updates" (this site must be on its public https address), and tick the workshops sold on Eventbrite.
-3. Bookings → Eventbrite: link each coming date to its event (the matching one is picked when it starts at the same minute). The old app's links are not brought across by the import.
+3. Bookings → Eventbrite: link one coming date of each workshop to its event (the matching one is picked when it starts at the same minute). From then on new dates get their own events (section 2a); "Put the coming dates on Eventbrite" does the dates already added. The old app's links are not brought across by the import.
 4. Before switching the old app off: delete its webhook in Eventbrite (or stop its function), and its five-minute push, so the two don't both push and both book. Orders already booked in the old app arrive through the import with their Eventbrite order number (`eventbrite_order_id` in the bookings file), as Eventbrite bookings with a tag, so a later refund follows them and bringing the file in again never adds one twice, even one the suite booked from Eventbrite itself meanwhile. A file without the number brings them in as "Added by you", and a refund of one of those is told to the team rather than followed.
 
 ## 5. Not built
 
-- Making, publishing, changing or cancelling Eventbrite events from here, including moving an event when a date's time changes. The current app never did this; if it is wanted, it is a new piece of work written from Eventbrite's documentation, not from working code.
+- Cancelling, unpublishing or deleting Eventbrite events from here (making, publishing and moving them is section 2a).
 - Signing in with Eventbrite (OAuth): it would need an Eventbrite app of ours with its keys in the environment. The pasted token is what the current app uses.
 - Removing our webhook from Eventbrite on disconnect: a disconnected workspace's address simply stops being listened to.
 - The price paid on Eventbrite (bookings carry 0, as before), and bringing the old app's links across in the import (its order numbers do come across).

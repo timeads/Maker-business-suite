@@ -6,7 +6,10 @@ import { Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   linkDateToEvent,
+  queueEventbriteEvents,
   retryEventbriteLink,
+  retryEventbriteMove,
+  retryEventbriteNewEvent,
   saveEventbriteWorkshops,
   switchOnOrderUpdates,
 } from "./eventbrite-actions";
@@ -149,6 +152,48 @@ export function RetryLinkForm({ slug, listingId }: { slug: string; listingId: st
     <form action={action} className="flex flex-col gap-1">
       <SubmitButton variant="outline" size="sm" pendingText="…" className="w-fit">
         Try again
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+    </form>
+  );
+}
+
+/** Queues every coming date that has no event yet: copied, timed and published by the worker. */
+export function PutDatesOnEventbriteForm({ slug }: { slug: string }) {
+  const [state, action] = useActionState(queueEventbriteEvents.bind(null, slug), {});
+  return (
+    <form action={action} className="flex flex-col gap-1">
+      <SubmitButton variant="outline" size="sm" pendingText="Queuing…" className="w-fit">
+        Put the coming dates on Eventbrite
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+    </form>
+  );
+}
+
+/** "Try again" for a date whose event couldn't be made (or may have been). */
+export function RetryNewEventForm({ slug, id }: { slug: string; id: string }) {
+  const [state, action] = useActionState(retryEventbriteNewEvent.bind(null, slug, id), {});
+  return (
+    <form action={action} className="flex flex-col gap-1">
+      <SubmitButton variant="outline" size="sm" pendingText="…" className="w-fit">
+        Try again
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+    </form>
+  );
+}
+
+/** "Try again" for a date whose new day and time didn't reach Eventbrite. */
+export function RetryMoveForm({ slug, listingId }: { slug: string; listingId: string }) {
+  const [state, action] = useActionState(retryEventbriteMove.bind(null, slug, listingId), {});
+  return (
+    <form action={action} className="flex flex-col gap-1">
+      <SubmitButton variant="outline" size="sm" pendingText="…" className="w-fit">
+        Try moving it again
       </SubmitButton>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>

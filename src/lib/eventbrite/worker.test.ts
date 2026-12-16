@@ -50,6 +50,16 @@ function fakeClient(
     },
     listWebhooks: async () => [],
     createWebhook: async () => "1",
+    getEvent: async (id) => ({
+      id,
+      name: "Rug night",
+      startUtc: null,
+      status: "live",
+      ticketClasses: [],
+    }),
+    copyEvent: async () => "9001",
+    setEventTimes: async () => {},
+    publishEvent: async () => {},
     ...over,
   };
 }

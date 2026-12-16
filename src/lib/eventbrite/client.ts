@@ -14,6 +14,10 @@ import type { EventbriteOrder } from "./orders";
  *   GET  /events/{event}/ticket_classes/{ticket_class}/
  *   POST /events/{event}/ticket_classes/{ticket_class}/   (form-encoded, dotted keys)
  *   GET  /orders/{order}/?expand=attendees
+ *   POST /events/{event}/copy/                            (ours: a new date's event)
+ *   GET  /events/{event}/?expand=ticket_classes           (ours)
+ *   POST /events/{event}/                                 (ours: form-encoded day and time)
+ *   POST /events/{event}/publish/                         (ours)
  *   GET  /organizations/{org}/webhooks/
  *   POST /organizations/{org}/webhooks/                   (form-encoded)
  *
@@ -82,6 +86,8 @@ export type EventbriteEvent = {
   ticketClasses: { id: string; name: string }[];
 };
 export type EventbriteWebhook = { id: string; endpointUrl: string };
+/** One event read in full: its status ("draft", "live", …) and ticket types. */
+export type EventbriteEventDetail = EventbriteEvent & { status: string };
 
 export type TicketClassChange = { quantity_total?: number; hidden?: boolean };
 
@@ -97,7 +103,14 @@ export interface EventbriteClientOptions {
 
 export interface EventbriteClient {
   organizations(): Promise<EventbriteOrganization[]>;
-  listEvents(organizationId: string): Promise<EventbriteEvent[]>;
+  /** The organization's events; live and started unless other statuses are asked for. */
+  listEvents(organizationId: string, statuses?: string[]): Promise<EventbriteEvent[]>;
+  getEvent(eventId: string): Promise<EventbriteEventDetail>;
+  /** A copy of an event, as a draft; returns the copy's id. Never asked twice. */
+  copyEvent(eventId: string): Promise<string>;
+  /** Sets an event's day and time (UTC instants, shown in `timezone`). */
+  setEventTimes(eventId: string, startUtc: string, endUtc: string, timezone: string): Promise<void>;
+  publishEvent(eventId: string): Promise<void>;
   getTicketClass(eventId: string, ticketClassId: string): Promise<EventbriteTicketClass>;
   updateTicketClass(
     eventId: string,
@@ -120,6 +133,35 @@ function id(value: string, what: string): string {
 
 const text = (value: unknown, max = 200) =>
   (typeof value === "string" ? value : "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Eventbrite's UTC form: whole seconds, a Z. */
+export const eventbriteUtc = (iso: string) => {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) throw new Error("That isn't a time");
+  return new Date(Math.floor(t / 1000) * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+};
+
+/** An event as Eventbrite gives it, in our shape (null when it has no usable id). */
+function eventOf(raw: unknown): EventbriteEventDetail | null {
+  const e = (raw ?? {}) as {
+    id?: unknown;
+    name?: { text?: unknown };
+    start?: { utc?: unknown };
+    status?: unknown;
+    ticket_classes?: unknown[];
+  };
+  if (!EVENTBRITE_ID.test(String(e.id ?? ""))) return null;
+  return {
+    id: String(e.id),
+    name: text(e.name?.text) || "(untitled)",
+    startUtc: typeof e.start?.utc === "string" ? e.start.utc : null,
+    status: text(e.status, 30),
+    ticketClasses: (Array.isArray(e.ticket_classes) ? e.ticket_classes : [])
+      .map((t) => t as { id?: unknown; name?: unknown })
+      .filter((t) => EVENTBRITE_ID.test(String(t.id ?? "")))
+      .map((t) => ({ id: String(t.id), name: text(t.name, 120) || "Ticket" })),
+  };
+}
 
 const num = (value: unknown) => {
   const n = Number(value);
@@ -230,14 +272,15 @@ export function createEventbriteClient(
           .map((o) => ({ id: String(o.id), name: text(o.name, 120) || "Eventbrite" }));
       }),
 
-    listEvents: (organizationId) =>
+    listEvents: (organizationId, statuses = ["live", "started"]) =>
       serial(async () => {
         const org = id(organizationId, "organization");
         const events: EventbriteEvent[] = [];
         let continuation = "";
+        const status = statuses.filter((one) => /^[a-z]{1,20}$/.test(one)).join(",") || "live";
         for (let page = 0; page < MAX_EVENT_PAGES; page++) {
           const query = new URLSearchParams({
-            status: "live,started",
+            status,
             order_by: "start_asc",
             expand: "ticket_classes",
           });
@@ -247,21 +290,13 @@ export function createEventbriteClient(
             pagination?: { has_more_items?: unknown; continuation?: unknown };
           };
           for (const raw of Array.isArray(body?.events) ? body.events : []) {
-            const e = raw as {
-              id?: unknown;
-              name?: { text?: unknown };
-              start?: { utc?: unknown };
-              ticket_classes?: unknown[];
-            };
-            if (!EVENTBRITE_ID.test(String(e.id ?? ""))) continue;
+            const event = eventOf(raw);
+            if (!event) continue;
             events.push({
-              id: String(e.id),
-              name: text(e.name?.text) || "(untitled)",
-              startUtc: typeof e.start?.utc === "string" ? e.start.utc : null,
-              ticketClasses: (Array.isArray(e.ticket_classes) ? e.ticket_classes : [])
-                .map((t) => t as { id?: unknown; name?: unknown })
-                .filter((t) => EVENTBRITE_ID.test(String(t.id ?? "")))
-                .map((t) => ({ id: String(t.id), name: text(t.name, 120) || "Ticket" })),
+              id: event.id,
+              name: event.name,
+              startUtc: event.startUtc,
+              ticketClasses: event.ticketClasses,
             });
           }
           const next = body?.pagination;
@@ -269,6 +304,58 @@ export function createEventbriteClient(
           continuation = next.continuation;
         }
         return events;
+      }),
+
+    getEvent: (eventId) =>
+      serial(async () => {
+        const event = eventOf(await read(`/events/${id(eventId, "event")}/?expand=ticket_classes`));
+        if (!event) {
+          throw new EventbriteError(
+            "Eventbrite GET /events: no event in the answer",
+            404,
+            "NOT_FOUND",
+            "Eventbrite didn't send the event back",
+            "no",
+          );
+        }
+        return event;
+      }),
+
+    copyEvent: (eventId) =>
+      serial(async () => {
+        const body = (await write(
+          `/events/${id(eventId, "event")}/copy/`,
+          new URLSearchParams(),
+        )) as { id?: unknown };
+        const copy = String(body?.id ?? "");
+        if (!EVENTBRITE_ID.test(copy)) {
+          // It answered yes but gave no id: a copy may exist, so this is unclear.
+          throw new EventbriteError(
+            "Eventbrite POST /events/copy: no id in the answer",
+            200,
+            "NO_ID",
+            "Eventbrite said yes but didn't say which event it made",
+            "unknown",
+          );
+        }
+        return copy;
+      }),
+
+    setEventTimes: (eventId, startUtc, endUtc, timezone) =>
+      serial(async () => {
+        // Form-encoded with dotted keys, like the ticket-type change.
+        const form = new URLSearchParams({
+          "event.start.utc": eventbriteUtc(startUtc),
+          "event.start.timezone": timezone,
+          "event.end.utc": eventbriteUtc(endUtc),
+          "event.end.timezone": timezone,
+        });
+        await write(`/events/${id(eventId, "event")}/`, form);
+      }),
+
+    publishEvent: (eventId) =>
+      serial(async () => {
+        await write(`/events/${id(eventId, "event")}/publish/`, new URLSearchParams());
       }),
 
     getTicketClass: (eventId, ticketClassId) =>

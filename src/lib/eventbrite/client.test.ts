@@ -95,6 +95,58 @@ describe("the Eventbrite client", () => {
     ]);
   });
 
+  it("copies an event once, sets its day and time form-encoded, and publishes it", async () => {
+    const { eb, calls } = client([json(200, { id: "9001" }), json(200, {}), json(200, {})]);
+    expect(await eb.copyEvent("1001")).toBe("9001");
+    await eb.setEventTimes(
+      "9001",
+      "2027-02-06T15:00:00.000Z",
+      "2027-02-06T20:00:00.000Z",
+      "America/New_York",
+    );
+    await eb.publishEvent("9001");
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["POST", `${EVENTBRITE_API}/events/1001/copy/`, ""],
+      [
+        "POST",
+        `${EVENTBRITE_API}/events/9001/`,
+        "event.start.utc=2027-02-06T15%3A00%3A00Z&event.start.timezone=America%2FNew_York&event.end.utc=2027-02-06T20%3A00%3A00Z&event.end.timezone=America%2FNew_York",
+      ],
+      ["POST", `${EVENTBRITE_API}/events/9001/publish/`, ""],
+    ]);
+
+    // A yes with no id may still have made a copy: unclear, never a guess.
+    const blank = client([json(200, {})]);
+    const err = await blank.eb.copyEvent("1001").catch((e) => e);
+    expect(err).toBeInstanceOf(EventbriteError);
+    expect(err.applied).toBe("unknown");
+
+    const busy = client([json(500, {}), json(200, { id: "9002" })]);
+    const lost = await busy.eb.copyEvent("1001").catch((e) => e);
+    expect(lost.applied).toBe("unknown");
+    expect(busy.calls).toHaveLength(1);
+  });
+
+  it("reads one event with its status and ticket types", async () => {
+    const { eb, calls } = client([
+      json(200, {
+        id: "9001",
+        name: { text: "Rug night" },
+        start: { utc: "2027-02-06T15:00:00Z" },
+        status: "draft",
+        ticket_classes: [{ id: "502", name: "General" }],
+      }),
+    ]);
+    expect(await eb.getEvent("9001")).toEqual({
+      id: "9001",
+      name: "Rug night",
+      startUtc: "2027-02-06T15:00:00Z",
+      status: "draft",
+      ticketClasses: [{ id: "502", name: "General" }],
+    });
+    expect(calls[0].url).toBe(`${EVENTBRITE_API}/events/9001/?expand=ticket_classes`);
+  });
+
   it("tries a read again after a busy answer, but never a write", async () => {
     const read = client([
       json(503, {}),

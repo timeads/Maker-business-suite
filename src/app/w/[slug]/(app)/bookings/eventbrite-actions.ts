@@ -241,3 +241,66 @@ export async function retryEventbriteLink(
     message: "We'll look at the tickets on Eventbrite again in a minute and set them from there.",
   };
 }
+
+/**
+ * "Put the coming dates on Eventbrite": every coming, public, open date of a
+ * workshop with a linked date that has no event yet is queued; the worker
+ * copies the workshop's event for each, sets its day and time and publishes it.
+ */
+export async function queueEventbriteEvents(
+  slug: string,
+  _prev: BookingsState,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const { data, error } = await ctx.supabase.rpc("queue_eventbrite_new_events", {
+    p_tenant_id: ctx.tenant.id,
+  });
+  if (error) {
+    return {
+      error: error.message.includes("isn't connected") ? NOT_CONNECTED : OOPS,
+    };
+  }
+  refresh(slug);
+  const count = Number(data ?? 0);
+  return {
+    message:
+      count === 0
+        ? "Every date that can go on Eventbrite is on already, or on its way."
+        : `${count} ${count === 1 ? "date is" : "dates are"} going on Eventbrite in the next few minutes.`,
+  };
+}
+
+/** "Try again" for a date whose event couldn't be made, or may have been. */
+export async function retryEventbriteNewEvent(
+  slug: string,
+  id: string,
+  _prev: BookingsState,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!ID.test(id)) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("retry_eventbrite_new_event", { p_id: id });
+  if (error) {
+    return {
+      error: error.message.includes("nothing to try again") ? "It's already sorted." : OOPS,
+    };
+  }
+  refresh(slug);
+  return { message: "We'll try again in a minute." };
+}
+
+/** "Try again" for a date whose new day and time didn't reach Eventbrite. */
+export async function retryEventbriteMove(
+  slug: string,
+  listingId: string,
+  _prev: BookingsState,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!ID.test(listingId)) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("retry_eventbrite_move", { p_listing_id: listingId });
+  if (error) return { error: OOPS };
+  refresh(slug);
+  return { message: "We'll move it on Eventbrite in a minute." };
+}

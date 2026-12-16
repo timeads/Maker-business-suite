@@ -6,10 +6,25 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatWhen } from "@/lib/bookings/slots";
 import { getEventbriteAccess } from "@/lib/eventbrite/access";
 import { createEventbriteClient, type EventbriteEvent } from "@/lib/eventbrite/client";
-import { LISTING_COLUMNS, linkState, suggestEvent, type ListingRow } from "@/lib/eventbrite/events";
+import {
+  LISTING_COLUMNS,
+  NEW_EVENT_COLUMNS,
+  linkState,
+  newEventState,
+  suggestEvent,
+  type ListingRow,
+  type NewEventRow,
+} from "@/lib/eventbrite/events";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { LinkDateForm, RetryLinkForm, type EventChoice } from "../eventbrite-forms";
+import {
+  LinkDateForm,
+  PutDatesOnEventbriteForm,
+  RetryLinkForm,
+  RetryMoveForm,
+  RetryNewEventForm,
+  type EventChoice,
+} from "../eventbrite-forms";
 import { bookingsAccess } from "../gate";
 
 export const metadata: Metadata = { title: "Eventbrite" };
@@ -69,7 +84,7 @@ export default async function EventbritePage({ params }: { params: Promise<{ slu
   ]);
   const connected = connection?.status === "active";
   const serviceIds = ((services ?? []) as { id: string }[]).map((s) => s.id);
-  const [{ data: dateRows }, { data: listingRows }] = await Promise.all([
+  const [{ data: dateRows }, { data: listingRows }, { data: newRows }] = await Promise.all([
     serviceIds.length > 0
       ? supabase
           .from("sessions")
@@ -81,7 +96,10 @@ export default async function EventbritePage({ params }: { params: Promise<{ slu
           .limit(100)
       : Promise.resolve({ data: [] }),
     supabase.from("eventbrite_listings").select(LISTING_COLUMNS).eq("tenant_id", tenant.id),
+    // Allowed to fail (a database from before events were made for you).
+    supabase.from("eventbrite_new_events").select(NEW_EVENT_COLUMNS).eq("tenant_id", tenant.id),
   ]);
+  const making = new Map(((newRows ?? []) as NewEventRow[]).map((row) => [row.session_id, row]));
   const dates = (dateRows ?? []) as unknown as DateRow[];
   const listings = new Map(
     ((listingRows ?? []) as ListingRow[]).map((row) => [row.session_id, row]),
@@ -137,13 +155,19 @@ export default async function EventbritePage({ params }: { params: Promise<{ slu
         <CardHeader>
           <CardTitle>Coming dates</CardTitle>
           <CardDescription>
-            Link each date to the event that sells it on Eventbrite. From then on Eventbrite can
-            sell only the places still free here, whoever booked them, and its orders join the
-            date&apos;s list. Changing a date&apos;s day or time here doesn&apos;t change the event
-            on Eventbrite.
+            Once one date of a workshop is linked to its Eventbrite event, every new date you add
+            gets its own event by itself: a copy of the workshop&apos;s latest one, with the new day
+            and time, published and linked. Eventbrite can sell only the places still free here,
+            whoever booked them, and its orders join the date&apos;s list. Move a date here and its
+            event moves too. Nothing is ever canceled or taken down on Eventbrite for you.
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {manager && connected && serviceIds.length > 0 && (
+            <div className="mb-4">
+              <PutDatesOnEventbriteForm slug={tenant.slug} />
+            </div>
+          )}
           {serviceIds.length === 0 ? (
             <p className="text-muted-foreground text-sm">
               No workshop is switched on for Eventbrite yet. Tick them in{" "}
@@ -159,6 +183,11 @@ export default async function EventbritePage({ params }: { params: Promise<{ slu
               {dates.map((d) => {
                 const listing = listings.get(d.id) ?? null;
                 const state = listing ? linkState(listing) : null;
+                const madeFor = listing ? null : (making.get(d.id) ?? null);
+                const madeState = madeFor ? newEventState(madeFor) : null;
+                const moveStopped = listing
+                  ? listing.move_tries >= 3 && !!listing.move_detail
+                  : false;
                 const suggested = listing ? null : suggestEvent(d.starts_at, events, taken);
                 return (
                   <li key={d.id} className="flex flex-col gap-2 py-3">
@@ -170,10 +199,25 @@ export default async function EventbritePage({ params }: { params: Promise<{ slu
                       {d.cancelled_at && <Badge>Canceled</Badge>}
                       {state ? (
                         <Badge tone={state.tone}>{state.label}</Badge>
+                      ) : madeState ? (
+                        <Badge tone={madeState.tone}>{madeState.label}</Badge>
                       ) : (
                         <Badge tone="closed">Not linked</Badge>
                       )}
                     </div>
+                    {madeState?.detail && <p className="text-brick text-sm">{madeState.detail}</p>}
+                    {manager && madeState?.retry && madeFor && (
+                      <RetryNewEventForm slug={tenant.slug} id={madeFor.id} />
+                    )}
+                    {listing?.move_detail && (
+                      <p className="text-brick text-sm">
+                        {moveStopped ? "" : "Trying again: "}
+                        {listing.move_detail}
+                      </p>
+                    )}
+                    {manager && moveStopped && listing && (
+                      <RetryMoveForm slug={tenant.slug} listingId={listing.id} />
+                    )}
                     {listing && (
                       <p className="text-muted-foreground text-sm">
                         {listing.event_name || `Event ${listing.event_id}`}

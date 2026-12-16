@@ -108,6 +108,7 @@ import { carrierResult } from "../src/lib/stock/tracking";
 import { getAdminClient, withTenant } from "../src/lib/supabase/admin";
 import { drainTextOptOuts } from "../src/lib/texts/opt-out";
 import { drainBookingTexts } from "../src/lib/texts/sends";
+import { drainEventbriteMoves, drainEventbriteNewEvents } from "../src/lib/eventbrite/new-events";
 import { drainEventbriteOrders, drainEventbritePushes } from "../src/lib/eventbrite/worker";
 import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
 import { drainStitchDesigns } from "../src/lib/stitch/worker";
@@ -598,6 +599,16 @@ const bookEventbriteOrders = () =>
  */
 const pushEventbriteSeats = () =>
   drainEventbritePushes(getAdminClient(), { tokenDeps: eventbriteTokenDeps() });
+
+/**
+ * New dates of workshops sold on Eventbrite get their own event, copied from
+ * the workshop's latest linked one and published (the owner's choice); a
+ * date moved here moves its event. The copy is asked once and written down.
+ */
+const makeEventbriteEvents = () =>
+  drainEventbriteNewEvents(getAdminClient(), { tokenDeps: eventbriteTokenDeps() });
+const moveEventbriteEvents = () =>
+  drainEventbriteMoves(getAdminClient(), { tokenDeps: eventbriteTokenDeps() });
 
 /**
  * Each workspace's own Google Calendar, kept in step with its dates about
@@ -1378,6 +1389,8 @@ async function main() {
       (await attempt(takeTextOptOuts, 0)) +
       // Orders first, so the places pushed next already count them.
       (await attempt(bookEventbriteOrders, 0)) +
+      (await attempt(makeEventbriteEvents, 0)) +
+      (await attempt(moveEventbriteEvents, 0)) +
       (await attempt(pushEventbriteSeats, 0)) +
       (await attempt(syncBookingCalendars, 0)) +
       (await attempt(startStitchDesigns, 0));

@@ -891,9 +891,20 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   → Eventbrite; gated by the `eventbrite` entitlement): provider
   `eventbrite`, a pasted private token read only through
   `getEventbriteAccess()`, ALL Eventbrite HTTP through
-  `lib/eventbrite/client.ts` (plain fetch, reads retried, writes never). As
-  in the earlier app, events are made on Eventbrite by hand; we never create,
-  publish or cancel one. A date of a workshop switched on
+  `lib/eventbrite/client.ts` (plain fetch, reads retried, writes never).
+  Events made for you (the owner's choice): once one date of a workshop is
+  linked, every new date (never an import's, a private or closed one) is
+  queued (`eventbrite_new_events`, a trigger on `sessions`, or a manager's
+  `queue_eventbrite_new_events`) and the worker (`new-events.ts`) links an
+  event of the same name already at that minute, else COPIES the workshop's
+  latest linked event once (its id written down at once,
+  `note_eventbrite_new_event`; a copy never heard back about is unsure and
+  waits for a person), sets its day and time, publishes it and links it
+  (`finish_eventbrite_new_event`). A date moved here moves its event
+  (`event_starts_at` on the link, `claim_eventbrite_moves` /
+  `finish_eventbrite_move`). We never cancel, unpublish or delete an event.
+  Keep `tests/db/booking-eventbrite-new-events.test.ts` passing. A date of a
+  workshop switched on
   (`services.eventbrite_on`, off by default) is linked to an event and ticket
   type (`eventbrite_listings`, manager-only `link_session_eventbrite`), and
   its places left (`private.seats_left`) are pushed to that ticket type on
