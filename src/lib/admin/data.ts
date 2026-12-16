@@ -1,10 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import {
   PEOPLE_PAGE,
+  customerInviteRowSchema,
   healthSchema,
   personRowSchema,
   workspaceDetailSchema,
   workspaceRowSchema,
+  type CustomerInviteRow,
   type Health,
   type PersonRow,
   type WorkspaceDetail,
@@ -56,4 +58,12 @@ export async function loadPeople(
   if (error) throw new Error(`Could not load people: ${error.message}`);
   const people = personRowSchema.array().parse(data ?? []);
   return { people, total: people[0]?.total ?? 0 };
+}
+
+/** The 100 newest customer invites, open or not. */
+export async function loadCustomerInvites(): Promise<CustomerInviteRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_list_customer_invites");
+  if (error) throw new Error(`Could not load invites: ${error.message}`);
+  return customerInviteRowSchema.array().parse(data ?? []);
 }

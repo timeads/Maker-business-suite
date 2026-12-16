@@ -42,6 +42,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           >
             People
           </Link>
+          <Link
+            href="/admin/invites"
+            className="text-on-teal-2 hover:text-on-teal underline-offset-2 hover:underline"
+          >
+            Invites
+          </Link>
         </nav>
         <form
           action="/auth/signout"
