@@ -77,7 +77,12 @@ import {
   type DashboardConfig,
   type WidgetConfig,
 } from "./schema";
-import { DEFAULT_TEMPLATE, templateConfig, withLineWidgets } from "./templates";
+import {
+  DEFAULT_TEMPLATE,
+  templateConfig,
+  withLineWidgets,
+  withoutMarginBesideSales,
+} from "./templates";
 import { loadDebtSettings, loadDebts } from "./debt/data";
 import { debtHealth, type DebtHealth } from "./debt/figures";
 
@@ -117,6 +122,13 @@ export type WidgetData =
       closedNote?: string | null;
       /** A month on the shop's figure in a range of books months, marked on the chart. */
       marker?: { key: string; label: string } | null;
+      /**
+       * Net margin in money beside each month's revenue: the books' net income
+       * that month (null where the books have no P&L for it), with its share of
+       * the books' income. Null when the chart isn't by month or the range has
+       * no month from the books.
+       */
+      net?: { points: Point[]; shares: (number | null)[]; total: number } | null;
     }
   | {
       type: "gross_margin";
@@ -418,7 +430,7 @@ export async function loadDashboardConfig(
   if (!data) return { config: standard(), source: "default" };
   const parsed = dashboardSchema.safeParse(data.body);
   if (!parsed.success) return { config: standard(), source: "invalid" };
-  return { config: parsed.data, source: "saved" };
+  return { config: withoutMarginBesideSales(parsed.data), source: "saved" };
 }
 
 type SalesRow = {
@@ -596,6 +608,9 @@ export async function loadDashboardData(
   for (const widget of config.widgets) {
     if (widget.type === "sales_over_time") {
       revenueGroupings.add(widget.grouping === "auto" ? range.grouping : widget.grouping);
+      // Net margin sits beside revenue by month, so a range with books months
+      // draws the sales chart by month whatever grouping is asked.
+      revenueGroupings.add("month");
     }
   }
   // Net sales: margin is always worked out on them, whichever figure the page
@@ -820,6 +835,7 @@ export async function loadDashboardData(
     needs(
       "gross_margin",
       "key_figures",
+      "sales_over_time",
       "health_check",
       "runway",
       "revenue_growth",
@@ -1166,6 +1182,25 @@ export async function loadDashboardData(
     ]),
   );
   /** Charts by month over a books range: a shop month says so in its tooltip and table row. */
+  /** The books' net income beside each month of a sales chart (see the widget's `net`). */
+  const netBeside = (
+    points: Point[],
+    grouping: Grouping,
+  ): { points: Point[]; shares: (number | null)[]; total: number } | null => {
+    if (grouping !== "month" || profitMonths.length === 0) return null;
+    const byMonth = new Map(profitMonths.map((s) => [s.period_start.slice(0, 7), s]));
+    const netPoints = points.map((p) => {
+      const month = byMonth.get(p.key.slice(0, 7));
+      return { ...p, value: month ? num(month.data.net_income) : null };
+    });
+    const shares = points.map((p) => {
+      const month = byMonth.get(p.key.slice(0, 7));
+      if (!month || !(num(month.data.income) > 0)) return null;
+      return num(month.data.net_income) / num(month.data.income);
+    });
+    const total = netPoints.reduce((sum, p) => sum + (p.value ?? 0), 0);
+    return { points: netPoints, shares, total };
+  };
   const markShopMonths = (points: Point[]): Point[] =>
     points.map((p) => {
       const words = shopMonthWords.get(p.key);
@@ -1310,18 +1345,21 @@ export async function loadDashboardData(
         // theirs doesn't exist); its total is that table's, to the cent.
         if (closed) {
           const byMonth = new Map(closed.months.map((m) => [`${m.month}-01`, shownCents(m)]));
+          const points = markShopMonths(pointsFor("month", (key) => (byMonth.get(key) ?? 0) / 100));
           out[widget.id] = {
             type: "sales_over_time",
             figure,
-            points: markShopMonths(pointsFor("month", (key) => (byMonth.get(key) ?? 0) / 100)),
+            points,
             grouping: "month",
             total: closedCents / 100,
             closedNote,
             marker: shopMarker,
+            net: netBeside(points, "month"),
           };
           break;
         }
-        const grouping = widget.grouping === "auto" ? range.grouping : widget.grouping;
+        const asked = widget.grouping === "auto" ? range.grouping : widget.grouping;
+        const grouping = profitMonths.length > 0 ? "month" : asked;
         const byPeriod = new Map(revenueRows(grouping).map((row) => [row.period, row.revenue]));
         const points = pointsFor(grouping, (key) => byPeriod.get(key) ?? 0);
         out[widget.id] = {
@@ -1331,6 +1369,7 @@ export async function loadDashboardData(
           grouping,
           total: points.reduce((sum, p) => sum + (p.value ?? 0), 0),
           closedNote: shortRangeNote,
+          net: netBeside(points, grouping),
         };
         break;
       }

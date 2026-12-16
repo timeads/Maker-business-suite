@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BarList } from "@/components/charts/bar-list";
 import { LineMultiples } from "@/components/charts/line-multiples";
+import { PairedColumns } from "@/components/charts/paired-columns";
 import { StatTile } from "@/components/charts/stat-tile";
 import { TimeChart } from "@/components/charts/time-chart";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,7 +67,9 @@ function describe(data: WidgetData, range: string, currency: string): string | n
     case "key_figures":
       return null;
     case "sales_over_time":
-      return `${formatMoney(data.total, currency)} ${range}, in ${figureWords(data.figure)}`;
+      return data.net
+        ? `${formatMoney(data.total, currency)} ${range}, in ${figureWords(data.figure)}, beside your net margin: what was left each month after every cost in your books`
+        : `${formatMoney(data.total, currency)} ${range}, in ${figureWords(data.figure)}`;
     case "gross_margin":
       if (data.overall === null) return null;
       return data.source === "books"
@@ -155,7 +158,9 @@ export function Widget({
   /** Settings → Money → Sorting expenses, where each account's choice is made. */
   rulesHref?: string;
 }) {
-  const title = widget.title ?? TITLES[widget.type];
+  const title =
+    widget.title ??
+    (data.type === "sales_over_time" && data.net ? "Revenue vs net margin" : TITLES[widget.type]);
   const description = describe(data, rangePhrase, currency);
 
   let body: React.ReactNode;
@@ -228,7 +233,35 @@ export function Widget({
         </div>
       );
       break;
-    case "sales_over_time":
+    case "sales_over_time": {
+      if (data.net) {
+        // Revenue and net margin side by side on one scale, revenue in the
+        // series colour and net margin in brick (the owner's say, CLAUDE.md).
+        const shared = prepareSharedTimeCharts([data.points, data.net.points], "money", currency);
+        body = (
+          <PairedColumns
+            first={{
+              name: FIGURE_WORDS[data.figure].name,
+              total: formatMoney(data.total, currency),
+              points: shared.series[0],
+            }}
+            second={{
+              name: "Net margin",
+              total: formatMoney(data.net.total, currency),
+              points: shared.series[1].map((p) =>
+                p.value === null ? { ...p, text: "Not in your books yet" } : p,
+              ),
+            }}
+            ticks={shared.ticks}
+            differences={data.net.shares.map((share) =>
+              share === null ? "—" : formatPercent(share),
+            )}
+            differenceLabel="Net margin %"
+            periodHeading="Month"
+          />
+        );
+        break;
+      }
       body = (
         <TimeChart
           {...prepareTimeChart(data.points, "money", currency)}
@@ -238,6 +271,7 @@ export function Widget({
         />
       );
       break;
+    }
     case "gross_margin": {
       const shared = data.net
         ? prepareSharedTimeCharts([data.points, data.net], "percent", currency)

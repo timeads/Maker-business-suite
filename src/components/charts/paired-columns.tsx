@@ -4,11 +4,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { TimePoint } from "./time-chart";
 
 /**
- * Two amounts side by side for each period: what came in and what went out.
- * An owner-approved exception to the one-series-colour rule (CLAUDE.md, Money
+ * Two amounts side by side for each period: what came in and what went out
+ * (Shipping), or revenue and net margin (Money's sales chart). An
+ * owner-approved exception to the one-series-colour rule (CLAUDE.md, Money
  * view): the first series is the series colour, the second brick, each named
  * in the legend with words, and every figure is in the tooltip and the table.
- * Both series share the periods, the scale and the ticks.
+ * Both series share the periods, the scale and the ticks; a figure below zero
+ * hangs below the zero line.
  */
 export type PairedSeries = { name: string; total: string; points: TimePoint[] };
 
@@ -60,12 +62,18 @@ export function PairedColumns({
   const labelEvery = Math.max(1, Math.ceil((periods.length * 46) / plotWidth));
 
   const bar = (value: number | null, left: number, fill: string, dim: boolean, key: string) => {
-    if (!value || value <= 0) return null;
-    const top = y(value);
-    const bottom = y(0);
-    const height = Math.max(1, bottom - top);
+    if (!value) return null;
+    const zero = y(0);
+    const end = y(value);
+    const height = Math.max(1, Math.abs(zero - end));
     const radius = Math.min(3, height, barWidth / 2);
-    const path = `M${left},${bottom} V${top + radius} Q${left},${top} ${left + radius},${top} H${left + barWidth - radius} Q${left + barWidth},${top} ${left + barWidth},${top + radius} V${bottom} Z`;
+    const right = left + barWidth;
+    // Rounded at the far end from the zero line: the top for a gain, the
+    // bottom for a loss, which hangs below the line.
+    const path =
+      value > 0
+        ? `M${left},${zero} V${end + radius} Q${left},${end} ${left + radius},${end} H${right - radius} Q${right},${end} ${right},${end + radius} V${zero} Z`
+        : `M${left},${zero} V${zero + height - radius} Q${left},${zero + height} ${left + radius},${zero + height} H${right - radius} Q${right},${zero + height} ${right},${zero + height - radius} V${zero} Z`;
     return <path key={key} d={path} fill={fill} opacity={dim ? 0.4 : 1} />;
   };
 

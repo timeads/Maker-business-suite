@@ -124,6 +124,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   Sent's weekly "Shipping collected vs label spend" is one chart of paired
   columns (`PairedColumns`): collected in `--chart-1`, label spend in
   `--tuft-brick`, named in a legend, with the margin in the tooltip and table.
+  A third, the same way: Money's sales chart is "Revenue vs net margin" by
+  month wherever the range has a month from the books (`sales_over_time`'s
+  `net`: the P&L's net income beside each month's revenue, blank for a month
+  the books don't have yet, losses below the line, net margin % in the
+  tooltip and table), and a layout with it no longer shows the separate
+  margin card (`withoutMarginBesideSales`).
   Revenue settings are a config (`dashboard` / `revenue`,
   `lib/dashboard/lines.ts`, Settings → Money → Revenue and business lines):
   the figure (`net_sales`, the default, served by the earlier queries so

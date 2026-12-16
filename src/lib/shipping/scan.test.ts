@@ -323,7 +323,7 @@ describe("changing the boxes at the bench", () => {
     expect(removeSplitBox(one, 0)).toBe(one);
   });
 
-  it("splits evenly by weight, heaviest first", () => {
+  it("splits evenly by weight, keeping each item together", () => {
     const even = splitEvenly([box({ rug: 1, yarn: 4 }), box({})], lines);
     expect(even.map((each) => each.items)).toEqual([{ rug: 1 }, { yarn: 4 }]);
     expect(lines.every((line) => notBoxed(even, line) === 0)).toBe(true);

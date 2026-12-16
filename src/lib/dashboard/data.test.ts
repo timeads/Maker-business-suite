@@ -285,6 +285,32 @@ describe("the standard layout", () => {
     expect(kept.config).toEqual(saved);
   });
 
+  it("drops the separate margin card from a saved layout that has the sales chart", async () => {
+    const saved = templateConfig(DEFAULT_TEMPLATE);
+    const withMargin = {
+      ...saved,
+      widgets: [
+        ...saved.widgets,
+        { id: "margin", type: "gross_margin", size: "half", source: "auto" },
+      ],
+    };
+    const loaded = await loadDashboardConfig(
+      fakeSupabase({}, { config: withMargin }).supabase,
+      "t1",
+    );
+    expect(loaded.config.widgets.some((w) => w.type === "gross_margin")).toBe(false);
+    expect(templateConfig(DEFAULT_TEMPLATE).widgets.some((w) => w.type === "gross_margin")).toBe(
+      false,
+    );
+
+    const marginOnly = {
+      ...saved,
+      widgets: [{ id: "margin", type: "gross_margin", size: "half", source: "auto" }],
+    };
+    const kept = await loadDashboardConfig(fakeSupabase({}, { config: marginOnly }).supabase, "t1");
+    expect(kept.config.widgets.map((w) => w.type)).toEqual(["gross_margin"]);
+  });
+
   it("adds each line widget once", () => {
     const once = withLineWidgets(templateConfig(DEFAULT_TEMPLATE));
     expect(withLineWidgets(once)).toEqual(once);
@@ -734,6 +760,58 @@ describe("the month so far, the books' summary and shipping", () => {
     });
     const last = calls.find((c) => c.args.p_from === "2026-10-01T04:00:00.000Z");
     expect(last?.args.p_to).toBe("2026-10-22T04:00:00.000Z");
+  });
+
+  it("puts the books' net margin beside each month of the sales chart", async () => {
+    const { supabase } = fakeSupabase(
+      {},
+      {
+        snapshots: [
+          {
+            kind: "profit_and_loss",
+            period_start: "2026-09-01",
+            data: { income: 1000, cogs: 100, expenses: 1100, gross_profit: 900, net_income: -200 },
+          },
+          {
+            kind: "profit_and_loss",
+            period_start: "2026-10-01",
+            data: { income: 900, cogs: 100, expenses: 500, gross_profit: 800, net_income: 300.25 },
+          },
+        ],
+      },
+    );
+    const data = await loadDashboardData(
+      supabase,
+      TENANT,
+      config([{ id: "s", type: "sales_over_time", grouping: "week" }]),
+      RANGE,
+      undefined,
+      NOW,
+    );
+    const s = data.s as Extract<WidgetData, { type: "sales_over_time" }>;
+    // By month whatever grouping was asked, so each month's pair lines up.
+    expect(s.grouping).toBe("month");
+    expect(s.net).not.toBeNull();
+    const at = (key: string) => s.net!.points.findIndex((p) => p.key === key);
+    expect(s.net!.points[at("2026-09-01")].value).toBe(-200);
+    expect(s.net!.points[at("2026-10-01")].value).toBe(300.25);
+    expect(s.net!.shares[at("2026-10-01")]).toBeCloseTo(300.25 / 900);
+    expect(s.net!.total).toBeCloseTo(100.25);
+    // A month the books don't have yet is left blank, never 0.
+    expect(s.net!.points.filter((p) => p.value === null).length).toBe(s.points.length - 2);
+  });
+
+  it("leaves net margin off the sales chart without the books", async () => {
+    const data = await loadDashboardData(
+      fakeSupabase({}).supabase,
+      TENANT,
+      config([{ id: "s", type: "sales_over_time" }]),
+      RANGE,
+      undefined,
+      NOW,
+    );
+    const s = data.s as Extract<WidgetData, { type: "sales_over_time" }>;
+    expect(s.net).toBeNull();
   });
 
   it("adds up the books' months in range and asks Shipping for its margin", async () => {

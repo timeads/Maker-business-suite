@@ -4,7 +4,7 @@ export type TemplateKey = "maker_basics" | "wholesale_retail" | "lines_and_profi
 
 const raw: Record<TemplateKey, { blurb: string; config: unknown }> = {
   maker_basics: {
-    blurb: "Sales, margin, best sellers and cash. A good start for most studios.",
+    blurb: "Sales against net margin, best sellers and cash. A good start for most studios.",
     config: {
       version: 1,
       name: "Maker basics",
@@ -12,11 +12,10 @@ const raw: Record<TemplateKey, { blurb: string; config: unknown }> = {
       widgets: [
         { id: "figures", type: "key_figures", size: "full" },
         { id: "sales", type: "sales_over_time", size: "full" },
-        { id: "margin", type: "gross_margin" },
         { id: "products", type: "top_products", limit: 5 },
         { id: "channels", type: "sales_by_channel" },
         { id: "cash", type: "cash_on_hand" },
-        { id: "owed", type: "ar_aging", size: "full" },
+        { id: "owed", type: "ar_aging" },
       ],
     },
   },
@@ -32,8 +31,7 @@ const raw: Record<TemplateKey, { blurb: string; config: unknown }> = {
         { id: "owed", type: "ar_aging" },
         { id: "sales", type: "sales_over_time", size: "full" },
         { id: "cash", type: "cash_on_hand" },
-        { id: "margin", type: "gross_margin" },
-        { id: "products", type: "top_products", limit: 10, size: "full" },
+        { id: "products", type: "top_products", limit: 10 },
       ],
     },
   },
@@ -121,4 +119,14 @@ export function withLineWidgets(config: DashboardConfig): DashboardConfig {
   const at = (after >= 0 ? after : 0) + 1;
   const widgets = [...config.widgets.slice(0, at), ...adding, ...config.widgets.slice(at)];
   return dashboardSchema.parse({ ...config, widgets: widgets.slice(0, 24) });
+}
+
+/**
+ * The sales chart carries net margin beside revenue (the owner's choice), so a
+ * layout that has it no longer shows the separate margin card as well.
+ */
+export function withoutMarginBesideSales(config: DashboardConfig): DashboardConfig {
+  if (!config.widgets.some((w) => w.type === "sales_over_time")) return config;
+  if (!config.widgets.some((w) => w.type === "gross_margin")) return config;
+  return { ...config, widgets: config.widgets.filter((w) => w.type !== "gross_margin") };
 }

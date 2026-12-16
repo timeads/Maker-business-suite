@@ -62,19 +62,71 @@ export function withoutBox(allocs: Alloc[], index: number): Alloc[] {
   return next;
 }
 
-/** Deals the units out so each box weighs about the same, heaviest units first. */
-export function splitEvenly(lines: PackLine[], boxes: number): Alloc[] {
-  const allocs = Array.from({ length: Math.max(1, boxes) }, () => emptyAlloc(lines));
-  const load = allocs.map(() => 0);
-  const units = lines
-    .flatMap((line) => Array.from({ length: line.qty }, () => line))
-    .sort((a, b) => (b.tenthOz ?? 1) - (a.tenthOz ?? 1));
-  for (const unit of units) {
-    const lightest = load.indexOf(Math.min(...load));
-    allocs[lightest][unit.id] += 1;
-    load[lightest] += unit.tenthOz ?? 1;
+/**
+ * Shares items between boxes so they weigh about the same while each item
+ * stays in one box where it can (the owner's say: two cones of one yarn go
+ * in the same box, which is easier to pick and pack than a strict deal).
+ * Items go heaviest first, each whole into the lightest box; one is only
+ * split when it alone would carry a box well past its share, and then only
+ * the part past that share moves on. A box left empty takes half of the
+ * item with the most units. A unit with no weight on file counts as one.
+ */
+export function packTogether(
+  items: { id: string; qty: number; weight: number | null | undefined }[],
+  boxes: number,
+): Record<string, number>[] {
+  const count = Math.max(1, boxes);
+  const out: Record<string, number>[] = Array.from({ length: count }, () => ({}));
+  const load = out.map(() => 0);
+  const each = (item: { weight: number | null | undefined }) =>
+    item.weight && item.weight > 0 ? item.weight : 1;
+  const real = items.filter((item) => item.qty > 0);
+  const target = real.reduce((sum, item) => sum + item.qty * each(item), 0) / count;
+  const put = (box: number, id: string, units: number, weight: number) => {
+    out[box][id] = (out[box][id] ?? 0) + units;
+    load[box] += units * weight;
+  };
+  const ordered = [...real].sort((a, b) => b.qty * each(b) - a.qty * each(a));
+  for (const item of ordered) {
+    const weight = each(item);
+    let left = item.qty;
+    while (left > 0) {
+      const box = load.indexOf(Math.min(...load));
+      // Whole, unless that runs more than half a unit past the box's share.
+      if (load[box] + left * weight <= target + weight / 2) {
+        put(box, item.id, left, weight);
+        break;
+      }
+      const room = Math.max(1, Math.min(left, Math.round((target - load[box]) / weight)));
+      put(box, item.id, room, weight);
+      left -= room;
+    }
   }
-  return allocs;
+  // No box goes empty while another holds more than one of something.
+  for (let box = 0; box < count; box++) {
+    if (Object.keys(out[box]).length > 0) continue;
+    let best: { from: number; id: string; units: number } | null = null;
+    out.forEach((alloc, from) => {
+      for (const [id, units] of Object.entries(alloc)) {
+        if (units > 1 && (!best || units > best.units)) best = { from, id, units };
+      }
+    });
+    if (!best) break;
+    const { from, id, units } = best as { from: number; id: string; units: number };
+    const moving = Math.floor(units / 2);
+    out[from][id] = units - moving;
+    out[box][id] = moving;
+  }
+  return out;
+}
+
+/** "Split evenly" on the order page: see `packTogether`. */
+export function splitEvenly(lines: PackLine[], boxes: number): Alloc[] {
+  const shared = packTogether(
+    lines.map((line) => ({ id: line.id, qty: line.qty, weight: line.tenthOz })),
+    boxes,
+  );
+  return shared.map((alloc) => ({ ...emptyAlloc(lines), ...alloc }));
 }
 
 /** How many of a line are in no box at all. */

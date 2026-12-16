@@ -105,6 +105,30 @@ describe("splitting evenly", () => {
     expect(notInBox(split, yarn)).toBe(0);
   });
 
+  it("keeps an item's units together, splitting only what one box can't take", () => {
+    const cones: PackLine = { id: "cones", qty: 2, tenthOz: 160 };
+    const other: PackLine = { id: "other", qty: 2, tenthOz: 160 };
+    const frame: PackLine = { id: "frame", qty: 1, tenthOz: 300 };
+    // Strict dealing put one cone in each box; now each pair stays together.
+    expect(splitEvenly([cones, other], 2)).toEqual([
+      { cones: 2, other: 0 },
+      { cones: 0, other: 2 },
+    ]);
+    expect(splitEvenly([cones, frame], 2)).toEqual([
+      { cones: 2, frame: 0 },
+      { cones: 0, frame: 1 },
+    ]);
+    // One item and two boxes: it has to split.
+    const lots: PackLine = { id: "lots", qty: 6, tenthOz: 100 };
+    expect(splitEvenly([lots], 2)).toEqual([{ lots: 3 }, { lots: 3 }]);
+  });
+
+  it("never leaves a box empty while something can be shared", () => {
+    const split = splitEvenly(lines, 3);
+    expect(split.every((alloc) => unitsIn(alloc, lines) > 0)).toBe(true);
+    expect(lines.every((line) => notInBox(split, line) === 0)).toBe(true);
+  });
+
   it("deals by count when weights aren't known", () => {
     const loose: PackLine = { id: "skein", qty: 5, tenthOz: null };
     const split = splitEvenly([loose], 2);

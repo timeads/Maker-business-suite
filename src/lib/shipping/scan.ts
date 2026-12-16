@@ -1,6 +1,7 @@
 import { parseSavedChoice, type SavedChoice } from "./choices";
 import { lbOzToTenthOz } from "./easypost";
 import { parseInches } from "./labels";
+import { packTogether } from "./packing";
 
 /**
  * Scan & pack: what a scanned code means. Pure, so the packing bench behaves
@@ -282,33 +283,26 @@ export function setSplitQty(
 export const notBoxed = (boxes: BenchSplitBox[], line: SplitLine) =>
   line.left - boxes.reduce((sum, box) => sum + units(box, line.line_id), 0);
 
-/**
- * Deals the units out so each box gets about the same weight, heaviest
- * first (a unit with no weight on file counts as one).
- */
+/** "Split evenly" at the bench: about the same weight, each item kept together (`packTogether`). */
 export function splitEvenly(
   boxes: BenchSplitBox[],
   lines: (SplitLine & { grams?: number | null })[],
 ): BenchSplitBox[] {
   if (boxes.length < 2) return boxes;
-  const next = boxes.map((box) => ({
+  const shared = packTogether(
+    lines.map((line) => ({
+      id: line.line_id,
+      qty: Math.max(0, line.left),
+      weight: line.grams == null ? null : Number(line.grams),
+    })),
+    boxes.length,
+  );
+  return boxes.map((box, index) => ({
     ...box,
     weightLb: "",
     weightOz: "",
-    items: {} as Record<string, number>,
+    items: shared[index],
   }));
-  const weight = (line: { grams?: number | null }) =>
-    line.grams && line.grams > 0 ? Number(line.grams) : 1;
-  const each = lines
-    .flatMap((line) => Array.from({ length: Math.max(0, line.left) }, () => line))
-    .sort((a, b) => weight(b) - weight(a));
-  const load = next.map(() => 0);
-  for (const unit of each) {
-    const i = load.indexOf(Math.min(...load));
-    next[i].items[unit.line_id] = (next[i].items[unit.line_id] ?? 0) + 1;
-    load[i] += weight(unit);
-  }
-  return next;
 }
 
 /**
