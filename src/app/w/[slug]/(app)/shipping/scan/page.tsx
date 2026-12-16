@@ -216,7 +216,8 @@ export default async function ScanPage({
               )
             : `${base}/orders/${row.id}`,
           // Every line, whatever is left of it: a box's slip is packed from what went in the box.
-          items: row.cancelled ? [] : row.items.map((item) => lineOf(item, item.left)),
+          // Orders going together: every order's lines, since a box can hold any of them.
+          items: row.cancelled ? [] : everyItem.map((item) => lineOf(item, item.left)),
           boxes: boxes.map((box) => ({
             n: box.n,
             of: box.of,
