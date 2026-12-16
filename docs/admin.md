@@ -98,6 +98,7 @@ Each of these is written to the record with who, when and why:
 - **Turn on a tool extra**: one tool for one workspace on top of its plan
   (below).
 - **Set their pick of tools** on a plan with a choice (below).
+- **Invite a new customer** with their plan decided up front (below).
 - **Ask for a fresh sync** of one connection. This calls the same
   `enqueue_sync` the app uses, so it queues nothing if a sync is already
   waiting or the connection isn't active.
@@ -177,6 +178,29 @@ afterwards.
 **Extending a trial** isn't a separate action. A real trial lives on the
 Stripe subscription, and this area doesn't change Stripe. Give an internal
 plan with an end date instead.
+
+## Inviting a customer
+
+**Invites** in the admin menu (`/admin/invites`). Enter their email, a plan,
+on Starter their pick (or leave it for them), an optional end date and a note.
+They get an email with the sign-up link; if email isn't set up or the send
+fails, the page shows the link to send yourself.
+
+There is no token in the link. Signing up is open to anyone; the invite is
+matched by email instead. When someone whose confirmed email (a sign-in link
+or Google) matches an open invite creates their **first** workspace,
+`create_tenant` gives it the invite's plan as an internal plan grant, with the
+invite's pick, end date and note, and marks the invite used. The workspace's
+record shows "Signed up from an invite". A later workspace of theirs gets
+nothing from it.
+
+- One open invite per email: inviting the same address again replaces it.
+- Someone who already owns a workspace can't be invited; the form points to
+  that workspace's page, where you give the plan directly.
+- **Withdraw** stops an unused invite from applying. They can still sign up,
+  without the plan.
+- If they sign in with a different email, the invite doesn't apply: give the
+  plan on their workspace page instead.
 
 ## Not built yet
 

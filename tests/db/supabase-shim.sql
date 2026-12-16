@@ -39,7 +39,9 @@ create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
   created_at timestamptz default now(),
-  last_sign_in_at timestamptz
+  last_sign_in_at timestamptz,
+  -- Set once a sign-in link or Google proves the address; test users have.
+  email_confirmed_at timestamptz default now()
 );
 
 create function auth.jwt() returns jsonb language sql stable as $$
