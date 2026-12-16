@@ -10,11 +10,12 @@
 --
 -- The invite is matched by the signed-in account's confirmed email, so it
 -- needs no token: a sign-in link or Google already proves the address. Same
--- shape as plan_grants and tool_grants: no client can read or write the
--- table; admins use it only through admin_* functions that check
+-- idea as plan_grants and tool_grants, but kept in `private`, since it
+-- belongs to no workspace yet: no client can read or write it; admins use
+-- it only through admin_* functions that check
 -- private.is_platform_admin() and leave a row in private.admin_audit.
 
-create table public.customer_invites (
+create table private.customer_invites (
   id uuid primary key default gen_random_uuid(),
   email text not null check (email = lower(btrim(email)) and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   plan public.plan_key not null,
@@ -32,11 +33,11 @@ create table public.customer_invites (
 
 -- One open invite per address: a new one replaces it.
 create unique index customer_invites_open_email_idx
-  on public.customer_invites (email)
+  on private.customer_invites (email)
   where claimed_at is null and revoked_at is null;
 
-alter table public.customer_invites enable row level security;
-revoke all on public.customer_invites from public, anon, authenticated, service_role;
+alter table private.customer_invites enable row level security;
+revoke all on private.customer_invites from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Using an invite: when its person creates their first workspace
@@ -51,7 +52,7 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_email text;
-  v_invite public.customer_invites;
+  v_invite private.customer_invites;
 begin
   select lower(u.email::text) into v_email
   from auth.users u
@@ -61,7 +62,7 @@ begin
   end if;
 
   select * into v_invite
-  from public.customer_invites i
+  from private.customer_invites i
   where i.email = v_email
     and i.claimed_at is null and i.revoked_at is null
     and (i.ends_at is null or i.ends_at > now())
@@ -76,7 +77,7 @@ begin
           v_invite.selected_modules, v_invite.invited_by)
   on conflict (tenant_id) do nothing;
 
-  update public.customer_invites i
+  update private.customer_invites i
   set claimed_at = now(), claimed_tenant_id = p_tenant_id
   where i.id = v_invite.id;
 
@@ -197,12 +198,12 @@ begin
     return;
   end if;
 
-  update public.customer_invites i
+  update private.customer_invites i
   set revoked_at = now()
   where i.email = v_email and i.claimed_at is null and i.revoked_at is null
   returning i.id into v_replaced;
 
-  insert into public.customer_invites (email, plan, selected_modules, ends_at, note, invited_by)
+  insert into private.customer_invites (email, plan, selected_modules, ends_at, note, invited_by)
   values (v_email, p_plan::public.plan_key, coalesce(p_modules, '{}'), p_ends_at, btrim(p_note),
           (select auth.uid()))
   returning id into v_id;
@@ -244,7 +245,7 @@ begin
     i.created_at, i.claimed_at, i.claimed_tenant_id,
     (select t.name from public.tenants t where t.id = i.claimed_tenant_id),
     i.revoked_at
-  from public.customer_invites i
+  from private.customer_invites i
   order by i.created_at desc, i.id desc
   limit 100;
 end;
@@ -259,7 +260,7 @@ declare
   v_email text;
 begin
   perform private.require_platform_admin();
-  update public.customer_invites i
+  update private.customer_invites i
   set revoked_at = now()
   where i.id = p_invite_id and i.claimed_at is null and i.revoked_at is null
   returning i.email into v_email;
