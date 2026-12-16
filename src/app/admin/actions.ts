@@ -4,13 +4,22 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isPlatformAdmin } from "@/lib/admin/platform";
 import { loadWorkspace } from "@/lib/admin/data";
-import { endOfDayUtc, entitlementsFor } from "@/lib/admin/facts";
+import { endOfDayUtc, entitlementsFor, formatDay } from "@/lib/admin/facts";
 import { getUser } from "@/lib/auth";
-import { isPlanKey, moduleChoiceProblem } from "@/lib/billing/plans";
+import { PLANS, isPlanKey, moduleChoiceProblem } from "@/lib/billing/plans";
+import { customerInviteMessage, deliverEmail } from "@/lib/email";
 import { isExtraKey } from "@/lib/entitlements";
+import { getSiteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
-export type AdminState = { error?: string; done?: string };
+export type AdminState = {
+  error?: string;
+  done?: string;
+  /** A page to go to next, shown under the message. */
+  link?: { href: string; label: string };
+  /** A link for the admin to copy and send themselves, when the email didn't go. */
+  copy?: string;
+};
 
 const uuid = z.uuid();
 const NOT_FOUND = "We couldn't find that.";
@@ -218,4 +227,103 @@ export async function requeueSync(
         error:
           "Nothing was queued: a sync is already waiting or running, or the connection isn't active.",
       };
+}
+
+const inviteEmail = z.email().max(254);
+
+/**
+ * Invites a new customer: records the plan they'll have and emails them a
+ * sign-up link. The plan is given to the first workspace they create, by the
+ * database (create_tenant), when they sign in with this address. Someone who
+ * already owns a workspace is pointed at its page instead.
+ */
+export async function createCustomerInvite(
+  _prev: AdminState,
+  formData: FormData,
+): Promise<AdminState> {
+  const supabase = await adminClient();
+  if (!supabase) return { error: NOT_FOUND };
+
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!inviteEmail.safeParse(email).success) return { error: "That email doesn't look right." };
+  const planKey = formData.get("plan");
+  if (!isPlanKey(planKey)) return { error: "Pick a plan." };
+  const plan = PLANS[planKey];
+  const picked =
+    plan.moduleChoices > 0
+      ? formData
+          .getAll("module")
+          .map(String)
+          .filter((key) => key !== "")
+      : [];
+  if (picked.length > 0) {
+    const problem = moduleChoiceProblem(plan, picked);
+    if (problem) return { error: problem };
+  }
+  const note = noteFrom(formData);
+  if (!note) return { error: NEED_NOTE };
+  if (note.length > 500) return { error: "Keep the note under 500 characters." };
+  const message = String(formData.get("message") ?? "").trim();
+  if (message.length > 1000) return { error: "Keep the message under 1,000 characters." };
+  const ends = endsAtFrom(formData);
+  if ("error" in ends) return ends;
+
+  const { data, error } = await supabase
+    .rpc("admin_create_customer_invite", {
+      p_email: email,
+      p_plan: planKey,
+      p_modules: picked,
+      p_ends_at: ends.endsAt,
+      p_note: note,
+    })
+    .single<{
+      invite_id: string | null;
+      existing_tenant_id: string | null;
+      existing_tenant_name: string | null;
+    }>();
+  if (error || !data) return { error: FAILED };
+  if (data.existing_tenant_id) {
+    return {
+      error: `${email} already owns the workspace “${data.existing_tenant_name ?? "unnamed"}”. An invite only applies to a new workspace, so give the plan on its page instead.`,
+      link: { href: `/admin/${data.existing_tenant_id}`, label: "Open their workspace" },
+    };
+  }
+  revalidatePath("/admin/invites");
+
+  const link = `${await getSiteUrl()}/login`;
+  const delivery = await deliverEmail(
+    customerInviteMessage({
+      to: email,
+      planName: plan.name,
+      endsOn: ends.endsAt ? formatDay(ends.endsAt) : null,
+      link,
+      message,
+    }),
+  );
+  if (delivery.outcome === "sent") {
+    return { done: `Invited. ${email} has an email with the sign-up link.` };
+  }
+  return {
+    done: `Invited, but the email didn't go (${delivery.detail.replace(/\.$/, "")}). Send them this link yourself, and tell them to sign in with ${email}:`,
+    copy: link,
+  };
+}
+
+/** Withdraws an invite nobody has used yet. */
+export async function revokeCustomerInvite(
+  inviteId: string,
+  _prev: AdminState,
+): Promise<AdminState> {
+  const supabase = await adminClient();
+  if (!supabase || !uuid.safeParse(inviteId).success) return { error: NOT_FOUND };
+  const { data, error } = await supabase.rpc("admin_revoke_customer_invite", {
+    p_invite_id: inviteId,
+  });
+  if (error) return { error: FAILED };
+  revalidatePath("/admin/invites");
+  return data === true
+    ? { done: "Withdrawn. Signing up with that email no longer gives the plan." }
+    : { error: "There was nothing to withdraw: it was already used or withdrawn." };
 }
