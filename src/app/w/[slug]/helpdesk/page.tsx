@@ -123,7 +123,7 @@ import { requiredItems, sortItems } from "@/lib/setup/items";
 import { addTicketToManual } from "../(app)/helpdesk/manual/actions";
 import { AskButton } from "../(app)/helpdesk/manual/editor";
 import { MessageFiles, type ShownFile } from "./attachments";
-import { AutoOpen, BulkBar, BulkBox, BulkProvider, ExportList, NewFolderDialog } from "./bulk";
+import { AutoOpen, BulkBar, BulkBox, BulkProvider, NewFolderDialog } from "./bulk";
 import { Composer } from "./composer";
 import { loadCustomerSide, type CustomerSide } from "./data";
 import {
@@ -1352,11 +1352,6 @@ export default async function HelpdeskPage({
                   }`,
                 }))}
               manageHref={`/w/${tenant.slug}/settings/helpdesk#folders`}
-              extra={
-                canManage(role) && canWrite ? (
-                  <ExportList slug={tenant.slug} ids={list.map((row) => row.id)} />
-                ) : null
-              }
             />
           </header>
           <form className="relative px-4 pb-2.5" role="search" action={base}>
@@ -1595,7 +1590,6 @@ export default async function HelpdeskPage({
               snoozeChoices={choices}
               shelf={shelfView}
               closedView={choice.kind === "built" && choice.key === "closed"}
-              canExport={canManage(role)}
             />
           )}
         </section>

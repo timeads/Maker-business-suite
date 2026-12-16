@@ -455,8 +455,8 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   reopens a conversation takes it off its shelf (a trigger). Deleting for
   good is manager-only and only from the Trash; nothing empties it by
   itself. Ticked rows change together through one checked function
-  (`bulk_update_tickets`); the list exports as a spreadsheet without message
-  text (`lib/helpdesk/export.ts`, managers). Tag changes are logged by a
+  (`bulk_update_tickets`). There is no spreadsheet export of conversations
+  (the owner took it out). Tag changes are logged by a
   trigger on `ticket_tags`. Tag groups are a config (`tag_groups`). Formatting is a
   small document (`lib/helpdesk/rich.ts`): the editor hands it over, the
   server checks it and writes the HTML and plain-text parts itself, and the

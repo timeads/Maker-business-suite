@@ -48,7 +48,6 @@ import { isPlain, parseRichDoc, richToText, tidyDoc, type RichDoc } from "@/lib/
 import { SAVED_VIEWS_KEY, parseSavedViews, savedViewsSchema } from "@/lib/helpdesk/saved-views";
 import { DESK_SETTINGS_KEY, deskSettingsSchema, parseDeskSettings } from "@/lib/helpdesk/settings";
 import { isShelf } from "@/lib/helpdesk/views";
-import { exportName, ticketsCsv, type ExportRow } from "@/lib/helpdesk/export";
 import { TAG_GROUPS_KEY, parseTagGroups, tagGroupsSchema } from "@/lib/helpdesk/tag-groups";
 import { postAlert } from "@/lib/messages/alerts";
 import { handlesFor, nameOf, type Person } from "@/lib/messages/format";
@@ -1285,77 +1284,6 @@ export async function bulkUpdate(
   }
   done(slug);
   return { count: Number(data ?? 0) };
-}
-
-/**
- * The conversations named, as a spreadsheet: who, what about, where it stands
- * and when. No message text. Owners and admins only; each row is read as this
- * person, so only what they can see comes out.
- */
-export async function exportTickets(
-  slug: string,
-  ids: string[],
-): Promise<{ error?: string; csv?: string; name?: string }> {
-  const ctx = await context(slug);
-  if ("error" in ctx) return { error: ctx.error };
-  if (!canManage(ctx.role)) return { error: "Only owners and admins can export conversations." };
-  const clean = [...new Set(ids.filter((id) => ID.test(id)))].slice(0, 2000);
-  if (clean.length === 0) return { error: "There is nothing in this list to export." };
-  const { data: people } = await ctx.supabase.rpc("chat_people", { p_tenant_id: ctx.tenant.id });
-  const team = (people ?? []) as Person[];
-  const rows: ExportRow[] = [];
-  for (let at = 0; at < clean.length; at += 200) {
-    const chunk = clean.slice(at, at + 200);
-    const [{ data: tickets, error }, { data: facts }] = await Promise.all([
-      ctx.supabase
-        .from("tickets")
-        .select(
-          "id, number, subject, status, shelf, priority, assignee_id, created_at, last_message_at, first_reply_at, closed_at, ai_kind, ai_mood, contacts(email, name), ticket_tags(tags(name))",
-        )
-        .eq("tenant_id", ctx.tenant.id)
-        .in("id", chunk),
-      ctx.supabase.rpc("ticket_list_facts", { p_ticket_ids: chunk }),
-    ]);
-    if (error) return { error: "The export couldn't be made. Try again in a moment." };
-    const counts = new Map(
-      ((facts ?? []) as { ticket_id: string; message_count: number }[]).map((f) => [
-        f.ticket_id,
-        f.message_count,
-      ]),
-    );
-    for (const t of (tickets ?? []) as unknown as Record<string, unknown>[]) {
-      const contact = (Array.isArray(t.contacts) ? t.contacts[0] : t.contacts) as {
-        email: string;
-        name: string | null;
-      } | null;
-      const owner = team.find((person) => person.user_id === t.assignee_id);
-      rows.push({
-        number: Number(t.number),
-        subject: String(t.subject),
-        customer_name: contact?.name ?? null,
-        customer_email: contact?.email ?? null,
-        status: String(t.shelf ?? (t.status === "pending" ? "in progress" : t.status)),
-        priority: String(t.priority),
-        assignee: owner ? nameOf(owner) : null,
-        tags: ((t.ticket_tags as { tags: { name: string } | { name: string }[] | null }[]) ?? [])
-          .map((tt) => (Array.isArray(tt.tags) ? tt.tags[0]?.name : tt.tags?.name))
-          .filter((name): name is string => Boolean(name)),
-        messages: counts.get(String(t.id)) ?? 0,
-        created_at: String(t.created_at),
-        last_message_at: String(t.last_message_at),
-        first_reply_at: (t.first_reply_at as string | null) ?? null,
-        closed_at: (t.closed_at as string | null) ?? null,
-        kind: (t.ai_kind as string | null) ?? null,
-        mood: (t.ai_mood as string | null) ?? null,
-      });
-    }
-  }
-  // Newest first, as the owner's help desk exports them.
-  rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return {
-    csv: ticketsCsv(rows),
-    name: exportName(localDay(new Date(), ctx.tenant.timezone)),
-  };
 }
 
 // ---------------------------------------------------------------------------

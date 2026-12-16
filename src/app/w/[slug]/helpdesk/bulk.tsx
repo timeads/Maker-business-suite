@@ -12,19 +12,13 @@ import {
   useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Check, Download, OctagonAlert, Trash2, X } from "lucide-react";
+import { Archive, Check, OctagonAlert, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils";
-import {
-  bulkUpdate,
-  exportTickets,
-  saveFolder,
-  type BulkChange,
-  type HelpdeskState,
-} from "./actions";
+import { bulkUpdate, saveFolder, type BulkChange, type HelpdeskState } from "./actions";
 
 type Option = { value: string; label: string };
 
@@ -88,7 +82,6 @@ export function BulkBar({
   snoozeChoices,
   shelf,
   closedView,
-  canExport,
 }: {
   slug: string;
   /** Every conversation in the list, in order, for "tick all". */
@@ -99,7 +92,6 @@ export function BulkBar({
   /** The shelf being looked at, if any: its rows are restored rather than shelved. */
   shelf: "archived" | "spam" | "trash" | null;
   closedView: boolean;
-  canExport: boolean;
 }) {
   const router = useRouter();
   const ticked = useContext(Ticked);
@@ -142,16 +134,6 @@ export function BulkBar({
       setTag("");
       router.refresh();
     });
-  const download = () =>
-    start(async () => {
-      const result = await exportTickets(slug, [...ticked.ids]);
-      if (result.error || !result.csv) {
-        setWords({ text: result.error ?? "The export couldn't be made.", bad: true });
-        return;
-      }
-      saveFile(result.csv, result.name ?? "conversations.csv");
-    });
-
   return (
     <div
       role="toolbar"
@@ -207,17 +189,6 @@ export function BulkBar({
               onClick={() => run({ shelf: "trash" }, "moved to the Trash")}
             >
               <Trash2 aria-hidden />
-            </button>
-          )}
-          {canExport && (
-            <button
-              type="button"
-              className={iconButton}
-              title="Export the ticked conversations (CSV)"
-              aria-label="Export the ticked conversations as a spreadsheet"
-              onClick={download}
-            >
-              <Download aria-hidden />
             </button>
           )}
           <button
@@ -354,52 +325,6 @@ function Said({ words }: { words: { text: string; bad: boolean } }) {
     >
       {words.text}
     </p>
-  );
-}
-
-/** Hands a file made on the server to the browser to save. */
-function saveFile(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** "Export this list": the whole list as a spreadsheet. Owners and admins. */
-export function ExportList({ slug, ids }: { slug: string; ids: string[] }) {
-  const [busy, start] = useTransition();
-  const [problem, setProblem] = useState<string | null>(null);
-  return (
-    <>
-      <button
-        type="button"
-        disabled={busy || ids.length === 0}
-        title="Export this list as a spreadsheet (CSV)"
-        aria-label="Export this list as a spreadsheet"
-        className={cn(iconButton, "disabled:opacity-40")}
-        onClick={() =>
-          start(async () => {
-            const result = await exportTickets(slug, ids);
-            if (result.error || !result.csv) setProblem(result.error ?? "No export came back.");
-            else {
-              setProblem(null);
-              saveFile(result.csv, result.name ?? "conversations.csv");
-            }
-          })
-        }
-      >
-        <Download aria-hidden />
-      </button>
-      {problem && (
-        <span role="alert" className="text-brick basis-full text-xs">
-          {problem}
-        </span>
-      )}
-    </>
   );
 }
 

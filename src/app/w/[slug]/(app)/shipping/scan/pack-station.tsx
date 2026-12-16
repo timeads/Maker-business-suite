@@ -372,7 +372,10 @@ export function PackStation({
 
   return (
     <div className="grid gap-4">
-      <Card>
+      {/* Pinned to the top while the list scrolls: a scanner types into this box, and a
+          browser brings a box being typed into back on screen, which used to throw the
+          page back to the top with every scan. */}
+      <Card className="sticky top-2 z-20 shadow-sm">
         <CardContent className="flex flex-col gap-2 pt-5">
           <form onSubmit={onScan} className="flex flex-col gap-1.5">
             <Label htmlFor="scan-box">Scanner</Label>
@@ -391,31 +394,6 @@ export function PackStation({
               placeholder="Scan a packing slip, or type an order number"
             />
           </form>
-          <p className="text-muted-foreground text-xs">
-            Barcode scanners type into this box and press Enter. Scan the order first, then each
-            item.
-          </p>
-          <label
-            className="flex w-fit items-center gap-2 text-xs"
-            title="Kept on this computer only"
-          >
-            <input
-              type="checkbox"
-              checked={settings.autoPrint}
-              onChange={(event) => {
-                saveSettings({ autoPrint: event.target.checked });
-                setSaid({
-                  ok: true,
-                  text: event.target.checked
-                    ? "Auto-print is on: the label is bought and printed when the last item is scanned."
-                    : "Auto-print is off: press Verify & print.",
-                });
-                focus();
-              }}
-            />
-            <Printer className="size-3.5" aria-hidden />
-            Print the label as soon as every item is scanned
-          </label>
           <div aria-live="assertive" className="empty:hidden">
             {said && (
               <p
@@ -441,6 +419,29 @@ export function PackStation({
           </div>
         </CardContent>
       </Card>
+      <div className="-mt-2 flex flex-col gap-2 px-1">
+        <p className="text-muted-foreground text-xs">
+          Barcode scanners type into this box and press Enter. Scan the order first, then each item.
+        </p>
+        <label className="flex w-fit items-center gap-2 text-xs" title="Kept on this computer only">
+          <input
+            type="checkbox"
+            checked={settings.autoPrint}
+            onChange={(event) => {
+              saveSettings({ autoPrint: event.target.checked });
+              setSaid({
+                ok: true,
+                text: event.target.checked
+                  ? "Auto-print is on: the label is bought and printed when the last item is scanned."
+                  : "Auto-print is off: press Verify & print.",
+              });
+              focus();
+            }}
+          />
+          <Printer className="size-3.5" aria-hidden />
+          Print the label as soon as every item is scanned
+        </label>
+      </div>
 
       {order && finished && (
         <DoneCard
