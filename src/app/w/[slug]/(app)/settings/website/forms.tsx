@@ -57,12 +57,12 @@ export function AddressesForm({
           <Input
             id={`${id}-live`}
             name="live"
-            type="url"
+            type="text"
             inputMode="url"
             autoComplete="off"
             placeholder="https://yourname.com"
             defaultValue={live ?? ""}
-            aria-describedby={`${id}-live-help`}
+            aria-describedby={`${id}-live-help ${id}-address-help`}
           />
           <p id={`${id}-live-help`} className="text-muted-foreground text-meta">
             Where people see your site.
@@ -73,18 +73,21 @@ export function AddressesForm({
           <Input
             id={`${id}-preview`}
             name="preview"
-            type="url"
+            type="text"
             inputMode="url"
             autoComplete="off"
             placeholder="https://preview.yourname.com"
             defaultValue={preview ?? ""}
-            aria-describedby={`${id}-preview-help`}
+            aria-describedby={`${id}-preview-help ${id}-address-help`}
           />
           <p id={`${id}-preview-help`} className="text-muted-foreground text-meta">
             Where your host puts the preview of your draft.
           </p>
         </div>
       </div>
+      <p id={`${id}-address-help`} className="text-muted-foreground text-meta">
+        Just the address of the site, like https://yourname.com.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <SaveButton disabled={pending}>{pending ? "Saving…" : "Save addresses"}</SaveButton>
         <FormMessage>{said.error}</FormMessage>

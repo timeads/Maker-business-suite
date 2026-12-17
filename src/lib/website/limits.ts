@@ -61,6 +61,14 @@ export const YEAR_MAX = 9999;
 /** A piece's size is above 0 and below this (inches or whatever the maker measures in). */
 export const SIZE_MAX = 100000;
 
+/**
+ * A web address the site keeps (the Instagram link): the same rule as the
+ * database's `private.website_url`, which refuses anything else. https only, a
+ * host of letters, digits, dots and dashes (so no name or password), an
+ * optional port, then no spaces.
+ */
+export const SITE_LINK = /^https:\/\/[a-z0-9.-]*[a-z0-9](:[0-9]{1,5})?([/?#]\S*)?$/i;
+
 /** Over the hint (worth a gentle word) or over the cap (won't save). */
 export function lengthNote(value: string, limit: FieldLimit): "ok" | "long" | "too_long" {
   if (value.length > limit.max) return "too_long";

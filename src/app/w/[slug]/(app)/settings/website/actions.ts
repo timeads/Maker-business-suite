@@ -34,9 +34,16 @@ async function context(
   return { tenant: ctx.tenant, supabase: await createClient() };
 }
 
+/** Only our own functions' plain words (22023, 42501, P0002) reach the page; never Postgres's. */
 function refusal(error: { code?: string; message?: string } | null): string {
-  if (error && ["22023", "P0001", "42501"].includes(error.code ?? "")) {
-    return error.message ?? OOPS;
+  const message = error?.message?.trim() ?? "";
+  if (
+    error &&
+    ["22023", "42501", "P0002"].includes(error.code ?? "") &&
+    message !== "" &&
+    !/^permission denied\b/i.test(message)
+  ) {
+    return message;
   }
   if (error) console.error(`Website settings write failed: ${error.code ?? ""}`);
   return OOPS;

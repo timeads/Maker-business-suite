@@ -3,11 +3,14 @@
 // only the saved live address's host, redirects followed by hand (at most three, same host), a
 // timeout and a byte cap. A host written as an IP address, localhost or a private name is
 // refused by its text, and a name that leads into a private network is refused after it is
-// looked up, so the server never reaches back inside a network.
+// looked up, so the server never reaches back inside a network (both checks live in
+// public-host.ts, shared with safe-fetch.ts and the build hooks).
 //
 // The network is passed in (`deps`), so the rules are tested without one.
 
-import { isPrivateAddress, parseIpv4, parseIpv6 } from "@/lib/design/link-check";
+import { defaultResolve, isPublicHostName, resolvesPublicly, type Resolve } from "./public-host";
+
+export { isPublicHostName };
 
 export const PHOTO_FETCH_MAX_BYTES = 25 * 1024 * 1024;
 export const PHOTO_FETCH_TIMEOUT_MS = 15_000;
@@ -22,33 +25,8 @@ export type FetchBytesDeps = {
   /** Fetch without following redirects. */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Every address a host name leads to. */
-  resolve?: (host: string) => Promise<string[]>;
+  resolve?: Resolve;
 };
-
-const PRIVATE_SUFFIXES = [
-  "localhost",
-  "local",
-  "internal",
-  "localdomain",
-  "lan",
-  "home",
-  "intranet",
-  "corp",
-  "test",
-  "invalid",
-  "example",
-  "onion",
-];
-
-/** Whether a host name may be fetched at all, judged from its text: a public name, never an IP. */
-export function isPublicHostName(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, "");
-  if (host === "" || host.startsWith("[") || host.includes(":")) return false;
-  if (parseIpv6(host) || parseIpv4(host) !== null) return false;
-  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) return false;
-  const last = host.split(".").pop() ?? "";
-  return !/^\d+$/.test(last) && !PRIVATE_SUFFIXES.includes(last);
-}
 
 /** The saved live address as a URL we may fetch from, or null. */
 export function liveSite(liveUrl: string | null | undefined): URL | null {
@@ -94,12 +72,6 @@ export function sniffPhotoType(
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
   if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
   return null;
-}
-
-async function defaultResolve(host: string): Promise<string[]> {
-  const { lookup } = await import("node:dns/promises");
-  const found = await lookup(host, { all: true, verbatim: true });
-  return found.map((entry) => entry.address);
 }
 
 /** Reads a body up to `max` bytes; null when it is longer. */
@@ -154,13 +126,7 @@ export async function fetchSiteBytes(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     for (let hop = 0; ; hop += 1) {
-      let addresses: string[];
-      try {
-        addresses = await resolve(url.hostname);
-      } catch {
-        return { error: "We couldn't find your site." };
-      }
-      if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+      if (!(await resolvesPublicly(url.hostname, resolve))) {
         return { error: "We couldn't find your site." };
       }
       const res = await doFetch(url.toString(), {

@@ -6,10 +6,16 @@
  * `website_hook_url`, named by the workspace (CLAUDE.md rule 2). It is a
  * secret: it is never logged, never returned and never put in a reason, and
  * neither is a fetch error's own message (which can carry it).
+ *
+ * The address is fenced like every other request we make to an address a
+ * person typed: a public https name by its text (`checkSiteAddress`), and
+ * every address it leads to public (`resolvesPublicly`), looked up just
+ * before the POST. Redirects are never followed.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminClient, withTenant } from "../supabase/admin";
+import { defaultResolve, resolvesPublicly, type Resolve } from "./public-host";
 import { checkSiteAddress } from "./safe-fetch";
 import type { HookKind } from "./types";
 
@@ -21,6 +27,8 @@ export const HOOK_TIMEOUT_MS = 10_000;
 export type HookDeps = {
   admin?: SupabaseClient;
   fetch?: typeof fetch;
+  /** Every address a host name leads to (the system's lookup by default). */
+  resolve?: Resolve;
   timeoutMs?: number;
 };
 
@@ -65,6 +73,13 @@ export async function callHook(
     return {
       ok: false,
       reason: `Your ${NAMES[kind]} hook isn't an address we can call. Save it again in Settings → Website.`,
+    };
+  }
+
+  if (!(await resolvesPublicly(url.hostname, deps.resolve ?? defaultResolve))) {
+    return {
+      ok: false,
+      reason: `Your ${NAMES[kind]} hook doesn't lead to a public website. Save it again in Settings → Website.`,
     };
   }
 

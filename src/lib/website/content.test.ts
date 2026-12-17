@@ -170,7 +170,17 @@ describe("rows from the database", () => {
       draft: true,
       version: 2,
       draft_revision: 9,
+      published_at: null,
     });
+    expect(
+      fromDraftRow(
+        { version: 2, draft_revision: 9, published_at: "2026-12-01T10:00:00Z", content: snapshot },
+        url,
+      ),
+    ).toMatchObject({ draft: true, version: 2, published_at: "2026-12-01T10:00:00Z" });
+    expect(
+      fromDraftRow({ version: 0, draft_revision: 1, published_at: null, content: snapshot }, url),
+    ).toMatchObject({ draft: true, version: 0, published_at: null });
     expect(fromDraftRow(null, url)).toBeNull();
     expect(fromDraftRow({ version: 2 }, url)).toBeNull();
   });

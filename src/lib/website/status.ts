@@ -7,12 +7,12 @@
  * Precedence, first that holds wins:
  *
  * 1. "Publishing…": a publish was asked for less than WAIT_MS ago, its hook
- *    didn't fail, and the live site doesn't yet show the published version
- *    (or couldn't be read, which is usual mid-build). Publishing outranks the
+ *    is saved and didn't fail, and the live site doesn't yet show the
+ *    published version (or couldn't be read, which is usual mid-build). Publishing outranks the
  *    preview because it is what reaches visitors.
  * 2. "Preview building…": a preview was asked for less than WAIT_MS ago, its
- *    hook didn't fail, and the preview site's draft revision is still below
- *    the one saved when Preview was pressed.
+ *    hook is saved and didn't fail, and the preview site's draft revision is
+ *    still below the one saved when Preview was pressed.
  * 3. "Preview ready": the preview shows that revision or later and nothing
  *    was edited since Preview was pressed (an edit makes it stale), and
  *    there is something unpublished to look at.
@@ -190,6 +190,7 @@ export function statusLine(
   const publishAt = time(facts.publish_requested_at);
   if (
     publishAt !== null &&
+    facts.publish_hook_set &&
     facts.published_version > 0 &&
     !liveShowsPublished &&
     !hookFailedSince(facts, "publish", publishAt)
@@ -209,7 +210,8 @@ export function statusLine(
   if (previewAt !== null && wanted !== null && facts.preview_url) {
     const shown = preview?.draftRevision ?? null;
     const ready = shown !== null && shown >= wanted;
-    if (!ready && !hookFailedSince(facts, "preview", previewAt)) {
+    // With no preview hook saved, nothing was asked to build.
+    if (!ready && facts.preview_hook_set && !hookFailedSince(facts, "preview", previewAt)) {
       if (now - previewAt < WAIT_MS) return line("preview_building", note);
       note ??= "We couldn't confirm the preview was built. Try Preview again.";
     }

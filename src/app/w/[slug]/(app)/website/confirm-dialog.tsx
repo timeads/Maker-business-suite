@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 
 /**
  * "Are you sure?" as a real modal (the browser's own <dialog>: focus stays
- * inside, Escape closes it). Shown while `open`; the confirm button is the
- * dialog's one filled button.
+ * inside, Escape closes it). The dialog is always in the page and is opened
+ * and closed with `showModal()` / `close()`, so the browser hands focus back
+ * to whatever opened it; we also put focus back on that element ourselves.
+ * Shown while `open`; the confirm button is the dialog's one filled button
+ * and takes focus when it opens.
  */
 export function ConfirmDialog({
   open,
@@ -28,24 +31,46 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<Element | null>(null);
+  // Whether the page still means it to be open, so a close we asked for
+  // ourselves (after Confirm) isn't taken for a Cancel.
+  const wanted = useRef(open);
   const titleId = useId();
   const bodyId = useId();
 
   useEffect(() => {
+    wanted.current = open;
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      opener.current = document.activeElement;
+      dialog.showModal();
+      confirmRef.current?.focus();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  if (!open) return null;
+  const restoreFocus = () => {
+    const back = opener.current;
+    opener.current = null;
+    if (back instanceof HTMLElement && back.isConnected) back.focus();
+  };
+
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      className="fixed inset-0 m-0 grid h-full max-h-none w-full max-w-none place-items-center overflow-y-auto bg-transparent p-4 backdrop:bg-black/50"
-      onClose={onCancel}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none place-items-center overflow-y-auto bg-transparent p-4 backdrop:bg-black/50 open:grid"
+      onCancel={(event) => {
+        // Escape does nothing while the action is under way.
+        if (busy) event.preventDefault();
+      }}
+      onClose={() => {
+        restoreFocus();
+        if (wanted.current) onCancel();
+      }}
       onPointerDown={(event) => {
         // A press on the dialog itself, not on the box in it, is a press on the backdrop.
         if (event.target === event.currentTarget && !busy) onCancel();
@@ -63,11 +88,11 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button
+            ref={confirmRef}
             type="button"
             variant={danger ? "dark" : "default"}
             onClick={onConfirm}
             disabled={busy}
-            autoFocus
           >
             {confirm}
           </Button>

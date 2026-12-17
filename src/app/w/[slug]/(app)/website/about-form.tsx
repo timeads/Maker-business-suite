@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DraftText } from "@/lib/website/data";
-import { SITE_TEXT_LIMITS } from "@/lib/website/limits";
+import { SITE_LINK, SITE_TEXT_LIMITS } from "@/lib/website/limits";
 import type { SiteTextPatch } from "@/lib/website/types";
 import { saveSiteText } from "./actions";
 import { WordsField } from "./fields";
@@ -16,11 +16,10 @@ type Words = Omit<DraftText, "about_photo">;
 // The database refuses a link or an email that isn't whole yet, so these two
 // wait to be saved until they look complete (or are emptied): typing one never
 // flashes an error. The same rules as the database's own checks.
-const LINK = /^https:\/\/[a-z0-9.-]*[a-z0-9](:[0-9]{1,5})?([/?#]\S*)?$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WAITING: Partial<Record<keyof Words, { rule: RegExp; help: string }>> = {
   instagram_url: {
-    rule: LINK,
+    rule: SITE_LINK,
     help: "We'll save this once it's a full link starting with https://",
   },
   contact_email: { rule: EMAIL, help: "We'll save this once it's a full email address." },

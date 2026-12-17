@@ -26,6 +26,7 @@ import {
   PIECE_LIMITS,
   SITE_TEXT_LIMITS,
   SIZE_LABELS,
+  SITE_LINK,
   SIZE_MAX,
   YEAR_MAX,
   YEAR_MIN,
@@ -121,19 +122,16 @@ function readYear(value: unknown): number | null {
 
 function readSize(value: unknown): number | null {
   const n = typeof value === "string" && value.trim() !== "" ? Number(value.trim()) : value;
-  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0 || n > SIZE_MAX) return null;
-  return Math.round(n * 100) / 100;
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const size = Math.round(n * 100) / 100;
+  // Above 0 and under SIZE_MAX, as the database keeps it.
+  return size > 0 && size < SIZE_MAX ? size : null;
 }
 
+/** Only a link the database's `private.website_url` would keep (`SITE_LINK`), else blank. */
 function readInstagram(value: unknown): string {
   const text = cleanText(value, SITE_TEXT_LIMITS.instagram_url.max);
-  if (!text) return "";
-  try {
-    const url = new URL(text);
-    return url.protocol === "https:" && !url.username && !url.password ? text : "";
-  } catch {
-    return "";
-  }
+  return text && SITE_LINK.test(text) ? text : "";
 }
 
 function readEmail(value: unknown): string {
@@ -283,7 +281,7 @@ export const importContentSchema = z.object({
         photo_id: photoId,
         alt: text(PIECE_LIMITS.alt.max),
         year: z.number().int().min(YEAR_MIN).max(YEAR_MAX).nullable(),
-        size: z.number().positive().max(SIZE_MAX).nullable(),
+        size: z.number().positive().lt(SIZE_MAX).nullable(),
         size_label: z.enum(SIZE_LABELS),
         materials: text(PIECE_LIMITS.materials.max),
         hero: z.boolean(),

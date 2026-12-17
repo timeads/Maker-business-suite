@@ -171,6 +171,37 @@ describe("parseSiteExport", () => {
     expect(odd.skipped.map((s) => s.what)).toEqual(["Instagram link", "Contact email"]);
   });
 
+  it("keeps only an Instagram link the database would keep", () => {
+    const read = (link: string) => {
+      const got = parseSiteExport({ site: { instagram_url: link } }, LIVE);
+      if ("error" in got) throw new Error(got.error);
+      return got.site.instagram_url;
+    };
+    expect(read("https://instagram.com/maker?hl=en")).toBe("https://instagram.com/maker?hl=en");
+    for (const link of [
+      "https://me@instagram.com/maker",
+      "https://me:pw@instagram.com/maker",
+      "https://[::1]/maker",
+      "https://instagram.com/my maker",
+      "https://instagram_com/maker",
+      "http://instagram.com/maker",
+    ]) {
+      expect(read(link), link).toBe("");
+    }
+  });
+
+  it("keeps a size only when it is above 0 and under the cap, after rounding", () => {
+    const sizes = (size: unknown) => {
+      const got = parseSiteExport({ pieces: [{ title: "A", photo: photo("a"), size }] }, LIVE);
+      if ("error" in got) throw new Error(got.error);
+      return got.pieces[0].size;
+    };
+    expect(sizes(99999.99)).toBe(99999.99);
+    expect(sizes(100000)).toBeNull();
+    expect(sizes(99999.999)).toBeNull();
+    expect(sizes(0.001)).toBeNull();
+  });
+
   it("reads an empty export as nothing to copy", () => {
     const empty = parseSiteExport({}, LIVE);
     if ("error" in empty) throw new Error(empty.error);

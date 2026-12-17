@@ -3,8 +3,13 @@
  * for the import its `/content-export.json` and photos). The address is one a
  * person typed, so every read is fenced in:
  *
- * - https only, a real host name (no IP address, no localhost, no single-word
- *   intranet name), the default port, no user name or password;
+ * - https only, a public host name by its text (`isPublicHostName`: no IP
+ *   address, no localhost, no single-word or private intranet name), the
+ *   default port, no user name or password;
+ * - before each request and each followed redirect the name is looked up and
+ *   refused when any address it leads to is private, loopback, link-local,
+ *   carrier-grade NAT, unique-local or multicast (`resolvesPublicly`), so a
+ *   public name can't lead the server back inside a network;
  * - the path is resolved against the saved address and must stay on its host;
  * - redirects are followed by hand, at most three, and only to https on the
  *   SAME host;
@@ -12,14 +17,18 @@
  * - the body is read up to `maxBytes` and no further.
  *
  * It never throws: the answer is `{ok, status, text, bytes, …}` or `{error}`
- * in plain words. Server only (it is handed `fetch`).
+ * in plain words. Server only (it is handed `fetch` and `resolve`).
  */
+
+import { defaultResolve, isPublicHostName, resolvesPublicly, type Resolve } from "./public-host";
 
 export type SafeFetchOptions = {
   timeoutMs?: number;
   maxBytes?: number;
   accept?: string;
   fetch?: typeof fetch;
+  /** Every address a host name leads to (the system's lookup by default). */
+  resolve?: Resolve;
 };
 
 export type SafeFetchResult =
@@ -50,9 +59,7 @@ export function hostRefusal(url: URL): string | null {
   if (host.startsWith("[") || host.includes(":") || IPV4.test(host)) {
     return "Use your site's name, not a number address.";
   }
-  if (host === "localhost" || host.endsWith(".localhost") || !host.includes(".")) {
-    return "That address isn't a public website.";
-  }
+  if (!isPublicHostName(host)) return "That address isn't a public website.";
   if (url.port && url.port !== "443") return "Use your site's usual address, with no port number.";
   return null;
 }
@@ -116,7 +123,13 @@ export async function safeSiteFetch(
   path: string,
   options: SafeFetchOptions = {},
 ): Promise<SafeFetchResult> {
-  const { timeoutMs = 5000, maxBytes = 65536, accept, fetch: fetcher = fetch } = options;
+  const {
+    timeoutMs = 5000,
+    maxBytes = 65536,
+    accept,
+    fetch: fetcher = fetch,
+    resolve = defaultResolve,
+  } = options;
   const base = checkSiteAddress(baseUrl);
   if ("error" in base) return base;
   let url: URL;
@@ -131,6 +144,9 @@ export async function safeSiteFetch(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     for (let hop = 0; ; hop++) {
+      if (!(await resolvesPublicly(url.hostname, resolve))) {
+        return { error: "We couldn't find your site." };
+      }
       const response = await fetcher(url.toString(), {
         method: "GET",
         redirect: "manual",

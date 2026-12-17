@@ -978,9 +978,9 @@ $$;
 
 -- Copies a published version into the draft: the text, the pieces it shows
 -- (by id where they are still here, else new ones) in its order, and the
--- extras of its classes. Pieces it doesn't show are taken away, except hidden
--- ones, which stay at the end, hidden. Every photo a version names is still
--- here (photos are never deleted).
+-- extras of its classes. The draft's pieces it doesn't show are kept, hidden,
+-- at the end (nothing a person made is lost by a restore). Every photo a
+-- version names is still here (photos are never deleted).
 create function public.website_restore(p_tenant_id uuid, p_version int)
 returns void
 language plpgsql security definer set search_path = ''
@@ -1057,9 +1057,7 @@ begin
     where w.id = v_id;
     v_kept := v_kept || v_id;
   end loop;
-  delete from public.website_pieces w
-  where w.tenant_id = p_tenant_id and w.visible and not (w.id = any (v_kept));
-  update public.website_pieces w set position = w.position + 100000
+  update public.website_pieces w set visible = false, position = w.position + 100000
   where w.tenant_id = p_tenant_id and not (w.id = any (v_kept));
   perform private.website_renumber(p_tenant_id);
 
@@ -1402,11 +1400,15 @@ as $$
 $$;
 
 -- The draft, for a build that carries the right token's hash; else null.
+-- `published_at` is the latest version's, null when nothing is published yet.
 create function public.website_draft_content(p_tenant_id uuid, p_token_hash text)
 returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object('version', s.published_version, 'draft_revision', s.draft_revision,
+                            'published_at', (select v.published_at from public.website_versions v
+                                             where v.tenant_id = s.tenant_id
+                                             order by v.version desc limit 1),
                             'content', private.website_snapshot(s.tenant_id))
   from public.website_sites s
   where s.tenant_id = p_tenant_id

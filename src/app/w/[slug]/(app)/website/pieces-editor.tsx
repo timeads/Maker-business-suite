@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -62,7 +62,31 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
 
   const titleOf = (piece: DraftPiece | undefined) => piece?.title.trim() || "Untitled piece";
 
+  // The up or down button last pressed. Moving a row moves its element in the
+  // page, which can drop focus; once the list has drawn again, focus goes back
+  // to that button (or to its other one, if it is now at the end of the list).
+  const listRef = useRef<HTMLOListElement>(null);
+  const pressed = useRef<{ id: string; dir: "up" | "down" } | null>(null);
+  useLayoutEffect(() => {
+    const want = pressed.current;
+    const root = listRef.current;
+    if (!want || !root) return;
+    const active = document.activeElement;
+    const button = (dir: "up" | "down") =>
+      root.querySelector<HTMLButtonElement>(
+        `button[data-move="${dir}"][data-piece="${CSS.escape(want.id)}"]`,
+      );
+    const same = button(want.dir);
+    const other = button(want.dir === "up" ? "down" : "up");
+    // Only put focus back if it was lost or is still on one of this row's two buttons.
+    if (active && active !== document.body && active !== same && active !== other) return;
+    const target = same && !same.disabled ? same : other;
+    if (target && active !== target) target.focus();
+  }, [list]);
+
   const move = (from: number, to: number) => {
+    // One move at a time: a press while the last one is saving is ignored.
+    if (pending) return;
     if (to < 0 || to >= list.length || from === to) return;
     const before = list;
     const next = moveItem(list, from, to);
@@ -206,6 +230,9 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
+          onDragStart={() => {
+            pressed.current = null;
+          }}
           onDragEnd={end}
           accessibility={{
             announcements,
@@ -216,7 +243,11 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
           }}
         >
           <SortableContext items={list.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-            <ol className="flex flex-col gap-2" aria-label="Your pieces, in site order">
+            <ol
+              ref={listRef}
+              className="flex flex-col gap-2"
+              aria-label="Your pieces, in site order"
+            >
               {list.map((piece, index) => (
                 <PieceRow
                   key={piece.id}
@@ -227,7 +258,10 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
                   open={open === piece.id}
                   busy={pending}
                   onToggle={() => setOpen((current) => (current === piece.id ? null : piece.id))}
-                  onMove={(to) => move(index, to)}
+                  onMove={(to) => {
+                    pressed.current = { id: piece.id, dir: to < index ? "up" : "down" };
+                    move(index, to);
+                  }}
                   onLocal={(patch) =>
                     setList((current) => {
                       const next =
@@ -376,7 +410,9 @@ function PieceRow({
             size="sm"
             className="size-9 px-0"
             aria-label={`Move ${title} up`}
-            disabled={busy || index === 0}
+            data-move="up"
+            data-piece={piece.id}
+            disabled={index === 0}
             onClick={() => onMove(index - 1)}
           >
             <ArrowUp aria-hidden />
@@ -387,7 +423,9 @@ function PieceRow({
             size="sm"
             className="size-9 px-0"
             aria-label={`Move ${title} down`}
-            disabled={busy || index === count - 1}
+            data-move="down"
+            data-piece={piece.id}
+            disabled={index === count - 1}
             onClick={() => onMove(index + 1)}
           >
             <ArrowDown aria-hidden />
@@ -461,7 +499,7 @@ function readSize(text: string): number | null | undefined {
   if (!t) return null;
   if (!/^\d+(\.\d+)?$/.test(t)) return undefined;
   const size = Number(t);
-  return size > 0 && size <= SIZE_MAX ? size : undefined;
+  return size > 0 && size < SIZE_MAX ? size : undefined;
 }
 
 function PieceForm({

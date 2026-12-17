@@ -23,6 +23,8 @@ const facts = (over: Partial<StatusFacts> = {}): StatusFacts => ({
     published_revision: 10,
     has_unpublished: false,
     piece_count: 4,
+    publish_hook_set: true,
+    preview_hook_set: true,
   }),
   ...over,
 });
@@ -124,6 +126,31 @@ describe("statusLine", () => {
   it("doesn't wait on a site with no live address", () => {
     const f = facts({ live_url: null, publish_requested_at: ago(MIN), published_version: 4 });
     expect(statusLine(f, null, null, NOW).key).toBe("published");
+  });
+
+  it("never says publishing when no publish hook is saved", () => {
+    const f = facts({
+      publish_requested_at: ago(2 * MIN),
+      published_version: 4,
+      publish_hook_set: false,
+    });
+    expect(statusLine(f, live(3), null, NOW).key).toBe("published");
+    expect(statusLine(f, null, null, NOW).key).toBe("published");
+    expect(statusLine(f, live(3), null, NOW).note).toBeNull();
+  });
+
+  it("never says the preview is building when no preview hook is saved", () => {
+    const f = facts({
+      draft_revision: 12,
+      has_unpublished: true,
+      preview_revision: 12,
+      preview_requested_at: ago(MIN),
+      preview_hook_set: false,
+    });
+    expect(statusLine(f, live(3), preview(11), NOW).key).toBe("unpublished");
+    expect(statusLine(f, live(3), null, NOW).note).toBeNull();
+    // A preview built some other way still shows as ready.
+    expect(statusLine(f, live(3), preview(12), NOW).key).toBe("preview_ready");
   });
 
   it("shows the preview building, then ready", () => {

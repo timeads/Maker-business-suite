@@ -65,14 +65,30 @@ async function context(slug: string): Promise<Ctx | { error: string }> {
   return { user, tenant: ctx.tenant, role: ctx.role, supabase: await createClient() };
 }
 
-/** The database refuses in plain words; anything else is our own short apology. */
+const CLASHED = "Someone else just changed this. Reload the page to see the latest.";
+/** The codes our own functions raise their plain words under (the migration's `raise`s). */
+const OUR_WORDS = new Set(["22023", "42501", "P0002"]);
+
+/**
+ * Our functions refuse in plain words (22023, 42501, P0002); a clash with
+ * someone else's change has its own words; anything else is our own short
+ * apology, never the database's message. A permission error Postgres raised
+ * itself (not one of ours) is an apology too.
+ */
 function refusal(error: { code?: string; message?: string } | null, fallback = OOPS): string {
-  if (error && ["22023", "P0001", "P0002", "42501", "23505"].includes(error.code ?? "")) {
-    return error.message ?? fallback;
+  if (!error) return fallback;
+  const code = error.code ?? "";
+  if (code === "23505") return CLASHED;
+  const message = error.message?.trim() ?? "";
+  if (OUR_WORDS.has(code) && message !== "" && !/^permission denied\b/i.test(message)) {
+    return message;
   }
-  if (error) console.error(`Website write failed: ${error.code ?? ""} ${error.message ?? ""}`);
+  console.error(`Website write failed: ${code}`);
   return fallback;
 }
+
+/** How soon the same build may be asked for again. */
+const REBUILD_COOLDOWN_MS = 20_000;
 
 /** The draft's revision now, after a change. */
 async function revisionOf(ctx: Ctx): Promise<number> {
@@ -306,6 +322,21 @@ export async function rebuildSite(slug: string, kind: HookKind): Promise<EditRes
   if (kind !== "publish" && kind !== "preview") return { error: "That isn't a build we know." };
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
+  // One press at a time per workspace: the same build asked for again within
+  // a few seconds of the last call waits.
+  const { data: statusRow, error: statusError } = await ctx.supabase.rpc("website_status", {
+    p_tenant_id: ctx.tenant.id,
+  });
+  if (statusError) return { error: refusal(statusError) };
+  const facts = readStatusFacts(statusRow);
+  const lastAt = facts.last_hook_at ? Date.parse(facts.last_hook_at) : NaN;
+  if (
+    facts.last_hook_kind === kind &&
+    Number.isFinite(lastAt) &&
+    Date.now() - lastAt < REBUILD_COOLDOWN_MS
+  ) {
+    return { error: "Give it a few seconds, then try again." };
+  }
   if (kind === "publish") forgetSiteContentMemo(slug);
   const { failed } = await build(ctx, kind);
   refresh(slug);

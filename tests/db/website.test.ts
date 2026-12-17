@@ -693,20 +693,39 @@ describe("the draft token", () => {
 
   it("opens the draft only with the right hash, through the server", async () => {
     const draft = (hash: string | null, tenant = tenantA) =>
-      service<{ d: { version: number; draft_revision: number; content: unknown } | null }>(
-        "select public.website_draft_content($1, $2) as d",
-        [tenant, hash],
-      );
+      service<{
+        d: {
+          version: number;
+          draft_revision: number;
+          published_at: string | null;
+          content: unknown;
+        } | null;
+      }>("select public.website_draft_content($1, $2) as d", [tenant, hash]);
     expect((await draft("b".repeat(64)))[0].d).toBeNull();
     expect((await draft(null))[0].d).toBeNull();
     expect((await draft(HASH, tenantB))[0].d).toBeNull();
     const d = (await draft(HASH))[0].d!;
     expect(d.version).toBe(2);
     expect(d.draft_revision).toBe(await revision());
+    // When the latest version went out.
+    const latest = (
+      await db.query<{ at: string }>(
+        "select published_at as at from public.website_versions where tenant_id = $1 order by version desc limit 1",
+        [tenantA],
+      )
+    ).rows[0].at;
+    expect(new Date(d.published_at!).getTime()).toBe(new Date(latest).getTime());
     expect(d.content).toEqual(
       (await db.query<{ s: unknown }>("select private.website_snapshot($1) as s", [tenantA]))
         .rows[0].s,
     );
+    // Nothing published yet: no time, version 0.
+    const erin = { id: await createUser(db, "erin@e.test"), email: "erin@e.test" };
+    const fresh = await tenantFor(erin, "Erin Weaving");
+    await as(erin, "select public.website_set_draft_token_hash($1, $2)", [fresh, HASH]);
+    const none = (await draft(HASH, fresh))[0].d!;
+    expect(none.version).toBe(0);
+    expect(none.published_at).toBeNull();
     await expect(
       as(alice, "select public.website_draft_content($1, $2)", [tenantA, HASH]),
     ).rejects.toMatchObject({ code: "42501" });
@@ -723,7 +742,7 @@ describe("the draft token", () => {
 });
 
 describe("restore", () => {
-  it("copies a version into the draft: text, pieces in its order, extras", async () => {
+  it("copies a version into the draft: text, pieces in its order, extras; keeps the rest hidden", async () => {
     // Version 3: two visible pieces, the second at the top.
     await clearPieces();
     const pic = await photo(tenantA);
@@ -756,6 +775,8 @@ describe("restore", () => {
       ["Keep", false, true],
       ["Top", true, true],
       ["Hidden", false, false],
+      // A piece the version doesn't have is kept, hidden, at the end.
+      ["Extra", false, false],
     ]);
     expect(after[0].id).toBe(keep);
     expect(after[0].year).toBe(2024);

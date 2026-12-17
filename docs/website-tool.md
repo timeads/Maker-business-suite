@@ -139,7 +139,7 @@ Team with the tool (`private.require_tool(t, 'website')`, and membership):
 - `website_note_hook(p_tenant_id uuid, p_kind text, p_ok boolean, p_error text) returns void`
 - `website_restore(p_tenant_id uuid, p_version int) returns void` — copies the
   version into the draft rows (pieces by id where they still exist, else new),
-  bumps the revision. Photos are kept, so every photo a version names exists.
+  keeps the draft's other pieces hidden at the end, bumps the revision. Photos are kept, so every photo a version names exists.
 - `website_import(p_tenant_id uuid, p_content jsonb) returns jsonb` — once
   (`imported_at`), refused when the draft already has pieces; `p_content` has
   photo ids already registered (see Import).
@@ -164,7 +164,8 @@ Service role only:
 - `website_published_content(p_tenant_id uuid) returns jsonb` — the latest
   version `{version, published_at, content}` or null.
 - `website_draft_content(p_tenant_id uuid, p_token_hash text) returns jsonb` —
-  null unless the hash matches; else `{version, draft_revision, content}` from
+  null unless the hash matches; else `{version, draft_revision, published_at, content}`
+  (`published_at` of the latest version, null if none) from
   `private.website_snapshot`.
 
 `private.website_snapshot(p_tenant_id uuid) returns jsonb` — the content in
