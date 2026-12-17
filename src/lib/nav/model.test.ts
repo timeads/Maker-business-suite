@@ -280,6 +280,7 @@ describe("buildNav: each tool's menu", () => {
     expect(labels(tool(member, "social"))).toContain("Set up");
     expect(labels(tool(tools, "dashboard"))).toEqual([
       "Dashboard",
+      "Revenue",
       "Expenses to sort",
       "Orders",
       "Statements",

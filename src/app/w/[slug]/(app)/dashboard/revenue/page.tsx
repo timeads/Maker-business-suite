@@ -1,0 +1,306 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
+import { Table, TableScroll, Td, Th } from "@/components/ui/table";
+import { requireUser } from "@/lib/auth";
+import {
+  loadDashboardConfig,
+  loadDashboardData,
+  loadRevenueSettings,
+  type WidgetData,
+} from "@/lib/dashboard/data";
+import { formatMoney, formatPercent } from "@/lib/dashboard/format";
+import { hasLines } from "@/lib/dashboard/lines";
+import { payoutRevenueCents, payoutsByMonth } from "@/lib/dashboard/payouts";
+import { pageRange } from "@/lib/dashboard/range";
+import { dashboardSchema } from "@/lib/dashboard/schema";
+import { getEntitlements } from "@/lib/entitlements";
+import { createClient } from "@/lib/supabase/server";
+import { canManage, getTenantContext } from "@/lib/tenants";
+import { RangePicker } from "../range-picker";
+import { Widget } from "../widget";
+import { PayoutsForm, RemovePayouts } from "./payouts-form";
+
+export const metadata: Metadata = { title: "Revenue" };
+
+type Payout = {
+  id: string;
+  source: string;
+  line_id: string;
+  payout_day: string;
+  charges_cents: number;
+  refunds_cents: number;
+  fees_cents: number;
+  total_cents: number;
+};
+
+const localDay = (date: Date, timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(date);
+
+/**
+ * Money → Revenue: what came in, by business line, and nothing else (no
+ * costs, no profit). Each line is what the shop sold under its rules, plus
+ * the paid invoices the books put on it, plus payouts from another shop the
+ * business runs that a person brought in from that shop's export. Always
+ * the shop's own months here (never the books' totals), so a payout that
+ * also reached the bank isn't counted twice.
+ */
+export default async function RevenuePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ range?: string }>;
+}) {
+  const { slug } = await params;
+  const user = await requireUser(`/w/${slug}/dashboard/revenue`);
+  const ctx = await getTenantContext(slug, user.id);
+  if (!ctx) notFound();
+  const { tenant, role } = ctx;
+  const entitlements = await getEntitlements(tenant.id);
+  if (!entitlements.can("module.dashboard")) notFound();
+  const base = `/w/${tenant.slug}`;
+  const here = `${base}/dashboard/revenue`;
+  const manager = canManage(role);
+
+  const supabase = await createClient();
+  const saved = await loadRevenueSettings(supabase, tenant.id);
+  const { config } = await loadDashboardConfig(supabase, tenant.id, saved);
+  const shown = pageRange((await searchParams).range, config.range, new Date(), tenant.timezone);
+  const money = (cents: number) => formatMoney(cents / 100, tenant.currency);
+
+  if (!hasLines(saved)) {
+    return (
+      <>
+        <PageHeader title="Revenue" description="What came in, by business line." />
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">Set up your business lines first</CardTitle>
+            <CardDescription>
+              Name your lines (products, classes, commissions…) and say which sales go to each, and
+              this page shows what each one brought in.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link className="text-link" href={`${base}/settings/money/lines`}>
+              Set up business lines
+            </Link>
+          </CardContent>
+        </Card>
+      </>
+    );
+  }
+
+  // The shop's own months, the books' invoices, no other income: revenue only.
+  const revenue = {
+    ...saved,
+    closed_months: "shop" as const,
+    books: { ...saved.books, other_income: false },
+  };
+  const layout = dashboardSchema.parse({
+    version: 1,
+    name: "Revenue",
+    range: config.range,
+    widgets: [
+      {
+        id: "lines-over-time",
+        type: "revenue_by_line_over_time",
+        size: "full",
+        grouping: "month",
+        title: "Revenue by line, month by month",
+      },
+    ],
+  });
+  const [data, payoutsRead] = await Promise.all([
+    loadDashboardData(supabase, tenant, layout, shown.range, revenue),
+    supabase
+      .from("money_payouts")
+      .select(
+        "id, source, line_id, payout_day, charges_cents, refunds_cents, fees_cents, total_cents",
+      )
+      .eq("tenant_id", tenant.id)
+      .order("payout_day", { ascending: false })
+      .limit(2000),
+  ]);
+  if (payoutsRead.error) throw new Error(`Could not load payouts: ${payoutsRead.error.message}`);
+  const payouts = ((payoutsRead.data ?? []) as Record<string, unknown>[]).map((p) => ({
+    ...(p as unknown as Payout),
+    charges_cents: Number(p.charges_cents),
+    refunds_cents: Number(p.refunds_cents),
+    fees_cents: Number(p.fees_cents),
+    total_cents: Number(p.total_cents),
+  }));
+  const fromDay = localDay(shown.range.from, tenant.timezone);
+  const toDay = localDay(new Date(shown.range.to.getTime() - 1), tenant.timezone);
+  const inRange = payouts.filter((p) => p.payout_day >= fromDay && p.payout_day <= toDay);
+  const byMonth = payoutsByMonth(inRange);
+
+  // Payouts join their line's months, so the chart, its table and the totals agree.
+  const chart = data["lines-over-time"] as WidgetData | undefined;
+  const withPayouts: WidgetData | undefined =
+    chart?.type === "revenue_by_line_over_time"
+      ? {
+          ...chart,
+          series: chart.series.map((s) => {
+            if (s.beside) return s;
+            let added = 0;
+            const points = s.points.map((point) => {
+              const cents = byMonth.get(point.key)?.get(s.id) ?? 0;
+              if (cents === 0) return point;
+              added += cents;
+              return {
+                ...point,
+                value: Math.round(((point.value ?? 0) + cents / 100) * 100) / 100,
+              };
+            });
+            return { ...s, points, total: Math.round((s.total + added / 100) * 100) / 100 };
+          }),
+        }
+      : chart;
+
+  const totals =
+    withPayouts?.type === "revenue_by_line_over_time"
+      ? withPayouts.series.map((s) => ({
+          id: s.id,
+          name: s.name,
+          cents: Math.round(s.total * 100),
+        }))
+      : [];
+  const sum = totals.reduce((acc, t) => acc + t.cents, 0);
+  const payoutCents = (line: string) =>
+    inRange.filter((p) => p.line_id === line).reduce((acc, p) => acc + payoutRevenueCents(p), 0);
+  const lineName = new Map(revenue.lines.map((l) => [l.id, l.name]));
+  const sources = [...new Set(payouts.map((p) => p.source))];
+
+  return (
+    <>
+      <PageHeader
+        title="Revenue"
+        description="What came in, by business line: your shop's sales, invoices from your books and payouts from another shop. Revenue only, before costs."
+      />
+      <RangePicker here={here} shown={shown} timezone={tenant.timezone} />
+
+      {totals.length > 0 && (
+        <StatGrid cols={totals.length <= 3 ? 3 : 4}>
+          {totals.map((t) => (
+            <Stat
+              key={t.id}
+              label={t.name}
+              value={money(t.cents)}
+              note={[
+                sum > 0 ? `${formatPercent(t.cents / sum)} of ${money(sum)}` : null,
+                payoutCents(t.id) !== 0 ? `${money(payoutCents(t.id))} from payouts` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          ))}
+        </StatGrid>
+      )}
+
+      <div className="grid gap-4">
+        <Widget
+          widget={layout.widgets[0]}
+          data={withPayouts ?? { type: "empty", needs: "shopify" }}
+          currency={tenant.currency}
+          rangePhrase={shown.phrase}
+          connectionsHref={`${base}/connections`}
+          linesHref={`${base}/settings/money/lines`}
+          inboxHref={`${base}/dashboard/expenses`}
+          profitHref={`${base}/settings/money/profit`}
+        />
+
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">Where each line comes from</CardTitle>
+            <CardDescription>
+              Shop sales follow the rules in{" "}
+              <Link className="text-link" href={`${base}/settings/money/lines`}>
+                Revenue and business lines
+              </Link>
+              .{" "}
+              {revenue.books.invoices ? (
+                <>
+                  Paid invoices from your books count where{" "}
+                  <Link className="text-link" href={`${base}/dashboard/invoices`}>
+                    Invoices
+                  </Link>{" "}
+                  sorts them.
+                </>
+              ) : (
+                <>
+                  Invoices from your books aren&apos;t counted (switch them on in the same place).
+                </>
+              )}{" "}
+              Payouts from another shop count on their payout day at sales less refunds, before
+              fees.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">Payouts from another shop</CardTitle>
+            <CardDescription>
+              For a shop that isn&apos;t connected here. In that shop&apos;s admin, open Payouts and
+              export them as CSV, then add the file. Adding the same file again, or a newer one,
+              only adds payouts that aren&apos;t here yet.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {manager ? (
+              <PayoutsForm
+                slug={tenant.slug}
+                lines={revenue.lines.map((l) => ({ id: l.id, name: l.name }))}
+                currency={tenant.currency}
+                sources={sources}
+                defaultLine={payouts[0]?.line_id ?? revenue.lines.at(-1)?.id ?? ""}
+              />
+            ) : (
+              <p className="text-meta text-muted-foreground">
+                Ask an owner or admin to add payouts.
+              </p>
+            )}
+            {payouts.length > 0 && (
+              <TableScroll>
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>Paid out</Th>
+                      <Th>Shop</Th>
+                      <Th>Counts as</Th>
+                      <Th numeric>Sales less refunds</Th>
+                      <Th numeric>Fees</Th>
+                      <Th numeric>Paid to the bank</Th>
+                      {manager && <Th />}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payouts.map((p) => (
+                      <tr key={p.id}>
+                        <Td>{p.payout_day}</Td>
+                        <Td>{p.source}</Td>
+                        <Td>{lineName.get(p.line_id) ?? "A line that's gone"}</Td>
+                        <Td numeric>{money(payoutRevenueCents(p))}</Td>
+                        <Td numeric>{money(p.fees_cents)}</Td>
+                        <Td numeric>{money(p.total_cents)}</Td>
+                        {manager && (
+                          <Td>
+                            <RemovePayouts slug={tenant.slug} ids={[p.id]} label="Take away" />
+                          </Td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </TableScroll>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -430,6 +430,9 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
           id: "dashboard.main",
           items: [
             first("dashboard.home", "Dashboard", "dashboard"),
+            place("dashboard.revenue", "Revenue", "dashboard/revenue", {
+              keywords: ["revenue", "business lines", "products", "workshops", "payouts", "income"],
+            }),
             place(
               "dashboard.expenses",
               "Expenses to sort",

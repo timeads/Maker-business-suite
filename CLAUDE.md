@@ -391,6 +391,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   keep every account's line, `statementLines`) and Projection (config
   `dashboard` / `projection`, `lib/dashboard/projection.ts`). A page's range
   is a preset or any month, quarter or year (`pageRange`, `RangePicker`).
+  Money → Revenue (`dashboard/revenue`, the owner's choice; the main page
+  no longer carries the two line cards, `LINE_WIDGETS`) is revenue only, by
+  line: always the shop's own months (`closed_months` forced to `shop`,
+  other income off) plus paid invoices as sorted, plus payouts from another
+  shop the business runs (`money_payouts`, read in the browser from that
+  shop's payouts export by `lib/dashboard/payouts.ts`, written only by
+  `import_money_payouts` / `remove_money_payouts`, owners and admins, known
+  by day, total and bank reference so a file twice adds nothing; a payout
+  counts at charges plus refunds, before fees, on its payout day). It never
+  reads the books' deposits, so a payout that also reached the bank is not
+  counted twice. Keep `tests/db/money-payouts.test.ts` passing.
   Month-by-month entries (`money_line_entries`, `set_money_line_entries`):
   a monthly cost's own figure for one month, and revenue typed in for a
   line. Spreadsheets (`lib/dashboard/export.ts`, routes beside each page)

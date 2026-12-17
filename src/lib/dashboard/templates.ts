@@ -99,9 +99,9 @@ export function templateBlurb(key: TemplateKey): string {
 }
 
 /** The business-line widgets a standard layout gains once lines are set up. */
+// Revenue by line has its own page (Money → Revenue, the owner's choice), so
+// the starting layout keeps only what's already paid for classes ahead.
 const LINE_WIDGETS: WidgetConfig[] = [
-  { id: "lines-over-time", type: "revenue_by_line_over_time", size: "full", grouping: "auto" },
-  { id: "lines", type: "revenue_by_line", size: "half" },
   { id: "classes-ahead", type: "deferred_revenue", size: "half" },
 ];
 

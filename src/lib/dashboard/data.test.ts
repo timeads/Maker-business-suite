@@ -267,14 +267,16 @@ describe("loading Money's figures", () => {
 });
 
 describe("the standard layout", () => {
-  it("gains the line widgets only where lines are set up, and never on a saved layout", async () => {
+  it("gains the classes-ahead card only where lines are set up, and never on a saved layout", async () => {
     const plain = await loadDashboardConfig(fakeSupabase({}).supabase, "t1");
     expect(plain.config.widgets.some((w) => w.type === "revenue_by_line")).toBe(false);
 
     const withLines = await loadDashboardConfig(fakeSupabase({}).supabase, "t1", LINES);
     const types = withLines.config.widgets.map((w) => w.type);
-    expect(types.indexOf("revenue_by_line_over_time")).toBe(types.indexOf("sales_over_time") + 1);
-    expect(types).toContain("deferred_revenue");
+    // Revenue by line lives on Money → Revenue now, not on the main page.
+    expect(types).not.toContain("revenue_by_line_over_time");
+    expect(types).not.toContain("revenue_by_line");
+    expect(types.indexOf("deferred_revenue")).toBe(types.indexOf("sales_over_time") + 1);
 
     const saved = templateConfig(DEFAULT_TEMPLATE);
     const kept = await loadDashboardConfig(
