@@ -411,6 +411,7 @@ const SETTINGS_SECTION: Partial<Record<ToolKey, string>> = {
   social: "social",
   dashboard: "money",
   messages: "messages",
+  website: "website",
   assistant: "assistant",
 };
 
@@ -518,6 +519,28 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
     },
     stock: { panel: "menu", menu: stockMenu(viewer) },
     shipping: { panel: "menu", menu: shippingMenu(attention) },
+    website: {
+      panel: "menu",
+      menu: [
+        {
+          id: "website.main",
+          items: [
+            first("website.pieces", "Pieces", "website", {
+              keywords: ["pieces", "work", "gallery", "portfolio", "photos", "publish"],
+            }),
+            place("website.about", "About and site text", "website/about", {
+              keywords: ["about", "bio", "tagline", "intro", "contact", "seo", "search"],
+            }),
+            place("website.classes", "Class extras", "website/classes", {
+              keywords: ["classes", "workshops", "what to bring", "included"],
+            }),
+            place("website.history", "History", "website/history", {
+              keywords: ["history", "versions", "published", "restore", "undo"],
+            }),
+          ],
+        },
+      ],
+    },
   };
 
   const open = MODULES.filter((m) => m.available && viewer.can(`module.${m.key}`));

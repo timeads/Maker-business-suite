@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   Ellipsis,
+  Globe,
   Home,
   Inbox,
   LifeBuoy,
@@ -39,6 +40,7 @@ const ICONS: Record<ToolKey, typeof Home> = {
   social: Megaphone,
   stock: Package,
   shipping: Truck,
+  website: Globe,
   connections: Plug,
   settings: Settings,
 };
@@ -54,6 +56,7 @@ const DYE: Record<ToolKey, string> = {
   social: "bg-dye-social [--dye:var(--dye-social)]",
   stock: "bg-dye-stock [--dye:var(--dye-stock)]",
   shipping: "bg-dye-shipping [--dye:var(--dye-shipping)]",
+  website: "bg-dye-website [--dye:var(--dye-website)]",
   connections: "bg-dye-workspace [--dye:var(--dye-workspace)]",
   settings: "bg-dye-workspace [--dye:var(--dye-workspace)]",
 };

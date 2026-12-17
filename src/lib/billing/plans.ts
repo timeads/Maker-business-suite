@@ -33,7 +33,21 @@ const ALL_MODULES = [
   "social",
   "stock",
   "shipping",
+  "website",
 ] as const;
+
+/**
+ * Tools on every plan, whatever else it includes. This is the one switch:
+ * take a tool out of this list and it becomes a Starter choice and a
+ * Growth/Studio tool like the others. The resolver (lib/entitlements.ts)
+ * needs no change either way.
+ */
+export const OPEN_ON_EVERY_PLAN: readonly ModuleKey[] = ["website"];
+
+/** A plan's own tools plus the ones every plan has, once each. */
+function withEveryPlanTools(modules: readonly ModuleKey[]): readonly ModuleKey[] {
+  return [...modules, ...OPEN_ON_EVERY_PLAN.filter((key) => !modules.includes(key))];
+}
 
 export const PLANS: Record<PlanKey, Plan> = {
   starter: {
@@ -43,7 +57,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     lookupKey: "starter_monthly",
     tagline: "The money view plus one tool of your choice",
     seats: 2,
-    includedModules: ["messages", "dashboard"],
+    includedModules: withEveryPlanTools(["messages", "dashboard"]),
     moduleChoices: 1,
     aiCredits: 250_000,
     brands: 5,
@@ -58,7 +72,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     lookupKey: "growth_monthly",
     tagline: "Every tool, for a small team",
     seats: 5,
-    includedModules: ALL_MODULES,
+    includedModules: withEveryPlanTools(ALL_MODULES),
     moduleChoices: 0,
     aiCredits: 1_000_000,
     brands: 10,
@@ -73,7 +87,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     lookupKey: "studio_monthly",
     tagline: "Every tool, your own Claude connected, and priority help",
     seats: 10,
-    includedModules: ALL_MODULES,
+    includedModules: withEveryPlanTools(ALL_MODULES),
     moduleChoices: 0,
     aiCredits: 3_000_000,
     brands: 25,
