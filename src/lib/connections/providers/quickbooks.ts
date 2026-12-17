@@ -36,6 +36,14 @@ import {
   type PaymentsResponse,
 } from "./quickbooks-payments";
 import {
+  DEPOSIT_PAGE,
+  DEPOSIT_PAGES,
+  depositAnswerSize,
+  depositsQuery,
+  parseDepositPayouts,
+  type DepositPayoutRow,
+} from "./quickbooks-deposits";
+import {
   INVOICE_PAGE,
   INVOICE_PAGES,
   ITEM_PAGE,
@@ -516,6 +524,32 @@ export function createQuickBooksAdapter(fetchImpl: Fetch = fetch): ProviderAdapt
         }
         console.warn(
           `QuickBooks invoices not read for ${externalAccountId}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+      // Deposits that are another shop's payouts (their memo carries the
+      // workspace's word), for Money → Revenue. Never stops the sync.
+      try {
+        const word =
+          store.payoutDepositWord && store.filePayoutDeposits && (await store.bookExpensesWanted())
+            ? await store.payoutDepositWord()
+            : null;
+        if (word) {
+          const rows: DepositPayoutRow[] = [];
+          for (let page = 0; page < DEPOSIT_PAGES; page++) {
+            calls += 1;
+            const answer = await ask(externalAccountId, token, depositsQuery(since, page));
+            rows.push(...parseDepositPayouts(answer, word));
+            if (depositAnswerSize(answer) < DEPOSIT_PAGE) break;
+          }
+          if (rows.length > 0) await store.filePayoutDeposits!(rows);
+        }
+      } catch (err) {
+        if (err instanceof ProviderHttpError && err.status === 401) {
+          throw new ReconnectRequiredError("QuickBooks no longer accepts this company's access");
+        }
+        console.warn(
+          `QuickBooks deposits not read for ${externalAccountId}:`,
           err instanceof Error ? err.message : err,
         );
       }

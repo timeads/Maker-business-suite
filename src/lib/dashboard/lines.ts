@@ -189,6 +189,19 @@ export const DEFAULT_BOOKS_REVENUE: BooksRevenue = {
   customers: [],
 };
 
+/** The word a deposit's memo carries, the other shop's name and its line. */
+export const payoutDepositsSchema = z.object({
+  word: z
+    .string()
+    .trim()
+    .min(2, "Give the word the deposit's memo carries")
+    .max(40)
+    .regex(/^[\p{L}\p{N} &'.-]+$/u, "Use letters and numbers for the memo word"),
+  source: z.string().trim().min(1, "Give the other shop a name").max(60),
+  line: id,
+});
+export type PayoutDeposits = z.infer<typeof payoutDepositsSchema>;
+
 export const revenueSettingsSchema = z
   .object({
     version: z.literal(1),
@@ -208,6 +221,11 @@ export const revenueSettingsSchema = z
     rules: z.array(lineRuleSchema).max(60).default([]),
     /** Revenue from the books beside the shop's. */
     books: booksRevenueSchema.default(DEFAULT_BOOKS_REVENUE),
+    /**
+     * Deposits in the books whose memo carries `word` are payouts from another
+     * shop (`source`), counted in `line` (Money → Revenue). Off when null.
+     */
+    payout_deposits: payoutDepositsSchema.nullable().default(null),
   })
   .superRefine((value, ctx) => {
     const ids = new Set(value.lines.map((line) => line.id));
@@ -227,6 +245,13 @@ export const revenueSettingsSchema = z
     }
     if (value.lines.length === 0 && value.default_line !== null) {
       ctx.addIssue({ code: "custom", path: ["default_line"], message: "There are no lines yet" });
+    }
+    if (value.payout_deposits && !ids.has(value.payout_deposits.line)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["payout_deposits", "line"],
+        message: "Payouts must go to one of the lines",
+      });
     }
     if (new Set(value.rules.map((rule) => rule.id)).size !== value.rules.length) {
       ctx.addIssue({ code: "custom", path: ["rules"], message: "Each rule needs its own id" });
@@ -310,6 +335,7 @@ export const DEFAULT_REVENUE_SETTINGS: RevenueSettings = {
   default_line: null,
   rules: [],
   books: DEFAULT_BOOKS_REVENUE,
+  payout_deposits: null,
 };
 
 /** The stored settings, or the defaults when there are none or they don't parse. */

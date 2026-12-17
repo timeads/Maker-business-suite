@@ -399,9 +399,19 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   shop's payouts export by `lib/dashboard/payouts.ts`, written only by
   `import_money_payouts` / `remove_money_payouts`, owners and admins, known
   by day, total and bank reference so a file twice adds nothing; a payout
-  counts at charges plus refunds, before fees, on its payout day). It never
-  reads the books' deposits, so a payout that also reached the bank is not
-  counted twice. Keep `tests/db/money-payouts.test.ts` passing.
+  counts at charges plus refunds, before fees, on its payout day). They can
+  also be read from the books (revenue setting `payout_deposits`: the memo
+  word, the shop's name and the line, set on the Revenue page by owners and
+  admins; off by default): each QuickBooks sync reads deposits
+  (`quickbooks-deposits.ts`, read-only) whose memo or line description has
+  the word on its own and hands them to `file_book_payout_deposits`
+  (service role, key `books:<deposit id>`, following the books after). A
+  deposit with the same total within five days of a payout from an export
+  is that payout and isn't added; an export brought in later takes a
+  deposit's place; one taken away never comes back
+  (`money_payout_skips`). Never a shop or memo word in code. Keep
+  `tests/db/money-payouts.test.ts` and `money-payouts-from-books.test.ts`
+  passing.
   Month-by-month entries (`money_line_entries`, `set_money_line_entries`):
   a monthly cost's own figure for one month, and revenue typed in for a
   line. Spreadsheets (`lib/dashboard/export.ts`, routes beside each page)

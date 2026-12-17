@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { formatMoney } from "@/lib/dashboard/format";
 import { payoutRevenueCents, readPayoutsFile, type PayoutRow } from "@/lib/dashboard/payouts";
+import { savePayoutDeposits, type RevenueState } from "../actions";
 import { addPayouts, removePayouts, type PayoutActionState } from "./actions";
 
 /**
@@ -161,5 +162,103 @@ export function RemovePayouts({
       </Button>
       {error && <span className="text-meta text-brick">{error}</span>}
     </span>
+  );
+}
+
+/**
+ * "Also read them from your books": deposits in QuickBooks whose memo
+ * carries a word become this shop's payouts, read with each sync. A payout
+ * already here from an export isn't added again.
+ */
+export function BooksPayoutsForm({
+  slug,
+  lines,
+  saved,
+  sources,
+  defaultLine,
+  booksConnected,
+}: {
+  slug: string;
+  lines: { id: string; name: string }[];
+  saved: { word: string; source: string; line: string } | null;
+  sources: string[];
+  defaultLine: string;
+  booksConnected: boolean;
+}) {
+  const [state, action, pending] = useActionState<RevenueState, FormData>(
+    savePayoutDeposits.bind(null, slug),
+    {},
+  );
+  const [on, setOn] = useState(saved !== null);
+  const [word, setWord] = useState(saved?.word ?? sources[0] ?? "");
+  return (
+    <form action={action} className="border-border flex flex-col gap-3 rounded-lg border p-3">
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={on}
+          onChange={(e) => setOn(e.target.checked)}
+        />
+        <span>
+          <span className="font-semibold">Also read them from your books.</span>{" "}
+          <span className="text-muted-foreground">
+            Each QuickBooks sync adds the deposits whose memo has your word. A payout already here
+            from an export, for the same amount within five days, isn&apos;t added again, and one
+            you take away stays away.
+          </span>
+        </span>
+      </label>
+      {!on && saved && <input type="hidden" name="off" value="on" />}
+      {on && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="deposit-word">The memo says</Label>
+            <Input
+              id="deposit-word"
+              name="word"
+              value={word}
+              maxLength={40}
+              required
+              onChange={(e) => setWord(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="deposit-source">The other shop&apos;s name</Label>
+            <Input
+              id="deposit-source"
+              name="source"
+              defaultValue={saved?.source ?? sources[0] ?? ""}
+              placeholder={word}
+              maxLength={60}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="deposit-line">Counts as</Label>
+            <Select id="deposit-line" name="line" defaultValue={saved?.line ?? defaultLine}>
+              {lines.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      )}
+      {on && !booksConnected && (
+        <p className="text-meta text-ochre-text">
+          QuickBooks isn&apos;t connected, so nothing will be read until it is.
+        </p>
+      )}
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+      {(on || saved) && (
+        <div>
+          <Button variant="outline" type="submit" disabled={pending}>
+            {pending ? "Saving…" : on ? "Save" : "Stop reading the books"}
+          </Button>
+        </div>
+      )}
+    </form>
   );
 }

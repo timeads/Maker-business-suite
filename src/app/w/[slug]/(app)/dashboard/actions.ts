@@ -301,3 +301,33 @@ export async function removeInvoiceCustomer(
     null,
   );
 }
+
+/**
+ * Payouts from another shop read from the books: deposits whose memo
+ * carries the word are added by each QuickBooks sync, under that shop's
+ * name, in one line. "off" stops reading; what was read stays.
+ */
+export async function savePayoutDeposits(
+  slug: string,
+  _prev: RevenueState,
+  formData: FormData,
+): Promise<RevenueState> {
+  const off = formData.get("off") === "on";
+  const word = String(formData.get("word") ?? "").trim();
+  const source = String(formData.get("source") ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+  const line = String(formData.get("line") ?? "");
+  const result = await saveRevenue(
+    slug,
+    (current) => ({
+      ...current,
+      payout_deposits: off ? null : { word, source: source || word, line },
+    }),
+    off
+      ? "Saved. The books' deposits won't be read for payouts any more; the ones already here stay."
+      : "Saved. The next QuickBooks sync reads those deposits, about every six hours, or press Sync now on Money.",
+  );
+  if (!result.error) revalidatePath(`/w/${slug}/dashboard/revenue`);
+  return result;
+}

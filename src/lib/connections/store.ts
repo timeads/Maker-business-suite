@@ -138,6 +138,25 @@ export function rpcSyncStore(
       return data === true;
     },
     bookExpensesWanted: () => moduleOpen(scope.tenantId, "dashboard", admin),
+    async payoutDepositWord() {
+      const { data, error } = await admin.rpc("payout_deposit_word", {
+        p_tenant_id: scope.tenantId,
+      });
+      // A database not yet on the newer function reads no deposits.
+      if (error) return null;
+      return typeof data === "string" && data.trim() ? data : null;
+    },
+    async filePayoutDeposits(rows) {
+      const { data, error } = await admin.rpc("file_book_payout_deposits", {
+        p_tenant_id: scope.tenantId,
+        p_rows: rows,
+      });
+      if (error) throw new Error(`file_book_payout_deposits failed: ${error.message}`);
+      console.log(
+        `payout deposits for ${scope.tenantId}: ${rows.length} read`,
+        JSON.stringify(data),
+      );
+    },
     async fileBookExpenses(run, rows) {
       const { settings, lineIds } = await loadSorting();
       const withRules = rows.map((row) => ({

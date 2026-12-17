@@ -22,7 +22,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { RangePicker } from "../range-picker";
 import { Widget } from "../widget";
-import { PayoutsForm, RemovePayouts } from "./payouts-form";
+import { BooksPayoutsForm, PayoutsForm, RemovePayouts } from "./payouts-form";
 
 export const metadata: Metadata = { title: "Revenue" };
 
@@ -121,7 +121,7 @@ export default async function RevenuePage({
     supabase
       .from("money_payouts")
       .select(
-        "id, source, line_id, payout_day, charges_cents, refunds_cents, fees_cents, total_cents",
+        "id, source, line_id, payout_day, charges_cents, refunds_cents, fees_cents, total_cents, payout_key",
       )
       .eq("tenant_id", tenant.id)
       .order("payout_day", { ascending: false })
@@ -134,6 +134,7 @@ export default async function RevenuePage({
     refunds_cents: Number(p.refunds_cents),
     fees_cents: Number(p.fees_cents),
     total_cents: Number(p.total_cents),
+    payout_key: String(p.payout_key ?? ""),
   }));
   const fromDay = localDay(shown.range.from, tenant.timezone);
   const toDay = localDay(new Date(shown.range.to.getTime() - 1), tenant.timezone);
@@ -176,6 +177,15 @@ export default async function RevenuePage({
     inRange.filter((p) => p.line_id === line).reduce((acc, p) => acc + payoutRevenueCents(p), 0);
   const lineName = new Map(revenue.lines.map((l) => [l.id, l.name]));
   const sources = [...new Set(payouts.map((p) => p.source))];
+  // Whether the books are connected, for the "read them from your books" note.
+  const booksConnected = manager
+    ? await supabase
+        .from("connections")
+        .select("status")
+        .eq("tenant_id", tenant.id)
+        .eq("provider", "quickbooks")
+        .then(({ data }) => (data ?? []).some((c) => c.status === "active"))
+    : false;
   // The list folds by year, newest open, so years of payouts stay short.
   const payoutYears: { year: string; rows: typeof payouts }[] = [];
   for (const p of payouts) {
@@ -251,6 +261,22 @@ export default async function RevenuePage({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {manager && (
+              <BooksPayoutsForm
+                slug={tenant.slug}
+                lines={revenue.lines.map((l) => ({ id: l.id, name: l.name }))}
+                saved={saved.payout_deposits}
+                sources={sources}
+                defaultLine={payouts[0]?.line_id ?? revenue.lines.at(-1)?.id ?? ""}
+                booksConnected={booksConnected}
+              />
+            )}
+            {!manager && saved.payout_deposits && (
+              <p className="text-meta text-muted-foreground">
+                Deposits in your books whose memo says &ldquo;{saved.payout_deposits.word}
+                &rdquo; are added here with each sync.
+              </p>
+            )}
             {manager ? (
               <PayoutsForm
                 slug={tenant.slug}
@@ -300,7 +326,15 @@ export default async function RevenuePage({
                       {rows.map((p) => (
                         <tr key={p.id}>
                           <Td>{p.payout_day}</Td>
-                          <Td>{p.source}</Td>
+                          <Td>
+                            {p.source}
+                            {p.payout_key.startsWith("books:") && (
+                              <span className="text-meta text-muted-foreground">
+                                {" "}
+                                · from your books
+                              </span>
+                            )}
+                          </Td>
                           <Td>{lineName.get(p.line_id) ?? "A line that's gone"}</Td>
                           <Td numeric>{money(payoutRevenueCents(p))}</Td>
                           <Td numeric>{money(p.fees_cents)}</Td>

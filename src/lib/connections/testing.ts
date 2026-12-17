@@ -1,4 +1,5 @@
 import type { BookLiability } from "../dashboard/debt/books";
+import type { DepositPayoutRow } from "./providers/quickbooks-deposits";
 import type {
   BookExpenseRow,
   BookInvoiceRow,
@@ -37,6 +38,9 @@ export function memoryStore() {
     bookExpenses: [] as { run: string; row: BookExpenseRow }[],
     /** Set to true for a workspace with Money, which reads expenses from its books. */
     bookExpensesWanted: false,
+    /** The memo word for another shop's payouts, as the revenue setting holds it. */
+    payoutDepositWord: null as string | null,
+    payoutDeposits: [] as DepositPayoutRow[],
     expenseCloses: [] as { run: string; since: string; entities: string[] }[],
     bookInvoices: [] as { run: string; row: BookInvoiceRow }[],
     invoiceCloses: [] as { run: string; since: string }[],
@@ -88,6 +92,12 @@ export function memoryStore() {
     },
     async bookExpensesWanted() {
       return state.bookExpensesWanted;
+    },
+    async payoutDepositWord() {
+      return state.payoutDepositWord;
+    },
+    async filePayoutDeposits(rows) {
+      state.payoutDeposits.push(...rows);
     },
     async fileBookExpenses(run, rows) {
       state.bookExpenses.push(...rows.map((row) => ({ run, row })));

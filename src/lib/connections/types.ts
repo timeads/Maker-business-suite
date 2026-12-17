@@ -1,4 +1,5 @@
 import type { BookLiability } from "../dashboard/debt/books";
+import type { DepositPayoutRow } from "./providers/quickbooks-deposits";
 
 export type ProviderKey =
   | "shopify"
@@ -352,6 +353,13 @@ export type SyncStore = {
   bookPaymentsWanted(): Promise<boolean>;
   /** Does the workspace have Money? If not, the books aren't read for expenses at all. */
   bookExpensesWanted(): Promise<boolean>;
+  /**
+   * The memo word that marks another shop's payouts among the books' deposits
+   * (the revenue setting's `payout_deposits`), or null when none is set.
+   */
+  payoutDepositWord?(): Promise<string | null>;
+  /** Those deposits, for Money → Revenue; the database files each once. */
+  filePayoutDeposits?(rows: DepositPayoutRow[]): Promise<void>;
   /**
    * Expenses read from the books in one read (`run`). Upserted by the books'
    * own ids; the workspace's rules sort new ones that nobody has sorted yet.
