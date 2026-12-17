@@ -94,6 +94,7 @@ export const EXTRA_KEYS: readonly ExtraKey[] = [
   "social",
   "stock",
   "shipping",
+  "website",
   "mcp",
   "michaels",
   "texts",

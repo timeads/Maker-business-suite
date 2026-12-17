@@ -37,6 +37,12 @@ export const MODULES = [
     blurb: "Pack, post and track what's going out",
     available: true,
   },
+  {
+    key: "website",
+    name: "Website",
+    blurb: "Your own site's words and pictures, published when you say",
+    available: true,
+  },
 ] as const;
 
 export type ModuleKey = (typeof MODULES)[number]["key"];

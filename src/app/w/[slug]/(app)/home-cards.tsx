@@ -6,6 +6,7 @@ import {
   Boxes,
   CalendarDays,
   ChevronRight,
+  Globe,
   Inbox,
   LineChart,
   Megaphone,
@@ -37,6 +38,7 @@ const ICONS: Record<ModuleKey, typeof Inbox> = {
   social: Megaphone,
   stock: Boxes,
   shipping: Truck,
+  website: Globe,
 };
 
 /**

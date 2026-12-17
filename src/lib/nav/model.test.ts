@@ -26,6 +26,7 @@ const EVERYTHING: Feature[] = [
   "module.social",
   "module.stock",
   "module.shipping",
+  "module.website",
   "michaels",
   "texts",
 ];
@@ -58,9 +59,22 @@ describe("buildNav: the rail", () => {
       "social",
       "stock",
       "shipping",
+      "website",
       "connections",
       "settings",
     ]);
+  });
+
+  it("gives Website its four places and its settings, for owners and admins", () => {
+    const site = tool(buildNav(viewer()), "website");
+    expect(site.menu.flatMap((group) => group.items.map((i) => [i.label, i.to]))).toEqual([
+      ["Pieces", "website"],
+      ["About and site text", "website/about"],
+      ["Class extras", "website/classes"],
+      ["History", "website/history"],
+    ]);
+    expect(site.settings).toEqual({ to: "settings/website" });
+    expect(tool(buildNav(viewer({ manager: false })), "website").settings).toBeUndefined();
   });
 
   it("keeps a tool that isn't on the plan on the rail, locked and with no menu", () => {
