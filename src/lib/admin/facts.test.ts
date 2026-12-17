@@ -208,12 +208,15 @@ describe("where each tool comes from", () => {
       "social",
       "stock",
       "shipping",
+      "website",
       "mcp",
       "michaels",
       "texts",
       "eventbrite",
     ]);
     expect(source("dashboard", rows)).toMatchObject({ label: "In plan", on: true, extra: null });
+    // On every plan by default (OPEN_ON_EVERY_PLAN).
+    expect(source("website", rows)).toMatchObject({ label: "In plan", on: true, extra: null });
     expect(source("bookings", rows)).toMatchObject({ label: "Their pick", on: true });
     expect(source("texts", rows)).toMatchObject({
       label: "Their pick",

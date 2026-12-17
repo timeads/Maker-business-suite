@@ -9,6 +9,7 @@ export const DYE_BG: Record<ModuleKey, string> = {
   social: "bg-dye-social",
   stock: "bg-dye-stock",
   shipping: "bg-dye-shipping",
+  website: "bg-dye-website",
 };
 
 /** Indigo, the one colour words take on a dye, in light and dark alike. */

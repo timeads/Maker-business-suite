@@ -40,7 +40,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except static assets, the health check and webhooks.
-    "/((?!_next/static|_next/image|favicon.ico|api/health|api/webhooks|api/chat|chat-widget.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // Everything except static assets, the health check, webhooks and the public
+    // feeds read with no session (website chat, the website's content).
+    "/((?!_next/static|_next/image|favicon.ico|api/health|api/webhooks|api/chat|api/site/|chat-widget.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
