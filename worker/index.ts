@@ -98,6 +98,7 @@ import {
   type ForwardedPayload,
 } from "../src/lib/stock/mail/forward";
 import { runClaimedRead, type ClaimedRead } from "../src/lib/stock/mail/gmail-run";
+import { lookForTracking } from "../src/lib/stock/mail/tracking-run";
 import { readMail } from "../src/lib/stock/mail/reader";
 import { readConversation } from "../src/lib/helpdesk/manual/reader";
 import { runClaimedManual, type ClaimedRun } from "../src/lib/helpdesk/manual/run";
@@ -1168,6 +1169,14 @@ async function drainEmailReads(): Promise<number> {
       now: () => new Date(),
     });
     console.log(`email read ${read.id} (${read.source}): ${outcome}`);
+    // Tracking numbers in suppliers' shipping mail: no model, so it runs
+    // whatever the AI allowance says. Never throws.
+    const tracking = await lookForTracking(read.tenant_id, {
+      admin,
+      tokenDeps,
+      now: () => new Date(),
+    });
+    console.log(`tracking look ${read.id}: ${tracking}`);
   }
   return reads.length;
 }

@@ -535,6 +535,14 @@ export function SourcesEditor({
               />
               Mark everything from this sender “to check” (for scans and hard-to-read bills)
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={source.tracking}
+                onChange={(e) => setSource(index, { tracking: e.target.checked })}
+              />
+              Find tracking numbers in their shipping emails and put them on their orders
+            </label>
             <div className="flex flex-wrap items-start justify-between gap-2">
               {canTry && saved.suppliers.some((s) => s.id === source.id) && !dirty ? (
                 <TryButton slug={slug} sourceId={source.id} />
@@ -577,6 +585,7 @@ export function SourcesEditor({
                     reads: "both",
                     skip_file_words: [],
                     always_check: false,
+                    tracking: true,
                   },
                 ],
               }))

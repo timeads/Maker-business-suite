@@ -35,6 +35,8 @@ export interface Mailbox {
   get(id: string): Promise<FetchedMessage>;
   /** One attached file's bytes. Refuses anything over the size cap. */
   attachment(messageId: string, attachmentId: string): Promise<Uint8Array>;
+  /** Every file attached anywhere in a thread, with who sent it (names only). */
+  thread?(threadId: string): Promise<{ name: string; from: string }[]>;
 }
 
 export class GmailReadError extends Error {
@@ -172,6 +174,16 @@ export function gmailMailbox(accessToken: string, fetchImpl: Fetch = fetch): Mai
         throw new GmailReadError("That file is over the size limit.", "other");
       }
       return new Uint8Array(bytes);
+    },
+    async thread(threadId) {
+      if (!HEX_ID.test(threadId)) throw new GmailReadError("That isn't a thread id.", "other");
+      const data = await call<{ messages?: Parameters<typeof parseGmailMessage>[0][] }>(
+        `/threads/${threadId}?format=full`,
+      );
+      return (data.messages ?? []).flatMap((m) => {
+        const message = parseGmailMessage(m);
+        return message.attachments.map((a) => ({ name: a.name, from: message.fromHeader }));
+      });
     },
   };
 }

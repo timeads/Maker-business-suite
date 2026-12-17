@@ -3,7 +3,13 @@
 import { useActionState } from "react";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { syncNow, type ConnectionState } from "../connections/actions";
-import { checkAllShipments, checkShipmentNow, updateShipment } from "./actions";
+import {
+  checkAllShipments,
+  checkShipmentNow,
+  dismissFoundTracking,
+  placeFoundTracking,
+  updateShipment,
+} from "./actions";
 
 const small = "max-w-56 text-right text-xs";
 
@@ -89,6 +95,64 @@ export function ParcelButtons({
         </span>
       )}
       {check.message && <span className={`text-muted-foreground ${small}`}>{check.message}</span>}
+    </div>
+  );
+}
+
+/** One tracking number from a supplier's email that needs a person to say which order it is for. */
+export function PlaceTrackingForm({
+  slug,
+  findId,
+  options,
+  suggested,
+}: {
+  slug: string;
+  findId: string;
+  options: { id: string; label: string }[];
+  suggested: string[];
+}) {
+  const [placed, placeAction] = useActionState(placeFoundTracking.bind(null, slug, findId), {});
+  const [dismissed, dismissAction] = useActionState(
+    dismissFoundTracking.bind(null, slug, findId),
+    {},
+  );
+  const first = suggested.length === 1 ? suggested[0] : "";
+  const ordered = [
+    ...options.filter((o) => suggested.includes(o.id)),
+    ...options.filter((o) => !suggested.includes(o.id)),
+  ];
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <form action={placeAction} className="flex flex-wrap items-center gap-2">
+          <select
+            name="po_id"
+            defaultValue={first}
+            aria-label="Which order this parcel is for"
+            className="border-input bg-background h-8 max-w-72 rounded-full border px-3 text-xs"
+          >
+            <option value="">Choose the order…</option>
+            {ordered.map((o) => (
+              <option key={o.id} value={o.id}>
+                {suggested.includes(o.id) ? `${o.label} (likely)` : o.label}
+              </option>
+            ))}
+          </select>
+          <SubmitButton variant="outline" size="sm" pendingText="Saving…">
+            Put on this order
+          </SubmitButton>
+        </form>
+        <form action={dismissAction}>
+          <SubmitButton variant="ghost" size="sm" pendingText="Saving…">
+            Not one of our orders
+          </SubmitButton>
+        </form>
+      </div>
+      {(placed.error || dismissed.error) && (
+        <span role="alert" className="text-brick text-xs">
+          {placed.error ?? dismissed.error}
+        </span>
+      )}
     </div>
   );
 }

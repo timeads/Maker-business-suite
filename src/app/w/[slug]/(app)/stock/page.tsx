@@ -33,9 +33,9 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { setSeasonCard, startClosureOrder, startSeasonOrder, startSuggestedOrder } from "./actions";
 import { CARRIER_WORDS, isCarrierStatus, type CarrierStatus } from "@/lib/stock/tracking";
-import { loadIncoming, loadIncomingParcels, loadStock } from "./data";
+import { loadIncoming, loadIncomingParcels, loadStock, loadTrackingToPlace } from "./data";
 import { RequestKey, StartOrderButton } from "./forms";
-import { CheckAllButton, ParcelButtons, SyncShopButton } from "./home-parts";
+import { CheckAllButton, ParcelButtons, PlaceTrackingForm, SyncShopButton } from "./home-parts";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { stockAccess } from "./gate";
 
@@ -55,11 +55,15 @@ export default async function StockPage({ params }: { params: Promise<{ slug: st
     { incoming },
     { parcels, canAskUps },
     notNow,
+    toPlace,
   ] = await Promise.all([
     loadStock(supabase, tenant),
     loadIncoming(supabase, tenant),
     loadIncomingParcels(supabase, tenant),
     loadNotNow(supabase, tenant.id, STOCK_TOOL),
+    canEdit
+      ? loadTrackingToPlace(supabase, tenant).catch(() => ({ finds: [], orders: [] }))
+      : Promise.resolve({ finds: [], orders: [] }),
   ]);
   // "Finish setting up", from what was just read. Never stops the page.
   const setup = await loadStockSetupFacts(supabase, tenant, {
@@ -641,8 +645,53 @@ export default async function StockPage({ params }: { params: Promise<{ slug: st
             )}
           </Section>
 
-          {(incoming.length > 0 || parcels.length > 0) && (
+          {(incoming.length > 0 || parcels.length > 0 || toPlace.finds.length > 0) && (
             <Section title="On its way">
+              {toPlace.finds.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle as="h3">
+                      Tracking numbers to place · {toPlace.finds.length}
+                    </CardTitle>
+                    <CardDescription>
+                      Found in your suppliers&apos; shipping emails, but we couldn&apos;t tell for
+                      sure which order each one is for. Choose the order and it goes on with a note
+                      of what the email said.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="divide-border flex flex-col divide-y">
+                      {toPlace.finds.map((find) => (
+                        <li key={find.id} className="flex flex-col gap-2 py-3 text-sm">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span className="font-semibold">
+                              {find.carrier || "Carrier not said"}
+                            </span>
+                            <span className="font-mono text-xs">{find.tracking}</span>
+                            <span className="text-muted-foreground text-xs">
+                              {find.supplierName}
+                              {find.sentAt ? ` · ${day(find.sentAt.slice(0, 10))}` : ""}
+                              {find.subject ? ` · “${find.subject}”` : ""}
+                            </span>
+                          </div>
+                          {find.summary && (
+                            <p className="font-read text-muted-foreground text-xs">
+                              {find.summary}
+                            </p>
+                          )}
+                          {find.reason && <p className="text-ochre-text text-xs">{find.reason}</p>}
+                          <PlaceTrackingForm
+                            slug={tenant.slug}
+                            findId={find.id}
+                            options={toPlace.orders}
+                            suggested={find.suggestions}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
               {incoming.length > 0 && (
                 <Card>
                   <CardHeader>

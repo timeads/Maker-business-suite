@@ -700,3 +700,80 @@ export async function loadOrderList(
     return costs ? row : { ...row, value: "" };
   });
 }
+
+export type TrackingToPlace = {
+  id: string;
+  tracking: string;
+  carrier: string;
+  supplierName: string;
+  subject: string;
+  sentAt: string;
+  summary: string;
+  reason: string;
+  suggestions: string[];
+};
+
+/**
+ * Tracking numbers found in suppliers' shipping mail that couldn't be tied
+ * to one order by themselves, for a manager to place or wave off, with the
+ * open orders to choose from. Allowed to fail: the page carries on without.
+ */
+export async function loadTrackingToPlace(
+  supabase: SupabaseClient,
+  tenant: { id: string },
+): Promise<{ finds: TrackingToPlace[]; orders: { id: string; label: string }[] }> {
+  const [{ data: finds, error }, { data: orders }] = await Promise.all([
+    supabase
+      .from("stock_tracking_finds")
+      .select(
+        "id, tracking, carrier, subject, sent_at, summary, reason, suggestions, suppliers(name)",
+      )
+      .eq("tenant_id", tenant.id)
+      .eq("state", "waiting")
+      .order("sent_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("purchase_orders")
+      .select("id, number, reference, status, suppliers(name)")
+      .eq("tenant_id", tenant.id)
+      .in("status", ["ordered", "partial", "draft"])
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  if (error || !finds || finds.length === 0) return { finds: [], orders: [] };
+  type Find = {
+    id: string;
+    tracking: string;
+    carrier: string | null;
+    subject: string | null;
+    sent_at: string | null;
+    summary: string | null;
+    reason: string | null;
+    suggestions: string[] | null;
+    suppliers: { name: string } | null;
+  };
+  type Order = {
+    id: string;
+    number: number;
+    reference: string | null;
+    status: string;
+    suppliers: { name: string } | null;
+  };
+  return {
+    finds: (finds as unknown as Find[]).map((f) => ({
+      id: f.id,
+      tracking: f.tracking,
+      carrier: f.carrier ?? "",
+      supplierName: f.suppliers?.name ?? "",
+      subject: f.subject ?? "",
+      sentAt: f.sent_at ?? "",
+      summary: f.summary ?? "",
+      reason: f.reason ? f.reason[0]!.toUpperCase() + f.reason.slice(1) : "",
+      suggestions: f.suggestions ?? [],
+    })),
+    orders: ((orders ?? []) as unknown as Order[]).map((o) => ({
+      id: o.id,
+      label: `${o.reference ?? `#${o.number}`}${o.suppliers?.name ? ` · ${o.suppliers.name}` : ""}${o.status === "draft" ? " (draft)" : ""}`,
+    })),
+  };
+}

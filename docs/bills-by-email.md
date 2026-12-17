@@ -123,3 +123,27 @@ Nothing new. It uses what is already there:
 ## Not verified in this build
 
 Built and tested against fakes. Not yet tried against: a live Google project with the read scope, a real mailbox's search results, Postmark's real inbound payload for a forwarded message with attachments, Gmail's real forwarding-confirmation email (its sender and the shape of its link are taken from how Gmail has sent it for years, not from a message received here), or the real model on real invoices, scans and statements. The first real use should be watched end to end with "Try it" before reading is switched on, and the first few filed entries compared against their emails.
+
+## Tracking numbers from shipping emails
+
+Each supplier source also has "Find tracking numbers in their shipping
+emails and put them on their orders" (ticked unless you untick it). After
+the daily look (or "Read now"), we search the last 30 days of that sender's
+mail that mentions "tracking" and read each message's own words (not the
+quoted earlier messages). No AI is used for this, so it doesn't count
+against the allowance.
+
+A tracking number goes on an order by itself when we're sure which order
+it belongs to:
+
+1. the email names the order's reference (KE-202611-A7A950, say), or
+2. it came in the email thread we sent the order in from your Gmail, or
+3. a file you sent in that thread names the order, or
+4. the items listed above the number clearly fit one open order.
+
+It goes on with a note (whose email, when, the arrival date they gave, by
+sea or air, and what they listed), and the items that clearly match are
+noted as what's in that parcel. Anything we aren't sure of waits on the
+Stock page under "Tracking numbers to place", where a manager picks the
+order or says it isn't one of ours. Each message and number is only ever
+looked at once.

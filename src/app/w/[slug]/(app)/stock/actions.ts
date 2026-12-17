@@ -1832,3 +1832,45 @@ export async function removeOrderMinimum(slug: string, ruleId: string): Promise<
   )
     done(slug);
 }
+
+/** "Put on this order": a tracking number found in a supplier's email goes on the order chosen. */
+export async function placeFoundTracking(
+  slug: string,
+  findId: string,
+  _prev: StockState,
+  formData: FormData,
+): Promise<StockState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const poId = text(formData, "po_id");
+  if (!poId) return { error: "Choose the order it belongs to." };
+  const { error } = await ctx.supabase.rpc("place_stock_tracking", {
+    p_find_id: findId,
+    p_po_id: poId,
+  });
+  if (error) {
+    if (/dealt with already/.test(error.message))
+      return { error: "Someone has already dealt with that one." };
+    if (/not found/i.test(error.message)) return { error: "That order isn't there any more." };
+    return { error: "That didn't save. Try again." };
+  }
+  done(slug);
+  return { message: "Put on the order." };
+}
+
+/** "Not an order": the parcel isn't for us (sent straight to a customer, say). */
+export async function dismissFoundTracking(
+  slug: string,
+  findId: string,
+  _prev: StockState,
+  _formData: FormData,
+): Promise<StockState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const { error } = await ctx.supabase.rpc("dismiss_stock_tracking", { p_find_id: findId });
+  if (error && !/dealt with already/.test(error.message)) {
+    return { error: "That didn't save. Try again." };
+  }
+  done(slug);
+  return {};
+}

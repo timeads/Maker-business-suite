@@ -94,11 +94,13 @@ export default async function RevenuePage({
     );
   }
 
-  // The shop's own months, the books' invoices, no other income: revenue only.
+  // The shop's own months, the books' paid invoices as sorted on Money →
+  // Invoices (always, whatever the main page's switch), no other income:
+  // revenue only.
   const revenue = {
     ...saved,
     closed_months: "shop" as const,
-    books: { ...saved.books, other_income: false },
+    books: { ...saved.books, invoices: true, other_income: false },
   };
   const layout = dashboardSchema.parse({
     version: 1,
@@ -174,6 +176,14 @@ export default async function RevenuePage({
     inRange.filter((p) => p.line_id === line).reduce((acc, p) => acc + payoutRevenueCents(p), 0);
   const lineName = new Map(revenue.lines.map((l) => [l.id, l.name]));
   const sources = [...new Set(payouts.map((p) => p.source))];
+  // The list folds by year, newest open, so years of payouts stay short.
+  const payoutYears: { year: string; rows: typeof payouts }[] = [];
+  for (const p of payouts) {
+    const year = p.payout_day.slice(0, 4);
+    const last = payoutYears.at(-1);
+    if (last?.year === year) last.rows.push(p);
+    else payoutYears.push({ year, rows: [p] });
+  }
 
   return (
     <>
@@ -221,22 +231,12 @@ export default async function RevenuePage({
               <Link className="text-link" href={`${base}/settings/money/lines`}>
                 Revenue and business lines
               </Link>
-              .{" "}
-              {revenue.books.invoices ? (
-                <>
-                  Paid invoices from your books count where{" "}
-                  <Link className="text-link" href={`${base}/dashboard/invoices`}>
-                    Invoices
-                  </Link>{" "}
-                  sorts them.
-                </>
-              ) : (
-                <>
-                  Invoices from your books aren&apos;t counted (switch them on in the same place).
-                </>
-              )}{" "}
-              Payouts from another shop count on their payout day at sales less refunds, before
-              fees.
+              . Paid invoices from your books count in the line{" "}
+              <Link className="text-link" href={`${base}/dashboard/invoices`}>
+                Invoices
+              </Link>{" "}
+              sorts them into (an invoice not sorted yet isn&apos;t in any line). Payouts from
+              another shop count on their payout day at sales less refunds, before fees.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -264,40 +264,59 @@ export default async function RevenuePage({
                 Ask an owner or admin to add payouts.
               </p>
             )}
-            {payouts.length > 0 && (
-              <TableScroll>
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Paid out</Th>
-                      <Th>Shop</Th>
-                      <Th>Counts as</Th>
-                      <Th numeric>Sales less refunds</Th>
-                      <Th numeric>Fees</Th>
-                      <Th numeric>Paid to the bank</Th>
-                      {manager && <Th />}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payouts.map((p) => (
-                      <tr key={p.id}>
-                        <Td>{p.payout_day}</Td>
-                        <Td>{p.source}</Td>
-                        <Td>{lineName.get(p.line_id) ?? "A line that's gone"}</Td>
-                        <Td numeric>{money(payoutRevenueCents(p))}</Td>
-                        <Td numeric>{money(p.fees_cents)}</Td>
-                        <Td numeric>{money(p.total_cents)}</Td>
-                        {manager && (
-                          <Td>
-                            <RemovePayouts slug={tenant.slug} ids={[p.id]} label="Take away" />
-                          </Td>
-                        )}
+            {payoutYears.map(({ year, rows }, index) => (
+              <details
+                key={year}
+                open={index === 0}
+                className="border-border group rounded-lg border"
+              >
+                <summary className="hover:bg-hover flex cursor-pointer list-none flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-sm">
+                  <span className="text-muted-foreground w-3 group-open:rotate-90" aria-hidden>
+                    ›
+                  </span>
+                  <span className="font-semibold">{year}</span>
+                  <span className="text-muted-foreground">
+                    {rows.length} payout{rows.length === 1 ? "" : "s"}
+                  </span>
+                  <span className="ml-auto tabular-nums">
+                    {money(rows.reduce((acc, p) => acc + payoutRevenueCents(p), 0))} sales less
+                    refunds
+                  </span>
+                </summary>
+                <TableScroll>
+                  <Table>
+                    <thead>
+                      <tr>
+                        <Th>Paid out</Th>
+                        <Th>Shop</Th>
+                        <Th>Counts as</Th>
+                        <Th numeric>Sales less refunds</Th>
+                        <Th numeric>Fees</Th>
+                        <Th numeric>Paid to the bank</Th>
+                        {manager && <Th />}
                       </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </TableScroll>
-            )}
+                    </thead>
+                    <tbody>
+                      {rows.map((p) => (
+                        <tr key={p.id}>
+                          <Td>{p.payout_day}</Td>
+                          <Td>{p.source}</Td>
+                          <Td>{lineName.get(p.line_id) ?? "A line that's gone"}</Td>
+                          <Td numeric>{money(payoutRevenueCents(p))}</Td>
+                          <Td numeric>{money(p.fees_cents)}</Td>
+                          <Td numeric>{money(p.total_cents)}</Td>
+                          {manager && (
+                            <Td>
+                              <RemovePayouts slug={tenant.slug} ids={[p.id]} label="Take away" />
+                            </Td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </TableScroll>
+              </details>
+            ))}
           </CardContent>
         </Card>
       </div>

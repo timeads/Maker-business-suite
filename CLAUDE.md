@@ -1278,7 +1278,22 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   check" entry (`needs_review`) counts in the balance, as on TuftStock. A
   message's text and files are never stored: ids, sender, subject and the
   facts only. Everything is capped (`message.ts`) and counted against the
-  plan's AI allowance. The help
+  plan's AI allowance. Tracking numbers from suppliers' shipping mail
+  (`tracking-email.ts`, `tracking-items.ts`, `tracking-run.ts`; ported from
+  TuftStock's reader, made general): after each daily or "Read now" look,
+  every supplier source with `tracking` on (on by default) is searched for
+  "tracking" mail from that sender; NO MODEL is called. A number is put on
+  an order by itself only when the email names the order's reference, or
+  it came in the thread our app emailed the order in, or the files WE sent
+  in that thread name it, or its listed items fit one open order clearly;
+  what goes on is the parcel (`purchase_order_shipments`, note = whose
+  email, when, the arrival day and the supplier's lines) and the items that
+  clearly match (`purchase_order_shipment_items`). Everything else waits on
+  the Stock page ("Tracking numbers to place", managers: `place_stock_tracking`
+  / `dismiss_stock_tracking`). `stock_tracking_finds` (message id +
+  number, once ever) is written only by `file_stock_tracking` (service
+  role). Never a supplier's words or reference format in code. Keep
+  `tests/db/stock-tracking-email.test.ts` passing. The help
   desk reads Stock directly, as the member, for "when is this back?"
   (`lib/stock/restock.ts`; `loadIncomingForItems` takes any reader that names
   the workspace, so website chat and the assistant share the rule; the
