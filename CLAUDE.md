@@ -1544,7 +1544,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   a `shipping_orders` row with `provider = 'manual'` and no shop order
   (`order_id` null, held by a check), numbered H1001… and made once per
   request key by `create_manual_shipment` (whole team); `remove_manual_shipment`
-  only while nothing has gone. Its label is bought on its own order page
+  and `update_manual_shipment` (where it's going, phone, email, note; prices
+  asked for the old address are released) only while nothing has gone and
+  no label is bought or being bought. Redo won't make a label without a
+  phone at each end, so `buyRedo` refuses plainly before asking. Its label is bought on its own order page
   through the one stored quote like any other; a trigger keeps its parcels out
   of the shop queue and nothing about it is a sale. The rate calculator's
   "Ship with this" only opens that form filled in (`calcHref` / `calcStart`,

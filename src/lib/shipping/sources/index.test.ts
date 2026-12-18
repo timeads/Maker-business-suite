@@ -34,6 +34,7 @@ const request = (parcels: LabelParcel[] = [box]): LabelRequest => ({
     state: "TX",
     zip: "78701",
     country: "US",
+    phone: "5125550199",
   },
   parcels,
   reference: "#1042",

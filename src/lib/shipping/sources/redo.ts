@@ -112,7 +112,11 @@ function redoError(status: number, errors: GqlError[]): Error {
     .trim()
     .slice(0, 240);
   // A plain 4xx, or an answer Redo names as a refusal, means nothing happened.
-  const refused = (status >= 400 && status < 500) || REFUSALS.has(code);
+  // So does a check on what we sent ("phone is required"): Redo looks before it buys.
+  const checked = /\b(is required|are required|required field|missing|must be provided)\b/i.test(
+    said,
+  );
+  const refused = (status >= 400 && status < 500) || REFUSALS.has(code) || checked;
   return new SourceError(
     said ? `Redo says: ${said}` : "Redo couldn't do that. Check the details and try again.",
     status,
@@ -416,6 +420,22 @@ export async function buyRedo(
       );
     }
     sig = { option: signature, level: request.signature };
+  }
+  // Redo won't make a label without a phone at each end. Say so before asking,
+  // so a missing number is a plain "no" and never a purchase left in doubt.
+  if (!normalizePhone(request.to.phone, request.to.country)) {
+    throw new SourceError(
+      "Redo needs a phone number for who it's going to. Add one to the address, or pick a price from another service.",
+      null,
+      false,
+    );
+  }
+  if (!normalizePhone(request.from.phone, request.from.country)) {
+    throw new SourceError(
+      "Redo needs a phone number on your ship-from address. Add one under Settings → Shipping, then try again.",
+      null,
+      false,
+    );
   }
   const base = idempotencyBase.replace(/[^\w#-]/g, "").slice(0, 70);
   const groups = choice.mode === "1" ? [parcels] : parcels.map((p) => [p]);

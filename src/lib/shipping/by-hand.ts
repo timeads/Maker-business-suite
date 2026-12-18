@@ -40,6 +40,15 @@ export type ByHandForm = {
   service: string;
 };
 
+/** The countries the form offers. */
+export const BY_HAND_COUNTRIES: [string, string][] = [
+  ["US", "United States"],
+  ["CA", "Canada"],
+  ["GB", "United Kingdom"],
+  ["AU", "Australia"],
+  ["MX", "Mexico"],
+];
+
 export const EMPTY_FORM: ByHandForm = {
   recipient: "",
   company: "",
@@ -87,11 +96,23 @@ export type ByHandPlan = {
 const clip = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
-/** What the form says, checked, or the first thing a person needs to fix. */
-export function readByHand(
-  form: ByHandForm,
-  boxes: Pick<SavedBox, "id" | "length_in" | "width_in" | "height_in" | "empty_weight_oz">[],
-): ByHandPlan | { error: string } {
+/** The address part of the form, as both making and changing one read it. */
+export type AddressForm = Pick<
+  ByHandForm,
+  | "recipient"
+  | "company"
+  | "address1"
+  | "address2"
+  | "city"
+  | "region"
+  | "postalCode"
+  | "country"
+  | "phone"
+  | "email"
+>;
+
+/** Where it's going, checked, or the first thing a person needs to fix. */
+export function readShipTo(form: AddressForm): ShipTo | { error: string } {
   const country = clip(form.country, 2).toUpperCase() || "US";
   const shipTo: ShipTo = {
     recipient: clip(form.recipient, 200),
@@ -117,6 +138,17 @@ export function readByHand(
   if (shipTo.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(shipTo.email)) {
     return { error: "That email doesn't look right. Leave it empty if you don't have one." };
   }
+  return shipTo;
+}
+
+/** What the form says, checked, or the first thing a person needs to fix. */
+export function readByHand(
+  form: ByHandForm,
+  boxes: Pick<SavedBox, "id" | "length_in" | "width_in" | "height_in" | "empty_weight_oz">[],
+): ByHandPlan | { error: string } {
+  const read = readShipTo(form);
+  if ("error" in read) return read;
+  const shipTo = read;
 
   const items: { title: string; qty: number }[] = [];
   for (const line of (Array.isArray(form.items) ? form.items : []).slice(0, 50)) {

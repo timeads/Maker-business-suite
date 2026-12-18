@@ -46,6 +46,7 @@ const request = (
     state: "TX",
     zip: "78701",
     country: "US",
+    phone: "512-555-0199",
     residential: true,
   },
   parcels,
@@ -117,7 +118,7 @@ describe("Redo requests", () => {
     const rates = await getRedoRates(ACCESS, request(), redo.impl);
     expect(redo.queries[0]).toContain("getShippingLabelQuotes(input:");
     expect(redo.queries[0]).toContain(
-      'toAddress: {name: "Jane Doe" street1: "1 Elm St" street2: "Apt 2" city: "Austin" state: "TX" zip: "78701" country: "US"}',
+      'toAddress: {name: "Jane Doe" street1: "1 Elm St" street2: "Apt 2" city: "Austin" state: "TX" zip: "78701" country: "US" phone: "5125550199"}',
     );
     expect(redo.queries[0]).toContain(
       "weight: {unit: POUND value: 3} length: {unit: INCH value: 12}",
@@ -353,6 +354,31 @@ describe("Redo labels", () => {
         redo.impl,
       ),
     ).rejects.toThrow(/at most 5 boxes/);
+  });
+
+  it("says plainly when a phone is missing, before asking Redo", async () => {
+    const redo = fake(() => {
+      throw new Error("Redo should not be asked");
+    });
+    const noPhone = request();
+    noPhone.to = { ...noPhone.to, phone: "" };
+    const err = await buyRedo(ACCESS, noPhone, choice, "q", null, redo.impl).catch((e) => e);
+    expect(err).toBeInstanceOf(SourceError);
+    expect(err.message).toMatch(/phone number for who it's going to/);
+    expect(err.uncertain).toBe(false);
+    expect(redo.queries).toHaveLength(0);
+  });
+
+  it("treats Redo's 'phone is required' as a plain no", async () => {
+    const redo = fake(() => ({
+      json: {
+        data: { purchaseCarrierShipment: null },
+        errors: [{ message: "toAddress.phone is required" }],
+      },
+    }));
+    const err = await buyRedo(ACCESS, request(), choice, "q", null, redo.impl).catch((e) => e);
+    expect(err).toBeInstanceOf(SourceError);
+    expect(err.uncertain).toBe(false);
   });
 
   it("cancels the boxes already bought when a later one fails, and says nothing was left", async () => {

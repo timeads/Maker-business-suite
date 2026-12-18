@@ -5,18 +5,10 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
-import type { ByHandForm } from "@/lib/shipping/by-hand";
+import { BY_HAND_COUNTRIES as COUNTRIES, type ByHandForm } from "@/lib/shipping/by-hand";
 import { createShipmentByHand } from "../by-hand-actions";
 
 type Box = { id: string; name: string; length: string; width: string; height: string };
-
-const COUNTRIES: [string, string][] = [
-  ["US", "United States"],
-  ["CA", "Canada"],
-  ["GB", "United Kingdom"],
-  ["AU", "Australia"],
-  ["MX", "Mexico"],
-];
 
 /**
  * A parcel that isn't for a shop order: where it goes, what's in it and,
@@ -147,7 +139,12 @@ export function NewShipmentForm({
               </p>
             )}
           </div>
-          {field("phone", "Phone")}
+          <div className="flex flex-col gap-1.5">
+            {field("phone", "Phone")}
+            <p className="text-muted-foreground text-xs">
+              Some services, like Redo, won&apos;t make a label without one.
+            </p>
+          </div>
           {field("email", "Email")}
         </CardContent>
       </Card>

@@ -742,6 +742,19 @@ export default async function ShippingOrderPage({
           slug={tenant.slug}
           id={order.id}
           removable={entitlements.canWrite && sent.length === 0 && unfinished.length === 0}
+          address={{
+            recipient: order.recipient ?? "",
+            company: order.company ?? "",
+            address1: order.address1 ?? "",
+            address2: order.address2 ?? "",
+            city: order.city ?? "",
+            region: order.region ?? "",
+            postalCode: order.postal_code ?? "",
+            country: order.country_code ?? "US",
+            phone: order.phone ?? "",
+            email: order.email ?? "",
+          }}
+          note={order.note ?? ""}
         />
       )}
       {hold === "back" && entitlements.canWrite && (

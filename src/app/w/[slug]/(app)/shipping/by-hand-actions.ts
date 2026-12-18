@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
-import { readByHand, type ByHandForm } from "@/lib/shipping/by-hand";
+import { readByHand, readShipTo, type AddressForm, type ByHandForm } from "@/lib/shipping/by-hand";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenants";
 import { loadBoxes } from "./data";
@@ -78,4 +78,35 @@ export async function removeShipmentByHand(slug: string, id: string): Promise<By
   }
   revalidatePath(`/w/${slug}/shipping`);
   redirect(`/w/${slug}/shipping`);
+}
+
+/**
+ * Changes where a shipment made by hand is going (the address, phone, email
+ * and note), only while nothing has gone and no label is being bought.
+ */
+export async function updateShipmentByHand(
+  slug: string,
+  id: string,
+  form: AddressForm,
+  note: string,
+): Promise<ByHandState & { saved?: boolean }> {
+  const ctx = await shippingContext(slug, `/w/${slug}/shipping/orders/${id}`);
+  if (!ctx) return { error: "Shipping isn't open to you in this workspace." };
+  if (!UUID.test(id)) return { error: "We couldn't find that shipment." };
+  const shipTo = readShipTo(form);
+  if ("error" in shipTo) return { error: shipTo.error };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_manual_shipment", {
+    p_id: id,
+    p_ship_to: shipTo,
+    p_note: typeof note === "string" ? note.trim().slice(0, 500) : "",
+  });
+  if (error) {
+    if (error.code === "P0001" || error.code === "22023") return { error: error.message };
+    console.error("could not change a shipment by hand", error.message);
+    return { error: "We couldn't save that just now. Try again." };
+  }
+  revalidatePath(`/w/${slug}/shipping`);
+  revalidatePath(`/w/${slug}/shipping/orders/${id}`);
+  return { saved: true };
 }

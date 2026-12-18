@@ -202,3 +202,63 @@ describe("sending it", () => {
     expect(seen[0].n).toBe(0);
   });
 });
+
+describe("changing it", () => {
+  const edit = (who: User, id: string, to: Record<string, unknown>, note = "") =>
+    as(who, "select public.update_manual_shipment($1, $2::jsonb, $3)", [
+      id,
+      JSON.stringify(to),
+      note,
+    ]);
+  const phoneOf = (id: string) =>
+    db
+      .query<{ phone: string | null; note: string | null; city: string }>(
+        "select phone, note, city from public.shipping_orders where id = $1",
+        [id],
+      )
+      .then((r) => r.rows[0]);
+  const quote = (tenant: string, id: string, status: string) =>
+    db
+      .query<{ id: string }>(
+        `insert into public.shipping_label_quotes (tenant_id, shipping_order_id, provider_shipment_id, status)
+         values ($1, $2, 'shp_' || gen_random_uuid(), $3) returning id`,
+        [tenant, id, status],
+      )
+      .then((r) => r.rows[0].id);
+  const statusOf = (quoteId: string) =>
+    db
+      .query<{ status: string }>("select status from public.shipping_label_quotes where id = $1", [
+        quoteId,
+      ])
+      .then((r) => r.rows[0].status);
+
+  it("anyone on the team adds a phone, and old prices are let go", async () => {
+    const id = await make(alice, tenantA, key());
+    const old = await quote(tenantA, id, "quoted");
+    await edit(carol, id, { ...shipTo, phone: " 215 555 0100 ", city: "Pittsburgh" }, "Call first");
+    expect(await phoneOf(id)).toEqual({
+      phone: "215 555 0100",
+      note: "Call first",
+      city: "Pittsburgh",
+    });
+    expect(await statusOf(old)).toBe("released");
+  });
+
+  it("asks for what a label needs", async () => {
+    const id = await make(alice, tenantA, key());
+    await expect(edit(alice, id, { ...shipTo, city: "" })).rejects.toThrow(/the city/);
+  });
+
+  it("not while a label is being bought, and never from another workspace", async () => {
+    const id = await make(alice, tenantA, key());
+    const buying = await quote(tenantA, id, "buying");
+    await expect(edit(alice, id, { ...shipTo, phone: "1" })).rejects.toThrow(/already on this one/);
+    await expect(edit(bob, id, { ...shipTo, phone: "1" })).rejects.toThrow();
+    // Once the stuck purchase is cleared, the address can change again.
+    await db.query("update public.shipping_label_quotes set status = 'released' where id = $1", [
+      buying,
+    ]);
+    await edit(alice, id, { ...shipTo, phone: "2155550100" });
+    expect((await phoneOf(id)).phone).toBe("2155550100");
+  });
+});
