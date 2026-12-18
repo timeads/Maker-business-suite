@@ -164,6 +164,7 @@
   --dye-money: #c9e39a;
   --dye-social: #f6a88a;
   --dye-messages: #d7c7f0;
+  --dye-website: #8fcbe8;
   --dye-assistant: #e4e8f8;
   --dye-workspace: #e4e8f8;
   --tuft-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -366,6 +367,7 @@
   --color-dye-money: var(--dye-money);
   --color-dye-social: var(--dye-social);
   --color-dye-messages: var(--dye-messages);
+  --color-dye-website: var(--dye-website);
   --color-dye-assistant: var(--dye-assistant);
   --color-dye-workspace: var(--dye-workspace);
   /* The house palette by name, for the places the generic roles don't cover. */

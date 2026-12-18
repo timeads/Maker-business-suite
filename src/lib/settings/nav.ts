@@ -680,6 +680,26 @@ const TOOLS: Def[] = [
     ],
   },
   {
+    id: "website",
+    name: "Website",
+    path: "website",
+    module: "website",
+    // The site's addresses, build hooks and draft token: owners and admins only.
+    show: managers,
+    keywords: [
+      "site",
+      "website",
+      "publish",
+      "preview",
+      "build hook",
+      "deploy hook",
+      "draft token",
+      "live address",
+      "domain",
+      "connect your site",
+    ],
+  },
+  {
     id: "messages",
     name: "Messages",
     path: "messages",

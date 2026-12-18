@@ -32,6 +32,8 @@ for (const path of [
   "/w/some-workspace/social/new",
   "/w/some-workspace/assistant",
   "/w/some-workspace/messages",
+  "/w/some-workspace/website",
+  "/w/some-workspace/settings/website",
   "/invite/abc",
   "/admin",
   "/admin/3f0e8a52-6f0b-4c53-9d0e-0a8b1a9d2c11",
@@ -42,6 +44,25 @@ for (const path of [
     await expect(page.getByLabel("Email")).toBeVisible();
   });
 }
+
+test("the site content endpoint answers any origin and never caches a refusal", async ({
+  request,
+}) => {
+  // No service key in this run, so it can only say it's unavailable: uncached.
+  const res = await request.get("/api/site/content?workspace=some-workspace");
+  expect(res.status()).toBe(503);
+  expect(res.headers()["access-control-allow-origin"]).toBe("*");
+  expect(res.headers()["cache-control"]).toBe("no-store");
+  expect(res.headers()["set-cookie"]).toBeUndefined();
+});
+
+test("the import photo route needs a signed-in member", async ({ request }) => {
+  const res = await request.get(
+    "/api/website/import-photo?workspace=some-workspace&url=https://example.com/a.jpg",
+    { maxRedirects: 0 },
+  );
+  expect(res.status()).not.toBe(200);
+});
 
 test("the health check answers without a session", async ({ request }) => {
   const res = await request.get("/api/health");

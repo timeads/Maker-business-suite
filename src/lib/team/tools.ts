@@ -14,7 +14,14 @@ import type { ModuleKey } from "@/lib/modules";
 export type TeamRole = "owner" | "admin" | "member";
 
 /** The tools an owner or admin can tick for a member, in the order they're shown. */
-export const MEMBER_TOOLS = ["helpdesk", "bookings", "social", "stock", "shipping"] as const;
+export const MEMBER_TOOLS = [
+  "helpdesk",
+  "bookings",
+  "social",
+  "stock",
+  "shipping",
+  "website",
+] as const;
 export type MemberTool = (typeof MEMBER_TOOLS)[number];
 
 /** Never tickable: a person who needs the money side is made an admin. */
