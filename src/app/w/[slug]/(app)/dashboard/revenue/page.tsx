@@ -309,46 +309,48 @@ export default async function RevenuePage({
                     refunds
                   </span>
                 </summary>
-                <TableScroll>
-                  <Table>
-                    <thead>
-                      <tr>
-                        <Th>Paid out</Th>
-                        <Th>Shop</Th>
-                        <Th>Counts as</Th>
-                        <Th numeric>Sales less refunds</Th>
-                        <Th numeric>Fees</Th>
-                        <Th numeric>Paid to the bank</Th>
-                        {manager && <Th />}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((p) => (
-                        <tr key={p.id}>
-                          <Td>{p.payout_day}</Td>
-                          <Td>
-                            {p.source}
-                            {p.payout_key.startsWith("books:") && (
-                              <span className="text-meta text-muted-foreground">
-                                {" "}
-                                · from your books
-                              </span>
-                            )}
-                          </Td>
-                          <Td>{lineName.get(p.line_id) ?? "A line that's gone"}</Td>
-                          <Td numeric>{money(payoutRevenueCents(p))}</Td>
-                          <Td numeric>{money(p.fees_cents)}</Td>
-                          <Td numeric>{money(p.total_cents)}</Td>
-                          {manager && (
-                            <Td>
-                              <RemovePayouts slug={tenant.slug} ids={[p.id]} label="Take away" />
-                            </Td>
-                          )}
+                <div className="px-3 pb-2">
+                  <TableScroll>
+                    <Table>
+                      <thead>
+                        <tr>
+                          <Th>Paid out</Th>
+                          <Th>Shop</Th>
+                          <Th>Counts as</Th>
+                          <Th numeric>Sales less refunds</Th>
+                          <Th numeric>Fees</Th>
+                          <Th numeric>Paid to the bank</Th>
+                          {manager && <Th />}
                         </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </TableScroll>
+                      </thead>
+                      <tbody>
+                        {rows.map((p) => (
+                          <tr key={p.id}>
+                            <Td>{p.payout_day}</Td>
+                            <Td>
+                              {p.source}
+                              {p.payout_key.startsWith("books:") && (
+                                <span className="text-meta text-muted-foreground">
+                                  {" "}
+                                  · from your books
+                                </span>
+                              )}
+                            </Td>
+                            <Td>{lineName.get(p.line_id) ?? "A line that's gone"}</Td>
+                            <Td numeric>{money(payoutRevenueCents(p))}</Td>
+                            <Td numeric>{money(p.fees_cents)}</Td>
+                            <Td numeric>{money(p.total_cents)}</Td>
+                            {manager && (
+                              <Td>
+                                <RemovePayouts slug={tenant.slug} ids={[p.id]} label="Take away" />
+                              </Td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </TableScroll>
+                </div>
               </details>
             ))}
           </CardContent>
