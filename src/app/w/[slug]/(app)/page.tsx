@@ -14,6 +14,7 @@ import { bookingsHomeLines, loadBookingsHomeFacts } from "@/lib/bookings/home-su
 import { daysFromNow, formatTime, localDay, zoneLabel } from "@/lib/bookings/slots";
 import { getEntitlements } from "@/lib/entitlements";
 import type { ModuleKey } from "@/lib/modules";
+import { loadIncomingParcels, type IncomingParcel } from "@/lib/stock/data";
 import { loadStockHomeFacts, stockHomeLines } from "@/lib/stock/home-summary";
 import { CHANNEL_CHOICES } from "@/lib/helpdesk/saved-views";
 import { DYE_BG, ON_DYE } from "@/lib/home/dyes";
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { HomeCards } from "./home-cards";
+import { ParcelCards } from "./stock/parcel-cards";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -85,6 +87,21 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
         .then(stockHomeLines)
         .catch(() => [])
     : Promise.resolve([]);
+  // Parcels from suppliers still on their way, as Stock's own cards, and
+  // (for managers) how many tracking numbers from email wait to be placed.
+  const parcelsP: Promise<IncomingParcel[]> = has("stock")
+    ? loadIncomingParcels(supabase, tenant)
+        .then((r) => r.parcels)
+        .catch(() => [])
+    : Promise.resolve([]);
+  const toPlaceP: Promise<number> =
+    has("stock") && canManage(role)
+      ? Promise.resolve(
+          count("stock_tracking_finds")
+            .eq("state", "waiting")
+            .then(({ count: n }) => n ?? 0),
+        ).catch(() => 0)
+      : Promise.resolve(0);
   // Owners and admins only (the database hands nobody else a debt): the
   // plan's one schedule, the next debt it clears and its debt-free month, as
   // the payoff plan shows them.
@@ -124,6 +141,8 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     bookingLines,
     stockLines,
     debtLine,
+    parcels,
+    toPlace,
   ] = await Promise.all([
     Promise.all([
       has("messages") ? supabase.rpc("chat_overview", { p_tenant_id: tenant.id }) : skip,
@@ -181,6 +200,8 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     bookingLinesP,
     stockLinesP,
     debtLineP,
+    parcelsP,
+    toPlaceP,
   ]);
   const weekOrders = (recentOrders ?? []) as { net_sales: number | null }[];
 
@@ -695,6 +716,41 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
               )}
             </aside>
           </div>
+
+          {(parcels.length > 0 || toPlace > 0) && (
+            <section aria-labelledby="parcels-coming" className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 id="parcels-coming" className="text-title">
+                  On its way from suppliers{parcels.length > 0 ? ` · ${parcels.length}` : ""}
+                </h2>
+                <Link
+                  href={`${base}/stock`}
+                  className="text-link text-sm font-semibold underline-offset-2 hover:underline"
+                >
+                  Open Stock →
+                </Link>
+              </div>
+              {toPlace > 0 && (
+                <p className="text-ochre-text text-sm">
+                  {toPlace} tracking {toPlace === 1 ? "number" : "numbers"} from your
+                  suppliers&apos; emails {toPlace === 1 ? "needs" : "need"} an order.{" "}
+                  <Link
+                    href={`${base}/stock`}
+                    className="text-link font-semibold underline-offset-2 hover:underline"
+                  >
+                    Place {toPlace === 1 ? "it" : "them"}
+                  </Link>
+                </p>
+              )}
+              {parcels.length > 0 && (
+                <ParcelCards
+                  slug={tenant.slug}
+                  parcels={parcels}
+                  canEdit={canManage(role) && entitlements.canWrite}
+                />
+              )}
+            </section>
+          )}
 
           <HomeCards
             slug={tenant.slug}
