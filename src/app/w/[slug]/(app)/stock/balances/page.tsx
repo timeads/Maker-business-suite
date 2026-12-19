@@ -11,7 +11,7 @@ import {
   parseBalanceFilters,
 } from "@/lib/stock/balance/activity";
 import { Money } from "@/lib/stock/balance/money";
-import type { ConfirmedMark, WaitingMark } from "@/lib/stock/balance/paid-marks";
+import type { WaitingMark } from "@/lib/stock/balance/paid-marks";
 import { combineAging, dueSchedule } from "@/lib/stock/balance/summary";
 import { supplierCard, termsHeading } from "@/lib/stock/balance/words";
 import { createClient } from "@/lib/supabase/server";
@@ -27,7 +27,6 @@ import {
   LedgerTable,
   ManagersOnly,
   Panel,
-  PaymentsConfirmed,
   SupplierCards,
   days,
   moneyText,
@@ -173,17 +172,9 @@ export default async function SupplierBalancesPage({
   const narrowed = isFiltered(filters);
 
   const marks: Record<string, WaitingMark> = {};
-  const confirmed: (ConfirmedMark & { supplier: string; supplierId: string })[] = [];
   for (const a of started) {
     for (const w of a.paid.waiting) marks[w.billId] = w;
-    for (const c of a.paid.confirmed) {
-      confirmed.push({ ...c, supplier: a.name, supplierId: a.supplierId });
-    }
   }
-  confirmed.sort((x, y) => y.markedAt.localeCompare(x.markedAt));
-  const confirmedShown = filters.supplier
-    ? confirmed.filter((c) => c.supplierId === filters.supplier)
-    : confirmed;
 
   const everyEntry = started.flatMap((a) => a.ledger);
   const matching = filterActivity(everyEntry, filters);
@@ -280,17 +271,10 @@ export default async function SupplierBalancesPage({
             : `A bill is due ${days(termsDays)} after its invoice date`}
           ; one due on a weekend is marked to pay the Friday before, and goes on the calendar file
           that day. Tick <strong>Paid</strong> once you&apos;ve sent the money: the bill stays owed
-          until the payment itself is on that supplier&apos;s account, and is then listed as
-          confirmed.
+          until the payment itself is on that supplier&apos;s account, and then shows under Recent
+          activity.
         </p>
       </Panel>
-
-      <PaymentsConfirmed
-        confirmed={confirmedShown}
-        money={money}
-        timezone={tenant.timezone}
-        base={base}
-      />
 
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

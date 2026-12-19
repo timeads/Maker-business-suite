@@ -29,7 +29,6 @@ import {
   Note,
   OpenBillsTable,
   Panel,
-  PaymentsConfirmed,
   SupplierCards,
   day,
   days,
@@ -298,13 +297,6 @@ export default async function SupplierBalancePage({
           </p>
         </Panel>
       )}
-
-      <PaymentsConfirmed
-        confirmed={paid.confirmed}
-        money={money}
-        timezone={tenant.timezone}
-        base={base}
-      />
 
       {shows("stale") && (
         <Note title="Their statement is getting old" hide={notice("stale")}>

@@ -8,11 +8,10 @@ import type { AgingBucket, AgingResult, OpenBill } from "@/lib/stock/balance/agi
 import { describeBalance } from "@/lib/stock/balance/format";
 import type { HistoryRow } from "@/lib/stock/balance/history";
 import { Money } from "@/lib/stock/balance/money";
-import type { ConfirmedMark, WaitingMark } from "@/lib/stock/balance/paid-marks";
+import type { WaitingMark } from "@/lib/stock/balance/paid-marks";
 import type { CombinedSummary, DueGroup } from "@/lib/stock/balance/summary";
 import {
   cardLineWords,
-  confirmedWords,
   dueWords,
   payByHint,
   weekDay,
@@ -651,37 +650,6 @@ export function OpenBillsTable({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Bills ticked "Paid" that a payment has since cleared (the last 45 days). */
-export function PaymentsConfirmed({
-  confirmed,
-  money,
-  timezone,
-  base,
-}: {
-  confirmed: (ConfirmedMark & { supplier?: string })[];
-  money: MoneyText;
-  timezone: string;
-  base: string;
-}) {
-  if (confirmed.length === 0) return null;
-  return (
-    <section className="bg-mint-soft text-mint-ink rounded-xl border border-[var(--tuft-mint)] p-5">
-      <h2 className="text-base font-bold">Payments confirmed</h2>
-      <ul className="mt-2 flex flex-col gap-1 text-sm">
-        {confirmed.map((c) => (
-          <li key={c.billId}>
-            <span aria-hidden="true">✓ </span>
-            {c.supplier ? `${c.supplier} ` : ""}
-            <InvoiceLink base={base} id={c.billId} reference={c.reference ?? "invoice"} />{" "}
-            <span className="tabular-nums">{money(c.amount)}</span> —{" "}
-            {confirmedWords(c, localDay(new Date(c.markedAt), timezone), money)}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

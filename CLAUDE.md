@@ -1146,8 +1146,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   and "marked paid" states are worked out on read by `lib/stock/balance`
   (ported from TuftStock with its tests, on whole-cents `Money`); a
   statement re-anchors the account, and nothing derived is stored. The tab is
-  laid out after TuftStock's page (cards, bills by the week due, confirmed
-  payments, activity with filters in the URL), with a page per supplier and
+  laid out after TuftStock's page (cards, bills by the week due, activity
+  with filters in the URL; no "Payments confirmed" list, the owner's
+  choice: activity shows them), with a page per supplier and
   per invoice (`balances/invoice/[id]`); `balance/history.ts` explains the
   ageing (balance after each entry, which payments cleared which bills) and
   never overrules it. Items are
