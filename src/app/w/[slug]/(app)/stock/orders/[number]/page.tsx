@@ -30,6 +30,7 @@ import { computePoTotals, parseAdjustments } from "@/lib/stock/po/totals";
 import { CARRIER_WORDS, canAskCarrier, isCarrierStatus, parcelDates } from "@/lib/stock/tracking";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
+import { gmailLink } from "@/lib/stock/mail/query";
 import { loadStock } from "../../data";
 import {
   ArchiveButton,
@@ -45,6 +46,7 @@ import { stockAccess } from "../../gate";
 import { OrderForm, type AddableItem, type EditLine } from "./order-form";
 import { OrderEmail, type EmailCompose } from "./email-card";
 import { loadPoForSupplier, poFileName } from "./po-data";
+import { OrderInvoices, type OrderInvoice } from "./invoices";
 import { AddShipmentForm, ShipmentList, type ShipmentRow } from "./shipments";
 
 export const metadata: Metadata = { title: "Stock order" };
@@ -152,6 +154,7 @@ export default async function StockOrderPage({
     { data: ups },
     { data: events },
     { data: everAdded },
+    { data: billed },
   ] = await Promise.all([
     supabase
       .from("stock_receipts")
@@ -197,6 +200,20 @@ export default async function StockOrderPage({
       .eq("po_id", order.id)
       .order("created_at")
       .limit(200),
+    // The supplier's own invoices for this order, read from their email
+    // (managers read the accounts; anyone else simply sees none).
+    costs
+      ? supabase
+          .from("supplier_ledger")
+          .select(
+            "id, reference, entry_date, amount, shipping_amount, description, needs_review, mail_route, mail_message_id",
+          )
+          .eq("tenant_id", tenant.id)
+          .eq("purchase_order_id", order.id)
+          .eq("type", "invoice")
+          .order("entry_date")
+          .limit(20)
+      : Promise.resolve({ data: [] }),
   ]);
   const upsFollows =
     ups?.status === "active" && (ups.metadata as { mode?: string } | null)?.mode !== "test";
@@ -295,6 +312,35 @@ export default async function StockOrderPage({
     new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" }).format(
       new Date(`${value}T12:00:00Z`),
     );
+  const orderShipping = Number(shipping);
+  const invoices: OrderInvoice[] = (
+    (billed ?? []) as {
+      id: string;
+      reference: string | null;
+      entry_date: string;
+      amount: number | string;
+      shipping_amount: number | string | null;
+      description: string | null;
+      needs_review: boolean;
+      mail_route: string | null;
+      mail_message_id: string | null;
+    }[]
+  ).map((row) => {
+    const freight = row.shipping_amount === null ? null : Number(row.shipping_amount);
+    return {
+      id: row.id,
+      reference: row.reference ?? "without a number",
+      dateText: day(row.entry_date),
+      totalText: cash(Number(row.amount)),
+      freightText: freight === null ? null : cash(freight),
+      freightUsed:
+        freight !== null && Math.round(freight * 100) === Math.round(orderShipping * 100),
+      description: row.description ?? "",
+      toCheck: row.needs_review,
+      emailUrl:
+        row.mail_route === "gmail" && row.mail_message_id ? gmailLink(row.mail_message_id) : null,
+    };
+  });
   const late = waiting && order.expected_on !== null && (order.expected_on as string) < today;
   const lineNames = new Map(lines.map((line) => [line.id, line.name]));
   const shipments: ShipmentRow[] = (tracked ?? []).map((s) => {
@@ -630,6 +676,26 @@ export default async function StockOrderPage({
             </CardContent>
           </Card>
         )}
+
+      {invoices.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {invoices.length === 1 ? "The supplier's invoice" : "The supplier's invoices"}
+            </CardTitle>
+            <CardDescription>
+              Read from {supplier.name}&apos;s email and tied to this order.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <OrderInvoices
+              slug={tenant.slug}
+              invoices={invoices}
+              canUse={manager && (isDraft || waiting)}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -104,6 +104,11 @@ const ETA =
 /** An order reference: two to four letters, a year and month, a code ("XX-202611-D1BC76"). */
 const PO_REF = /\b[A-Za-z]{2,4}\s*-\s*\d{6,7}-[0-9A-Za-z]+(?:-[0-9A-Za-z]+)?/g;
 
+/** Every order reference written in some text, once each. */
+export function writtenOrderRefs(text: string): string[] {
+  return [...new Set([...text.matchAll(PO_REF)].map((m) => m[0]))];
+}
+
 function carrierFor(context: string): string {
   if (/fed\s*ex/i.test(context)) return "FedEx";
   if (/\busps\b/i.test(context)) return "USPS";

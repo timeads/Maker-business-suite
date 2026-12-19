@@ -38,6 +38,8 @@ For each invoice, account statement or payment in the email or its attached file
 - line_items_total: only when the invoice lists line amounts: their sum as printed or as the lines plainly show, same format; empty otherwise.
 - stated_balance: statements only: the balance the supplier says is owed, same format, with a leading minus sign when the account is in credit. Empty otherwise.
 - balance_date: statements only: the date the balance is stated as of, YYYY-MM-DD; empty when not given.
+- shipping: invoices only: the freight, shipping or delivery charge the invoice lists as its own line or field (part of the total, not on top of it), same format; when it shows several, the one line for the whole shipment. Empty when the invoice has none.
+- source_file: the name of the attached file the document was read from, exactly as listed under "Attached files"; empty when it was in the email's own text.
 - confidence: for reference, date and amount, "high" only when the value is printed clearly and labeled for what it is; "low" when it is a scan that is hard to read, when you chose between candidates, or when the label is missing.
 
 A statement that also lists payments received gives one "statement" entry and one "payment" entry per payment listed. An invoice attached twice is one entry. If the email holds none of these, return an empty list.
@@ -108,7 +110,12 @@ export async function readMail(
   });
   const tokens = response.usage.input_tokens + response.usage.output_tokens;
   if (response.stop_reason === "refusal") return { ok: false, reason: "declined", tokens };
-  const tidy = response.parsed_output ? tidyExtraction(response.parsed_output) : null;
+  const tidy = response.parsed_output
+    ? tidyExtraction(
+        response.parsed_output,
+        message.files.map((f) => inert(f.name).slice(0, 200)),
+      )
+    : null;
   return tidy
     ? { ok: true, documents: tidy.documents, originalSender: tidy.originalSender, tokens }
     : { ok: false, reason: "unusable", tokens };

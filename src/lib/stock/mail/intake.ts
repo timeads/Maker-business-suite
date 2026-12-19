@@ -4,6 +4,7 @@ import { withTenant } from "../../supabase/admin";
 import { STOCK_MODULE } from "../config";
 import { STOCK_EMAIL_SOURCES_KEY, parseEmailSources, type EmailSources } from "./config";
 import type { ReadDocument } from "./extract";
+import { orderForMessage, type SupplierOrder } from "./invoice-order";
 import { MAX_MESSAGES_PER_DAY, dayIn, type MailMessage } from "./message";
 import { planDocuments, type Candidate, type PlanContext, type Skipped } from "./plan";
 import type { SourceMatch } from "./query";
@@ -251,6 +252,79 @@ export type IntakeResult = {
   tokens: number;
 };
 
+/**
+ * A supplier's orders, to tie an emailed invoice to the one it bills. Allowed
+ * to fail: the invoice is filed all the same, just without its order.
+ */
+async function supplierOrders(
+  admin: SupabaseClient,
+  tenantId: string,
+  supplierId: string,
+): Promise<SupplierOrder[]> {
+  try {
+    return await withTenant(
+      tenantId,
+      async (scope) => {
+        const [orders, emails] = await Promise.all([
+          scope
+            .select("purchase_orders", "id, reference, status")
+            .eq("supplier_id", supplierId)
+            .order("created_at", { ascending: false })
+            .limit(500),
+          scope.select("purchase_order_emails", "po_id, gmail_thread_id").limit(2000),
+        ]);
+        if (orders.error || emails.error) return [];
+        const threads = new Map<string, string[]>();
+        for (const e of (emails.data ?? []) as unknown as {
+          po_id: string;
+          gmail_thread_id: string | null;
+        }[]) {
+          if (e.gmail_thread_id)
+            threads.set(e.po_id, [...(threads.get(e.po_id) ?? []), e.gmail_thread_id]);
+        }
+        return (
+          (orders.data ?? []) as unknown as {
+            id: string;
+            reference: string | null;
+            status: string;
+          }[]
+        )
+          .filter((o) => o.reference)
+          .map((o) => ({
+            id: o.id,
+            reference: o.reference!,
+            status: o.status,
+            threads: threads.get(o.id) ?? [],
+          }));
+      },
+      admin,
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Writes down which order each filed invoice bills and its freight. Never throws. */
+async function noteInvoiceLinks(admin: SupabaseClient, tenantId: string, entries: Candidate[]) {
+  const links = entries
+    .filter((e) => e.type === "invoice" && (e.purchase_order_id || e.shipping))
+    .map((e) => ({
+      external_key: e.external_key,
+      purchase_order_id: e.purchase_order_id ?? null,
+      shipping: e.shipping ?? null,
+    }));
+  if (links.length === 0) return;
+  try {
+    const { error } = await admin.rpc("note_email_invoice_links", {
+      p_tenant_id: tenantId,
+      p_links: links,
+    });
+    if (error) console.error(`Could not tie invoices to their orders: ${error.message}`);
+  } catch (err) {
+    console.error(`Could not tie invoices to their orders: ${(err as Error).message}`);
+  }
+}
+
 async function file(
   admin: SupabaseClient,
   args: {
@@ -363,13 +437,26 @@ export async function intakeMessage(
   let entries: Candidate[] = [];
   let pending: { sent_day: string; documents: ReadDocument[] } | undefined;
   if (match) {
+    const supplierId = match.kind === "bank" ? match.supplierId : match.source.supplier_id;
+    const order = documents.some((d) => d.kind === "invoice")
+      ? orderForMessage(
+          {
+            subject: message.subject,
+            text: message.text,
+            fileNames: message.files.map((f) => f.name),
+            threadId: record.threadId,
+          },
+          await supplierOrders(deps.admin, ws.tenantId, supplierId),
+        )
+      : null;
     const ctx: PlanContext = {
-      supplierId: match.kind === "bank" ? match.supplierId : match.source.supplier_id,
+      supplierId,
       kind: match.kind === "bank" ? "bank" : match.source.kind,
       alwaysCheck: match.kind === "supplier" && match.source.always_check,
       currency: ws.currency,
       messageId: record.messageKey,
       day,
+      order,
     };
     const plan = planDocuments(documents, ctx);
     entries = plan.entries;
@@ -411,6 +498,9 @@ export async function intakeMessage(
       toCheck: 0,
       tokens: read.tokens,
     };
+  }
+  if (input.confirm !== false && entries.length > 0) {
+    await noteInvoiceLinks(deps.admin, ws.tenantId, entries);
   }
   const counts = tally(entries, filedAnswer.results, skipped);
   return {
@@ -471,6 +561,7 @@ export async function filePending(
     pendingId: args.pendingId,
     actor: args.actor,
   });
+  await noteInvoiceLinks(admin, args.tenantId, args.entries);
   const skipped: Skipped[] = [];
   return { results: answer.results, ...tally(args.entries, answer.results, skipped), skipped };
 }
@@ -487,6 +578,7 @@ export async function fileUpload(
     actor: args.actor,
     confirm: args.confirm,
   });
+  if (args.confirm !== false) await noteInvoiceLinks(admin, args.tenantId, args.entries);
   const skipped: Skipped[] = [];
   return { results: answer.results, ...tally(args.entries, answer.results, skipped), skipped };
 }

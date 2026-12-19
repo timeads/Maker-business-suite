@@ -1874,3 +1874,37 @@ export async function dismissFoundTracking(
   done(slug);
   return {};
 }
+
+/**
+ * "Use it as this order's shipping": the freight printed on the supplier's
+ * invoice becomes the order's shipping. With a figure typed in, that is the
+ * manager's own word for the freight on an invoice the reader couldn't find
+ * it on, kept on the invoice too. Never done by itself.
+ */
+export async function applyInvoiceShipping(
+  slug: string,
+  entryId: string,
+  _prev: StockState,
+  formData: FormData,
+): Promise<StockState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const typed = text(formData, "freight");
+  const figure = typed === "" ? null : amount(typed.replace(/[$,\s]/g, ""));
+  if (typed !== "" && figure === null)
+    return { error: "Type the freight as an amount, like 1521.00." };
+  const { data, error } = await ctx.supabase.rpc("use_invoice_shipping", {
+    p_entry_id: entryId,
+    p_amount: figure,
+  });
+  if (error) {
+    if (/finished/.test(error.message)) return { error: "This order is finished." };
+    if (/No shipping figure/.test(error.message)) {
+      return { error: "Type the freight from the invoice first." };
+    }
+    if (/not found/i.test(error.message)) return { error: "That invoice isn't there any more." };
+    return { error: "That didn't save. Try again." };
+  }
+  done(slug);
+  return { message: `Shipping on this order is now $${new Money(String(data)).toFixed(2)}.` };
+}

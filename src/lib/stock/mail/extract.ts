@@ -39,6 +39,8 @@ export const extractionSchema = z.object({
       line_items_total: z.string(),
       stated_balance: z.string(),
       balance_date: z.string(),
+      shipping: z.string(),
+      source_file: z.string(),
       confidence: z.object({ reference: sure, date: sure, amount: sure }),
     }),
   ),
@@ -59,6 +61,10 @@ export type ReadDocument = {
   /** Statements: what the supplier says is owed (negative is a credit). */
   balanceCents: number | null;
   balanceDate: string | null;
+  /** Invoices: the freight or shipping charge printed on it, when there is one. */
+  shippingCents?: number | null;
+  /** The attached file it was read from, exactly as the email names it, or null. */
+  fileName?: string | null;
   sure: { reference: boolean; date: boolean; amount: boolean };
 };
 
@@ -86,6 +92,15 @@ export function realDay(value: string): string | null {
   return value >= "2000-01-01" ? value : null;
 }
 
+/** A file's name as words on a page: one line, no angle brackets, not too long. */
+export function fileLabel(name: string): string | null {
+  const flat = name
+    .replace(/[\u0000-\u001f<>"]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return flat ? flat.slice(0, 120) : null;
+}
+
 /** A reference is a short run of ordinary characters, or it is nothing. */
 function tidyReference(raw: string): string | null {
   const flat = raw.replace(/\s+/g, " ").trim();
@@ -99,6 +114,7 @@ function tidyReference(raw: string): string | null {
  */
 export function tidyExtraction(
   raw: unknown,
+  fileNames: readonly string[] = [],
 ): { documents: ReadDocument[]; originalSender: string | null } | null {
   const parsed = extractionSchema.safeParse(raw);
   if (!parsed.success) return null;
@@ -117,6 +133,9 @@ export function tidyExtraction(
       linesCents: toCents(doc.line_items_total),
       balanceCents: toCents(doc.stated_balance, true),
       balanceDate: realDay(doc.balance_date.trim()),
+      shippingCents: doc.kind === "invoice" ? toCents(doc.shipping) : null,
+      // Only a name the email really carries; anything else is not believed.
+      fileName: fileNames.includes(doc.source_file.trim()) ? fileLabel(doc.source_file) : null,
       sure: {
         reference: doc.confidence.reference === "high",
         date: doc.confidence.date === "high",
@@ -140,6 +159,8 @@ const storedDocument = z.object({
   linesCents: z.number().int().min(0).max(MAX_CENTS).nullable(),
   balanceCents: z.number().int().min(-MAX_CENTS).max(MAX_CENTS).nullable(),
   balanceDate: z.string().nullable(),
+  shippingCents: z.number().int().min(0).max(MAX_CENTS).nullable().optional(),
+  fileName: z.string().max(200).nullable().optional(),
   sure: z.object({ reference: z.boolean(), date: z.boolean(), amount: z.boolean() }),
 });
 export function parseStoredDocuments(raw: unknown): ReadDocument[] {
@@ -150,6 +171,8 @@ export function parseStoredDocuments(raw: unknown): ReadDocument[] {
     reference: doc.reference ? tidyReference(doc.reference) : null,
     date: doc.date ? realDay(doc.date) : null,
     balanceDate: doc.balanceDate ? realDay(doc.balanceDate) : null,
+    shippingCents: doc.shippingCents ?? null,
+    fileName: doc.fileName ? fileLabel(doc.fileName) : null,
   }));
 }
 

@@ -38,6 +38,10 @@ export type Candidate = {
   review_note: string | null;
   /** Payments: whose word it is, the supplier's ("we received…") or the bank's. */
   reported_by: "supplier" | "bank" | null;
+  /** Invoices: the order it bills, when the email plainly names one. */
+  purchase_order_id?: string | null;
+  /** Invoices: the freight printed on it, two decimals, or null. */
+  shipping?: string | null;
 };
 
 export type Skipped = { what: string; reason: string };
@@ -55,6 +59,8 @@ export type PlanContext = {
   uploadKey?: string;
   /** The workspace's calendar day the email was sent (or the file uploaded). */
   day: string;
+  /** The supplier's order the email plainly is about (`orderForMessage`), if any. */
+  order?: { id: string; reference: string } | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -228,12 +234,33 @@ export function planDocuments(
       amount: centsText(doc.amountCents),
       stated_balance: null,
       reference: doc.reference,
-      description: `Read from ${from}`,
+      description: invoiceWords(doc, from, ctx.order?.reference ?? null),
       external_key: key,
       needs_review: notes.length > 0,
       review_note: notes.join(" ").slice(0, 500) || null,
       reported_by: null,
+      purchase_order_id: ctx.order?.id ?? null,
+      shipping:
+        doc.shippingCents != null && doc.shippingCents <= doc.amountCents
+          ? centsText(doc.shippingCents)
+          : null,
     });
   }
   return { entries: [...entries.values()], skipped };
+}
+
+/**
+ * An emailed invoice's words on the account: which file it came from and
+ * which order it is for, so searching for either finds it. Like the words an
+ * imported invoice carries ("From "…pdf" (invoice no. …)").
+ */
+export function invoiceWords(
+  doc: Pick<ReadDocument, "fileName" | "reference">,
+  from: string,
+  orderReference: string | null,
+): string {
+  const where = doc.fileName ? `From "${doc.fileName}" in ${from}` : `Read from ${from}`;
+  const what = doc.reference ? ` (invoice no. ${doc.reference})` : "";
+  const order = orderReference ? `, for order ${orderReference}` : "";
+  return `${where}${what}${order}`.slice(0, 500);
 }

@@ -636,6 +636,8 @@ describe("an email that tries to give orders", () => {
           line_items_total: "",
           stated_balance: "",
           balance_date: "",
+          shipping: "",
+          source_file: "",
           confidence: { reference: "high", date: "high", amount: "high" },
         },
         {
@@ -647,6 +649,8 @@ describe("an email that tries to give orders", () => {
           line_items_total: "",
           stated_balance: "",
           balance_date: "",
+          shipping: "",
+          source_file: "",
           confidence: { reference: "high", date: "high", amount: "high" },
         },
         {
@@ -658,6 +662,8 @@ describe("an email that tries to give orders", () => {
           line_items_total: "",
           stated_balance: "",
           balance_date: "",
+          shipping: "",
+          source_file: "",
           confidence: { reference: "high", date: "high", amount: "high" },
         },
       ],

@@ -26,6 +26,7 @@ import {
 import { parseGmailMessage } from "./gmail";
 import { fileKind, forwardedSender, looksLike, messageKey, topMessage } from "./message";
 import { mailNotices } from "./notices";
+import { orderForMessage } from "./invoice-order";
 import { planDocuments, type PlanContext } from "./plan";
 import {
   BadSourceError,
@@ -223,6 +224,8 @@ describe("the reader's answer", () => {
         line_items_total: "1482.50",
         stated_balance: "",
         balance_date: "",
+        shipping: "",
+        source_file: "",
         confidence: { reference: "high", date: "high", amount: "high" },
         ...over,
       },
@@ -251,8 +254,25 @@ describe("the reader's answer", () => {
       linesCents: 148250,
       balanceCents: null,
       balanceDate: null,
+      shippingCents: null,
+      fileName: null,
       sure: { reference: true, date: true, amount: true },
     });
+  });
+
+  it("keeps an invoice's freight, and a file name only when the email carries it", () => {
+    const names = ["KRD261201  sea shipping.pdf", "waybill.png"];
+    const doc = tidyExtraction(
+      raw({ shipping: "1,521.00", source_file: "KRD261201  sea shipping.pdf" }),
+      names,
+    )?.documents[0];
+    expect(doc).toMatchObject({ shippingCents: 152100, fileName: "KRD261201 sea shipping.pdf" });
+    const made = tidyExtraction(raw({ shipping: "12", source_file: "invented.pdf" }), names)
+      ?.documents[0];
+    expect(made?.fileName).toBeNull();
+    const statement = tidyExtraction(raw({ kind: "statement", shipping: "5.00" }), names)
+      ?.documents[0];
+    expect(statement?.shippingCents).toBeNull();
   });
 
   it("drops what doesn't fit rather than repairing it", () => {
@@ -341,13 +361,38 @@ describe("planning entries from what was read", () => {
         amount: "1482.50",
         stated_balance: null,
         reference: "INV-2041",
-        description: "Read from an email",
+        description: "Read from an email (invoice no. INV-2041)",
         external_key: "mail:aaaabbbbccccdddd:inv:INV-2041",
         needs_review: false,
         review_note: null,
         reported_by: null,
+        purchase_order_id: null,
+        shipping: null,
       },
     ]);
+  });
+
+  it("says which file and which order, and carries the freight", () => {
+    const { entries } = planDocuments(
+      [
+        invoice({
+          fileName: "KRD261201 sea shipping.pdf",
+          amountCents: 1124960,
+          linesCents: null,
+          shippingCents: 152100,
+        }),
+      ],
+      ctx({ order: { id: "po-1", reference: "KA-202611-C291D3" } }),
+    );
+    expect(entries[0]).toMatchObject({
+      description:
+        'From "KRD261201 sea shipping.pdf" in an email (invoice no. INV-2041), for order KA-202611-C291D3',
+      purchase_order_id: "po-1",
+      shipping: "1521.00",
+    });
+    // Freight bigger than the whole invoice isn't believed.
+    const odd = planDocuments([invoice({ shippingCents: 999999 })], ctx());
+    expect(odd.entries[0].shipping).toBeNull();
   });
 
   it("the same invoice read twice out of one email is one entry", () => {
@@ -482,7 +527,7 @@ describe("planning entries from what was read", () => {
     );
     expect(entries[0]).toMatchObject({
       external_key: "upload:0123456789abcdef01234567:inv:INV-2041",
-      description: "Read from an uploaded file",
+      description: "Read from an uploaded file (invoice no. INV-2041)",
       needs_review: true,
     });
     expect(entries[0].review_note).toMatch(/dated by the day it was uploaded/);
@@ -883,5 +928,45 @@ describe("reading a saved list of who to recognize", () => {
       }),
     ).toEqual({ senders: ["billing@mill.example"], bankSenders: ["alerts@bank.example"] });
     expect(describeEmailSources(null)).toEqual({ senders: [], bankSenders: [] });
+  });
+});
+
+describe("which order an emailed invoice is for", () => {
+  const orders = [
+    { id: "a", reference: "KA-202611-C291D3", status: "ordered", threads: [] },
+    { id: "b", reference: "KA-202612-2CD3D4", status: "ordered", threads: ["t-dec"] },
+    { id: "c", reference: "KA-202612-AC79E0-wool", status: "ordered", threads: [] },
+    { id: "d", reference: "KA-202610-000001", status: "cancelled", threads: [] },
+  ];
+  const msg = (over: Partial<Parameters<typeof orderForMessage>[0]> = {}) => ({
+    subject: "",
+    text: "",
+    fileNames: [],
+    threadId: null,
+    ...over,
+  });
+
+  it("is the order our app emailed in the same conversation", () => {
+    expect(orderForMessage(msg({ threadId: "t-dec", subject: "Re: hello" }), orders)).toEqual({
+      id: "b",
+      reference: "KA-202612-2CD3D4",
+    });
+  });
+
+  it("else the one order the subject, words or files name", () => {
+    expect(
+      orderForMessage(msg({ subject: "Re: November order – KA-202611-C291D3" }), orders)?.id,
+    ).toBe("a");
+    expect(orderForMessage(msg({ fileNames: ["KA-202612-AC79E0-wool.pdf"] }), orders)?.id).toBe(
+      "c",
+    );
+  });
+
+  it("never guesses between two, and never a cancelled order", () => {
+    expect(
+      orderForMessage(msg({ text: "For KA-202611-C291D3 and KA-202612-2CD3D4" }), orders),
+    ).toBeNull();
+    expect(orderForMessage(msg({ subject: "KA-202610-000001" }), orders)).toBeNull();
+    expect(orderForMessage(msg({ subject: "Invoice 4471" }), orders)).toBeNull();
   });
 });

@@ -1288,7 +1288,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   check" entry (`needs_review`) counts in the balance, as on TuftStock. A
   message's text and files are never stored: ids, sender, subject and the
   facts only. Everything is capped (`message.ts`) and counted against the
-  plan's AI allowance. Tracking numbers from suppliers' shipping mail
+  plan's AI allowance. An emailed invoice says which file it came from and
+  which order it bills (`invoiceWords`), so a search finds it: the order is
+  `orderForMessage` (`invoice-order.ts`, pure: the one order our app emailed
+  in that conversation, else the one the subject, words or file names name,
+  never a guess between two), and it and the freight the reader found are
+  written after filing by `note_email_invoice_links` (service role; same
+  supplier's order only, never over what is there) into
+  `supplier_ledger.purchase_order_id` / `shipping_amount`. The order page
+  shows those invoices; a manager's "Use it as this order's shipping"
+  (`use_invoice_shipping`, a typed figure where none was read) is the only
+  way freight becomes shipping. Tracking numbers from suppliers' shipping mail
   (`tracking-email.ts`, `tracking-items.ts`, `tracking-run.ts`; ported from
   TuftStock's reader, made general): after each daily or "Read now" look,
   every supplier source with `tracking` on (on by default) is searched for

@@ -852,3 +852,126 @@ describe("the bills address", () => {
     ]);
   });
 });
+
+describe("an emailed invoice tied to its order", () => {
+  async function orderFor(owner: User, tenant: string, supplier: string, sku: string) {
+    await service("select public.upsert_stock_items($1, 'shopify', $2::jsonb)", [
+      tenant,
+      JSON.stringify([
+        {
+          external_id: `${sku}-v`,
+          inventory_item_id: `${sku}-i`,
+          title: "Wool",
+          sku,
+          on_hand: 1,
+          tracked: true,
+        },
+      ]),
+    ]);
+    const { rows: items } = await db.query<{ id: string }>(
+      "select id from public.stock_items where tenant_id = $1 and sku = $2",
+      [tenant, sku],
+    );
+    const [{ number }] = await as<{ number: number }>(
+      owner,
+      "select public.create_purchase_order($1, $2, $3::jsonb, '') as number",
+      [tenant, supplier, JSON.stringify([{ stock_item_id: items[0].id, qty: 5, unit_cost: 3 }])],
+    );
+    const { rows } = await db.query<{ id: string }>(
+      "select id from public.purchase_orders where tenant_id = $1 and number = $2",
+      [tenant, number],
+    );
+    await as(owner, "select public.set_purchase_order_status($1, 'ordered')", [rows[0].id]);
+    return rows[0].id;
+  }
+  const links = (tenant: string, body: Entry[]) =>
+    service<{ n: number }>("select public.note_email_invoice_links($1, $2::jsonb) as n", [
+      tenant,
+      JSON.stringify(body),
+    ]).then((r) => r[0].n);
+  const entryRow = (id: string) =>
+    db
+      .query<{
+        purchase_order_id: string | null;
+        shipping_amount: string | null;
+      }>(
+        "select purchase_order_id, shipping_amount::text from public.supplier_ledger where id = $1",
+        [id],
+      )
+      .then((r) => r.rows[0]);
+  const shippingOf = (po: string) =>
+    db
+      .query<{ s: string }>(
+        "select shipping_cost::text as s from public.purchase_orders where id = $1",
+        [po],
+      )
+      .then((r) => r.rows[0].s);
+
+  let millOrder: string;
+  let dyerOrder: string;
+  let bobOrder: string;
+  beforeAll(async () => {
+    millOrder = await orderFor(alice, tenantA, mill, "LINK-MILL");
+    dyerOrder = await orderFor(alice, tenantA, dyer, "LINK-DYER");
+    bobOrder = await orderFor(bob, tenantB, bobYard, "LINK-BOB");
+  });
+
+  it("is written only by the service role, only on that supplier's own order, and only once", async () => {
+    const k = freshKey();
+    const ext = `mail:${k}:inv:INV-7100`;
+    await file(tenantA, message(k, { supplier_id: mill }), [invoice(k, mill, "INV-7100", 900)]);
+    const id = (await ledger(mill)).find((r) => r.reference === "INV-7100")!.id;
+
+    await expect(
+      as(alice, "select public.note_email_invoice_links($1, '[]'::jsonb)", [tenantA]),
+    ).rejects.toThrow(/permission denied/);
+
+    // Another supplier's order, or another workspace's, is never taken.
+    await links(tenantA, [{ external_key: ext, purchase_order_id: dyerOrder }]);
+    await links(tenantA, [{ external_key: ext, purchase_order_id: bobOrder }]);
+    await links(tenantB, [{ external_key: ext, purchase_order_id: millOrder, shipping: 5 }]);
+    expect(await entryRow(id)).toEqual({ purchase_order_id: null, shipping_amount: null });
+
+    expect(
+      await links(tenantA, [{ external_key: ext, purchase_order_id: millOrder, shipping: 152.1 }]),
+    ).toBe(1);
+    // What is written stays: a later note doesn't change it.
+    await links(tenantA, [{ external_key: ext, purchase_order_id: null, shipping: 99 }]);
+    expect(await entryRow(id)).toEqual({ purchase_order_id: millOrder, shipping_amount: "152.10" });
+  });
+
+  it("lets a manager of that workspace use the invoice's freight as the order's shipping", async () => {
+    const k = freshKey();
+    const ext = `mail:${k}:inv:INV-7200`;
+    await file(tenantA, message(k, { supplier_id: mill }), [invoice(k, mill, "INV-7200", 1200)]);
+    const id = (await ledger(mill)).find((r) => r.reference === "INV-7200")!.id;
+
+    // Not tied to an order yet: nothing to set.
+    await expect(as(alice, "select public.use_invoice_shipping($1)", [id])).rejects.toThrow(
+      /not found/,
+    );
+    await links(tenantA, [{ external_key: ext, purchase_order_id: millOrder }]);
+    // No freight was read: a figure is needed.
+    await expect(as(alice, "select public.use_invoice_shipping($1)", [id])).rejects.toThrow(
+      /No shipping figure/,
+    );
+    for (const who of [carol, bob]) {
+      await expect(as(who, "select public.use_invoice_shipping($1, 10)", [id])).rejects.toThrow(
+        /not found|owners and admins/i,
+      );
+    }
+    expect(await shippingOf(millOrder)).toBe("0.00");
+
+    await as(alice, "select public.use_invoice_shipping($1, 1521)", [id]);
+    expect(await shippingOf(millOrder)).toBe("1521.00");
+    expect((await entryRow(id)).shipping_amount).toBe("1521.00");
+    await expect(as(alice, "select public.use_invoice_shipping($1, -1)", [id])).rejects.toThrow(
+      /not valid/,
+    );
+
+    await as(alice, "select public.set_purchase_order_status($1, 'closed')", [millOrder]);
+    await expect(as(alice, "select public.use_invoice_shipping($1)", [id])).rejects.toThrow(
+      /finished/,
+    );
+  });
+});
