@@ -938,9 +938,39 @@ describe("an emailed invoice tied to its order", () => {
     // What is written stays: a later note doesn't change it.
     await links(tenantA, [{ external_key: ext, purchase_order_id: null, shipping: 99 }]);
     expect(await entryRow(id)).toEqual({ purchase_order_id: millOrder, shipping_amount: "152.10" });
+    // The order's shipping was empty, so the freight filled it by itself.
+    expect(await shippingOf(millOrder)).toBe("152.10");
+  });
+
+  it("fills an order's shipping by itself only while it is empty, open and the invoice isn't to check", async () => {
+    const typed = await orderFor(alice, tenantA, mill, "AUTO-TYPED");
+    await db.query("update public.purchase_orders set shipping_cost = 40 where id = $1", [typed]);
+    const unsure = await orderFor(alice, tenantA, mill, "AUTO-UNSURE");
+    const closed = await orderFor(alice, tenantA, mill, "AUTO-CLOSED");
+    await as(alice, "select public.set_purchase_order_status($1, 'closed')", [closed]);
+    const zero = await orderFor(alice, tenantA, mill, "AUTO-ZERO");
+
+    const k = freshKey();
+    await file(tenantA, message(k, { supplier_id: mill }), [
+      invoice(k, mill, "INV-7301", 500),
+      { ...invoice(k, mill, "INV-7302", 500), needs_review: true },
+      invoice(k, mill, "INV-7303", 500),
+      invoice(k, mill, "INV-7304", 500),
+    ]);
+    await links(tenantA, [
+      { external_key: `mail:${k}:inv:INV-7301`, purchase_order_id: typed, shipping: 75 },
+      { external_key: `mail:${k}:inv:INV-7302`, purchase_order_id: unsure, shipping: 75 },
+      { external_key: `mail:${k}:inv:INV-7303`, purchase_order_id: closed, shipping: 75 },
+      { external_key: `mail:${k}:inv:INV-7304`, purchase_order_id: zero, shipping: 0 },
+    ]);
+    expect(await shippingOf(typed)).toBe("40.00");
+    expect(await shippingOf(unsure)).toBe("0.00");
+    expect(await shippingOf(closed)).toBe("0.00");
+    expect(await shippingOf(zero)).toBe("0.00");
   });
 
   it("lets a manager of that workspace use the invoice's freight as the order's shipping", async () => {
+    const order = await orderFor(alice, tenantA, mill, "LINK-MILL-2");
     const k = freshKey();
     const ext = `mail:${k}:inv:INV-7200`;
     await file(tenantA, message(k, { supplier_id: mill }), [invoice(k, mill, "INV-7200", 1200)]);
@@ -950,7 +980,7 @@ describe("an emailed invoice tied to its order", () => {
     await expect(as(alice, "select public.use_invoice_shipping($1)", [id])).rejects.toThrow(
       /not found/,
     );
-    await links(tenantA, [{ external_key: ext, purchase_order_id: millOrder }]);
+    await links(tenantA, [{ external_key: ext, purchase_order_id: order }]);
     // No freight was read: a figure is needed.
     await expect(as(alice, "select public.use_invoice_shipping($1)", [id])).rejects.toThrow(
       /No shipping figure/,
@@ -960,16 +990,16 @@ describe("an emailed invoice tied to its order", () => {
         /not found|owners and admins/i,
       );
     }
-    expect(await shippingOf(millOrder)).toBe("0.00");
+    expect(await shippingOf(order)).toBe("0.00");
 
     await as(alice, "select public.use_invoice_shipping($1, 1521)", [id]);
-    expect(await shippingOf(millOrder)).toBe("1521.00");
+    expect(await shippingOf(order)).toBe("1521.00");
     expect((await entryRow(id)).shipping_amount).toBe("1521.00");
     await expect(as(alice, "select public.use_invoice_shipping($1, -1)", [id])).rejects.toThrow(
       /not valid/,
     );
 
-    await as(alice, "select public.set_purchase_order_status($1, 'closed')", [millOrder]);
+    await as(alice, "select public.set_purchase_order_status($1, 'closed')", [order]);
     await expect(as(alice, "select public.use_invoice_shipping($1)", [id])).rejects.toThrow(
       /finished/,
     );

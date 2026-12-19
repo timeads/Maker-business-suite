@@ -79,7 +79,8 @@ export function OrderInvoices({
           {canUse && !invoice.freightUsed && <UseFreight slug={slug} invoice={invoice} />}
           {invoice.freightUsed && (
             <p className="text-meta text-muted-foreground">
-              This order&apos;s shipping is the invoice&apos;s freight.
+              This order&apos;s shipping is the invoice&apos;s freight. It&apos;s part of the
+              invoice&apos;s total, so the supplier&apos;s balance already counts it.
             </p>
           )}
         </li>

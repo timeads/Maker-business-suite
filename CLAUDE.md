@@ -1296,9 +1296,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   written after filing by `note_email_invoice_links` (service role; same
   supplier's order only, never over what is there) into
   `supplier_ledger.purchase_order_id` / `shipping_amount`. The order page
-  shows those invoices; a manager's "Use it as this order's shipping"
-  (`use_invoice_shipping`, a typed figure where none was read) is the only
-  way freight becomes shipping. Tracking numbers from suppliers' shipping mail
+  shows those invoices. The freight becomes the order's shipping by itself
+  (the owner's choice) in `note_email_invoice_links`, only while the order
+  is open, its shipping is still 0 and the invoice isn't "to check"; a
+  typed shipping figure is never changed. Otherwise a manager's "Use it as
+  this order's shipping" (`use_invoice_shipping`, a typed figure where none
+  was read) does it. Freight is inside the invoice's total, never added to
+  the balance on top. Tracking numbers from suppliers' shipping mail
   (`tracking-email.ts`, `tracking-items.ts`, `tracking-run.ts`; ported from
   TuftStock's reader, made general): after each daily or "Read now" look,
   every supplier source with `tracking` on (on by default) is searched for
