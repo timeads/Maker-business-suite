@@ -10,8 +10,8 @@ the renderer in Blotato's ContentSkills (github.com/blotato/contentskills, MIT).
 Two reels were made from a real project ("Johannah herr", three process
 photos and two clips from the Content Hub), with ContentSkills at commit
 `d940989`, its `lifestyle` look, no voice and no music. Run as a plain user
-(not root) with Chrome's own sandbox ON, on a 4-core, 15 GB machine. Railway
-itself is not tested yet (see "Still to do").
+(not root) with Chrome's own sandbox ON, on a 4-core, 15 GB machine, then the
+same again on Railway (below).
 
 | What                                               | Time   | Peak memory | File             |
 | -------------------------------------------------- | ------ | ----------- | ---------------- |
@@ -53,19 +53,49 @@ What we learned:
   fetched while rendering. The pipeline with its tools was 1.7 GB here.
 - **The sandbox.** Chrome refuses to start as root without `--no-sandbox`.
   As a plain user on a machine that allows "user namespaces" it ran with its
-  sandbox on. Whether Railway allows user namespaces is the open question,
-  and only a deploy there answers it.
+  sandbox on. **Railway allows it too** (below).
 
 What a reel would really cost, from these numbers at the third-party rates
 below: a 30 s reel on 4 cores is about 9 vCPU-minutes and 7 GB-minutes,
 under one cent. Stills and a redo add less than that again. **50 reels a
 month is well under a dollar of rendering**, so the running cost is the
-service sitting idle, not the reels. (Our machine's cores may be faster or
-slower than Railway's.)
+service sitting idle, not the reels.
 
-Still to do: the same on Railway (needs a Railway access token and the
-build machine allowed to reach Railway's API), to answer the sandbox
-question and check the timings there.
+### On Railway (20 Dec 2026)
+
+A throwaway project (`reel-render-trial`, one service, restarts off) built
+an image like their render image: the same system packages, ContentSkills
+cloned at the same commit with its theme art, their setup, a plain user.
+It ran both reels once, wrote what it measured to its logs and stopped.
+The image built in about three minutes.
+
+- **Chrome's sandbox works on Railway.** The service ran as a plain user,
+  under a seccomp filter that still allows user namespaces, and Chrome
+  started with its own sandbox. Every render ran with `CHROME_SANDBOX=1`.
+  No `docker run` flags were needed, so the open question in "Safety" is
+  answered: Railway can run it.
+- **The machine:** 8 shared vCPUs (AMD EPYC) and 8 GB, Railway's limits for
+  this plan.
+
+| What                               | Railway | Ours (4 cores) | Peak memory |
+| ---------------------------------- | ------- | -------------- | ----------- |
+| Stills, 5 shots (first start)      | 19 s    | 4 s            | 1.4 GB      |
+| 16 s photo reel, 4 browsers        | 105 s   | 67 s           | 2.2 GB      |
+| The same, 2 browsers               | 121 s   | 108 s          | 1.9 GB      |
+| The same again, nothing changed    | 12 s    |                | 1.8 GB      |
+| 14 s clip reel                     | 66 s    | 71 s           | 3.0 GB      |
+| Re-encoding the two finished files | 6-11 s  | 9-16 s         |             |
+
+The pictures came out the same as ours (the same file sizes to within a few
+percent, and the frames match). Drawing frames is slower there per browser
+and gains little past two browsers, so **2 vCPU and 4 GB is the right size**
+for the service: about 2 minutes for a 16 s photo reel, so roughly 4 for a
+30 s one. A re-make after a change reuses what was drawn (12 s here).
+
+Cost, as an upper bound at the rates below (Railway bills what is used, not
+what is allowed): a 30 s reel is at most about 2 cents, and 50 a month
+about a dollar. The trial itself (one build, eight minutes of rendering on
+8 vCPU) cost a few cents.
 
 ## What a person would see
 
@@ -195,13 +225,9 @@ browser, and no route to private addresses. On our side:
 - Only library pieces from our list, never anything a model or a person wrote
   (`ALLOW_CUSTOM_CODE=false`, `ALLOW_THEME_PYTHON` off).
 - No secrets and no database access in the render service (above).
-- **To confirm in the trial:** whether Railway lets us run Chrome with its
-  sandbox. As far as I know Railway doesn't take `docker run` flags such as
-  `--security-opt`, which the sandbox needs.
-  If it can't be done there, the trial says so and we either accept running
-  only our own fixed pieces without that sandbox, or run the render service
-  somewhere that allows it (a small VM elsewhere). That is a decision for the
-  owner, not something to work around quietly.
+- **Confirmed in the trial:** Railway runs Chrome with its own sandbox (a
+  plain user, user namespaces allowed, no `docker run` flags needed), so
+  the render service keeps that guard there.
 
 ## What it would cost
 
@@ -236,9 +262,9 @@ draft. It is counted against each workspace's AI allowance.
 
 ## What the owner decides before step 1
 
-1. **Where it runs**: Railway, if the trial shows Chrome can be sandboxed
-   there, or a small VM elsewhere if not. Either is a new running service, so
-   it's your say under the workflow rules.
+1. **Where it runs**: the trial shows Railway works, sandbox included, so a
+   third Railway service (2 vCPU, 4 GB) is the suggestion. It is a new
+   running service, so it's your say under the workflow rules.
 2. **Which plans get reels, and how many a month.**
 3. **The starting looks**, from samples the trial makes with your own photos.
 4. **Music.** ContentSkills ships none. Options: no music (the safe default,
