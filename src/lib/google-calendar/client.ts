@@ -1,5 +1,6 @@
 import { createSign } from "node:crypto";
-import type { CalendarEvent } from "./events";
+/** Any event we write: it always carries the id we gave it. */
+export type WritableEvent = { id: string } & Record<string, unknown>;
 
 /**
  * ALL of our Google Calendar HTTP goes through here (plain fetch, no SDK).
@@ -86,8 +87,10 @@ export type GoogleCalendarClient = {
   /** The calendar's name and what the robot may do on it. */
   calendarInfo(): Promise<CalendarInfo>;
   /** Makes the event, or rewrites it when its id is already taken (an earlier copy, or a deleted one). */
-  upsert(event: CalendarEvent): Promise<"created" | "updated">;
-  update(event: CalendarEvent): Promise<void>;
+  upsert(event: WritableEvent): Promise<"created" | "updated">;
+  update(event: WritableEvent): Promise<void>;
+  /** Changes only the fields given on an event we made. */
+  patch(eventId: string, fields: Record<string, unknown>): Promise<void>;
   remove(eventId: string): Promise<void>;
 };
 
@@ -157,7 +160,7 @@ export async function createGoogleCalendarClient(
     }
   }
 
-  const update = async (event: CalendarEvent) => {
+  const update = async (event: WritableEvent) => {
     await call("PUT", `${events}/${encodeURIComponent(event.id)}?sendUpdates=none`, event);
   };
 
@@ -185,6 +188,9 @@ export async function createGoogleCalendarClient(
       }
     },
     update,
+    async patch(eventId, fields) {
+      await call("PATCH", `${events}/${encodeURIComponent(eventId)}?sendUpdates=none`, fields);
+    },
     async remove(eventId) {
       try {
         await call("DELETE", `${events}/${encodeURIComponent(eventId)}?sendUpdates=none`);

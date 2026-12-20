@@ -214,6 +214,13 @@ const TOOLS: Def[] = [
         ],
       },
       {
+        id: "stock.bills-calendar",
+        name: "Bills on your calendar",
+        path: "stock/bills-calendar",
+        show: managers,
+        keywords: ["google calendar", "due dates", "pay day", "bills calendar", "reminders"],
+      },
+      {
         id: "stock.import",
         name: "Bring your records across",
         path: "stock/import",

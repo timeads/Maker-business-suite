@@ -15,6 +15,7 @@
  *  - ask UPS where incoming stock orders are, a few parcels at a time
  *  - look at Michaels for workspaces that sell there (sends stock and prices only once live)
  *  - read supplier emails into supplier balances (Gmail looks, and bills forwarded in)
+ *  - keep open supplier bills on the workspace's bills calendar on Google
  *  - write up finished help desk conversations into the workspace's manual
  *  - draft each brand's coming month of social posts for review (the monthly run)
  *  - run sync jobs for connected accounts (first sync, webhooks, scheduled pulls)
@@ -112,6 +113,7 @@ import { drainBookingTexts } from "../src/lib/texts/sends";
 import { drainEventbriteMoves, drainEventbriteNewEvents } from "../src/lib/eventbrite/new-events";
 import { drainEventbriteOrders, drainEventbritePushes } from "../src/lib/eventbrite/worker";
 import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
+import { drainBillsCalendars } from "../src/lib/stock/balance/calendar-worker";
 import { drainStitchDesigns } from "../src/lib/stitch/worker";
 
 const POLL_MS = 5_000;
@@ -618,6 +620,17 @@ const moveEventbriteEvents = () =>
  */
 const syncBookingCalendars = () =>
   drainCalendarSyncs(getAdminClient(), {
+    tokenDeps: eventbriteTokenDeps(),
+    site: process.env.NEXT_PUBLIC_SITE_URL ?? "",
+  });
+
+/**
+ * Open supplier bills on the bills calendar a workspace named (Settings →
+ * Stock → Bills on your calendar), about once an hour. Only events we made
+ * are touched.
+ */
+const syncBillsCalendars = () =>
+  drainBillsCalendars(getAdminClient(), {
     tokenDeps: eventbriteTokenDeps(),
     site: process.env.NEXT_PUBLIC_SITE_URL ?? "",
   });
@@ -1402,6 +1415,7 @@ async function main() {
       (await attempt(moveEventbriteEvents, 0)) +
       (await attempt(pushEventbriteSeats, 0)) +
       (await attempt(syncBookingCalendars, 0)) +
+      (await attempt(syncBillsCalendars, 0)) +
       (await attempt(startStitchDesigns, 0));
 
     if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {

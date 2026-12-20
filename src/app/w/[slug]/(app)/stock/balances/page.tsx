@@ -258,9 +258,15 @@ export default async function SupplierBalancesPage({
               Put these due dates on my calendar
             </a>{" "}
             <span className="text-muted-foreground">
-              (a calendar file: one entry per supplier per pay day. Download it again after things
-              change and your calendar updates the same entries.)
+              (a calendar file: one entry per supplier per pay day.) Or keep them on your Google
+              Calendar by themselves:{" "}
             </span>
+            <Link
+              href={`/w/${tenant.slug}/settings/stock/bills-calendar`}
+              className="text-link font-semibold underline-offset-2 hover:underline"
+            >
+              Bills on your calendar
+            </Link>
           </p>
         )}
         <p className="text-muted-foreground text-xs">

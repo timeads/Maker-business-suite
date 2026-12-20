@@ -113,6 +113,7 @@ describe("settingsNav", () => {
       "stock.seasons",
       "stock.order-emails",
       "stock.bills",
+      "stock.bills-calendar",
       "stock.import",
       "stock.michaels",
     ]);
@@ -162,6 +163,7 @@ describe("settingsNav", () => {
       "stock.planning",
       "stock.seasons",
       "stock.bills",
+      "stock.bills-calendar",
       "stock.import",
       "stock.michaels",
     ]);

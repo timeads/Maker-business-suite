@@ -1257,8 +1257,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   an order still on its way) and deleting an unused draft are manager-only
   functions. On Balances, notices can be hidden (`stock` / `hidden_notices`;
   a key carries the notice's facts, `balance/notices.ts`), open bills can be
-  downloaded as a calendar file (`balance/calendar.ts`; we never reach into a
-  calendar), and payments can be read from the books: only when the
+  downloaded as a calendar file (`balance/calendar.ts`), or kept on a Google
+  Calendar the business names (Settings → Stock → Bills on your calendar,
+  owners and admins, `set_bills_calendar`; `stock_bill_calendars` /
+  `stock_bill_calendar_events`, owners and admins read): the worker
+  (`balance/calendar-worker.ts`, about hourly, `claim_bills_calendar_syncs` /
+  `finish_bills_calendar_sync`) writes through the Google Calendar
+  connection Bookings uses, one all-day event per supplier per pay day (id
+  from supplier and day, so never twice), and `planBillsCalendar`
+  (`calendar-sync.ts`, pure, TuftStock's rules) takes off a coming day no
+  longer owed and retitles a past one "✓ Paid ·" once; only our own events
+  are touched. Keep `tests/db/stock-bills-calendar.test.ts` passing. Payments can be read from the books: only when the
   workspace's `payments_from_books` setting is on does the QuickBooks sync
   ask for bill payments and purchases (`quickbooks-payments.ts`, read-only)
   and hand them to `import_book_payments`, which files a payment on the

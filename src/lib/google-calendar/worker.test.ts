@@ -65,6 +65,7 @@ describe("keeping a calendar in step", () => {
       calendarInfo: async () => ({ name: "", accessRole: "writer" }),
       upsert: async (e) => (seen.push(`upsert ${e.id}`), "created"),
       update: async (e) => void seen.push(`update ${e.id}`),
+      patch: async (id) => void seen.push(`patch ${id}`),
       remove: async (id) => void seen.push(`remove ${id}`),
     };
     await drainCalendarSyncs(admin, {
@@ -94,6 +95,7 @@ describe("keeping a calendar in step", () => {
         throw new GoogleCalendarError(403, "Forbidden");
       },
       update: async () => {},
+      patch: async () => {},
       remove: async () => {},
     };
     await drainCalendarSyncs(admin, {

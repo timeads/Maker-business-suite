@@ -22,3 +22,22 @@ The key is kept in Vault like every other token (`getGoogleCalendarAccess`, `lib
 - What went wrong last time is written down in plain words (`booking_calendar_runs`, `finish_calendar_sync`) and shown on the settings page; it never stops the worker.
 
 All Google Calendar HTTP goes through `lib/google-calendar/client.ts` (plain fetch; reads tried again, writes not: the next run repairs anything half done).
+
+## Bills on your calendar (Stock)
+
+The same connection can also keep your open supplier bills on a calendar of
+their own (Settings → Stock → Bills on your calendar, owners and admins):
+
+1. Make a calendar for bills in Google Calendar (or use one you have) and
+   share it with your service account's address, choosing "Make changes to
+   events".
+2. Paste that calendar's id (Settings and sharing → Integrate calendar) into
+   the setting and save.
+
+About once an hour there is one all-day event per supplier for each day a
+payment is due (a weekend due date goes on the Friday before), titled like
+"Yarn Co. due - $1,922.87", with the invoices in the description. When a bill
+is paid, its event comes off if the day is still to come, or is retitled
+"✓ Paid · …" if it has passed, and then left alone. Only events we made are
+ever changed. Emptying the setting stops it; naming another calendar starts
+afresh there and leaves the earlier calendar's events as they are.
