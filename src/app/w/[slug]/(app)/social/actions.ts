@@ -11,6 +11,7 @@ import { brandBrief } from "@/lib/brand/kit";
 import { BANNER_TAG, MAX_DESIGN_SLIDES, ownDesign } from "@/lib/brand/slides";
 import type { SlideDesign } from "@/lib/design/slide-design";
 import { draftCaption } from "@/lib/social/caption";
+import { openingGuide } from "@/lib/social/hooks";
 import { loadLearning } from "@/lib/social/learning";
 import { productPhotoTags, productSourceRef, shopPhotoAddress } from "@/lib/social/product-photos";
 import { LOGO_LIGHT_TAG, LOGO_TAG, pickPhoto, type TaggedAsset } from "@/lib/social/photo-match";
@@ -714,6 +715,7 @@ export async function draftPostCaption(
       ),
       recent: (recent ?? []).map((row) => String(row.caption).slice(0, 600)).filter(Boolean),
       styleNotes: plan.style_notes,
+      ...(plan.hooks ? { opening: openingGuide() } : {}),
       brand: brandBrief(picked.kit),
       ...(await loadLearning(ctx.supabase, ctx.tenant.id, picked.brand)),
     });

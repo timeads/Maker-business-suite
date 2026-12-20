@@ -66,6 +66,11 @@ export const socialPlanSchema = z.object({
   /** How the business sounds. Claude reads this before drafting anything. */
   style_notes: z.string().trim().max(3000).default(""),
   /**
+   * Whether Claude's drafts open with a strong first line, from the kinds
+   * in `hooks.ts` (only ever filled from facts the business gave).
+   */
+  hooks: z.boolean().default(true),
+  /**
    * Each brand's monthly review day: the nth (1 to 4) weekday (0 is Sunday)
    * of the month. The month drafted runs from one review day to the day
    * before the next; it is written `lead_days` before the review day (0: on

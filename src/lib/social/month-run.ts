@@ -16,6 +16,7 @@ import {
   type MonthProject,
   type ProjectPhoto,
 } from "./month";
+import { openingGuide } from "./hooks";
 import type { MonthWriter } from "./month-writer";
 import { brandLogoAssets, matchPhotos, pickPhoto, type KitLogos } from "./photo-match";
 import { PLAN_KEY, SOCIAL_MODULE, parsePlan } from "./plan";
@@ -339,7 +340,7 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
     ]);
 
     let allowance = loaded.allowance;
-    for (const slot of slots) {
+    for (const [turn, slot] of slots.entries()) {
       if (allowance <= 0) {
         counts.stopped = "allowance";
         break;
@@ -382,6 +383,7 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
               business: brand.is_default || !brand.name ? loaded.tenant.name : brand.name,
               brand: loaded.brief,
               houseStyle: loaded.plan.style_notes,
+              opening: loaded.plan.hooks ? openingGuide({ turn }) : "",
               learned: loaded.learned,
               lessons: loaded.lessons,
               recent: loaded.recent,

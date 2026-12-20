@@ -38,7 +38,13 @@ import {
   type SocialState,
 } from "./actions";
 import { designTitle, saveDesignAsPictures } from "./designed";
-import { draftPostSlides, type DraftState } from "./draft-actions";
+import { CaptionGrade } from "./caption-grade";
+import {
+  draftPostSlides,
+  gradePostCaption,
+  type DraftState,
+  type GradeState,
+} from "./draft-actions";
 import { getReadyToSend } from "./send-prep";
 import type { ComposerAccount } from "./shared";
 import { loadTikTokChoices } from "./tiktok-actions";
@@ -214,6 +220,20 @@ export function Composer({
     },
     {},
   );
+  // "Grade this caption": shown under the caption box until hidden or graded again.
+  const [gradeShown, setGradeShown] = useState(false);
+  const [gradeState, gradeCaption, grading] = useActionState<GradeState, FormData>(
+    async (prev, formData) => {
+      const result = await gradePostCaption(slug, prev, formData);
+      setGradeShown(Boolean(result.grade));
+      return result;
+    },
+    {},
+  );
+  const useFix = (current: string, replacement: string) => {
+    setCaption((now) => (now.includes(current) ? now.replace(current, replacement) : now));
+    captionRef.current?.focus();
+  };
   const connected = accounts.some((account) => account.canPost);
   const byId = new Map([...library, ...extra].map((photo) => [photo.id, photo]));
   // Slides from Claude: they land in the post's own design, unsaved, for the person to change.
@@ -526,7 +546,31 @@ export function Composer({
             onChange={(event) => setCaption(event.target.value)}
             className={textarea}
           />
-          <p className="text-muted-foreground text-xs tabular-nums">{caption.length} / 2,200</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-muted-foreground text-xs tabular-nums">{caption.length} / 2,200</p>
+            {[...new Set(tickedAccounts.map((account) => account.network))].map((network) => (
+              <input key={network} type="hidden" name="grade_place" value={network} />
+            ))}
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              formAction={gradeCaption}
+              disabled={grading || caption.trim().length < 3}
+            >
+              {grading ? "Grading…" : "Grade this caption"}
+            </Button>
+          </div>
+          <FormMessage>{gradeState.error}</FormMessage>
+          {gradeShown && gradeState.grade && (
+            <CaptionGrade
+              grade={gradeState.grade}
+              stale={gradeState.graded !== caption.trim()}
+              caption={caption}
+              onUse={useFix}
+              onClose={() => setGradeShown(false)}
+            />
+          )}
           {accounts.map((account) => {
             const name = `${NETWORK_LABELS[account.network]} (${account.label})`;
             return (

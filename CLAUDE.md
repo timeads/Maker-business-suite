@@ -1097,6 +1097,16 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `ai_draft` is always the draft the person sees. `photos_show` (what Claude
   saw) is kept on the draft and fed to the project's next drafts as data.
   Keep `tests/db/social-drafts-again.test.ts` passing.
+  Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
+  the notice is in `hooks.ts`): while the plan's `hooks` is on (the
+  default), every caption prompt carries `openingGuide()` (kinds of
+  opening line, filled ONLY from facts the business gave; the monthly run
+  suggests a different kind per draft with `hookForTurn`). "Grade this
+  caption" in the composer (`grade.ts`, `gradePostCaption`) is a person's
+  press: structured output, no tools, counted against the AI allowance,
+  nothing kept. Code checks dashes, filler and hashtags (`ruleChecks`),
+  weighs the score (`tidyGrade`: opening line half) and keeps a fix's swap
+  only for words really in the caption; "Use this" only fills the box.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure
