@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { formatMoney } from "@/lib/dashboard/format";
 import { getEntitlements } from "@/lib/entitlements";
-import { billEvents, toIcs } from "@/lib/stock/balance/calendar";
+import { billEvents, billMoney, toIcs } from "@/lib/stock/balance/calendar";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { loadBalances } from "../data";
@@ -31,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
         aging: account.aging,
       })),
     today,
-    (amount) => formatMoney(Number(amount), ctx.tenant.currency),
+    billMoney(ctx.tenant.currency),
   );
   const file = toIcs(events, {
     name: `${ctx.tenant.name}: bills to pay`,

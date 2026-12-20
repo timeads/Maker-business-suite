@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TokenDeps } from "../../connections/tokens";
-import { formatMoney } from "../../dashboard/format";
 import { getGoogleCalendarAccess, type GoogleCalendarAccess } from "../../google-calendar/access";
 import {
   GoogleCalendarError,
@@ -8,7 +7,7 @@ import {
   type GoogleCalendarClient,
 } from "../../google-calendar/client";
 import { moduleOpen } from "../../module-access";
-import { billEvents } from "./calendar";
+import { billEvents, billMoney } from "./calendar";
 import { planBillsCalendar, type KnownBillEvent } from "./calendar-sync";
 import { loadBalances } from "./load";
 
@@ -117,7 +116,7 @@ export async function syncBillsCalendar(
         aging: account.aging,
       })),
     balances.today,
-    (amount) => formatMoney(Number(amount), claimed.currency || "USD"),
+    billMoney(claimed.currency),
   ).map((bill) => ({ ...bill, supplierId: bill.key.slice(0, bill.key.indexOf(":")) }));
 
   const site = (deps.site ?? "").replace(/\/+$/, "");

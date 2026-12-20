@@ -52,6 +52,20 @@ export function amountWords(amount: string): string {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}`;
 }
 
+/**
+ * "$3,511.60" in the workspace's currency: always to the cent, as a bill
+ * should read (the money view rounds large amounts; a bill never does).
+ */
+export function billMoney(currency: string): (amount: string) => string {
+  const format = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency || "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return (amount) => format.format(Number(new Money(amount).toFixed(2)));
+}
+
 export function billEvents(
   accounts: CalendarAccount[],
   today: string,

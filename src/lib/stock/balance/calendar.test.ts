@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgingResult, OpenBill } from "./aging";
-import { amountWords, billEvents, payDay, toIcs } from "./calendar";
+import { amountWords, billEvents, billMoney, payDay, toIcs } from "./calendar";
 
 // TuftStock's cases (vendor-account/calendar.test.ts), with made-up suppliers.
 const bill = (
@@ -198,5 +198,13 @@ describe("billEvents", () => {
     for (const line of file.split("\r\n")) {
       expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     }
+  });
+});
+
+describe("billMoney", () => {
+  it("always shows the cents, even on large bills", () => {
+    expect(billMoney("USD")("3511.6")).toBe("$3,511.60");
+    expect(billMoney("USD")("12")).toBe("$12.00");
+    expect(billMoney("")("0.5")).toBe("$0.50");
   });
 });
