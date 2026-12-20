@@ -5,6 +5,68 @@ gap in docs/social-side-by-side.md ("a process reel made automatically from a
 project's clips and photos … Needs a place to run the video rendering") using
 the renderer in Blotato's ContentSkills (github.com/blotato/contentskills, MIT).
 
+## Trial results (step 0, run on our build machine, 20 Dec 2026)
+
+Two reels were made from a real project ("Johannah herr", three process
+photos and two clips from the Content Hub), with ContentSkills at commit
+`d940989`, its `lifestyle` look, no voice and no music. Run as a plain user
+(not root) with Chrome's own sandbox ON, on a 4-core, 15 GB machine. Railway
+itself is not tested yet (see "Still to do").
+
+| What                                               | Time   | Peak memory | File             |
+| -------------------------------------------------- | ------ | ----------- | ---------------- |
+| Stills for review, 5 shots                         | 4 s    | 1.8 GB      | 5 small pictures |
+| 16 s photo reel, full size, 4 cores                | 67 s   | 3.4 GB      | 22.6 MB          |
+| The same, 2 cores                                  | 108 s  | 1.8 GB      | 22.6 MB          |
+| 14 s reel of full-screen clips and photos, 4 cores | 71 s   | 2.6 GB      | 29 MB            |
+| Their quality check on a finished reel             | 10 s   | 2.7 GB      |                  |
+| Re-encoding the finished file (ours, one ffmpeg)   | 9-16 s | small       | 6 MB and 12.5 MB |
+
+What we learned:
+
+- **Photos work well.** The look's picture pieces (a title around a wide
+  photo, an arch window, a stack of prints, a sign-off card) take our photos
+  as they are. A piece must be the shot's `background` to fill the frame; a
+  `visual` is always a 960 px square card in the middle.
+- **Clips are the catch.** In a photo-and-words reel a clip can only be a
+  small looping card (a 12-frames-a-second picture sheet). A clip full
+  screen needs their "footage" mode, which takes ONE video and lays the
+  look's titles over it. That worked well: our code joins the clips and
+  photos into one track with ffmpeg first (seconds; photos get a slow push
+  in), then the pipeline adds the titles. **So step 1 should be: we cut,
+  ContentSkills decorates.** The order of shots, their lengths and the
+  trimming stay ours, simple and testable; the pipeline only draws on top.
+- **No-voice gaps.** Their `make` stops if the voice model isn't installed,
+  even with nobody speaking, and a photo reel with no voice fails at the
+  sound mix. A silent track per shot got round both without changing their
+  code; step 1 would do the same (or always use footage mode, which had
+  neither problem).
+- **Their quality check is worth keeping.** It caught words sitting under
+  Instagram's buttons and caption in both reels. Its face check, though,
+  took a figure in the rug for a face; for rugs and other art it needs to
+  be off or ignored.
+- **Files need one more pass.** Their files run at 11 to 16 Mbps, so a 30 s
+  reel would pass our 50 MB limit. One ordinary re-encode at the end brought
+  both reels to a quarter of the size or less.
+- **Setup needs the internet once.** It downloads theme art from GitHub and
+  voice and speech models from Hugging Face. Built into an image, nothing is
+  fetched while rendering. The pipeline with its tools was 1.7 GB here.
+- **The sandbox.** Chrome refuses to start as root without `--no-sandbox`.
+  As a plain user on a machine that allows "user namespaces" it ran with its
+  sandbox on. Whether Railway allows user namespaces is the open question,
+  and only a deploy there answers it.
+
+What a reel would really cost, from these numbers at the third-party rates
+below: a 30 s reel on 4 cores is about 9 vCPU-minutes and 7 GB-minutes,
+under one cent. Stills and a redo add less than that again. **50 reels a
+month is well under a dollar of rendering**, so the running cost is the
+service sitting idle, not the reels. (Our machine's cores may be faster or
+slower than Railway's.)
+
+Still to do: the same on Railway (needs a Railway access token and the
+build machine allowed to reach Railway's API), to answer the sandbox
+question and check the timings there.
+
 ## What a person would see
 
 1. On a project (Social → Projects → a rug, a workshop, a series), a new
@@ -146,8 +208,8 @@ browser, and no route to private addresses. On our side:
 **Hosting (Railway).** Standard services are billed by what they use, about
 $20 per vCPU a month and $10 per GB of memory a month, by the second; these
 are third-party summaries of Railway's rates, to be checked on
-railway.com/pricing before deciding. Render times aren't measured yet, so
-these are guesses the trial replaces with real numbers:
+railway.com/pricing before deciding. The guesses below were written before
+the trial; the measured cost is in "Trial results" above and is much lower:
 
 |                                                          | Guess                          | Cost                  |
 | -------------------------------------------------------- | ------------------------------ | --------------------- |
