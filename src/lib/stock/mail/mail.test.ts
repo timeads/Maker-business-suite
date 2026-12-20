@@ -421,6 +421,18 @@ describe("planning entries from what was read", () => {
     expect(always.entries[0].review_note).toBe("This source is set to always be checked.");
   });
 
+  it("dates an invoice by the day its email arrived when the source says so", () => {
+    const printed = planDocuments([invoice({ date: "2026-10-20" })], ctx());
+    expect(printed.entries[0]).toMatchObject({ entry_date: "2026-10-20" });
+    const arrived = planDocuments([invoice({ date: "2026-10-20" })], ctx({ datedBy: "email" }));
+    expect(arrived.entries[0]).toMatchObject({ entry_date: "2026-11-02", needs_review: false });
+    const unsureDate = planDocuments(
+      [invoice({ date: null, sure: { reference: true, date: false, amount: true } })],
+      ctx({ datedBy: "email" }),
+    );
+    expect(unsureDate.entries[0]).toMatchObject({ entry_date: "2026-11-02", needs_review: false });
+  });
+
   it("skips what can't be read, with a reason", () => {
     const { entries, skipped } = planDocuments(
       [

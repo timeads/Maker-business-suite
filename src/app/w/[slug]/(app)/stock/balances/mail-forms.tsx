@@ -538,6 +538,17 @@ export function SourcesEditor({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
+                checked={source.dated_by === "email"}
+                onChange={(e) =>
+                  setSource(index, { dated_by: e.target.checked ? "email" : "invoice" })
+                }
+              />
+              Count the days to pay from the day their invoice email arrives, not the date printed
+              on it
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
                 checked={source.tracking}
                 onChange={(e) => setSource(index, { tracking: e.target.checked })}
               />
@@ -585,6 +596,7 @@ export function SourcesEditor({
                     reads: "both",
                     skip_file_words: [],
                     always_check: false,
+                    dated_by: "invoice",
                     tracking: true,
                   },
                 ],

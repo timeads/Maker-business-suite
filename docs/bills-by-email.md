@@ -147,3 +147,12 @@ noted as what's in that parcel. Anything we aren't sure of waits on the
 Stock page under "Tracking numbers to place", where a manager picks the
 order or says it isn't one of ours. Each message and number is only ever
 looked at once.
+
+## Where the days to pay count from
+
+An emailed invoice is dated by the date printed on it. For a supplier whose
+terms start when they send the invoice, tick "Count the days to pay from the
+day their invoice email arrives" on their sender (`dated_by: "email"`): the
+invoice is then dated by the day the email arrived, in the workspace's
+timezone, and the printed date is not used. Uploaded files are always dated
+by the printed date.

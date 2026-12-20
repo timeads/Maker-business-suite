@@ -453,6 +453,7 @@ export async function intakeMessage(
       supplierId,
       kind: match.kind === "bank" ? "bank" : match.source.kind,
       alwaysCheck: match.kind === "supplier" && match.source.always_check,
+      datedBy: match.kind === "supplier" ? match.source.dated_by : "invoice",
       currency: ws.currency,
       messageId: record.messageKey,
       day,

@@ -51,6 +51,8 @@ export type PlanContext = {
   /** What the source says its mail is; `bank` for a bank's payment notices. */
   kind: MailKind | "bank";
   alwaysCheck: boolean;
+  /** Invoices: date them by the printed date (default) or by the day the email arrived. */
+  datedBy?: "invoice" | "email";
   /** The workspace's currency, ISO code. */
   currency: string;
   /** Gmail's id for the message, or null for an uploaded file. */
@@ -205,9 +207,12 @@ export function planDocuments(
     }
     if (!doc.sure.reference) notes.push("The reader wasn't sure of the invoice number — check it.");
     // The days to pay count from the date printed on the invoice, not from
-    // the day it was emailed. A printed date that doesn't fit is not believed.
+    // the day it was emailed, unless the source says this supplier's terms
+    // start when they send it. A printed date that doesn't fit is not believed.
     let entryDate = ctx.day;
-    if (
+    if (ctx.datedBy === "email" && ctx.messageId) {
+      // The arrival day is the rule for this supplier: nothing to check.
+    } else if (
       doc.date &&
       doc.date <= ctx.day &&
       daysBetween(doc.date, ctx.day) <= PRINTED_DATE_MAX_AGE_DAYS

@@ -64,6 +64,12 @@ export const supplierSourceSchema = z.object({
   skip_file_words: z.array(words(40)).max(12).default([]),
   /** Mark everything read from this source "to check" (scans, hard-to-read layouts). */
   always_check: z.boolean().default(false),
+  /**
+   * Where an invoice's days to pay count from: the date printed on it, or
+   * the day its email arrived (for suppliers whose terms start when they
+   * send it).
+   */
+  dated_by: z.enum(["invoice", "email"]).default("invoice"),
   /** Also look in this supplier's mail for tracking numbers and put them on their orders. */
   tracking: z.boolean().default(true),
 });
