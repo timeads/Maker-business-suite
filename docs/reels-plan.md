@@ -1,7 +1,7 @@
 # Reels from a project: a plan
 
-Plan, 20 Dec 2026. Step 1 is built (see "Step 1 as built" just below); the
-render service is not deployed yet, and steps 2 to 4 are not built. It answers the "Making videos"
+Plan, 20 Dec 2026. Step 1 is built (see "Step 1 as built" just below) and
+its render service runs on Railway (production); steps 2 to 4 are not built. It answers the "Making videos"
 gap in docs/social-side-by-side.md ("a process reel made automatically from a
 project's clips and photos … Needs a place to run the video rendering") using
 the renderer in Blotato's ContentSkills (github.com/blotato/contentskills, MIT).
@@ -65,7 +65,17 @@ Nothing posts by itself.
   after itself. Measured on our build machine: a 24-second reel of five
   shots took 110 seconds and came out at 17 MB.
 
-### Deploying the render service (not done yet: the owner says when)
+### Deploying the render service
+
+Done on 20 Dec 2026 in the `production` environment of the
+`maker-business-suite` Railway project, as the owner asked: a `render`
+service uploaded from `render/` (not linked to GitHub yet), no public
+domain, `PORT=8080`. Its start log said Chrome runs with its own sandbox.
+`RENDER_URL` and `RENDER_TOKEN` are set on `web` and `worker` without
+redeploying them, so they take effect with the next deploy that carries
+this code (and its migration). Staging has no render service. Once this
+code is on `main`, the service can be linked to the repository (root
+directory `render/`) so it rebuilds with the rest. How it was set up:
 
 1. In the Railway project, a new service from this repository with root
    directory `render/` (it builds `render/Dockerfile`; `render/railway.json`
