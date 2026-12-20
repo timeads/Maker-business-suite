@@ -1,9 +1,84 @@
 # Reels from a project: a plan
 
-Draft plan, 20 Dec 2026. Nothing here is built. It answers the "Making videos"
+Plan, 20 Dec 2026. Step 1 is built (see "Step 1 as built" just below); the
+render service is not deployed yet, and steps 2 to 4 are not built. It answers the "Making videos"
 gap in docs/social-side-by-side.md ("a process reel made automatically from a
 project's clips and photos … Needs a place to run the video rendering") using
 the renderer in Blotato's ContentSkills (github.com/blotato/contentskills, MIT).
+
+## Step 1 as built (20 Dec 2026)
+
+A person presses **Make a reel** on a project (Social → Projects → the
+project), picks the brand and 15 or 30 seconds, and a few minutes later the
+reel is a **draft post** on that project, with a heads-up in Messages.
+Nothing posts by itself.
+
+- **The look is fixed, and there's no Claude yet.** The project's photos and
+  clips in the order they were taken, finished photos last (artwork, hidden
+  files and earlier reels left out), photos 2.5 seconds with a slow push in,
+  clips 4 seconds from their middle, stretched toward the length asked for
+  (photos at most 4 seconds, clips 6) and thinned evenly when there are too
+  many, keeping the first and the finished piece (`lib/social/reel/template.ts`,
+  pure). Over it, two ContentSkills lifestyle pieces only: `title-lockup`
+  (the brand's name, the project's name, the first line of its note) on the
+  first shot and `location-tag` (the brand, its site or else the project's
+  name) for the last three seconds. Every word is the project's or the
+  brand's own. The draft's caption is the project's name. No music: the
+  sound track is silent, and people add a sound in the app they post from.
+- **Allowance** (the owner's choice): every plan with Social; 10 reels a
+  month on Starter, 30 on Growth, 100 on Studio (`reelsPerMonth`,
+  `entitlements.limit("reels")`). A reel that failed doesn't count.
+- **Database** (`20270331000100_social_reels.sql`): `reel_renders`
+  (members of the workspace with the Social tool read; written only by
+  functions). `request_reel_render` is service role: the server action
+  checks the person and hands in the plan's allowance, and the function
+  checks the person again (`private.tool_allowed`), that the project is
+  open with two or more photos or clips, at most two reels waiting, and the
+  month's count on the workspace's own calendar. `claim_reel_renders`
+  hands each out once and writes one left working 30 minutes down as
+  failed, never made again by itself. `file_social_reel_draft` puts the
+  video on the project (`source_ref` `reel:<render>`, so it is never
+  material for the next reel) with ONE draft post carrying it alone, never
+  scheduled; `finish_reel_render` writes down how it went. Tests:
+  `tests/db/social-reels.test.ts`.
+- **Worker** (`lib/social/reel/worker.ts`): one reel at a time, made while
+  the worker carries on. It signs a 30-minute link to each shot and one
+  upload link (`<workspace>/<random>.mp4` in the `social` bucket), calls the
+  render service, then reads the stored file back and checks it by its own
+  bytes (`mp4.ts`: an MP4 by its boxes, 9:16, 5 to 90 seconds, 50 MB at
+  most) before `register_social_asset` and the draft. Anything wrong: the
+  upload is taken away and the problem written down in our words
+  (`words.ts`); the person can press again. Nothing happens at all while
+  `RENDER_URL` / `RENDER_TOKEN` aren't set, and the project page says reels
+  aren't switched on yet.
+- **Render service** (`render/`, plain Node, no dependencies): `POST
+/render` with the bearer token, `GET /health`. It fetches the shots (https,
+  only from `RENDER_STORAGE_HOST`, 60 MB each, no redirects), joins them
+  with ffmpeg into one 1080×1920, 30 fps track (`plan.mjs`, pure and tested
+  in `plan.test.mjs`), sets the ContentSkills project up itself (their
+  `footage.mjs` stops when it finds no face, and a maker's reel often has
+  none, so the face track is empty), approves the storyboard (the person's
+  press is the approval), runs `make.mjs --qa-warn`, shrinks the result
+  (CRF 23, 8 Mbps at most) and PUTs it to the upload link. It checks every
+  request against a fixed list of pieces and words (`checkRequest`), takes
+  one reel at a time (409 while busy), never logs a link, and cleans up
+  after itself. Measured on our build machine: a 24-second reel of five
+  shots took 110 seconds and came out at 17 MB.
+
+### Deploying the render service (not done yet: the owner says when)
+
+1. In the Railway project, a new service from this repository with root
+   directory `render/` (it builds `render/Dockerfile`; `render/railway.json`
+   sets the health check). 2 vCPU and 4 GB is plenty. No public domain:
+   only the private network.
+2. Its variables: `RENDER_TOKEN` (a long random string),
+   `RENDER_STORAGE_HOST` (the Supabase project's host, as in
+   `NEXT_PUBLIC_SUPABASE_URL`, without `https://`).
+3. On the `worker` service: `RENDER_URL=http://<render service>.railway.internal:8080`
+   and the same `RENDER_TOKEN`. On `web`: the same two, so the project page
+   offers "Make a reel".
+4. The start log says whether Chrome runs with its own sandbox (it did on
+   Railway in the trial).
 
 ## Trial results (step 0, run on our build machine, 20 Dec 2026)
 
@@ -260,12 +335,13 @@ draft. It is counted against each workspace's AI allowance.
 | 3. The brand's own look           | A theme per brand from the kit and its fonts.                                                                                                                                                                                                                         | M      |
 | 4. Later, if wanted               | Reels in the monthly run; clips trimmed to their best moments; narration.                                                                                                                                                                                             | each M |
 
-## What the owner decides before step 1
+## What the owner decided for step 1, and what is still open
 
 1. **Where it runs**: the trial shows Railway works, sandbox included, so a
    third Railway service (2 vCPU, 4 GB) is the suggestion. It is a new
    running service, so it's your say under the workflow rules.
-2. **Which plans get reels, and how many a month.**
+2. **Which plans get reels, and how many a month.** Decided: every plan with
+   Social; 10, 30 and 100 a month. Photos and clips both.
 3. **The starting looks**, from samples the trial makes with your own photos.
 4. **Music.** ContentSkills ships none. Options: no music (the safe default,
    people add a sound in the app they post from), or a small set of tracks we

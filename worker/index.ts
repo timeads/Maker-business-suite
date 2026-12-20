@@ -115,6 +115,7 @@ import { drainEventbriteOrders, drainEventbritePushes } from "../src/lib/eventbr
 import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
 import { drainBillsCalendars } from "../src/lib/stock/balance/calendar-worker";
 import { drainStitchDesigns } from "../src/lib/stitch/worker";
+import { drainReelRenders } from "../src/lib/social/reel/worker";
 
 const POLL_MS = 5_000;
 const SCHEDULE_EVERY_MS = 5 * 60 * 1000;
@@ -641,6 +642,13 @@ const syncBillsCalendars = () =>
  */
 const startStitchDesigns = () =>
   drainStitchDesigns(getAdminClient(), { tokenDeps: eventbriteTokenDeps() });
+
+/**
+ * "Make a reel": one at a time, made by the render service while the worker
+ * carries on (a reel takes a couple of minutes). Nothing happens until this
+ * deployment has a render service (RENDER_URL and RENDER_TOKEN).
+ */
+const startReelRenders = () => drainReelRenders(getAdminClient());
 
 /**
  * Adds deliveries that were checked in to the shop's own count, for
@@ -1416,7 +1424,8 @@ async function main() {
       (await attempt(pushEventbriteSeats, 0)) +
       (await attempt(syncBookingCalendars, 0)) +
       (await attempt(syncBillsCalendars, 0)) +
-      (await attempt(startStitchDesigns, 0));
+      (await attempt(startStitchDesigns, 0)) +
+      (await attempt(startReelRenders, 0));
 
     if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {
       lastChatSweep = Date.now();

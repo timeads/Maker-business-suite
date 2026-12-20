@@ -27,7 +27,7 @@ Since then the suite has also gained the monthly run (a review day per brand, th
 
 Since then the suite has also gained the rest of the monthly run and projects: slides written by Claude (from the composer, "Draft the month" and the monthly run, for topics made as slides), photos in the order they were taken and marked finished, process or artwork, "Draft from this project", "Write it again" on a draft Claude wrote (the earlier version kept), and what Claude saw in a project's photos kept and handed to its next drafts.
 
-What is not there yet: facts read from the other sites for their series posts, the tools Claude uses from outside the app, process reels and the video editor, results from the networks, and Pinterest.
+What is not there yet: facts read from the other sites for their series posts, the tools Claude uses from outside the app, Claude's own cut of a process reel and the video editor, results from the networks, and Pinterest.
 
 | Area                                | Capabilities | Matched | Partly | Missing |
 | ----------------------------------- | -----------: | ------: | -----: | ------: |
@@ -37,13 +37,13 @@ What is not there yet: facts read from the other sites for their series posts, t
 | Review, scheduling and posting      |           20 |      15 |      3 |       2 |
 | Posting plan and the monthly run    |            7 |       6 |      1 |       0 |
 | Learning, style notes and results   |            6 |       2 |      2 |       2 |
-| Making videos                       |            3 |       0 |      0 |       3 |
+| Making videos                       |            3 |       0 |      1 |       2 |
 | Emails                              |            7 |       5 |      2 |       0 |
 | Link page                           |            6 |       2 |      3 |       1 |
 | Workshops                           |            2 |       1 |      0 |       1 |
 | Tools Claude can use (MCP)          |           10 |       0 |      0 |      10 |
 | Signing in, connections and the hub |            6 |       1 |      4 |       1 |
-| **Total**                           |      **102** |  **48** | **23** |  **31** |
+| **Total**                           |      **102** |  **48** | **24** |  **30** |
 
 ---
 
@@ -149,11 +149,11 @@ What is not there yet: facts read from the other sites for their series posts, t
 
 ### Making videos
 
-| Capability                                                                                                                      | Current app                                                                                                                        | Suite        | What's different or missing                          | Size |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------- | ---- |
-| A process reel made automatically from a project's clips and photos, ending on the finished photo, arriving as a post to review | `old-fn/render-reel`, `old-fn/render-callback`, `render/` (its own render service)                                                 | **Missing.** | Not built. Needs a place to run the video rendering. | L    |
-| A video editor: clips on a timeline, trim, words on screen, free music, Claude's suggested first cut, export to a draft post    | `old-pages/VideoEditorPage.tsx`, `src/components/video-edit/`, `old-fn/render-edit`, `old-fn/music-library`, `old-fn/video-assist` | **Missing.** | Not built.                                           | L    |
-| Avatar videos with a script written to the length of a background clip                                                          | `old-pages/HeyGenVideoPage.tsx`, `old-fn/generate-heygen-*`, `check-heygen-video`                                                  | **Missing.** | Not built; it is a paid outside service.             | L    |
+| Capability                                                                                                                      | Current app                                                                                                                        | Suite                                                                                                                          | What's different or missing                                                                                                                                                                                                                                                                                              | Size |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| A process reel made automatically from a project's clips and photos, ending on the finished photo, arriving as a post to review | `old-fn/render-reel`, `old-fn/render-callback`, `render/` (its own render service)                                                 | **Partly.** `soc/projects/[id]/page.tsx` ("Make a reel"), `lib/social/reel/`, `render/`, `mig/20270331000100_social_reels.sql` | One fixed look (docs/reels-plan.md, step 1): the project's photos and clips in the order taken, finished photos last, its name at the start and the brand at the end, 15 or 30 seconds, no music; it arrives as a draft post. Claude's own cut and a look at stills first are step 2. Needs the render service deployed. | M    |
+| A video editor: clips on a timeline, trim, words on screen, free music, Claude's suggested first cut, export to a draft post    | `old-pages/VideoEditorPage.tsx`, `src/components/video-edit/`, `old-fn/render-edit`, `old-fn/music-library`, `old-fn/video-assist` | **Missing.**                                                                                                                   | Not built.                                                                                                                                                                                                                                                                                                               | L    |
+| Avatar videos with a script written to the length of a background clip                                                          | `old-pages/HeyGenVideoPage.tsx`, `old-fn/generate-heygen-*`, `check-heygen-video`                                                  | **Missing.**                                                                                                                   | Not built; it is a paid outside service.                                                                                                                                                                                                                                                                                 | L    |
 
 ### Emails
 
