@@ -93,6 +93,7 @@ import { getLoginToken, type LoginDeps } from "../src/lib/connections/logins";
 import { tiktokConfigured } from "../src/lib/connections/providers/tiktok";
 import { linkedinConfigured } from "../src/lib/connections/providers/linkedin";
 import { publishDuePosts } from "../src/lib/social/worker";
+import { readDuePostStats } from "../src/lib/social/post-stats";
 import {
   billsTokenOf,
   processForwardedBill,
@@ -124,6 +125,8 @@ const PURGE_EVERY_MS = 60 * 60 * 1000;
 const TEXTS_EVERY_MS = 60 * 1000;
 /** Website chats left waiting or quiet are looked at this often. */
 const CHAT_SWEEP_EVERY_MS = 30 * 1000;
+/** How often published posts' numbers are looked at; each target's own schedule is in the database. */
+const POST_STATS_EVERY_MS = 15 * 60 * 1000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 let stopping = false;
@@ -1335,6 +1338,39 @@ async function drainSocialPosts(): Promise<number> {
   });
 }
 
+/** Reads how published Facebook and Instagram posts are doing. */
+async function readPostStats(): Promise<number> {
+  const admin = getAdminClient();
+  return readDuePostStats({
+    admin,
+    moduleOpen: (tenantId) => moduleOpen(tenantId, "social", admin),
+    getToken: (tenantId) =>
+      getProviderToken(tenantId, "meta", {
+        store: vaultTokenStore(admin),
+        adapter: getAdapter,
+        now: Date.now,
+        wait: sleep,
+        onNeedsReconnect: notifyNeedsReconnect,
+      }),
+    loadAccess: (tenantId) =>
+      withTenant(tenantId, async (scope) => {
+        const [{ data: connection }, { data: accounts }] = await Promise.all([
+          scope.select("connections", "scopes").eq("provider", "meta").maybeSingle(),
+          scope.select("social_accounts", "id, page_id").in("network", ["facebook", "instagram"]),
+        ]);
+        const scopes = (connection as { scopes?: unknown } | null)?.scopes;
+        return {
+          scopes: Array.isArray(scopes) ? scopes.map(String) : [],
+          pages: new Map(
+            ((accounts ?? []) as unknown as { id: string; page_id: string | null }[]).flatMap(
+              (a) => (a.page_id ? [[a.id, a.page_id] as [string, string]] : []),
+            ),
+          ),
+        };
+      }),
+  });
+}
+
 async function queueScheduledSyncs() {
   const admin = getAdminClient();
   for (const key of PROVIDER_ORDER) {
@@ -1393,6 +1429,7 @@ async function main() {
   let lastPurge = 0;
   let lastTexts = 0;
   let lastChatSweep = 0;
+  let lastPostStats = 0;
   while (!stopping) {
     const handled =
       (await attempt(drainStripeEvents, 0)) +
@@ -1426,6 +1463,11 @@ async function main() {
       (await attempt(syncBillsCalendars, 0)) +
       (await attempt(startStitchDesigns, 0)) +
       (await attempt(startReelRenders, 0));
+
+    if (Date.now() - lastPostStats > POST_STATS_EVERY_MS) {
+      lastPostStats = Date.now();
+      await attempt(readPostStats, 0);
+    }
 
     if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {
       lastChatSweep = Date.now();

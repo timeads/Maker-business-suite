@@ -508,6 +508,7 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
             place("social.assets", "Assets", "social/library"),
             place("social.emails", "Emails", "social/emails"),
             place("social.projects", "Projects", "social/projects"),
+            place("social.results", "Results", "social/results"),
             place("social.plan", "Plan", "social/plan"),
             place("social.links", "Link page", "social/links"),
             // The guided setup. No count: working it out takes reads the layout doesn't do.

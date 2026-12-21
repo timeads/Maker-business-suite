@@ -23,6 +23,7 @@ import {
   type BusinessFacts,
   type TenantSelect,
 } from "./business-facts";
+import { LEARN_DAYS, loadPostResults, resultsLearning } from "./results";
 import { openingGuide } from "./hooks";
 import type { MonthWriter } from "./month-writer";
 import { brandLogoAssets, matchPhotos, pickPhoto, type KitLogos } from "./photo-match";
@@ -119,6 +120,8 @@ type Loaded = {
   allowance: number;
   /** What is going on at the business, for each draft's day (`factsForPost`). */
   facts: BusinessFacts;
+  /** How the brand's recent posts did (`resultsLearning`), or "". */
+  howPostsDid: string;
 };
 
 const rows = <T>(data: unknown) => (data ?? []) as T[];
@@ -199,6 +202,15 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
             deps.now(),
           ).catch(() => EMPTY_FACTS)
         : EMPTY_FACTS;
+      const howPostsDid = plan.learn_from_results
+        ? await loadPostResults(
+            scope.select as unknown as TenantSelect,
+            new Date(deps.now().getTime() - LEARN_DAYS * 86_400_000),
+            brand ? { id: brand.id, isDefault: Boolean(brand.is_default) } : null,
+          )
+            .then((results) => resultsLearning(results, deps.now()))
+            .catch(() => "")
+        : "";
       const kitConfig = parseBrandKit(config(BRAND_MODULE, brand?.kit_key ?? "kit"));
       const assetRows = rows<AssetRow>(assets.data);
       const allPosts = rows<
@@ -212,6 +224,7 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
         brand,
         plan,
         facts,
+        howPostsDid,
         brief: brandBrief(kitConfig),
         kit: kitConfig ? toDesignKit(kitConfig) : null,
         kitLogos: kitConfig,
@@ -409,6 +422,7 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
               businessNow: loaded.plan.business_facts
                 ? factsForPost(loaded.facts, slot.at, deps.now(), turn, loaded.tenant.timezone)
                 : "",
+              howPostsDid: loaded.howPostsDid,
               learned: loaded.learned,
               lessons: loaded.lessons,
               recent: loaded.recent,

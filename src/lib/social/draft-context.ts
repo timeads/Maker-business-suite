@@ -12,6 +12,7 @@ import { PLAN_KEY, SOCIAL_MODULE, parsePlan, type SocialPlan } from "./plan";
 import { writeSlides } from "./slide-writer";
 import { publicAssetUrl } from "./worker";
 import { EMPTY_FACTS, factsForPost, loadBusinessFacts, type TenantSelect } from "./business-facts";
+import { LEARN_DAYS, loadPostResults, resultsLearning } from "./results";
 import type { WriteDraftDeps } from "./write-draft";
 
 /**
@@ -148,7 +149,7 @@ export async function writingContext(
   // Read as the member: a tool they can't open reads as nothing.
   const select = ((table: string, columns: string) =>
     supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
-  const [{ data: planRow }, { data: recent }, learning, facts] = await Promise.all([
+  const [{ data: planRow }, { data: recent }, learning, facts, results] = await Promise.all([
     supabase
       .from("configs")
       .select("body")
@@ -172,6 +173,11 @@ export async function writingContext(
       : loadBusinessFacts(select, { bookings: true, stock: true, sales: true }, now).catch(
           () => EMPTY_FACTS,
         ),
+    loadPostResults(
+      select,
+      new Date(now.getTime() - LEARN_DAYS * 86_400_000),
+      picked.brand ? { id: picked.brand.id, isDefault: Boolean(picked.brand.is_default) } : null,
+    ).catch(() => []),
   ]);
   const plan = parsePlan(planRow?.body);
   return {
@@ -191,6 +197,7 @@ export async function writingContext(
         plan.business_facts && at !== null
           ? factsForPost(facts, at, now, 0, tenant.timezone ?? "UTC")
           : "",
+      howPostsDid: plan.learn_from_results ? resultsLearning(results, now) : "",
       learned: learning.learned,
       lessons: learning.lessons,
       recent: (recent ?? [])

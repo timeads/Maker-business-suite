@@ -1125,6 +1125,22 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   as the member; the monthly run reads through `withTenant` only for the
   tools the plan includes, and `factsForPost` suggests a different one per
   draft. `BUSINESS_RULE` says how Claude may use them.
+  Post results (Social → Results, `lib/social/post-stats.ts`,
+  `results.ts`): the worker asks `social_stats_due` which Facebook and
+  Instagram targets are due a read (often in the first days, then less, to a
+  month; a Story through its one day), reads each with its own Page's token
+  (likes and comments with posting's permissions; reach, views, saves,
+  shares and clicks only with the optional `insights` use in
+  `meta-access.ts`, asked from the Results page, one metric at a time) and
+  files ONLY figures through `file_social_post_stats` (service role; a
+  figure not given keeps the earlier one). A post is set against the
+  business's own usual on that place (`againstUsual`, the median). While
+  the plan's `learn_from_results` is on (the default), every caption and
+  slides prompt can carry `<how_posts_did>` (`resultsLearning`: the
+  strongest and weakest posts of 90 days by opening line, kind and topic,
+  as multiples of the usual, never counts; nothing until six posts have
+  results), with `RESULTS_RULE`. Keep `tests/db/social-post-stats.test.ts`
+  passing.
   Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
   the notice is in `hooks.ts`): while the plan's `hooks` is on (the
   default), every caption prompt carries `openingGuide()` (kinds of

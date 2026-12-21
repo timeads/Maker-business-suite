@@ -278,6 +278,7 @@ describe("buildNav: each tool's menu", () => {
       "Assets",
       "Emails",
       "Projects",
+      "Results",
       "Plan",
       "Link page",
       "Set up",

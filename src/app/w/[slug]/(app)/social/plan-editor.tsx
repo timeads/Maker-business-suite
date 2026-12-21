@@ -552,6 +552,23 @@ export function PlanEditor({
               </span>
             </span>
           </label>
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={plan.learn_from_results}
+              disabled={disabled}
+              onChange={(event) => change({ ...plan, learn_from_results: event.target.checked })}
+            />
+            <span>
+              Learn from how your posts did
+              <span className="text-muted-foreground block text-xs">
+                Once a few posts have results, Claude sees which ones people liked, commented on,
+                shared and saved most and least over the last three months, and leans toward what
+                worked. It never copies an old caption or mentions the numbers.
+              </span>
+            </span>
+          </label>
         </CardContent>
       </Card>
     </div>

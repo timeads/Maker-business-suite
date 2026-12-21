@@ -13,6 +13,7 @@ export const META_FEATURES = [
   "messages",
   "facebook_comments",
   "instagram_comments",
+  "insights",
 ] as const;
 export type MetaFeature = (typeof META_FEATURES)[number];
 
@@ -57,6 +58,14 @@ export const FEATURE_SCOPES: Record<MetaFeature, readonly string[]> = {
     "instagram_basic",
     "instagram_manage_comments",
   ],
+  /** Social: how posts did (reach, views, saves, shares, clicks). Likes and comments need only posting's. */
+  insights: [
+    "pages_show_list",
+    "pages_read_engagement",
+    "read_insights",
+    "instagram_basic",
+    "instagram_manage_insights",
+  ],
 };
 
 export const isMetaFeature = (value: unknown): value is MetaFeature =>
@@ -85,6 +94,7 @@ export function featuresOf(scopes: readonly string[] | null | undefined): MetaFe
     messages: has("pages_messaging") || has("instagram_manage_messages"),
     facebook_comments: has("pages_manage_engagement") || has("pages_read_user_content"),
     instagram_comments: has("instagram_manage_comments"),
+    insights: has("instagram_manage_insights") || has("read_insights"),
   };
   return META_FEATURES.filter((feature) => marks[feature]);
 }
