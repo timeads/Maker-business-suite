@@ -9,7 +9,9 @@ import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { featuresOf } from "@/lib/connections/meta-access";
 import type { TenantSelect } from "@/lib/social/business-facts";
 import {
+  AGAIN_AFTER_DAYS,
   KIND_WORDS,
+  againCandidates,
   PLACE_WORDS,
   againstUsual,
   groupResults,
@@ -26,6 +28,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { AllowMetaAccess } from "../../settings/helpdesk/channels/form";
+import { PostAgainForm } from "../format-forms";
 import { socialAccess } from "../gate";
 
 export const metadata: Metadata = { title: "Results" };
@@ -52,7 +55,7 @@ export default async function ResultsPage({
   const query = await searchParams;
   const access = await socialAccess(slug, `/w/${slug}/social/results`);
   if (!access.ok) return access.upsell;
-  const { tenant, role } = access;
+  const { tenant, role, entitlements } = access;
   const supabase = await createClient();
   const range: RangeKey = query.days && query.days in RANGES ? (query.days as RangeKey) : "90";
   const now = new Date();
@@ -60,7 +63,8 @@ export default async function ResultsPage({
   const select = ((table: string, columns: string) =>
     supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
 
-  const [results, { data: connection }] = await Promise.all([
+  const yearAgo = new Date(now.getTime() - 365 * 86_400_000);
+  const [results, { data: connection }, yearResults, { data: againRows }] = await Promise.all([
     loadPostResults(select, since),
     supabase
       .from("connections")
@@ -68,7 +72,23 @@ export default async function ResultsPage({
       .eq("tenant_id", tenant.id)
       .eq("provider", "meta")
       .maybeSingle(),
+    // Posts worth posting again look back a year, whatever range is shown.
+    range === "365" ? Promise.resolve(null) : loadPostResults(select, yearAgo).catch(() => []),
+    supabase
+      .from("social_posts")
+      .select("id, again_of")
+      .eq("tenant_id", tenant.id)
+      .not("again_of", "is", null)
+      .in("status", ["draft", "scheduled"])
+      .limit(200),
   ]);
+  const again = againCandidates(
+    (yearResults ?? results).filter((r) => interactions(r) !== null),
+    now,
+  );
+  const againDrafts = new Map(
+    ((againRows ?? []) as { id: string; again_of: string }[]).map((row) => [row.again_of, row.id]),
+  );
   const scopes = Array.isArray((connection as { scopes?: unknown } | null)?.scopes)
     ? ((connection as { scopes: unknown[] }).scopes.map(String) as string[])
     : null;
@@ -181,6 +201,50 @@ export default async function ResultsPage({
               note={byKind[0] ? timesWords(byKind[0].usualTimes) : "Needs two posts of a kind"}
             />
           </StatGrid>
+
+          {again.length > 0 && (
+            <Section
+              title="Worth posting again"
+              description={`Posts from more than ${AGAIN_AFTER_DAYS} days ago that did at least half as well again as your usual. Posting one again makes a draft with the same pictures and fresh words from Claude.`}
+            >
+              <Card>
+                <CardContent className="divide-border flex flex-col divide-y pt-2">
+                  {again.map((c) => (
+                    <div
+                      key={c.postId}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <Link href={`${base}/${c.postId}`} className="text-link font-read text-sm">
+                          {openingLine(c.caption) || "A post with no words"}
+                        </Link>
+                        <span className="text-muted-foreground text-xs">
+                          {KIND_WORDS[c.kind]} ·{" "}
+                          {new Intl.DateTimeFormat("en-US", {
+                            timeZone: tenant.timezone,
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          }).format(new Date(c.publishedAt))}{" "}
+                          · <Badge tone="good">{timesWords(c.times)}</Badge>
+                        </span>
+                      </div>
+                      {againDrafts.has(c.postId) ? (
+                        <Link
+                          href={`${base}/${againDrafts.get(c.postId)}`}
+                          className="text-link text-sm"
+                        >
+                          Open the draft
+                        </Link>
+                      ) : entitlements.canWrite ? (
+                        <PostAgainForm slug={tenant.slug} postId={c.postId} />
+                      ) : null}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </Section>
+          )}
 
           {(byKind.length > 0 || byTopic.length > 0 || byDay.length > 0) && (
             <Section

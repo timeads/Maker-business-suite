@@ -140,6 +140,53 @@ export function openingLine(caption: string, max = 110): string {
   return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
 }
 
+/** A post is offered to post again once it is this many days old... */
+export const AGAIN_AFTER_DAYS = 60;
+/** ...and did at least this many times its place's usual. */
+export const AGAIN_TIMES = 1.5;
+
+export type AgainCandidate = {
+  postId: string;
+  caption: string;
+  publishedAt: string;
+  kind: PostKind;
+  times: number;
+};
+
+/**
+ * Posts worth posting again: feed posts (never a Story) that went out at
+ * least `AGAIN_AFTER_DAYS` ago and did at least `AGAIN_TIMES` their place's
+ * usual (a post on two places counts its better one), best first.
+ */
+export function againCandidates(
+  rows: readonly PostResult[],
+  now: Date,
+  limit = 5,
+): AgainCandidate[] {
+  const usual = usualByPlace(rows);
+  const best = new Map<string, AgainCandidate>();
+  const cutoff = now.getTime() - AGAIN_AFTER_DAYS * 86_400_000;
+  for (const r of rows) {
+    if (r.place === "instagram_story" || r.kind === "story") continue;
+    if (!(Date.parse(r.publishedAt) <= cutoff)) continue;
+    const times = againstUsual(r, usual);
+    if (times === null || times < AGAIN_TIMES) continue;
+    const held = best.get(r.postId);
+    if (!held || times > held.times) {
+      best.set(r.postId, {
+        postId: r.postId,
+        caption: r.caption,
+        publishedAt: r.publishedAt,
+        kind: r.kind,
+        times,
+      });
+    }
+  }
+  return [...best.values()]
+    .sort((a, b) => b.times - a.times || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, limit);
+}
+
 /** At least this many read posts before anything is said to Claude. */
 export const LEARN_MIN_POSTS = 6;
 /** How far back the learning looks. */

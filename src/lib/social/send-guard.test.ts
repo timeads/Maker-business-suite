@@ -88,11 +88,12 @@ describe("posting never asks a model", () => {
     }
   });
 
-  it("the monthly run's only write is the drafts' filing function", () => {
+  it("the monthly run's only writes are the drafts' filing functions", () => {
     const run = readFileSync(join(SRC, "lib/social/month-run.ts"), "utf8");
     const rpcs = [...run.matchAll(/rpc\(\s*"([a-z_]+)"/g)].map((m) => m[1]).sort();
     expect([...new Set(rpcs)]).toEqual([
       "file_social_month_draft",
+      "file_social_month_story",
       "finish_social_month_run",
       "record_usage",
     ]);

@@ -1141,6 +1141,21 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   as multiples of the usual, never counts; nothing until six posts have
   results), with `RESULTS_RULE`. Keep `tests/db/social-post-stats.test.ts`
   passing.
+  One post, more formats (`lib/social/story.ts`, `format-actions.ts`): a
+  feed post can have ONE Story draft beside it (`social_posts.story_of`),
+  made by rule, no model: its cover slide laid out again at 9:16 in the
+  kit, else its video, else its first photo under its opening line (just
+  the photo with no kit). A person's "Add a Story" files it through
+  `file_social_story_draft`; the monthly run, while the plan's
+  `stories_with_posts` is on (off by default), through
+  `file_social_month_story`, both by `private.social_story_insert` (a few
+  hours after its post, asking again hands back the one there is). "Post it
+  again" (Results → Worth posting again, `againCandidates`: 60+ days old,
+  1.5× the usual or more, never a Story; or a published post's page) has
+  Claude write fresh words for the same pictures (`MonthPostInput.again`,
+  `<post_again>` as material) and `file_social_again_draft` files a draft
+  (`again_of`; one open draft per post). Both only ever make drafts. Keep
+  `tests/db/social-more-formats.test.ts` passing.
   Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
   the notice is in `hooks.ts`): while the plan's `hooks` is on (the
   default), every caption prompt carries `openingGuide()` (kinds of

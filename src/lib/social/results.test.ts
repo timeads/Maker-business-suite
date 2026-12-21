@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  againCandidates,
   againstUsual,
   groupResults,
   interactions,
@@ -214,5 +215,41 @@ describe("reading results", () => {
       ["p1", "Instagram words", "carousel", "Tips"],
       ["p2", "Video words", "video", null],
     ]);
+  });
+});
+
+describe("worth posting again", () => {
+  const old = "2026-11-01T15:00:00Z";
+  it("offers older posts well above the usual, best first, never a Story or a recent one", () => {
+    const rows = [
+      result({ postId: "a", likes: 10, publishedAt: old }),
+      result({ postId: "b", likes: 10, publishedAt: old }),
+      result({ postId: "c", likes: 10, publishedAt: old }),
+      result({ postId: "big", likes: 40, publishedAt: old, caption: "The moss runner" }),
+      result({ postId: "good", likes: 32, publishedAt: old }),
+      result({ postId: "fresh", likes: 50 }),
+      result({
+        postId: "story",
+        likes: 60,
+        publishedAt: old,
+        place: "instagram_story",
+        target: "instagram_story",
+        kind: "story",
+      }),
+    ];
+    const picked = againCandidates(rows, NOW);
+    expect(picked.map((c) => c.postId)).toEqual(["big", "good"]);
+    expect(picked[0].caption).toBe("The moss runner");
+    expect(picked[0].times).toBeGreaterThan(1.8);
+  });
+
+  it("a post on two places counts once, at its better one", () => {
+    const rows = [
+      result({ postId: "a", likes: 10, publishedAt: old }),
+      result({ postId: "b", likes: 10, publishedAt: old }),
+      result({ postId: "x", likes: 30, publishedAt: old }),
+      result({ postId: "x", likes: 30, publishedAt: old, place: "facebook", target: "facebook" }),
+    ];
+    expect(againCandidates(rows, NOW).map((c) => c.postId)).toEqual(["x"]);
   });
 });

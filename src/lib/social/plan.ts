@@ -81,6 +81,12 @@ export const socialPlanSchema = z.object({
    */
   learn_from_results: z.boolean().default(true),
   /**
+   * Whether the monthly run also drafts an Instagram Story beside each post
+   * it drafts (`story.ts`: the post's cover or first photo, no model). Off by
+   * default: each Story is one more draft to review.
+   */
+  stories_with_posts: z.boolean().default(false),
+  /**
    * Each brand's monthly review day: the nth (1 to 4) weekday (0 is Sunday)
    * of the month. The month drafted runs from one review day to the day
    * before the next; it is written `lead_days` before the review day (0: on

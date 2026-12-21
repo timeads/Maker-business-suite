@@ -569,6 +569,23 @@ export function PlanEditor({
               </span>
             </span>
           </label>
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={plan.stories_with_posts}
+              disabled={disabled}
+              onChange={(event) => change({ ...plan, stories_with_posts: event.target.checked })}
+            />
+            <span>
+              Make a Story for each post the monthly run drafts
+              <span className="text-muted-foreground block text-xs">
+                Each post also gets an Instagram Story draft, a few hours after it: its cover laid
+                out tall, or its first photo with its opening line. You review and approve Stories
+                like any other post.
+              </span>
+            </span>
+          </label>
         </CardContent>
       </Card>
     </div>

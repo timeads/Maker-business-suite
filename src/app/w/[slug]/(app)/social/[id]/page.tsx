@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
@@ -14,6 +15,7 @@ import { Composer, DeletePostForm, RetryPostForm, SettleTargetForm } from "../co
 import { socialAccess } from "../gate";
 import { SendBackForm } from "../review-forms";
 import { RedraftForm, RestoreVersionForm } from "../draft-forms";
+import { AddStoryForm, PostAgainForm } from "../format-forms";
 import {
   REVIEW_LABELS,
   STATUS_LABELS,
@@ -64,10 +66,12 @@ export default async function PostPage({
     drafted?: string;
     rewritten?: string;
     restored?: string;
+    story?: string;
+    again?: string;
   }>;
 }) {
   const { slug, id } = await params;
-  const { brand: wanted, drafted, rewritten, restored } = await searchParams;
+  const { brand: wanted, drafted, rewritten, restored, story, again } = await searchParams;
   const access = await socialAccess(slug, `/w/${slug}/social/${id}`);
   if (!access.ok) return access.upsell;
   const { tenant, entitlements, role } = access;
@@ -78,7 +82,7 @@ export default async function PostPage({
     supabase
       .from("social_posts")
       .select(
-        "id, caption, captions, channels, account_ids, brand_id, status, scheduled_for, planned_for, published_at, results, error, asset_id, asset_ids, project_id, topic, ai_draft, review, review_note, slides, slide_asset_ids, target_options, photos_show, updated_at",
+        "id, caption, captions, channels, account_ids, brand_id, status, scheduled_for, planned_for, published_at, results, error, asset_id, asset_ids, project_id, topic, ai_draft, review, review_note, slides, slide_asset_ids, target_options, photos_show, updated_at, story_of, again_of",
       )
       .eq("id", id)
       .eq("tenant_id", tenant.id)
@@ -93,6 +97,16 @@ export default async function PostPage({
       .limit(10),
   ]);
   if (!post) notFound();
+  // The Story beside this post, if one was made.
+  const { data: storyRow } = await supabase
+    .from("social_posts")
+    .select("id, status")
+    .eq("tenant_id", tenant.id)
+    .eq("story_of", id)
+    .neq("status", "failed")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   const versions = (versionRows ?? []) as {
     id: string;
     caption: string;
@@ -248,6 +262,77 @@ export default async function PostPage({
           )}
         </Card>
       )}
+
+      {(story || again) && (
+        <FormMessage kind="success">
+          {story
+            ? "Here's the Story to go beside that post. It's a draft: check it, then send it for review or schedule it like any other post."
+            : "Claude wrote this one again with the same pictures. Read it through and change anything you like; nothing goes out until you schedule it."}
+        </FormMessage>
+      )}
+
+      {(post.story_of || post.again_of) && (
+        <p className="text-muted-foreground text-sm">
+          {post.story_of ? (
+            <>
+              This is the Story for{" "}
+              <Link
+                className="text-link"
+                href={`/w/${tenant.slug}/social/${post.story_of as string}`}
+              >
+                this post
+              </Link>
+              .
+            </>
+          ) : (
+            <>
+              A fresh take on{" "}
+              <Link
+                className="text-link"
+                href={`/w/${tenant.slug}/social/${post.again_of as string}`}
+              >
+                an earlier post
+              </Link>{" "}
+              that did well.
+            </>
+          )}
+        </p>
+      )}
+
+      {entitlements.canWrite &&
+        !post.story_of &&
+        (post.status as string) !== "failed" &&
+        ((post.channels as string[]) ?? []).some((c) => c === "facebook" || c === "instagram") && (
+          <Card>
+            <CardHeader>
+              <CardTitle as="h3">More from this post</CardTitle>
+              <CardDescription>
+                A Story beside it, made from its cover or first photo, and, once it has gone out,
+                the same pictures again with fresh words.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-start gap-4">
+              {storyRow ? (
+                <p className="text-sm">
+                  <Link
+                    className="text-link"
+                    href={`/w/${tenant.slug}/social/${storyRow.id as string}`}
+                  >
+                    Open its Story
+                  </Link>{" "}
+                  <span className="text-muted-foreground">
+                    ({STATUS_LABELS[storyRow.status as string] ?? storyRow.status})
+                  </span>
+                </p>
+              ) : (
+                <AddStoryForm slug={tenant.slug} postId={post.id as string} />
+              )}
+              {(post.status as string) === "published" && (
+                <PostAgainForm slug={tenant.slug} postId={post.id as string} />
+              )}
+            </CardContent>
+          </Card>
+        )}
 
       {(drafted || rewritten || restored) && (
         <FormMessage kind="success">

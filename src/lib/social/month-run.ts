@@ -24,6 +24,7 @@ import {
   type TenantSelect,
 } from "./business-facts";
 import { LEARN_DAYS, loadPostResults, resultsLearning } from "./results";
+import { storyFor, storyPayload } from "./story";
 import { openingGuide } from "./hooks";
 import type { MonthWriter } from "./month-writer";
 import { brandLogoAssets, matchPhotos, pickPhoto, type KitLogos } from "./photo-match";
@@ -77,6 +78,8 @@ export type MonthCounts = {
   /** Project times no project had enough new photos for. */
   empty: number;
   failed: number;
+  /** Stories drafted beside those posts (the plan's `stories_with_posts`). */
+  stories?: number;
   stopped: "allowance" | "off" | "no_times" | null;
 };
 
@@ -285,6 +288,11 @@ export function describeMonthRun(counts: Partial<MonthCounts>): string {
       `${counts.empty} project ${counts.empty === 1 ? "time was" : "times were"} left empty: no project had two or more photos that haven't been posted.`,
     );
   }
+  if (counts.stories) {
+    parts.push(
+      `Added ${counts.stories} ${counts.stories === 1 ? "Story" : "Stories"} beside them.`,
+    );
+  }
   if (counts.failed) parts.push(`${counts.failed} couldn't be written.`);
   if (counts.stopped === "allowance") {
     parts.push("It stopped because this month's AI allowance is used up.");
@@ -487,6 +495,29 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
       if (pick) counts.projects += 1;
       else counts.topics += 1;
       for (const id of [...filed.asset_ids, ...(filed.pictured_ids ?? [])]) taken.add(id);
+      if (loaded.plan.stories_with_posts) {
+        // The Story beside it: made by rule from the draft itself, no model.
+        const story = storyFor(
+          {
+            caption: filed.caption,
+            asset_ids: filed.asset_ids,
+            slide_asset_ids: [],
+            slides: filed.slides ?? null,
+          },
+          { kit, assets, assetUrl, home },
+        );
+        if (story) {
+          const { data: storyId, error: storyError } = await deps.admin.rpc(
+            "file_social_month_story",
+            { p_run_id: run.id, p_post_id: id, p_draft: storyPayload(story) },
+          );
+          if (storyError) {
+            console.error(`month run ${run.id}: a Story couldn't be filed: ${storyError.message}`);
+          } else if (storyId) {
+            counts.stories = (counts.stories ?? 0) + 1;
+          }
+        }
+      }
     }
 
     if (counts.drafted > 0) {
