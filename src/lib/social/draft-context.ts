@@ -3,6 +3,7 @@ import { loadBrandKit, type Brand } from "../brand/brands";
 import { brandBrief, toDesignKit } from "../brand/kit";
 import type { BrandKit } from "../design/brands";
 import { getAdminClient } from "../supabase/admin";
+import { openingGuide } from "./hooks";
 import { loadLearning } from "./learning";
 import { writeMonthPost, type MonthPostInput } from "./month-writer";
 import { picturedOnSlides, usedPhotos, type PhotoRole, type ProjectPhoto } from "./month";
@@ -173,6 +174,7 @@ export async function writingContext(
           : tenant.name,
       brand: brandBrief(picked.kit),
       houseStyle: plan.style_notes,
+      opening: plan.hooks ? openingGuide() : "",
       learned: learning.learned,
       lessons: learning.lessons,
       recent: (recent ?? [])

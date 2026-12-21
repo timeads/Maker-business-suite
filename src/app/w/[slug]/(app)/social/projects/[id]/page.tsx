@@ -8,10 +8,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { loadBrands } from "@/lib/brand/brands";
 import { asProjectPhoto, photosInUse, type LibraryAsset } from "@/lib/social/draft-context";
 import { byTakenAt, chooseCarousel, projectTopic } from "@/lib/social/month";
+import { reelService } from "@/lib/social/reel/service";
+import { reelMaterial } from "@/lib/social/reel/template";
+import { REELS_OFF } from "@/lib/social/reel/words";
 import { publicAssetUrl } from "@/lib/social/worker";
 import { createClient } from "@/lib/supabase/server";
 import { setPhotoRole } from "../../draft-actions";
 import { DraftFromProjectForm } from "../../draft-forms";
+import { MakeReelForm } from "../../reel-forms";
 import { ProjectForm, UploadForm } from "../../forms";
 import { socialAccess } from "../../gate";
 import { STATUS_LABELS, composerChoices } from "../../shared";
@@ -24,6 +28,30 @@ const ROLE_LABELS = {
   artwork: "Artwork",
 } as const;
 type Role = keyof typeof ROLE_LABELS;
+
+const REEL_STATUS = {
+  queued: { words: "Waiting its turn", tone: "waiting" },
+  working: { words: "Being made", tone: "open" },
+  done: { words: "Ready", tone: "good" },
+  failed: { words: "Didn't work", tone: "bad" },
+} as const;
+type ReelRow = {
+  id: string;
+  status: keyof typeof REEL_STATUS;
+  problem: string;
+  post_id: string | null;
+  length_s: number;
+  created_at: string;
+};
+type ClipRow = {
+  id: string;
+  storage_path: string;
+  title: string;
+  created_at: string;
+  taken_at: string | null;
+  role: Role | null;
+  source_ref: string | null;
+};
 
 export default async function SocialProjectPage({
   params,
@@ -38,37 +66,91 @@ export default async function SocialProjectPage({
   const base = `/w/${tenant.slug}/social`;
 
   const supabase = await createClient();
-  const [{ data: project }, { data: photoRows }, { data: posts }, choices, brands] =
-    await Promise.all([
-      supabase
-        .from("social_projects")
-        .select("id, name, note, topic, archived_at")
-        .eq("tenant_id", tenant.id)
-        .eq("id", id)
-        .maybeSingle(),
-      supabase
-        .from("social_assets")
-        .select("id, storage_path, mime_type, title, tags, project_id, created_at, taken_at, role")
-        .like("mime_type", "image/%")
-        .eq("tenant_id", tenant.id)
-        .eq("project_id", id)
-        .eq("hidden", false)
-        .order("created_at")
-        .limit(300),
-      supabase
-        .from("social_posts")
-        .select("id, caption, status, scheduled_for, planned_for, photos_show")
-        .eq("tenant_id", tenant.id)
-        .eq("project_id", id)
-        .order("created_at", { ascending: false })
-        .limit(100),
-      composerChoices(supabase, tenant.id, []),
-      loadBrands(supabase, tenant.id),
-    ]);
+  const [
+    { data: project },
+    { data: photoRows },
+    { data: posts },
+    choices,
+    brands,
+    { data: clipRows },
+    { data: reelRows },
+    { data: reelsUsed },
+  ] = await Promise.all([
+    supabase
+      .from("social_projects")
+      .select("id, name, note, topic, archived_at")
+      .eq("tenant_id", tenant.id)
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("social_assets")
+      .select("id, storage_path, mime_type, title, tags, project_id, created_at, taken_at, role")
+      .like("mime_type", "image/%")
+      .eq("tenant_id", tenant.id)
+      .eq("project_id", id)
+      .eq("hidden", false)
+      .order("created_at")
+      .limit(300),
+    supabase
+      .from("social_posts")
+      .select("id, caption, status, scheduled_for, planned_for, photos_show")
+      .eq("tenant_id", tenant.id)
+      .eq("project_id", id)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    composerChoices(supabase, tenant.id, []),
+    loadBrands(supabase, tenant.id),
+    supabase
+      .from("social_assets")
+      .select("id, storage_path, title, created_at, taken_at, role, source_ref")
+      .like("mime_type", "video/%")
+      .eq("tenant_id", tenant.id)
+      .eq("project_id", id)
+      .eq("hidden", false)
+      .order("created_at")
+      .limit(100),
+    supabase
+      .from("reel_renders")
+      .select("id, status, problem, post_id, length_s, created_at")
+      .eq("tenant_id", tenant.id)
+      .eq("project_id", id)
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase.rpc("reels_this_month", { p_tenant_id: tenant.id }),
+  ]);
   if (!project) notFound();
   const photos = ((photoRows ?? []) as LibraryAsset[]).sort((a, b) =>
     byTakenAt(asProjectPhoto(a), asProjectPhoto(b)),
   );
+  // A project's own clips; a reel made from the project is a post, not a clip.
+  const clips = ((clipRows ?? []) as ClipRow[])
+    .filter((c) => !(c.source_ref ?? "").startsWith("reel:"))
+    .sort((a, b) =>
+      byTakenAt(
+        { id: a.id, createdAt: a.created_at, takenAt: a.taken_at },
+        { id: b.id, createdAt: b.created_at, takenAt: b.taken_at },
+      ),
+    );
+  const reels = (reelRows ?? []) as ReelRow[];
+  const reelsOn = reelService() !== null;
+  const reelReady =
+    reelMaterial([
+      ...photos.map((p) => ({
+        id: p.id,
+        mimeType: p.mime_type,
+        createdAt: p.created_at,
+        role: p.role as Role | null,
+        hidden: false,
+      })),
+      ...clips.map((c) => ({
+        id: c.id,
+        mimeType: "video/mp4",
+        createdAt: c.created_at,
+        role: c.role,
+        hidden: false,
+      })),
+    ]).length >= 2;
+  const reelsLeft = Math.max(0, entitlements.limit("reels") - Number(reelsUsed ?? 0));
   const used = await photosInUse(supabase, tenant.id, photos);
   const ready = chooseCarousel(photos.map(asProjectPhoto), used).length > 0;
   const unposted = photos.filter((p) => !used.has(p.id) && p.role !== "artwork").length;
@@ -192,6 +274,54 @@ export default async function SocialProjectPage({
         </Card>
       )}
 
+      {entitlements.canWrite && !project.archived_at && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Make a reel</CardTitle>
+            <CardDescription>
+              {reelsOn
+                ? `A short video from this project's photos and clips. ${reelsLeft} of ${entitlements.limit("reels")} reels left this month.`
+                : REELS_OFF}
+            </CardDescription>
+          </CardHeader>
+          {reelsOn && (
+            <CardContent className="flex flex-col gap-4">
+              <MakeReelForm
+                slug={tenant.slug}
+                projectId={project.id as string}
+                brands={brands
+                  .filter((b) => !b.archived_at)
+                  .map((b) => ({ id: b.id, name: b.name, main: b.is_default }))}
+                ready={reelReady}
+                left={reelsLeft}
+              />
+              {reels.length > 0 && (
+                <ul className="divide-border flex flex-col divide-y">
+                  {reels.map((reel) => (
+                    <li key={reel.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                      <Badge tone={REEL_STATUS[reel.status].tone}>
+                        {REEL_STATUS[reel.status].words}
+                      </Badge>
+                      <span className="text-muted-foreground tabular-nums">
+                        {reel.length_s} seconds · {day.format(new Date(reel.created_at))}
+                      </span>
+                      {reel.status === "failed" && reel.problem && (
+                        <span className="min-w-0 flex-1">{reel.problem}</span>
+                      )}
+                      {reel.post_id && (
+                        <Link href={`${base}/${reel.post_id}`} className="text-link">
+                          Open the draft
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          )}
+        </Card>
+      )}
+
       {sees && (
         <Card>
           <CardHeader>
@@ -209,14 +339,14 @@ export default async function SocialProjectPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Photos</CardTitle>
+          <CardTitle>Photos and clips</CardTitle>
           <CardDescription>
             In the order they were taken (photos that don&apos;t say go by when they were added).
             Mark the finished photos and they close a carousel; artwork stays out of carousels.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          {photos.length === 0 ? (
+          {photos.length === 0 && clips.length === 0 ? (
             <p className="text-muted-foreground text-sm">No photos in this project yet.</p>
           ) : (
             <>
@@ -241,6 +371,31 @@ export default async function SocialProjectPage({
                     </span>
                   </h2>
                   {tiles(process)}
+                </section>
+              )}
+              {clips.length > 0 && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="text-sm font-semibold">
+                    Clips{" "}
+                    <span className="text-muted-foreground font-normal tabular-nums">
+                      · {clips.length}
+                    </span>
+                  </h2>
+                  <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+                    {clips.map((clip) => (
+                      <li key={clip.id}>
+                        <video
+                          src={publicAssetUrl(clip.storage_path)}
+                          preload="metadata"
+                          muted
+                          controls
+                          playsInline
+                          aria-label={clip.title || "Clip"}
+                          className="aspect-square w-full rounded-md bg-black object-cover"
+                        />
+                      </li>
+                    ))}
+                  </ul>
                 </section>
               )}
               {artwork.length > 0 && (

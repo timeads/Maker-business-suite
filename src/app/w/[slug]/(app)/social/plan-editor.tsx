@@ -518,6 +518,23 @@ export function PlanEditor({
             disabled={disabled}
             onChange={(event) => change({ ...plan, style_notes: event.target.value })}
           />
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={plan.hooks}
+              disabled={disabled}
+              onChange={(event) => change({ ...plan, hooks: event.target.checked })}
+            />
+            <span>
+              Open each draft with a strong first line
+              <span className="text-muted-foreground block text-xs">
+                Claude picks a kind of opening that makes people stop scrolling (a before and after,
+                a question, a tip from the workbench…) and changes it up across the month. It only
+                uses facts you gave it, and your house style still comes first.
+              </span>
+            </span>
+          </label>
         </CardContent>
       </Card>
     </div>

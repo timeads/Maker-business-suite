@@ -21,6 +21,8 @@ export type Plan = {
   brands: number;
   /** How many accounts of one network (Facebook Pages, Instagram accounts) a workspace can post and answer from. */
   socialAccountsPerNetwork: number;
+  /** Reels made from a project's photos and clips each month (docs/reels-plan.md). */
+  reelsPerMonth: number;
   mcp: boolean;
   prioritySupport: boolean;
 };
@@ -62,6 +64,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     aiCredits: 250_000,
     brands: 5,
     socialAccountsPerNetwork: 5,
+    reelsPerMonth: 10,
     mcp: false,
     prioritySupport: false,
   },
@@ -77,6 +80,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     aiCredits: 1_000_000,
     brands: 10,
     socialAccountsPerNetwork: 10,
+    reelsPerMonth: 30,
     mcp: false,
     prioritySupport: false,
   },
@@ -92,6 +96,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     aiCredits: 3_000_000,
     brands: 25,
     socialAccountsPerNetwork: 25,
+    reelsPerMonth: 100,
     mcp: true,
     prioritySupport: true,
   },

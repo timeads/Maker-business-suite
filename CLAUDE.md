@@ -1097,6 +1097,32 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `ai_draft` is always the draft the person sees. `photos_show` (what Claude
   saw) is kept on the draft and fed to the project's next drafts as data.
   Keep `tests/db/social-drafts-again.test.ts` passing.
+  Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
+  the notice is in `hooks.ts`): while the plan's `hooks` is on (the
+  default), every caption prompt carries `openingGuide()` (kinds of
+  opening line, filled ONLY from facts the business gave; the monthly run
+  suggests a different kind per draft with `hookForTurn`). "Grade this
+  caption" in the composer (`grade.ts`, `gradePostCaption`) is a person's
+  press: structured output, no tools, counted against the AI allowance,
+  nothing kept. Code checks dashes, filler and hashtags (`ruleChecks`),
+  weighs the score (`tidyGrade`: opening line half) and keeps a fix's swap
+  only for words really in the caption; "Use this" only fills the box.
+  Reels (docs/reels-plan.md; step 1 built, the render service not yet
+  deployed): "Make a reel" on a project asks `request_reel_render` (service
+  role, naming the person, handed `entitlements.limit("reels")`; it checks
+  the person again), the worker makes ONE at a time
+  (`lib/social/reel/worker.ts`) and `file_social_reel_draft` files the video
+  as an asset (`source_ref` `reel:<render>`, never material for another
+  reel) on ONE draft post: never scheduled or posted by itself. The cut is
+  `planReel` (pure, fixed look, no model; words only the project's and the
+  brand's). The render service (`render/`) holds no secrets and no database
+  access: it gets short-lived signed links, fetches and uploads only on
+  `RENDER_STORAGE_HOST`, takes only the pieces and words `checkRequest`
+  allows, and never logs a link. The worker keeps a video only after
+  `mp4Info` / `reelProblem` read its own bytes; a failure takes the upload
+  away and is written down, never retried without a person. Nothing runs
+  without `RENDER_URL` / `RENDER_TOKEN`. Keep
+  `tests/db/social-reels.test.ts` and `render/plan.test.mjs` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

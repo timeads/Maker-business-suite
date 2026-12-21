@@ -36,6 +36,8 @@ export type MonthPostInput = {
   lessons: Lesson[];
   /** Captions the brand posted lately. */
   recent: string[];
+  /** The opening-line guide (`openingGuide`), while the plan's hooks are on. */
+  opening?: string;
   topic: { name: string; about: string } | null;
   /** For a carousel: the project and how many photos it has. */
   project: {
@@ -91,6 +93,7 @@ export function buildMonthPrompt(input: MonthPostInput, ask?: string): string {
           .map((sentence) => `- ${inert(sentence)}`)
           .join("\n")}\n</earlier_readings>`
       : "",
+    input.opening ?? "",
     ask ??
       (input.project
         ? "Draft one caption for this carousel."

@@ -32,7 +32,7 @@ export type Feature = `module.${ModuleKey}` | "mcp" | "michaels" | "texts" | "ev
  * Both are generous on every plan, so nothing is blocked today; a workspace
  * always keeps at least its one brand.
  */
-export type Limit = "seats" | "ai_credits" | "brands" | "social_accounts";
+export type Limit = "seats" | "ai_credits" | "brands" | "social_accounts" | "reels";
 
 /**
  * - none: no plan picked yet
@@ -226,6 +226,7 @@ export function resolveEntitlements(
       if (name === "seats") return plan?.seats ?? SEATS_WITHOUT_PLAN;
       if (name === "brands") return plan?.brands ?? 1;
       if (name === "social_accounts") return plan?.socialAccountsPerNetwork ?? 1;
+      if (name === "reels") return plan?.reelsPerMonth ?? 0;
       return plan?.aiCredits ?? 0;
     },
   };

@@ -16,6 +16,8 @@ export type CaptionContext = {
   learned?: string;
   /** Recent drafts and what the business changed them to. */
   lessons?: Lesson[];
+  /** The opening-line guide (`openingGuide`), while the plan's hooks are on. */
+  opening?: string;
 };
 
 export type CaptionDraft =
@@ -45,7 +47,7 @@ Posting to: ${context.channels.length ? context.channels.join(" and ") : "social
 ${recent}
 </earlier_captions>
 
-${context.brand?.trim() ? `<brand>\n${context.brand.trim()}\n</brand>\n\n` : ""}${context.styleNotes?.trim() ? `<house_style>\n${context.styleNotes.trim()}\n</house_style>\n\n` : ""}${learned ? `${learned}\n\n` : ""}<brief>
+${context.brand?.trim() ? `<brand>\n${context.brand.trim()}\n</brand>\n\n` : ""}${context.styleNotes?.trim() ? `<house_style>\n${context.styleNotes.trim()}\n</house_style>\n\n` : ""}${learned ? `${learned}\n\n` : ""}${context.opening ? `${context.opening}\n\n` : ""}<brief>
 ${context.brief}
 </brief>
 

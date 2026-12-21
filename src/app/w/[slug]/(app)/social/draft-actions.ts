@@ -19,6 +19,8 @@ import {
   type LibraryAsset,
 } from "@/lib/social/draft-context";
 import { chooseCarousel, picturedOnSlides, projectTopic } from "@/lib/social/month";
+import { gradeCaption, tidyGrade, voiceKnown, type Grade } from "@/lib/social/grade";
+import { isNetwork } from "@/lib/social/networks";
 import { matchPhotos } from "@/lib/social/photo-match";
 import { openSlots } from "@/lib/social/plan";
 import { earlierReadings, writeDraft, type Drafted } from "@/lib/social/write-draft";
@@ -482,5 +484,62 @@ export async function draftPostSlides(
   } catch (err) {
     console.error("Slides draft failed", err instanceof Error ? err.message : err);
     return { error: OFFLINE };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// "Grade this caption"
+// ---------------------------------------------------------------------------
+
+export type GradeState = {
+  error?: string;
+  grade?: Grade;
+  /** The caption as it was graded, so the page can tell when it has changed since. */
+  graded?: string;
+};
+
+/**
+ * Has Claude mark the caption in the box against the brand's voice and the
+ * places it's going (`grade.ts`). Read only: nothing is saved, and a fix's
+ * words reach the caption box only on a person's "Use this".
+ */
+export async function gradePostCaption(
+  slug: string,
+  _prev: GradeState,
+  formData: FormData,
+): Promise<GradeState> {
+  const caption = String(formData.get("caption") ?? "").trim();
+  if (caption.length < 3) return { error: "Write a caption first, then grade it." };
+  if (caption.length > 2200) return { error: "Captions can be up to 2,200 characters." };
+  const ctx = await readyToDraft(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const brandField = String(formData.get("brand_id") ?? "");
+  const places = [...new Set(formData.getAll("grade_place").map(String).filter(isNetwork))];
+  const writing = await writingContext(
+    ctx.supabase,
+    ctx.tenant,
+    UUID.test(brandField) ? brandField : null,
+  );
+  const input = {
+    caption,
+    places,
+    business: writing.voice.business,
+    brand: writing.voice.brand,
+    houseStyle: writing.voice.houseStyle,
+    learned: writing.voice.learned,
+    recent: writing.voice.recent,
+  };
+  try {
+    const result = await gradeCaption(input);
+    // Metered whether or not a grade came back: the tokens were spent.
+    await meter(ctx.tenant.id, result.tokens);
+    if (!result.ok) return { error: "Claude couldn't grade this one. Try again in a moment." };
+    return {
+      grade: tidyGrade(result.grade, caption, { places, voiceKnown: voiceKnown(input) }),
+      graded: caption,
+    };
+  } catch (err) {
+    console.error("Caption grade failed", err instanceof Error ? err.message : err);
+    return { error: "Grading didn't work just now. Please try again." };
   }
 }
