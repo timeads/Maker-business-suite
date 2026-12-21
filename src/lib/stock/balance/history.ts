@@ -1,6 +1,7 @@
 import type { AgingResult } from "./aging";
 import { absorbedPayments, type LedgerEntryInput, type LedgerType } from "./balance";
 import { payDay } from "./calendar";
+import { matchedPayments } from "./matching";
 import { Money } from "./money";
 
 /**
@@ -16,7 +17,8 @@ import { Money } from "./money";
  *    whatever came before it. Before the first statement the starting figure
  *    isn't known, so no balance is shown for those rows.
  *  - Who cleared what: payments and credits count against the oldest bills
- *    first. A statement can settle a bill no payment here accounts for (the
+ *    first, except a payment that plainly paid particular bills
+ *    (`matchedPayments`, the ageing's own rule), which clears those. A statement can settle a bill no payment here accounts for (the
  *    supplier already counted it as paid), or say more is owed than the
  *    invoices written down. Either way an invoice's "still owed" is always
  *    the ageing's figure, and payments are only matched up to what that
@@ -215,6 +217,14 @@ export function accountHistory(
     list.push({ entryId, amount });
     parts.set(invoiceId, list);
   };
+  const matches = matchedPayments(entries, asOf);
+  const matchedBills = new Map<string, LedgerEntryInput>();
+  for (const ids of matches.values()) {
+    for (const id of ids) {
+      const inv = counted.find((e) => e.id === id);
+      if (inv) matchedBills.set(id, inv);
+    }
+  }
   let queue: Slot[] = [];
   let credit: { entryId: string | null; left: Money }[] = [];
   const invoicesSoFar: LedgerEntryInput[] = [];
@@ -283,9 +293,13 @@ export function accountHistory(
     } else if (e.type === "INVOICE") {
       if (duplicates.has(e.id)) continue;
       invoicesSoFar.push(e);
-      owe(e.amount, e.id);
+      // A bill a later payment plainly paid waits for that payment.
+      if (!matchedBills.has(e.id)) owe(e.amount, e.id);
     } else if (e.type === "PAYMENT") {
-      if (!absorbed.has(e.id)) pay(e.id, e.amount);
+      const bills = matches.get(e.id);
+      if (bills) {
+        for (const id of bills) attribute(id, e.id, matchedBills.get(id)!.amount);
+      } else if (!absorbed.has(e.id)) pay(e.id, e.amount);
     } else if (isCredit(e)) {
       pay(e.id, e.amount.neg());
     } else if (e.amount.gt(0)) {

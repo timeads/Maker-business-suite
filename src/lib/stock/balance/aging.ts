@@ -1,5 +1,6 @@
 import { Money } from "./money";
 import type { LedgerEntryInput } from "./balance";
+import { matchedPayments, paidBills } from "./matching";
 
 /**
  * Bill aging for an open account (pure, unit-tested).
@@ -10,6 +11,11 @@ import type { LedgerEntryInput } from "./balance";
  * still owed is made of the MOST RECENT invoices — walk invoices newest first,
  * allocating the current balance until it's used up. Each of those bills is then
  * aged against the payment terms (net 30).
+ *
+ * One exception, so a payment meant for particular bills is counted against
+ * them: a payment since the last statement of exactly one bill's amount, or of
+ * exactly what a few bills add up to, paid those bills (`matchedPayments`), so
+ * they are never open.
  */
 
 const DAY = 86400000;
@@ -67,7 +73,9 @@ export function computeAging(
   }
 
   // Newest first. The same invoice can be on file twice from old backfills under
-  // different keys; one reference + amount counts once.
+  // different keys; one reference + amount counts once. Bills a payment plainly
+  // paid are out.
+  const paid = paidBills(matchedPayments(entries, asOf));
   const seen = new Set<string>();
   const invoices = entries
     .filter((e) => e.type === "INVOICE" && e.supersededById === null && e.entryDate <= asOf)
@@ -77,7 +85,8 @@ export function computeAging(
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    });
+    })
+    .filter((e) => !paid.has(e.id));
 
   let remaining = owed;
   const bills: OpenBill[] = [];
@@ -114,11 +123,12 @@ export function computeAging(
   }
   for (const k of Object.keys(totals) as AgingBucket[]) buckets[k].amount = totals[k].toFixed(2);
 
+  bills.sort((a, b) => a.date.localeCompare(b.date));
   return {
     termsDays,
     openTotal: owed.sub(remaining).toFixed(2),
     unattributed: remaining.toFixed(2),
-    bills: bills.reverse(),
+    bills,
     buckets,
   };
 }

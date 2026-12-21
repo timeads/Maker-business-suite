@@ -291,9 +291,10 @@ export default async function SupplierBalancePage({
             </p>
           )}
           <p className="text-muted-foreground text-xs">
-            You pay against a running balance, so each payment is counted against your oldest bills
-            first: what&apos;s still owed is your most recent invoices. Each is due{" "}
-            {days(aging.termsDays)} after the date printed on the invoice.
+            A payment of exactly one bill&apos;s amount, or exactly what a few bills add up to, pays
+            those bills. Any other payment counts against your oldest bills first, so what&apos;s
+            still owed is your most recent invoices. Each is due {days(aging.termsDays)} after its
+            invoice date.
           </p>
         </Panel>
       )}

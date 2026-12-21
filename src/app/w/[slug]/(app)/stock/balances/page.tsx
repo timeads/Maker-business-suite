@@ -270,8 +270,9 @@ export default async function SupplierBalancesPage({
           </p>
         )}
         <p className="text-muted-foreground text-xs">
-          Payments count against each supplier&apos;s oldest bills first, so what&apos;s listed is
-          your most recent invoices.{" "}
+          A payment of exactly one bill&apos;s amount, or exactly what a few bills add up to, pays
+          those bills; any other payment counts against the supplier&apos;s oldest bills first, so
+          what&apos;s listed is your most recent invoices.{" "}
           {termsDays === null
             ? "A bill is due as many days after its invoice date as its supplier gives you"
             : `A bill is due ${days(termsDays)} after its invoice date`}

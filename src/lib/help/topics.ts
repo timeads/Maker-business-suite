@@ -942,7 +942,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Set how many days each supplier gives you to pay; due dates follow it.",
       "Four tiles show how late the money is: not due yet, 1–30 days late, 31–60, and 60+.",
       "A bill due on a Saturday or Sunday says “pay Fri …”: the Friday before.",
-      "Payments count against the oldest bills first, so a payment meant for one invoice may show against an older one. A supplier's page lists which bills each payment cleared, and the balance after every entry.",
+      "A payment of exactly one bill's amount, or exactly what a few bills add up to, pays those bills; any other payment counts against the oldest bills first, so it may show against an older one. A supplier's page lists which bills each payment cleared, and the balance after every entry.",
       "Narrow the bills and activity by supplier, type, dates or a search for an invoice number. The filters are in the page's address, so you can bookmark a view. Totals and cards always show everything.",
       "To fix an invoice's date or amount, open it and save a correction. Its number can't be changed: remove it and add it again.",
       "A payment dated in the few days before a statement may not be in that statement yet. We list it and don't take it off the balance, so nothing is counted twice; the supplier's next statement settles it.",

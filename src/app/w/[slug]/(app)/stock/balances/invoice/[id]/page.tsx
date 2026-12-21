@@ -273,9 +273,10 @@ export default async function InvoicePage({
           <p className="text-muted-foreground text-sm">Nothing has been counted against it yet.</p>
         )}
         <p className="text-muted-foreground text-xs">
-          Payments and credits count against {account.name}&apos;s oldest bills first, so a payment
-          you meant for this invoice may show against an older one. Worked out from the account each
-          time; nothing is stored.
+          A payment of exactly this bill&apos;s amount, or exactly what it and a few other bills add
+          up to, pays it. Other payments and credits count against {account.name}&apos;s oldest
+          bills first, so one you meant for this invoice may show against an older one. Worked out
+          from the account each time; nothing is stored.
         </p>
       </Panel>
 

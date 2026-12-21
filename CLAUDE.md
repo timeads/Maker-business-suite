@@ -1145,7 +1145,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   payments, the supplier's own statements, credits). The balance, ageing
   and "marked paid" states are worked out on read by `lib/stock/balance`
   (ported from TuftStock with its tests, on whole-cents `Money`); a
-  statement re-anchors the account, and nothing derived is stored. The tab is
+  statement re-anchors the account, and nothing derived is stored. Payments
+  clear the oldest bills first, except that one since the latest statement
+  of exactly one bill's amount, or of exactly one set of bills' total, pays
+  those bills (`balance/matching.ts`, used by the ageing and the history
+  alike; never a guess between two). The tab is
   laid out after TuftStock's page (cards, bills by the week due, activity
   with filters in the URL; no "Payments confirmed" list, the owner's
   choice: activity shows them), with a page per supplier and
