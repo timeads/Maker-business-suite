@@ -1104,6 +1104,16 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   (`getReadyToSend` → `approvePosts`, `redraftInPlace`); words are changed in
   place with `set_social_post_caption` (refused if the post changed since it
   was read, or isn't open). Keep `tests/db/social-month-review.test.ts` passing.
+  Sort your photos (Social → Projects → Sort your photos,
+  `projects/sort`): loose photos and videos grouped by when they were taken
+  (`lib/social/photo-groups.ts`, pure: a gap the person picks starts a new
+  group; a group beside exactly ONE project in time is offered to it). A
+  person files each group (`fileGroup`: `save_social_project` then
+  `file_social_assets`, only photos still loose). "Name these with Claude"
+  (`photo-namer.ts`) is a person's press: the browser makes small JPEG
+  copies of up to three photos a group, checked on the server by their
+  first bytes and size, shown under `G1`… references, structured output, no
+  tools, counted against the AI allowance; the answer only fills the boxes.
   Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
   the notice is in `hooks.ts`): while the plan's `hooks` is on (the
   default), every caption prompt carries `openingGuide()` (kinds of

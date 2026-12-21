@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { publicAssetUrl } from "@/lib/social/worker";
@@ -64,7 +65,11 @@ export default async function SocialProjectsPage({
       <PageHeader
         title="Projects"
         description="A project gathers the photos and posts of one piece of work: a rug, a workshop, a series."
-      />
+      >
+        <Button asChild variant="outline">
+          <Link href={`/w/${tenant.slug}/social/projects/sort`}>Sort your loose photos</Link>
+        </Button>
+      </PageHeader>
 
       {projects.length > 0 && (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
