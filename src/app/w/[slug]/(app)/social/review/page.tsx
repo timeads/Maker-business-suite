@@ -164,6 +164,13 @@ export default async function ReviewPage({
         }
       />
       <FormMessage kind="success">{SAVED[saved ?? ""]}</FormMessage>
+      <p className="text-meta text-muted-foreground">
+        Going through a whole month?{" "}
+        <Link href={`/w/${tenant.slug}/social/month`} className="text-link hover:underline">
+          Open your month
+        </Link>{" "}
+        to see it on a calendar and approve one post at a time.
+      </p>
       <PostFilterBar
         supabase={supabase}
         tenantId={tenant.id}

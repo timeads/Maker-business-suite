@@ -273,6 +273,7 @@ describe("buildNav: each tool's menu", () => {
     expect(waiting.menu[0].items[1]).toMatchObject({ to: "bookings/needs-date", count: 2 });
     expect(labels(tool(tools, "social"))).toEqual([
       "Calendar",
+      "Your month",
       "Review",
       "Assets",
       "Emails",

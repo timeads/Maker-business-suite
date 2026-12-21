@@ -256,10 +256,47 @@ export async function redraftPost(
   _prev: DraftState,
   formData: FormData,
 ): Promise<DraftState> {
+  const result = await redraftCore(slug, postId, String(formData.get("seen") ?? ""));
+  if ("error" in result) return { error: result.error };
+  redirect(`/w/${slug}/social/${postId}?rewritten=1`);
+}
+
+export type RedraftResult =
+  { error: string } | { caption: string; slides: SlideDesign | null; updatedAt: string };
+
+/**
+ * "Write it again" from the month review screen: the same as on the post's
+ * own page, but it stays where it is and hands back the new words.
+ */
+export async function redraftInPlace(
+  slug: string,
+  postId: string,
+  seen: string,
+): Promise<RedraftResult> {
+  const result = await redraftCore(slug, postId, typeof seen === "string" ? seen : "");
+  if ("error" in result) return result;
+  const { data } = await result.ctx.supabase
+    .from("social_posts")
+    .select("caption, slides, updated_at")
+    .eq("tenant_id", result.ctx.tenant.id)
+    .eq("id", postId)
+    .maybeSingle();
+  if (!data) return { error: "That post wasn't found." };
+  return {
+    caption: (data.caption as string | null) ?? "",
+    slides: (data.slides as SlideDesign | null) ?? null,
+    updatedAt: data.updated_at as string,
+  };
+}
+
+async function redraftCore(
+  slug: string,
+  postId: string,
+  seen: string,
+): Promise<{ error: string } | { ctx: Ctx }> {
   if (!UUID.test(postId)) return { error: "That post wasn't found." };
-  const seen = String(formData.get("seen") ?? "");
   const ctx = await readyToDraft(slug);
-  if ("error" in ctx) return { error: ctx.error };
+  if ("error" in ctx) return { error: ctx.error ?? OFFLINE };
   const { data: post } = await ctx.supabase
     .from("social_posts")
     .select(
@@ -370,7 +407,7 @@ export async function redraftPost(
   });
   if (error) return { error: redraftWords(error.message) };
   done(slug);
-  redirect(`/w/${slug}/social/${postId}?rewritten=1`);
+  return { ctx };
 }
 
 /** Brings an earlier version of a draft back; what it says now is kept in its place. */

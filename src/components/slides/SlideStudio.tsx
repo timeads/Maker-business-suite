@@ -70,7 +70,7 @@ interface SlideStudioProps {
 }
 
 /** Paints one slide at the given width. Used for the stage and the thumbnails. */
-function SlidePreview({
+export function SlidePreview({
   slide,
   format,
   kit,

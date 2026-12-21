@@ -476,6 +476,63 @@ export async function sendBackPost(
   redirect(`/w/${slug}/social/review?saved=sent_back`);
 }
 
+/** The month review screen's "Send back": the same checked function, staying on the page. */
+export async function sendBackInPlace(
+  slug: string,
+  postId: string,
+  note: string,
+): Promise<{ error?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!UUID.test(postId)) return { error: "That post wasn't found." };
+  const words = (typeof note === "string" ? note : "").trim().slice(0, 1000);
+  if (!words) return { error: "Say what should change, so whoever wrote it knows." };
+  const { error } = await ctx.supabase.rpc("send_back_social_post", {
+    p_tenant_id: ctx.tenant.id,
+    p_post_id: postId,
+    p_note: words,
+  });
+  if (error) return { error: reviewError(error.message) ?? OOPS };
+  done(slug);
+  return {};
+}
+
+const CAPTION_ERRORS: Record<string, string> = {
+  changed_meanwhile:
+    "Someone changed this post after you opened it. Reload the page to see the latest.",
+  locked: "This post has gone out (or is going out), so its words can't change here.",
+  caption_too_long: "That's longer than Instagram takes (2,200 characters). Please shorten it.",
+  bad_caption: "A post with no photo needs some words.",
+};
+
+/**
+ * The month review screen's in-place edit of a draft's words. Refused when
+ * the post changed since it was read (`seen`), so nobody's edit is lost.
+ * Hands back the post's new version for the next save.
+ */
+export async function savePostCaption(
+  slug: string,
+  postId: string,
+  seen: string,
+  caption: string,
+): Promise<{ error: string } | { updatedAt: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+  if (!UUID.test(postId)) return { error: "That post wasn't found." };
+  const { data, error } = await ctx.supabase.rpc("set_social_post_caption", {
+    p_tenant_id: ctx.tenant.id,
+    p_post_id: postId,
+    p_seen: typeof seen === "string" && seen ? seen : null,
+    p_caption: typeof caption === "string" ? caption.slice(0, 5000) : "",
+  });
+  if (error) {
+    const known = Object.keys(CAPTION_ERRORS).find((key) => error.message.includes(key));
+    return { error: known ? CAPTION_ERRORS[known] : OOPS };
+  }
+  done(slug);
+  return { updatedAt: data as string };
+}
+
 export type ApproveResult = {
   error?: string;
   approved?: number;

@@ -1097,6 +1097,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `ai_draft` is always the draft the person sees. `photos_show` (what Claude
   saw) is kept on the draft and fed to the project's next drafts as data.
   Keep `tests/db/social-drafts-again.test.ts` passing.
+  Your month (Social → Your month, `social/month`): the month's posts on a
+  calendar and its drafts gone through one at a time (`lib/social/month-review.ts`,
+  pure: which month to open, the order, what's next). Approve, "Approve the
+  rest" and "Write it again" go through the same paths as everywhere
+  (`getReadyToSend` → `approvePosts`, `redraftInPlace`); words are changed in
+  place with `set_social_post_caption` (refused if the post changed since it
+  was read, or isn't open). Keep `tests/db/social-month-review.test.ts` passing.
   Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
   the notice is in `hooks.ts`): while the plan's `hooks` is on (the
   default), every caption prompt carries `openingGuide()` (kinds of
