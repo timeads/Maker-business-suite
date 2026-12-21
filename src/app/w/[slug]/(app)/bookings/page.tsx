@@ -174,7 +174,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
       >
         {canEdit && (
           <Button asChild variant="outline" size="sm">
-            <Link href={`${base}/services`}>Add dates</Link>
+            <Link href={`${base}/add-date`}>Add a date</Link>
           </Button>
         )}
         <Button asChild variant="outline" size="sm">

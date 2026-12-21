@@ -180,9 +180,12 @@ export function AddSessionForm({
   timezone,
   others = [],
   sharesWith = null,
+  startPrivate = false,
 }: {
   slug: string;
   serviceId: string;
+  /** Start with "Private" ticked (from "Add a private class"). */
+  startPrivate?: boolean;
   capacity: number;
   timezone: string;
   /** The other workshops, to share a room's places with at the same times. */
@@ -228,7 +231,7 @@ export function AddSessionForm({
           </Select>
         </div>
         <label className="flex h-9 items-center gap-2 text-sm">
-          <input type="checkbox" name="private" />
+          <input type="checkbox" name="private" defaultChecked={startPrivate} />
           Private (not on my booking page)
         </label>
       </div>
@@ -276,6 +279,56 @@ export function AddSessionForm({
         Add to the calendar
       </SubmitButton>
     </form>
+  );
+}
+
+/**
+ * "Add a date" from the calendar or the Bookings home: pick the workshop
+ * first, then the same form as on the workshop's own page.
+ */
+export function AddDateAnywhere({
+  slug,
+  timezone,
+  workshops,
+  startPrivate,
+}: {
+  slug: string;
+  timezone: string;
+  workshops: { id: string; name: string; capacity: number; active: boolean }[];
+  startPrivate: boolean;
+}) {
+  const [picked, setPicked] = useState(workshops.length === 1 ? workshops[0].id : "");
+  const workshop = workshops.find((w) => w.id === picked) ?? null;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="add-date-workshop">Which workshop?</Label>
+        <Select
+          id="add-date-workshop"
+          value={picked}
+          onChange={(e) => setPicked(e.target.value)}
+          className="w-full max-w-md"
+        >
+          <option value="">Pick a workshop</option>
+          {workshops.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+              {w.active ? "" : " (hidden from your booking page)"}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {workshop && (
+        <AddSessionForm
+          key={workshop.id}
+          slug={slug}
+          serviceId={workshop.id}
+          capacity={workshop.capacity}
+          timezone={timezone}
+          startPrivate={startPrivate}
+        />
+      )}
+    </div>
   );
 }
 

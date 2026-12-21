@@ -14,6 +14,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { loadSeatFigures } from "@/lib/bookings/seats";
 import { cn } from "@/lib/utils";
+import { canManage } from "@/lib/tenants";
 import { bookingsAccess } from "../gate";
 
 export const metadata: Metadata = { title: "Bookings calendar" };
@@ -40,7 +41,8 @@ export default async function BookingsCalendarPage({
   const { slug } = await params;
   const access = await bookingsAccess(slug, `/w/${slug}/bookings/calendar`);
   if (!access.ok) return access.upsell;
-  const { tenant } = access;
+  const { tenant, role, entitlements } = access;
+  const canEdit = canManage(role) && entitlements.canWrite;
   const today = localDay(new Date(), tenant.timezone);
   const asked = (await searchParams).month ?? "";
   const month = /^20\d{2}-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7);
@@ -108,6 +110,16 @@ export default async function BookingsCalendarPage({
   return (
     <>
       <PageHeader title="Calendar" description="Everything on your calendar, month by month.">
+        {canEdit && (
+          <>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`${base}/add-date`}>Add a date</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`${base}/add-date?private=1`}>Add a private class</Link>
+            </Button>
+          </>
+        )}
         <Button asChild variant="outline" size="sm" aria-label="Earlier month">
           <Link href={`${base}/calendar?month=${grid.previous}`}>
             <ChevronLeft />
