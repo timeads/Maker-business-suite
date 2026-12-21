@@ -300,7 +300,7 @@ async function redraftCore(
   const { data: post } = await ctx.supabase
     .from("social_posts")
     .select(
-      "id, status, ai_draft, topic, project_id, brand_id, asset_id, asset_ids, slide_asset_ids, slides, updated_at",
+      "id, status, ai_draft, topic, project_id, brand_id, asset_id, asset_ids, slide_asset_ids, slides, updated_at, planned_for, scheduled_for",
     )
     .eq("tenant_id", ctx.tenant.id)
     .eq("id", postId)
@@ -311,7 +311,12 @@ async function redraftCore(
 
   const [library, writing, { data: project }, { data: earlier }] = await Promise.all([
     libraryPhotos(ctx.supabase, ctx.tenant.id),
-    writingContext(ctx.supabase, ctx.tenant, (post.brand_id as string | null) ?? null),
+    writingContext(
+      ctx.supabase,
+      ctx.tenant,
+      (post.brand_id as string | null) ?? null,
+      (post.scheduled_for as string | null) ?? (post.planned_for as string | null) ?? new Date(),
+    ),
     post.project_id
       ? ctx.supabase
           .from("social_projects")
@@ -556,6 +561,7 @@ export async function gradePostCaption(
     ctx.supabase,
     ctx.tenant,
     UUID.test(brandField) ? brandField : null,
+    null,
   );
   const input = {
     caption,

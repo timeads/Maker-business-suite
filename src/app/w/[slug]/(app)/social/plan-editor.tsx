@@ -535,6 +535,23 @@ export function PlanEditor({
               </span>
             </span>
           </label>
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={plan.business_facts}
+              disabled={disabled}
+              onChange={(event) => change({ ...plan, business_facts: event.target.checked })}
+            />
+            <span>
+              Tell Claude what&apos;s going on in the business
+              <span className="text-muted-foreground block text-xs">
+                Drafts know your coming classes with places left, what&apos;s back in stock and what
+                people are buying most, and may mention one where it fits. Never prices, place
+                counts or stock levels; a full class is never mentioned.
+              </span>
+            </span>
+          </label>
         </CardContent>
       </Card>
     </div>

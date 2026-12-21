@@ -71,6 +71,11 @@ export const socialPlanSchema = z.object({
    */
   hooks: z.boolean().default(true),
   /**
+   * Whether drafts are told what is going on at the business: coming
+   * classes, items back in stock, what people buy most (`business-facts.ts`).
+   */
+  business_facts: z.boolean().default(true),
+  /**
    * Each brand's monthly review day: the nth (1 to 4) weekday (0 is Sunday)
    * of the month. The month drafted runs from one review day to the day
    * before the next; it is written `lead_days` before the review day (0: on

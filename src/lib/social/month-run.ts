@@ -16,6 +16,13 @@ import {
   type MonthProject,
   type ProjectPhoto,
 } from "./month";
+import {
+  EMPTY_FACTS,
+  factsForPost,
+  loadBusinessFacts,
+  type BusinessFacts,
+  type TenantSelect,
+} from "./business-facts";
 import { openingGuide } from "./hooks";
 import type { MonthWriter } from "./month-writer";
 import { brandLogoAssets, matchPhotos, pickPhoto, type KitLogos } from "./photo-match";
@@ -110,6 +117,8 @@ type Loaded = {
   projects: MonthProject[];
   assets: AssetRow[];
   allowance: number;
+  /** What is going on at the business, for each draft's day (`factsForPost`). */
+  facts: BusinessFacts;
 };
 
 const rows = <T>(data: unknown) => (data ?? []) as T[];
@@ -178,6 +187,18 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
         (sum, row) => sum + Number(row.quantity),
         0,
       );
+      const plan = parsePlan(config(SOCIAL_MODULE, PLAN_KEY));
+      const facts = plan.business_facts
+        ? await loadBusinessFacts(
+            scope.select as unknown as TenantSelect,
+            {
+              bookings: entitlements.can("module.bookings"),
+              stock: entitlements.can("module.stock"),
+              sales: entitlements.can("module.stock") || entitlements.can("module.dashboard"),
+            },
+            deps.now(),
+          ).catch(() => EMPTY_FACTS)
+        : EMPTY_FACTS;
       const kitConfig = parseBrandKit(config(BRAND_MODULE, brand?.kit_key ?? "kit"));
       const assetRows = rows<AssetRow>(assets.data);
       const allPosts = rows<
@@ -189,7 +210,8 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
           timezone: (tenant as { timezone?: string } | null)?.timezone ?? "UTC",
         },
         brand,
-        plan: parsePlan(config(SOCIAL_MODULE, PLAN_KEY)),
+        plan,
+        facts,
         brief: brandBrief(kitConfig),
         kit: kitConfig ? toDesignKit(kitConfig) : null,
         kitLogos: kitConfig,
@@ -384,6 +406,9 @@ export async function runClaimedMonth(run: ClaimedMonthRun, deps: MonthRunDeps):
               brand: loaded.brief,
               houseStyle: loaded.plan.style_notes,
               opening: loaded.plan.hooks ? openingGuide({ turn }) : "",
+              businessNow: loaded.plan.business_facts
+                ? factsForPost(loaded.facts, slot.at, deps.now(), turn, loaded.tenant.timezone)
+                : "",
               learned: loaded.learned,
               lessons: loaded.lessons,
               recent: loaded.recent,

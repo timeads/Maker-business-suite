@@ -1114,6 +1114,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   copies of up to three photos a group, checked on the server by their
   first bytes and size, shown under `G1`… references, structured output, no
   tools, counted against the AI allowance; the answer only fills the boxes.
+  Business-aware drafts (`lib/social/business-facts.ts`, the plan's
+  `business_facts`, on by default): every caption and slides prompt can
+  carry `<business_now>` as material: coming classes from a day to five
+  weeks after the post (full ones left out; "a few places left" only at
+  three or fewer and never for a shared room), items back in stock (only
+  for a post within ten days) and best sellers by units over 30 days
+  (class tickets left out). Read fresh, never stored; no price, cost,
+  count of places or stock level is handed over. The member's drafts read
+  as the member; the monthly run reads through `withTenant` only for the
+  tools the plan includes, and `factsForPost` suggests a different one per
+  draft. `BUSINESS_RULE` says how Claude may use them.
   Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
   the notice is in `hooks.ts`): while the plan's `hooks` is on (the
   default), every caption prompt carries `openingGuide()` (kinds of

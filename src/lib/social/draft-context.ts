@@ -11,6 +11,7 @@ import { brandLogoAssets, type KitLogos } from "./photo-match";
 import { PLAN_KEY, SOCIAL_MODULE, parsePlan, type SocialPlan } from "./plan";
 import { writeSlides } from "./slide-writer";
 import { publicAssetUrl } from "./worker";
+import { EMPTY_FACTS, factsForPost, loadBusinessFacts, type TenantSelect } from "./business-facts";
 import type { WriteDraftDeps } from "./write-draft";
 
 /**
@@ -137,11 +138,17 @@ export type WritingContext = {
 /** The brand's voice, kit and learning, and the plan. */
 export async function writingContext(
   supabase: Member,
-  tenant: { id: string; name: string },
+  tenant: { id: string; name: string; timezone?: string },
   brandId: string | null,
+  /** When the post goes out, for what is going on at the business then; null: leave that out. */
+  at: Date | string | null = new Date(),
 ): Promise<WritingContext> {
   const picked = await loadBrandKit(supabase, tenant.id, brandId);
-  const [{ data: planRow }, { data: recent }, learning] = await Promise.all([
+  const now = new Date();
+  // Read as the member: a tool they can't open reads as nothing.
+  const select = ((table: string, columns: string) =>
+    supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
+  const [{ data: planRow }, { data: recent }, learning, facts] = await Promise.all([
     supabase
       .from("configs")
       .select("body")
@@ -160,6 +167,11 @@ export async function writingContext(
         .limit(5);
     })(),
     loadLearning(supabase, tenant.id, picked.brand),
+    at === null
+      ? Promise.resolve(EMPTY_FACTS)
+      : loadBusinessFacts(select, { bookings: true, stock: true, sales: true }, now).catch(
+          () => EMPTY_FACTS,
+        ),
   ]);
   const plan = parsePlan(planRow?.body);
   return {
@@ -175,6 +187,10 @@ export async function writingContext(
       brand: brandBrief(picked.kit),
       houseStyle: plan.style_notes,
       opening: plan.hooks ? openingGuide() : "",
+      businessNow:
+        plan.business_facts && at !== null
+          ? factsForPost(facts, at, now, 0, tenant.timezone ?? "UTC")
+          : "",
       learned: learning.learned,
       lessons: learning.lessons,
       recent: (recent ?? [])
