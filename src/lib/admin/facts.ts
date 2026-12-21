@@ -41,6 +41,8 @@ export const workspaceRowSchema = z.object({
   grant_ends_at: when,
   /** Tools on a running extra. */
   extras: z.array(z.string()).default([]),
+  /** Tools switched off for this workspace (`tools_off`), merged in by the loader. */
+  tools_off: z.array(z.string()).default([]),
   connections: z.array(z.object({ provider: z.string(), health: z.enum(HEALTH) })),
   last_synced_at: when,
   failed_jobs_7d: count,
@@ -153,6 +155,17 @@ export const workspaceDetailSchema = z.object({
       created_at: z.string(),
     }),
   ),
+  /** Tools switched off, merged in by the loader from `admin_tools_off`. */
+  tools_off: z
+    .array(
+      z.object({
+        tool: z.string(),
+        note: z.string(),
+        set_at: z.string(),
+        set_by: z.string().nullable(),
+      }),
+    )
+    .default([]),
 });
 export type WorkspaceDetail = z.infer<typeof workspaceDetailSchema>;
 
@@ -223,6 +236,7 @@ export function entitlementsFor(
   grant: { plan: string; ends_at: string | null; selected_modules?: string[] } | null,
   now: Date = new Date(),
   extras: readonly ToolGrant[] = [],
+  toolsOff: readonly string[] = [],
 ): Entitlements {
   const subscription: SubscriptionSummary | null =
     billing && isPlanKey(billing.plan) && billing.status
@@ -246,7 +260,7 @@ export function entitlementsFor(
           selected_modules: grant.selected_modules ?? [],
         }
       : null;
-  return resolveEntitlements(subscription, planGrant, now, null, extras);
+  return resolveEntitlements(subscription, planGrant, now, null, extras, toolsOff);
 }
 
 export function rowEntitlements(row: WorkspaceRow, now: Date = new Date()): Entitlements {
@@ -256,6 +270,7 @@ export function rowEntitlements(row: WorkspaceRow, now: Date = new Date()): Enti
     row.grant_plan ? { plan: row.grant_plan, ends_at: row.grant_ends_at } : null,
     now,
     row.extras.map((tool) => ({ tool, ends_at: null })),
+    row.tools_off,
   );
 }
 
@@ -398,6 +413,7 @@ const ACTION_WORDS: Record<string, string> = {
   "tool_grant.set": "Turned on an extra",
   "tool_grant.ended": "Ended an extra",
   "chosen_modules.set": "Set their pick of tools",
+  "tools_off.set": "Changed which tools they see",
   "customer_invite.created": "Invited a new customer",
   "customer_invite.claimed": "Signed up from an invite",
   "customer_invite.revoked": "Withdrew an invite",
@@ -463,6 +479,21 @@ export function toolSources(e: Entitlements): ToolSource[] {
     const from = base(key);
     const parent = FOLLOWS[key];
     const parentName = parent ? extraName(parent) : null;
+    const switchedOff = e.toolsOff.find((tool) => tool === key || tool === parent);
+    if (switchedOff) {
+      return {
+        key,
+        name: extraName(key),
+        on,
+        extra: extras.has(key) ? { endsAt: extras.get(key) ?? null } : null,
+        label: switchedOff === key ? "Switched off" : `Off with ${parentName}`,
+        tone: "bad" as const,
+        note:
+          switchedOff === key
+            ? "Hidden from everyone in this workspace, whatever the plan says."
+            : null,
+      };
+    }
     const comesWith = parentName ? ` (comes with ${parentName})` : "";
     const fromWords = from === "plan" ? "In plan" : from === "pick" ? "Their pick" : null;
     const row = { key, name: extraName(key), on, extra: null as ToolSource["extra"] };
@@ -514,6 +545,10 @@ export function auditWords(action: string, details: Record<string, unknown>): st
   if (action === "chosen_modules.set") {
     const modules = Array.isArray(details.modules) ? details.modules.map(String) : [];
     return `${base}: ${modules.length ? modules.map(extraName).join(", ") : "none"}`;
+  }
+  if (action === "tools_off.set") {
+    const tools = Array.isArray(details.tools) ? details.tools.map(String) : [];
+    return `${base}: ${tools.length ? `switched off ${tools.map(extraName).join(", ")}` : "every tool on"}`;
   }
   if (action === "customer_invite.claimed") {
     const plan = isPlanKey(details.plan) ? PLANS[details.plan].name : "";

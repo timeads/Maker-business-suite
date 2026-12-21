@@ -1837,6 +1837,14 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   runs: `resolveEntitlements(subscription, grant)` is still the one place
   that decides, members read their grant through `workspace_plan_grant()`,
   and nothing ever writes `subscriptions` for it.
+  Tools switched off (`tools_off`, the admin's "Tools they see"): for a
+  client who only needs part of the suite, an admin unticks tools
+  (`admin_set_tools_off`, the whole list at once, audited). The resolver
+  turns those off whatever the plan or an extra says, with the features
+  that come with them (`SWITCHABLE_TOOLS`: every tool but Messages); members
+  read the list through `workspace_tools_off()`, the worker and public pages
+  through `readEntitlements`, and the rail leaves them out, never locked.
+  Nothing is deleted. Keep `tests/db/admin-tools-off.test.ts` passing.
 - Settings: every tool's settings live in ONE place, workspace Settings
   (`w/[slug]/(app)/settings/**`), never inside the tool. Its list of sections
   is one data model, `settingsNav()` in `lib/settings/nav.ts` (groups →

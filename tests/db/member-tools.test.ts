@@ -495,6 +495,7 @@ describe("switching it on", () => {
       "sync_jobs",
       "tenants",
       "tool_grants",
+      "tools_off",
       "usage_events",
     ];
     const { rows } = await db.query<{ t: string }>(`

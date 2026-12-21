@@ -8,7 +8,7 @@ import { endOfDayUtc, entitlementsFor, formatDay } from "@/lib/admin/facts";
 import { getUser } from "@/lib/auth";
 import { PLANS, isPlanKey, moduleChoiceProblem } from "@/lib/billing/plans";
 import { customerInviteMessage, deliverEmail } from "@/lib/email";
-import { isExtraKey } from "@/lib/entitlements";
+import { SWITCHABLE_TOOLS, isExtraKey } from "@/lib/entitlements";
 import { getSiteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
@@ -165,6 +165,40 @@ export async function endToolGrant(
 }
 
 /**
+ * Sets which tools a workspace sees. The ticked tools stay on; every other
+ * tool that can be switched off is, whatever the plan says. Nothing in the
+ * workspace is deleted, so ticking a tool again brings everything back.
+ */
+export async function setToolsOff(
+  tenantId: string,
+  _prev: AdminState,
+  formData: FormData,
+): Promise<AdminState> {
+  const supabase = await adminClient();
+  if (!supabase || !uuid.safeParse(tenantId).success) return { error: NOT_FOUND };
+  const kept = new Set(formData.getAll("on").map(String));
+  const off = SWITCHABLE_TOOLS.filter((tool) => !kept.has(tool));
+  const note = noteFrom(formData);
+  if (!note) return { error: NEED_NOTE };
+  if (note.length > 500) return { error: "Keep the note under 500 characters." };
+
+  const { error } = await supabase.rpc("admin_set_tools_off", {
+    p_tenant_id: tenantId,
+    p_tools: off,
+    p_note: note,
+  });
+  if (error) return { error: FAILED };
+  revalidatePath(`/admin/${tenantId}`);
+  revalidatePath("/admin");
+  return {
+    done:
+      off.length === 0
+        ? "Saved. Every tool their plan has is showing."
+        : "Saved. They'll see the change the next time a page loads.",
+  };
+}
+
+/**
  * Sets the workspace's own pick of tools (Starter's choice), checked by the
  * same rule Settings → Billing uses. The workspace can change it afterwards.
  */
@@ -184,6 +218,7 @@ export async function setChosenModules(
     detail.grant,
     new Date(),
     detail.extras,
+    detail.tools_off.map((t) => t.tool),
   );
   const picked = formData
     .getAll("module")

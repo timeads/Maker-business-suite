@@ -21,9 +21,24 @@ import {
 
 export async function loadWorkspaces(): Promise<WorkspaceRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_list_workspaces");
+  const [{ data, error }, off] = await Promise.all([
+    supabase.rpc("admin_list_workspaces"),
+    supabase.rpc("admin_all_tools_off"),
+  ]);
   if (error) throw new Error(`Could not load workspaces: ${error.message}`);
-  return workspaceRowSchema.array().parse(data ?? []);
+  // A database from before the switches has none to show.
+  const offBy = new Map(
+    off.error
+      ? []
+      : ((off.data ?? []) as { tenant_id: string; tools: string[] }[]).map((r) => [
+          r.tenant_id,
+          r.tools,
+        ]),
+  );
+  return workspaceRowSchema
+    .array()
+    .parse(data ?? [])
+    .map((row) => ({ ...row, tools_off: offBy.get(row.tenant_id) ?? [] }));
 }
 
 export async function loadHealth(): Promise<Health> {
@@ -39,9 +54,13 @@ export async function loadWorkspace(tenantId: string): Promise<WorkspaceDetail |
     return null;
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_workspace", { p_tenant_id: tenantId });
+  const [{ data, error }, off] = await Promise.all([
+    supabase.rpc("admin_workspace", { p_tenant_id: tenantId }),
+    supabase.rpc("admin_tools_off", { p_tenant_id: tenantId }),
+  ]);
   if (error) throw new Error(`Could not load the workspace: ${error.message}`);
-  return data ? workspaceDetailSchema.parse(data) : null;
+  if (!data) return null;
+  return workspaceDetailSchema.parse({ ...data, tools_off: off.error ? [] : (off.data ?? []) });
 }
 
 /** A page of accounts, newest first, optionally those whose email contains `query`. */

@@ -14,6 +14,7 @@ import {
   setChosenModules,
   setPlanGrant,
   setToolGrant,
+  setToolsOff,
   type AdminState,
 } from "./actions";
 
@@ -262,6 +263,49 @@ export function EndToolGrantForm({
         <Outcome state={state} />
       </form>
     </details>
+  );
+}
+
+/**
+ * Which tools a workspace sees: a tick per tool that can be switched off.
+ * Unticked tools are off for everyone in it, whatever the plan says.
+ */
+export function ToolsOffForm({
+  tenantId,
+  tools,
+}: {
+  tenantId: string;
+  tools: { key: string; name: string; off: boolean; onPlan: boolean }[];
+}) {
+  const [state, action] = useActionState<AdminState, FormData>(
+    setToolsOff.bind(null, tenantId),
+    {},
+  );
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <fieldset className="grid gap-2 sm:grid-cols-2">
+        <legend className="text-label mb-1 font-medium">Show these tools</legend>
+        {tools.map((tool) => (
+          <label key={tool.key} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="on" value={tool.key} defaultChecked={!tool.off} />
+            <span>
+              {tool.name}
+              {!tool.onPlan && !tool.off && (
+                <span className="text-muted-foreground"> (not on their plan yet)</span>
+              )}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="tools-off-note">Why (kept in the record below)</Label>
+        <Input id="tools-off-note" name="note" required maxLength={500} />
+      </div>
+      <SubmitButton variant="outline" pendingText="Saving…" className="sm:w-fit">
+        Save which tools they see
+      </SubmitButton>
+      <Outcome state={state} />
+    </form>
   );
 }
 

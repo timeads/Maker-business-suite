@@ -25,7 +25,9 @@ import {
   PlanGrantForm,
   RequeueSyncButton,
   ToolGrantForm,
+  ToolsOffForm,
 } from "../admin-forms";
+import { SWITCHABLE_TOOLS } from "@/lib/entitlements";
 
 export const metadata: Metadata = { title: "Workspace" };
 
@@ -77,7 +79,17 @@ export default async function AdminWorkspacePage({
 
   const { workspace, subscription, grant } = detail;
   const now = new Date();
-  const entitlements = entitlementsFor(workspace.id, subscription, grant, now, detail.extras);
+  const toolsOff = detail.tools_off.map((t) => t.tool);
+  const entitlements = entitlementsFor(
+    workspace.id,
+    subscription,
+    grant,
+    now,
+    detail.extras,
+    toolsOff,
+  );
+  // What the plan and extras would give with nothing switched off.
+  const unswitched = entitlementsFor(workspace.id, subscription, grant, now, detail.extras);
   const plan = planWords(entitlements, subscription);
   const allowance = entitlements.limit("ai_credits");
   const grantRunning = entitlements.internal !== null;
@@ -204,6 +216,40 @@ export default async function AdminWorkspacePage({
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Tools they see</CardTitle>
+          <CardDescription>
+            For a client who only needs part of the suite. An unticked tool is hidden from everyone
+            in this workspace, whatever their plan or an extra says, and the worker leaves it alone.
+            Nothing in it is deleted: tick it again and it all comes back. Home and Messages always
+            show.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <ToolsOffForm
+            tenantId={workspace.id}
+            tools={SWITCHABLE_TOOLS.map((key) => ({
+              key,
+              name: extraName(key),
+              off: toolsOff.includes(key),
+              onPlan: unswitched.onPlan(`module.${key}`),
+            }))}
+          />
+          {detail.tools_off.length > 0 && (
+            <ul className="flex flex-col gap-1 text-xs">
+              {detail.tools_off.map((t) => (
+                <li key={t.tool} className="text-muted-foreground">
+                  <span className="text-foreground font-medium">{extraName(t.tool)}</span>: switched
+                  off · {formatMoment(t.set_at)}
+                  {t.set_by ? ` by ${t.set_by}` : ""} · “{t.note}”
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

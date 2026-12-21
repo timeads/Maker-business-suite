@@ -32,6 +32,7 @@ function row(overrides: Partial<WorkspaceRow> = {}): WorkspaceRow {
     grant_plan: null,
     grant_ends_at: null,
     extras: [],
+    tools_off: [],
     connections: [{ provider: "shopify", health: "active" }],
     last_synced_at: "2026-12-10T11:00:00Z",
     failed_jobs_7d: 0,
@@ -304,5 +305,26 @@ describe("the rule for a workspace's pick", () => {
       "stock",
       "shipping",
     ]);
+  });
+});
+
+describe("tools switched off on the admin page", () => {
+  it("says a tool is switched off, and that its features went with it", () => {
+    const e = rowEntitlements(row({ plan: "studio", tools_off: ["bookings"] }), now);
+    const rows = toolSources(e);
+    const bookings = rows.find((r) => r.key === "bookings");
+    expect(bookings?.on).toBe(false);
+    expect(bookings?.label).toBe("Switched off");
+    expect(rows.find((r) => r.key === "texts")?.label).toBe("Off with Bookings");
+    expect(rows.find((r) => r.key === "social")?.on).toBe(true);
+  });
+
+  it("words the record", () => {
+    expect(auditWords("tools_off.set", { tools: ["dashboard", "stock"] })).toBe(
+      "Changed which tools they see: switched off Money, Stock",
+    );
+    expect(auditWords("tools_off.set", { tools: [] })).toBe(
+      "Changed which tools they see: every tool on",
+    );
   });
 });

@@ -3,7 +3,9 @@ import {
   GRANT_COLUMNS,
   SUMMARY_COLUMNS,
   TOOL_GRANT_COLUMNS,
+  TOOLS_OFF_COLUMNS,
   resolveEntitlements,
+  toolsOffFrom,
   type Entitlements,
   type Feature,
   type PlanGrant,
@@ -15,17 +17,18 @@ import { getAdminClient, withTenant, type TenantScope } from "./supabase/admin";
 /**
  * A workspace's entitlements as code with no signed-in member sees them (the
  * worker, public pages): its subscription, its running plan grant and its
- * tool extras, through the one resolver (CLAUDE.md rule 7). A grant or
+ * tool extras and the tools switched off, through the one resolver (CLAUDE.md rule 7). A grant or
  * extras that can't be read count as none: Stripe's answer is the safe side.
  */
 export async function readEntitlements(
   scope: TenantScope,
   now: Date = new Date(),
 ): Promise<Entitlements> {
-  const [{ data }, grant, extras] = await Promise.all([
+  const [{ data }, grant, extras, off] = await Promise.all([
     scope.select("subscriptions", SUMMARY_COLUMNS).maybeSingle(),
     scope.select("plan_grants", GRANT_COLUMNS).maybeSingle(),
     scope.select("tool_grants", TOOL_GRANT_COLUMNS),
+    scope.select("tools_off", TOOLS_OFF_COLUMNS),
   ]);
   return resolveEntitlements(
     data as never,
@@ -33,6 +36,7 @@ export async function readEntitlements(
     now,
     null,
     extras.error ? null : ((extras.data as unknown as ToolGrant[] | null) ?? null),
+    toolsOffFrom(off.error, off.data),
   );
 }
 

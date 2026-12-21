@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SubscriptionStatus, SubscriptionSummary } from "./billing/types";
-import { resolveEntitlements, type PlanGrant } from "./entitlements";
+import { cleanToolsOff, resolveEntitlements, toolsOffFrom, type PlanGrant } from "./entitlements";
 
 function sub(overrides: Partial<SubscriptionSummary> = {}): SubscriptionSummary {
   return {
@@ -314,5 +314,65 @@ describe("tool extras on top of a plan", () => {
     expect(
       resolveEntitlements(sub({ plan: "starter" }), null, now, owner, extras).can("module.stock"),
     ).toBe(true);
+  });
+});
+
+describe("tools switched off for one workspace", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+
+  it("hides a tool the plan has, for everyone, and leaves the rest", () => {
+    const e = resolveEntitlements(sub({ plan: "growth" }), null, now, null, null, [
+      "dashboard",
+      "shipping",
+      "stock",
+    ]);
+    expect(e.can("module.dashboard")).toBe(false);
+    expect(e.can("module.shipping")).toBe(false);
+    expect(e.onPlan("module.stock")).toBe(false);
+    expect(e.can("module.social")).toBe(true);
+    expect(e.can("module.bookings")).toBe(true);
+    expect(e.can("module.messages")).toBe(true);
+    expect(e.toolsOff).toEqual(["dashboard", "stock", "shipping"]);
+    const owner = { role: "owner" as const, on: false, tools: null };
+    expect(
+      resolveEntitlements(sub({ plan: "growth" }), null, now, owner, null, ["dashboard"]).can(
+        "module.dashboard",
+      ),
+    ).toBe(false);
+  });
+
+  it("takes the features that come with a tool along with it", () => {
+    const e = resolveEntitlements(sub({ plan: "studio" }), null, now, null, null, [
+      "bookings",
+      "stock",
+    ]);
+    expect(e.can("texts")).toBe(false);
+    expect(e.can("eventbrite")).toBe(false);
+    expect(e.can("michaels")).toBe(false);
+    expect(e.can("mcp")).toBe(true);
+  });
+
+  it("beats an extra and an internal plan", () => {
+    const grant: PlanGrant = { plan: "studio", ends_at: null, selected_modules: [] };
+    const e = resolveEntitlements(
+      null,
+      grant,
+      now,
+      null,
+      [{ tool: "shipping", ends_at: null }],
+      ["shipping"],
+    );
+    expect(e.can("module.shipping")).toBe(false);
+  });
+
+  it("never switches off Messages, and ignores keys it doesn't know", () => {
+    expect(cleanToolsOff(["messages", "nonsense", "social", "social"])).toEqual(["social"]);
+    const e = resolveEntitlements(sub({ plan: "growth" }), null, now, null, null, ["messages"]);
+    expect(e.can("module.messages")).toBe(true);
+  });
+
+  it("counts none when the list can't be read", () => {
+    expect(toolsOffFrom(new Error("no such function"), null)).toEqual([]);
+    expect(toolsOffFrom(null, [{ tool: "stock" }])).toEqual(["stock"]);
   });
 });

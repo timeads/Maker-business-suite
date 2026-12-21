@@ -65,6 +65,12 @@ export type Entitlements = {
    */
   extras: { tool: ExtraKey; endsAt: string | null }[];
   /**
+   * Tools we switched off for this workspace (`tools_off`), whatever its plan
+   * or an extra says: off for everyone in it, with the features that come
+   * with them.
+   */
+  toolsOff: ModuleKey[];
+  /**
    * Whether this person can use a feature: the plan includes it AND, once
    * the workspace chooses tools per person, it is one of their tools
    * (docs/roles.md). Without a person (the worker, public pages) it is the
@@ -142,6 +148,26 @@ function grantRunning(grant: PlanGrant | null | undefined, now: Date): grant is 
   return grant.ends_at === null || new Date(grant.ends_at).getTime() > now.getTime();
 }
 
+/** The tools that can be switched off for one workspace: every tool but Messages. */
+export const SWITCHABLE_TOOLS: readonly ModuleKey[] = [
+  "dashboard",
+  "helpdesk",
+  "bookings",
+  "social",
+  "stock",
+  "shipping",
+  "website",
+];
+export function isSwitchableTool(value: unknown): value is ModuleKey {
+  return typeof value === "string" && (SWITCHABLE_TOOLS as readonly string[]).includes(value);
+}
+
+/** Known switchable tools only, once each, in a steady order. */
+export function cleanToolsOff(tools: readonly string[] | null | undefined): ModuleKey[] {
+  const wanted = new Set(tools ?? []);
+  return SWITCHABLE_TOOLS.filter((tool) => wanted.has(tool));
+}
+
 /** A tool given to a workspace on top of its plan (`tool_grants`). */
 export type ToolGrant = { tool: string; ends_at: string | null };
 
@@ -170,6 +196,9 @@ export function runningExtras(
  * tool's extra also opens the features that follow that tool (Stock:
  * `michaels`; Bookings: `texts`, `eventbrite`). It then goes through the
  * same tools-per-person step as any tool the plan has.
+ *
+ * A tool switched off (`tools_off`) is off whatever the plan or an extra
+ * says, and so are the features that come with it.
  */
 export function resolveEntitlements(
   subscription: SubscriptionSummary | null,
@@ -177,7 +206,9 @@ export function resolveEntitlements(
   now: Date = new Date(),
   person: PersonTools | null = null,
   toolGrants: readonly ToolGrant[] | null = null,
+  toolsOff: readonly string[] | null = null,
 ): Entitlements {
+  const off = cleanToolsOff(toolsOff);
   const granted = grantRunning(grant, now) ? grant : null;
   const stripeAccess: Access = subscription ? ACCESS_BY_STATUS[subscription.status] : "none";
   const access: Access = granted ? "active" : stripeAccess;
@@ -195,6 +226,8 @@ export function resolveEntitlements(
   const extra = new Set<ExtraKey>(extras.map((e) => e.tool));
   const onPlan = (feature: Feature): boolean => {
     if (!plan) return false;
+    const owner = featureTool(feature);
+    if (owner && off.includes(owner)) return false;
     if (extra.has(featureKey(feature))) return true;
     if (feature === "mcp") return plan.mcp;
     const tool = featureTool(feature);
@@ -214,6 +247,7 @@ export function resolveEntitlements(
     chosenModules: [...chosen] as ModuleKey[],
     internal: granted ? { endsAt: granted.ends_at } : null,
     extras,
+    toolsOff: off,
     can(feature) {
       if (!onPlan(feature)) return false;
       const tool = featureTool(feature);
@@ -236,6 +270,7 @@ export const SUMMARY_COLUMNS =
   "tenant_id, plan, status, trial_end, current_period_end, cancel_at_period_end, ended_at, purge_after, selected_modules";
 export const GRANT_COLUMNS = "plan, ends_at, selected_modules";
 export const TOOL_GRANT_COLUMNS = "tool, ends_at";
+export const TOOLS_OFF_COLUMNS = "tool";
 
 type ToolAccessRow = { role: TeamRole; tools_on: boolean; tools: string[] | null };
 
@@ -253,11 +288,12 @@ export function personFromRow(row: ToolAccessRow | null | undefined): PersonTool
 export const getEntitlements = cache(async (tenantId: string): Promise<Entitlements> => {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
-  const [{ data, error }, grant, access, extras] = await Promise.all([
+  const [{ data, error }, grant, access, extras, off] = await Promise.all([
     supabase.from("subscriptions").select(SUMMARY_COLUMNS).eq("tenant_id", tenantId).maybeSingle(),
     supabase.rpc("workspace_plan_grant", { p_tenant_id: tenantId }),
     supabase.rpc("my_tool_access", { p_tenant_id: tenantId }),
     supabase.rpc("workspace_tool_grants", { p_tenant_id: tenantId }),
+    supabase.rpc("workspace_tools_off", { p_tenant_id: tenantId }),
   ]);
   if (error) throw new Error(`Could not load the workspace's plan: ${error.message}`);
   // If the grant can't be read, Stripe's answer stands: that is the safe side.
@@ -276,5 +312,15 @@ export const getEntitlements = cache(async (tenantId: string): Promise<Entitleme
     new Date(),
     person,
     extraRows,
+    toolsOffFrom(off.error, off.data),
   );
 });
+
+/**
+ * The tools switched off, from `workspace_tools_off` or the table. A database
+ * from before the switches has neither: then none are off, as before.
+ */
+export function toolsOffFrom(error: unknown, data: unknown): string[] {
+  if (error || !Array.isArray(data)) return [];
+  return data.map((row) => String((row as { tool?: unknown }).tool ?? ""));
+}

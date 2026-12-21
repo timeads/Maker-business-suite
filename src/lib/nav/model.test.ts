@@ -88,6 +88,23 @@ describe("buildNav: the rail", () => {
     expect(tools.map((one) => one.key).slice(2, 4)).toEqual(["dashboard", "helpdesk"]);
   });
 
+  it("leaves a tool switched off for the workspace off the rail, not locked", () => {
+    const tools = buildNav(
+      viewer({
+        features: ["module.social", "module.bookings", "module.messages"],
+        toolsOff: ["dashboard", "stock", "shipping"],
+      }),
+    );
+    const keys = tools.map((one) => one.key);
+    expect(keys).not.toContain("dashboard");
+    expect(keys).not.toContain("stock");
+    expect(keys).not.toContain("shipping");
+    expect(tool(tools, "social").state).toBe("open");
+    expect(tool(tools, "bookings").state).toBe("open");
+    // A tool that is merely not on the plan still shows, locked.
+    expect(tool(tools, "helpdesk").state).toBe("locked");
+  });
+
   it("puts what is waiting on the rail and on the row it belongs to", () => {
     const tools = buildNav(viewer(), { shipping: 12, helpdesk: 3, messages: 2, social: 1 });
     expect(tool(tools, "shipping").count).toBe(12);

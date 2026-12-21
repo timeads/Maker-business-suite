@@ -138,6 +138,7 @@ export default async function WorkspaceLayout({
     {
       can: (feature) => entitlements.can(feature),
       onPlan: (feature) => entitlements.onPlan(feature),
+      toolsOff: entitlements.toolsOff,
       manager: canManage(ctx.role),
       canWrite: entitlements.canWrite,
       gmailOrders: googleMailConfigured(),

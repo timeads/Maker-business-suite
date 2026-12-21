@@ -32,6 +32,11 @@ export type NavViewer = SettingsViewer & {
    * `can` refuses is shown as locked, as before.
    */
   onPlan?: (feature: Feature) => boolean;
+  /**
+   * Tools switched off for this workspace (`entitlements.toolsOff`): left off
+   * the rail altogether, never shown as locked.
+   */
+  toolsOff?: readonly ModuleKey[];
 };
 
 export type NavMatch = {
@@ -549,8 +554,10 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
   // On the plan but not one of this person's tools: not there at all.
   const notTheirs = (key: ModuleKey) =>
     Boolean(viewer.onPlan?.(`module.${key}`)) && !viewer.can(`module.${key}`);
+  const switchedOff = (key: ModuleKey) => Boolean(viewer.toolsOff?.includes(key));
   const shut = MODULES.filter(
-    (m) => !(m.available && viewer.can(`module.${m.key}`)) && !notTheirs(m.key),
+    (m) =>
+      !(m.available && viewer.can(`module.${m.key}`)) && !notTheirs(m.key) && !switchedOff(m.key),
   );
 
   return [

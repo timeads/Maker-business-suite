@@ -206,3 +206,22 @@ nothing from it.
 
 Seeing a workspace as its owner does, changing a workspace's data, deleting a
 workspace, adding or removing admins from a screen, and emailing customers.
+
+## Switching tools off for one client
+
+Some clients only need part of the suite: a studio that only books classes
+and posts, say. On a workspace's page, **Tools they see** has a tick for each
+tool. Untick the ones they don't need, give a reason, and save.
+
+- An unticked tool is hidden from everyone in that workspace, owners
+  included, whatever their plan or an extra says. It leaves the menu
+  altogether (it isn't shown as locked), its pages answer as if it weren't
+  on the plan, and the worker stops doing its jobs for them.
+- What comes with a tool goes with it: text reminders and Eventbrite with
+  Bookings, Michaels with Stock.
+- Home and Messages always show.
+- Nothing is deleted. Tick the tool again and everything in it is back.
+- Each save is kept in the workspace's record with who did it and why.
+
+Inside a workspace, the owner can still choose tools per person (Settings →
+Team), so a member sees fewer tools than the workspace has.
