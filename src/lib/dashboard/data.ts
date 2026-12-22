@@ -21,6 +21,7 @@ import {
 } from "./pace";
 import { lineExpensesExplained } from "./explain";
 import { BUDGET_KEY, parseBudgetSettings } from "./budget";
+import { BALANCE_KEY, parseBalanceSettings } from "./balance";
 import { CUTTER_KEY, parseCutterSettings } from "./recurring";
 import {
   HEALTH_KEY,
@@ -384,6 +385,10 @@ export const loadBudgetSettings = (supabase: SupabaseClient, tenantId: string) =
 /** Settings → Money → Cost cutter. */
 export const loadCutterSettings = (supabase: SupabaseClient, tenantId: string) =>
   loadMoneySetting(supabase, tenantId, CUTTER_KEY, parseCutterSettings, "cost cutter");
+
+/** Money → Revenue's "time and money against revenue" snapshot. */
+export const loadBalanceSettings = (supabase: SupabaseClient, tenantId: string) =>
+  loadMoneySetting(supabase, tenantId, BALANCE_KEY, parseBalanceSettings, "time and money");
 
 /** A plain day, YYYY-MM-DD, as the books write it. */
 const dayKey = (date: { year: number; month: number; day: number }) =>

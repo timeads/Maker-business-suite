@@ -63,6 +63,12 @@ import {
   type ProfitSettings,
 } from "../dashboard/profit";
 import {
+  BALANCE_KEY,
+  BALANCE_MODULE,
+  DEFAULT_BALANCE,
+  balanceSettingsSchema,
+} from "../dashboard/balance";
+import {
   BUDGET_KEY as MONEY_BUDGET_KEY,
   BUDGET_MODULE as MONEY_BUDGET_MODULE,
   DEFAULT_BUDGET_SETTINGS,
@@ -281,6 +287,16 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       "How Money works out each business line's profit: its revenue, less cost of goods, its own expenses, its share of shared expenses and its share of monthly costs (line ids are those of the 'Money: revenue and business lines' setting). cost_of_goods: in_expenses (the default: cost of goods is among the expenses sorted into lines) or shop_item_costs (taken from the item costs in the shop). shared_split: {<line id>: whole percent} adding up to 100, how expenses marked shared are shared out; empty leaves them unshared. monthly_costs: up to 30 costs the books don't hold, each an id, a name, how (amount: amount_cents a month; weekly_hours: rate_cents × hours_per_week × 4.333; sessions: rate_cents × hours_per_session × sessions_per_month) and a split {<line id>: whole percent} adding up to 100. Amounts are whole cents.",
     schema: profitSettingsSchema,
     defaultBody: () => DEFAULT_PROFIT_SETTINGS,
+  },
+  {
+    module: BALANCE_MODULE,
+    key: BALANCE_KEY,
+    feature: "dashboard",
+    name: "Money: time and money against revenue",
+    description:
+      "A snapshot the business typed in of the hours worked and money spent on each business line over one stretch it kept track of (line ids are those of the 'Money: revenue and business lines' setting), which Money → Revenue sets against each line's share of revenue. tracked: what the stretch was, in words ('May 2026'). days: how many days it covers (1 to 366, default 30). hours: {<line id>: hours}. spend_cents: {<line id>: whole cents spent}. note: up to 500 characters. Only change the figures when the person gives them.",
+    schema: balanceSettingsSchema,
+    defaultBody: () => DEFAULT_BALANCE,
   },
   {
     module: HEALTH_MODULE,

@@ -12,6 +12,7 @@ import {
   parseExpenseSorting,
 } from "@/lib/dashboard/expenses";
 import { z } from "zod";
+import { BALANCE_KEY, balanceSettingsSchema } from "@/lib/dashboard/balance";
 import { BUDGET_KEY, budgetSettingsSchema } from "@/lib/dashboard/budget";
 import { HEALTH_KEY, healthSettingsSchema } from "@/lib/dashboard/health";
 import { PROFIT_KEY, PROFIT_MODULE, profitSettingsSchema } from "@/lib/dashboard/profit";
@@ -377,4 +378,29 @@ export async function saveProjectionSettings(
   if (error) return { error: "We couldn't save that. Try again in a moment." };
   revalidatePath(`/w/${slug}/dashboard`, "layout");
   return { message: "Saved. The projection uses these rates." };
+}
+
+/** Money → Revenue: the hours and spending kept track of for a while, per line. */
+export async function saveBalanceSettings(
+  slug: string,
+  _prev: MoneySettingsState,
+  formData: FormData,
+): Promise<MoneySettingsState> {
+  const ctx = await settingsContext(slug, "lines");
+  if ("error" in ctx) return { error: ctx.error };
+  const parsed = balanceSettingsSchema.safeParse({ version: 1, ...(readBody(formData) ?? {}) });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Something in there doesn't look right." };
+  }
+  const revenue = await loadRevenueSettings(ctx.supabase, ctx.tenant.id);
+  const lineIds = new Set(revenue.lines.map((line) => line.id));
+  const keep = <T>(record: Record<string, T>) =>
+    Object.fromEntries(Object.entries(record).filter(([id]) => lineIds.has(id)));
+  return save(
+    ctx,
+    slug,
+    BALANCE_KEY,
+    { ...parsed.data, hours: keep(parsed.data.hours), spend_cents: keep(parsed.data.spend_cents) },
+    "Saved. The check below uses these figures for every date range.",
+  );
 }

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth";
+import { VERDICT_WORDS, balanceCheck } from "@/lib/dashboard/balance";
 import {
+  loadBalanceSettings,
   loadDashboardConfig,
   loadDashboardData,
   loadRevenueSettings,
@@ -22,6 +25,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
 import { RangePicker } from "../range-picker";
 import { Widget } from "../widget";
+import { BalanceForm } from "./balance-form";
 import { BooksPayoutsForm, PayoutsForm, RemovePayouts } from "./payouts-form";
 
 export const metadata: Metadata = { title: "Revenue" };
@@ -173,6 +177,21 @@ export default async function RevenuePage({
         }))
       : [];
   const sum = totals.reduce((acc, t) => acc + t.cents, 0);
+  // Spending is a cost, so the check is only for people who see costs.
+  const showBalance = entitlements.seesCosts && totals.length > 1;
+  const balanceSaved = showBalance ? await loadBalanceSettings(supabase, tenant.id) : null;
+  const rangeDays = Math.max(
+    1,
+    Math.round((shown.range.to.getTime() - shown.range.from.getTime()) / 86_400_000),
+  );
+  const balance =
+    balanceSaved &&
+    balanceCheck(
+      totals.map((t) => ({ id: t.id, name: t.name, revenueCents: t.cents })),
+      balanceSaved,
+      rangeDays,
+    );
+  const balanceFilled = balance !== null && (balance.hasHours || balance.hasSpend);
   const payoutCents = (line: string) =>
     inRange.filter((p) => p.line_id === line).reduce((acc, p) => acc + payoutRevenueCents(p), 0);
   const lineName = new Map(revenue.lines.map((l) => [l.id, l.name]));
@@ -251,6 +270,128 @@ export default async function RevenuePage({
           inboxHref={`${base}/dashboard/expenses`}
           profitHref={`${base}/settings/money/profit`}
         />
+
+        {balance && balanceSaved && (balanceFilled || manager) && (
+          <Card>
+            <CardHeader>
+              <CardTitle as="h3">Time and money against revenue</CardTitle>
+              <CardDescription>
+                {balanceFilled
+                  ? `Each line's share of the hours and money you kept track of${balanceSaved.tracked ? ` in ${balanceSaved.tracked}` : ""}, beside its share of revenue ${shown.phrase}. A rough check, not a profit figure.`
+                  : "Kept track of your hours and spending for a while? Put the totals for each line here and this card shows whether each line takes about as much as it brings in."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {balanceFilled && (
+                <>
+                  {balance.rows.some((r) => r.sentence) && (
+                    <ul className="flex flex-col gap-1 text-sm">
+                      {balance.rows
+                        .filter((r) => r.sentence)
+                        .map((r) => (
+                          <li key={r.id}>{r.sentence}</li>
+                        ))}
+                    </ul>
+                  )}
+                  <TableScroll>
+                    <Table>
+                      <thead>
+                        <tr>
+                          <Th sticky>Line</Th>
+                          <Th numeric>Revenue</Th>
+                          {balance.hasHours && <Th numeric>Time</Th>}
+                          {balance.hasSpend && <Th numeric>Spending</Th>}
+                          {balance.hasHours && <Th numeric>Revenue an hour</Th>}
+                          {balance.hasSpend && <Th numeric>Revenue per $1 spent</Th>}
+                          <Th>How it looks</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {balance.rows.map((r) => (
+                          <tr key={r.id}>
+                            <Td sticky className="font-medium">
+                              {r.name}
+                            </Td>
+                            <Td numeric>{formatPercent(r.revenueShare)}</Td>
+                            {balance.hasHours && (
+                              <Td numeric>
+                                {r.timeShare === null ? "—" : formatPercent(r.timeShare)}
+                              </Td>
+                            )}
+                            {balance.hasSpend && (
+                              <Td numeric>
+                                {r.spendShare === null ? "—" : formatPercent(r.spendShare)}
+                              </Td>
+                            )}
+                            {balance.hasHours && (
+                              <Td numeric>
+                                {r.revenuePerHourCents === null
+                                  ? "—"
+                                  : money(r.revenuePerHourCents)}
+                              </Td>
+                            )}
+                            {balance.hasSpend && (
+                              <Td numeric>
+                                {r.revenuePerDollar === null
+                                  ? "—"
+                                  : money(Math.round(r.revenuePerDollar * 100))}
+                              </Td>
+                            )}
+                            <Td>
+                              <Badge
+                                tone={
+                                  r.verdict === "heavy"
+                                    ? "waiting"
+                                    : r.verdict === "light"
+                                      ? "good"
+                                      : "closed"
+                                }
+                              >
+                                {VERDICT_WORDS[r.verdict]}
+                              </Badge>
+                            </Td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </TableScroll>
+                  <p className="text-meta text-muted-foreground">
+                    Shares are of what you entered:{" "}
+                    {balance.hasHours ? `${balance.totalHours.toLocaleString("en-US")} hours` : ""}
+                    {balance.hasHours && balance.hasSpend ? " and " : ""}
+                    {balance.hasSpend ? money(balance.totalSpendCents) : ""} over{" "}
+                    {balanceSaved.days} days. &ldquo;Revenue an hour&rdquo; and &ldquo;per $1
+                    spent&rdquo; set an average month of revenue from this range against a month of
+                    what you entered. A line is called out when its time or spending is at least 10
+                    points and half again away from its share of revenue.
+                    {balanceSaved.note ? ` Your note: ${balanceSaved.note}` : ""}
+                  </p>
+                </>
+              )}
+              {manager &&
+                (balanceFilled ? (
+                  <details>
+                    <summary className="text-link w-fit cursor-pointer text-sm underline underline-offset-2">
+                      Change these figures
+                    </summary>
+                    <div className="mt-3">
+                      <BalanceForm
+                        slug={tenant.slug}
+                        lines={totals.map((t) => ({ id: t.id, name: t.name }))}
+                        saved={balanceSaved}
+                      />
+                    </div>
+                  </details>
+                ) : (
+                  <BalanceForm
+                    slug={tenant.slug}
+                    lines={totals.map((t) => ({ id: t.id, name: t.name }))}
+                    saved={balanceSaved}
+                  />
+                ))}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
