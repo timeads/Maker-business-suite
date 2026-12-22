@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth";
-import { VERDICT_WORDS, balanceCheck } from "@/lib/dashboard/balance";
+import { TREND_WORDS, VERDICT_WORDS, balanceCheck } from "@/lib/dashboard/balance";
 import {
   loadBalanceSettings,
   loadDashboardConfig,
@@ -18,7 +18,7 @@ import {
 import { formatMoney, formatPercent } from "@/lib/dashboard/format";
 import { hasLines } from "@/lib/dashboard/lines";
 import { payoutRevenueCents, payoutsByMonth } from "@/lib/dashboard/payouts";
-import { pageRange } from "@/lib/dashboard/range";
+import { pageRange, periodRange } from "@/lib/dashboard/range";
 import { dashboardSchema } from "@/lib/dashboard/schema";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
@@ -184,14 +184,73 @@ export default async function RevenuePage({
     1,
     Math.round((shown.range.to.getTime() - shown.range.from.getTime()) / 86_400_000),
   );
+  // Revenue in the month the hours were kept, per line: from the chart when
+  // the range has that month, else one more read of just that month.
+  const lineSeries =
+    withPayouts?.type === "revenue_by_line_over_time"
+      ? withPayouts.series.filter((s) => !s.beside)
+      : [];
+  const trackedMonth = balanceSaved?.month ?? null;
+  let monthRevenueCents: Record<string, number> | null = null;
+  if (balanceSaved && trackedMonth) {
+    const key = `${trackedMonth}-01`;
+    if (lineSeries.length > 0 && lineSeries[0].points.some((pt) => pt.key === key)) {
+      monthRevenueCents = Object.fromEntries(
+        lineSeries.map((s) => [
+          s.id,
+          Math.round((s.points.find((pt) => pt.key === key)?.value ?? 0) * 100),
+        ]),
+      );
+    } else {
+      const [year, n] = trackedMonth.split("-").map(Number);
+      const monthRange = periodRange({ kind: "month", year, n }, tenant.timezone);
+      const monthData = await loadDashboardData(supabase, tenant, layout, monthRange, revenue);
+      const monthChart = monthData["lines-over-time"] as WidgetData | undefined;
+      if (monthChart?.type === "revenue_by_line_over_time") {
+        const monthPayouts = payoutsByMonth(
+          payouts.filter((p) => p.payout_day.startsWith(trackedMonth)),
+        );
+        monthRevenueCents = Object.fromEntries(
+          monthChart.series
+            .filter((s) => !s.beside)
+            .map((s) => [
+              s.id,
+              Math.round(s.total * 100) + (monthPayouts.get(key)?.get(s.id) ?? 0),
+            ]),
+        );
+      }
+    }
+  }
+  // Month by month for the trend, only whole months of the range (the month
+  // in progress would read as a drop).
+  const thisMonthKey = `${localDay(new Date(), tenant.timezone).slice(0, 7)}-01`;
+  const trendMonths = Object.fromEntries(
+    lineSeries.map((s) => [
+      s.id,
+      s.points.filter((pt) => pt.key < thisMonthKey).map((pt) => pt.value ?? null),
+    ]),
+  );
   const balance =
     balanceSaved &&
     balanceCheck(
       totals.map((t) => ({ id: t.id, name: t.name, revenueCents: t.cents })),
       balanceSaved,
       rangeDays,
+      { monthRevenueCents, months: trendMonths },
     );
-  const balanceFilled = balance !== null && (balance.hasHours || balance.hasSpend);
+  // The last two years of months to pick from, newest first.
+  const pickMonths = Array.from({ length: 24 }, (_, i) => {
+    const [y, m] = thisMonthKey.split("-").map(Number);
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    return {
+      value: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }),
+      days,
+    };
+  });
+  const balanceFilled =
+    balance !== null && (balance.hasHours || balance.hasSpend || balance.hasSpace);
   const payoutCents = (line: string) =>
     inRange.filter((p) => p.line_id === line).reduce((acc, p) => acc + payoutRevenueCents(p), 0);
   const lineName = new Map(revenue.lines.map((l) => [l.id, l.name]));
@@ -277,8 +336,8 @@ export default async function RevenuePage({
               <CardTitle as="h3">Time and money against revenue</CardTitle>
               <CardDescription>
                 {balanceFilled
-                  ? `Each line's share of the hours and money you kept track of${balanceSaved.tracked ? ` in ${balanceSaved.tracked}` : ""}, beside its share of revenue ${shown.phrase}. A rough check, not a profit figure.`
-                  : "Kept track of your hours and spending for a while? Put the totals for each line here and this card shows whether each line takes about as much as it brings in."}
+                  ? `Each line's share of what you kept track of${balanceSaved.tracked ? ` in ${balanceSaved.tracked}` : ""}, beside its share of revenue ${shown.phrase}. A rough check, not a profit figure.`
+                  : "Kept track of your hours, spending or floor space for a while? Put the totals for each line here and this card shows whether each line takes about as much as it brings in."}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -293,6 +352,22 @@ export default async function RevenuePage({
                         ))}
                     </ul>
                   )}
+                  {balance.insights.length > 0 && (
+                    <div className="bg-panel flex flex-col gap-2 rounded-2xl p-4">
+                      <p className="text-label font-semibold">What this means</p>
+                      <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+                        {balance.insights.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                      <p className="text-meta text-muted-foreground">
+                        Revenue isn&rsquo;t what you keep: a line with high material or shipping
+                        costs keeps less of each dollar. Some hours also feed other lines (a class
+                        can sell supplies, a big rug can bring in classes), so read these as
+                        questions to think about, not answers.
+                      </p>
+                    </div>
+                  )}
                   <TableScroll>
                     <Table>
                       <thead>
@@ -301,8 +376,13 @@ export default async function RevenuePage({
                           <Th numeric>Revenue</Th>
                           {balance.hasHours && <Th numeric>Time</Th>}
                           {balance.hasSpend && <Th numeric>Spending</Th>}
+                          {balance.hasSpace && <Th numeric>Floor space</Th>}
                           {balance.hasHours && <Th numeric>Revenue an hour</Th>}
+                          {balance.hasMonth && (
+                            <Th numeric>An hour in {balanceSaved.tracked || "that month"}</Th>
+                          )}
                           {balance.hasSpend && <Th numeric>Revenue per $1 spent</Th>}
+                          {balance.hasTrend && <Th>Share of revenue</Th>}
                           <Th>How it looks</Th>
                         </tr>
                       </thead>
@@ -323,6 +403,11 @@ export default async function RevenuePage({
                                 {r.spendShare === null ? "—" : formatPercent(r.spendShare)}
                               </Td>
                             )}
+                            {balance.hasSpace && (
+                              <Td numeric>
+                                {r.spaceShare === null ? "—" : formatPercent(r.spaceShare)}
+                              </Td>
+                            )}
                             {balance.hasHours && (
                               <Td numeric>
                                 {r.revenuePerHourCents === null
@@ -330,11 +415,23 @@ export default async function RevenuePage({
                                   : money(r.revenuePerHourCents)}
                               </Td>
                             )}
+                            {balance.hasMonth && (
+                              <Td numeric>
+                                {r.monthPerHourCents === null ? "—" : money(r.monthPerHourCents)}
+                              </Td>
+                            )}
                             {balance.hasSpend && (
                               <Td numeric>
                                 {r.revenuePerDollar === null
                                   ? "—"
                                   : money(Math.round(r.revenuePerDollar * 100))}
+                              </Td>
+                            )}
+                            {balance.hasTrend && (
+                              <Td>
+                                {r.trend
+                                  ? `${TREND_WORDS[r.trend.direction]}: ${formatPercent(r.trend.earlier)} → ${formatPercent(r.trend.later)}`
+                                  : "—"}
                               </Td>
                             )}
                             <Td>
@@ -356,14 +453,23 @@ export default async function RevenuePage({
                     </Table>
                   </TableScroll>
                   <p className="text-meta text-muted-foreground">
-                    Shares are of what you entered:{" "}
-                    {balance.hasHours ? `${balance.totalHours.toLocaleString("en-US")} hours` : ""}
-                    {balance.hasHours && balance.hasSpend ? " and " : ""}
-                    {balance.hasSpend ? money(balance.totalSpendCents) : ""} over{" "}
-                    {balanceSaved.days} days. &ldquo;Revenue an hour&rdquo; and &ldquo;per $1
-                    spent&rdquo; set an average month of revenue from this range against a month of
-                    what you entered. A line is called out when its time or spending is at least 10
-                    points and half again away from its share of revenue.
+                    Shares are of what you entered over {balanceSaved.days} days
+                    {balance.hasHours
+                      ? ` (${balance.totalHours.toLocaleString("en-US")} hours${balance.hasSpend ? `, ${money(balance.totalSpendCents)}` : ""}${balance.hasSpace ? `, ${balance.totalSpace.toLocaleString("en-US")} sq ft` : ""})`
+                      : balance.hasSpend || balance.hasSpace
+                        ? ` (${[balance.hasSpend ? money(balance.totalSpendCents) : null, balance.hasSpace ? `${balance.totalSpace.toLocaleString("en-US")} sq ft` : null].filter(Boolean).join(", ")})`
+                        : ""}
+                    {balanceSaved.shared_space > 0
+                      ? `, leaving out ${balanceSaved.shared_space.toLocaleString("en-US")} sq ft the lines share`
+                      : ""}
+                    . &ldquo;Revenue an hour&rdquo; and &ldquo;per $1 spent&rdquo; set an average
+                    month of revenue from this range against a month of what you entered
+                    {balance.hasMonth ? "; the month column uses that month's own revenue" : ""}.
+                    {balance.hasTrend
+                      ? " The share of revenue compares the first and second half of the range's whole months."
+                      : ""}{" "}
+                    A line is called out when its time, spending or space is at least 10 points and
+                    half again away from its share of revenue.
                     {balanceSaved.note ? ` Your note: ${balanceSaved.note}` : ""}
                   </p>
                 </>
@@ -379,6 +485,7 @@ export default async function RevenuePage({
                         slug={tenant.slug}
                         lines={totals.map((t) => ({ id: t.id, name: t.name }))}
                         saved={balanceSaved}
+                        months={pickMonths}
                       />
                     </div>
                   </details>
@@ -387,6 +494,7 @@ export default async function RevenuePage({
                     slug={tenant.slug}
                     lines={totals.map((t) => ({ id: t.id, name: t.name }))}
                     saved={balanceSaved}
+                    months={pickMonths}
                   />
                 ))}
             </CardContent>

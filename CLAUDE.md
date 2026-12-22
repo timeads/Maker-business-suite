@@ -416,8 +416,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `dashboard` / `balance`, owners and admins type it in, shown only to
   people who see costs): one snapshot of hours and money per line over a
   stretch the person kept track of, set against each line's share of
-  revenue for the range on read (`balanceCheck`, `verdictFor`); nothing
-  else is stored or worked out from the books.
+  revenue for the range on read (`balanceCheck`, `verdictFor`), with floor
+  space per line as a stand-in for a place's costs, the tracked month's own
+  revenue, each line's share in the range's earlier and later half
+  (`lineTrends`) and plain findings by rule (`balanceInsights`, no model);
+  nothing else is stored or worked out from the books.
   Month-by-month entries (`money_line_entries`, `set_money_line_entries`):
   a monthly cost's own figure for one month, and revenue typed in for a
   line. Spreadsheets (`lib/dashboard/export.ts`, routes beside each page)

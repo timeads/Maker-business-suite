@@ -400,7 +400,12 @@ export async function saveBalanceSettings(
     ctx,
     slug,
     BALANCE_KEY,
-    { ...parsed.data, hours: keep(parsed.data.hours), spend_cents: keep(parsed.data.spend_cents) },
+    {
+      ...parsed.data,
+      hours: keep(parsed.data.hours),
+      spend_cents: keep(parsed.data.spend_cents),
+      space: keep(parsed.data.space),
+    },
     "Saved. The check below uses these figures for every date range.",
   );
 }

@@ -294,7 +294,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "dashboard",
     name: "Money: time and money against revenue",
     description:
-      "A snapshot the business typed in of the hours worked and money spent on each business line over one stretch it kept track of (line ids are those of the 'Money: revenue and business lines' setting), which Money → Revenue sets against each line's share of revenue. tracked: what the stretch was, in words ('May 2026'). days: how many days it covers (1 to 366, default 30). hours: {<line id>: hours}. spend_cents: {<line id>: whole cents spent}. note: up to 500 characters. Only change the figures when the person gives them.",
+      "A snapshot the business typed in of the hours worked and money spent on each business line over one stretch it kept track of (line ids are those of the 'Money: revenue and business lines' setting), which Money → Revenue sets against each line's share of revenue. tracked: what the stretch was, in words ('May 2026'). month: that calendar month as 'YYYY-MM' when it was one (null otherwise), so the page can set the hours against that month's own revenue. days: how many days it covers (1 to 366, default 30). hours: {<line id>: hours}. spend_cents: {<line id>: whole cents spent}. space: {<line id>: square feet of floor it uses}. shared_space: square feet the lines share, left out of the shares. note: up to 500 characters. Only change the figures when the person gives them.",
     schema: balanceSettingsSchema,
     defaultBody: () => DEFAULT_BALANCE,
   },

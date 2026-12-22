@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { balanceCheck, parseBalanceSettings, verdictFor } from "./balance";
+import {
+  balanceCheck,
+  lineTrends,
+  monthFromWords,
+  parseBalanceSettings,
+  verdictFor,
+} from "./balance";
 
 const lines = [
   { id: "products", name: "Products", revenueCents: 45_898_700 },
@@ -73,5 +79,90 @@ describe("balanceCheck", () => {
 
   it("falls back to an empty snapshot when the stored one doesn't parse", () => {
     expect(parseBalanceSettings({ days: -4 }).hours).toEqual({});
+  });
+});
+
+describe("monthFromWords", () => {
+  it("reads a month and year written out or as YYYY-MM", () => {
+    expect(monthFromWords("April 2026")).toBe("2026-04");
+    expect(monthFromWords("sept. 2025")).toBe("2025-09");
+    expect(monthFromWords("2026-11")).toBe("2026-11");
+    expect(monthFromWords("spring")).toBeNull();
+  });
+
+  it("fills the month in from the words of a snapshot saved before it was asked", () => {
+    expect(parseBalanceSettings({ tracked: "April 2026" }).month).toBe("2026-04");
+  });
+});
+
+describe("lineTrends", () => {
+  it("compares each line's share in the earlier and later half of the months", () => {
+    const trends = lineTrends({
+      a: [80, 80, 80, 90, 90, 90],
+      b: [10, 10, 10, 9, 9, 9],
+      c: [10, 10, 10, 1, 1, 1],
+    });
+    expect(trends.get("a")!.direction).toBe("steady");
+    expect(trends.get("c")!.direction).toBe("shrinking");
+    expect(trends.get("c")!.earlier).toBeCloseTo(0.1, 5);
+    expect(trends.get("c")!.later).toBeCloseTo(0.01, 5);
+  });
+
+  it("needs four months", () => {
+    expect(lineTrends({ a: [1, 2, 3] }).size).toBe(0);
+  });
+});
+
+describe("findings in words", () => {
+  const hoursOnly = parseBalanceSettings({
+    tracked: "April 2026",
+    days: 30,
+    hours: { products: 42, classes: 34, commissions: 24 },
+  });
+
+  it("says how far apart an hour is, and what matching time to revenue frees up", () => {
+    const check = balanceCheck(lines, hoursOnly, 360);
+    const [first, ...rest] = check.insights;
+    expect(first).toMatch(
+      /^An hour on Products brings in about \$911 of revenue; an hour on Commissions about \$70, roughly 13 times less\.$/,
+    );
+    const freed = rest.find((s) => s.startsWith("If Commissions"));
+    expect(freed).toMatch(/about 4 hours a month instead of 24 hours, freeing about 20 hours\.$/);
+    expect(rest).toContain(
+      "Together, Classes and Commissions take 58% of your time for 16.3% of revenue.",
+    );
+    expect(rest.some((s) => s.startsWith("If Classes"))).toBe(true);
+  });
+
+  it("flags a tracked month that wasn't a usual one", () => {
+    const check = balanceCheck(lines, hoursOnly, 360, {
+      monthRevenueCents: { products: 3_800_000, classes: 200_000, commissions: 50_000 },
+    });
+    expect(check.hasMonth).toBe(true);
+    expect(check.rows[1].monthPerHourCents).toBe(Math.round(200_000 / 34));
+    expect(
+      check.insights.some((s) => s.startsWith("Classes brought in less than usual in April 2026")),
+    ).toBe(true);
+  });
+
+  it("weighs floor space like time, and names a line heading somewhere", () => {
+    const check = balanceCheck(
+      lines,
+      parseBalanceSettings({ space: { products: 600, classes: 300, commissions: 900 } }),
+      360,
+      {
+        months: {
+          products: [8, 8, 8, 9, 9, 9],
+          classes: [1, 1, 1, 1, 1, 1],
+          commissions: [1, 1, 1, 0.1, 0.1, 0.1],
+        },
+      },
+    );
+    expect(check.rows[2].spaceShare).toBe(0.5);
+    expect(check.rows[2].verdict).toBe("heavy");
+    expect(check.insights).toContain(
+      "Commissions uses 50% of the floor space for 3.7% of revenue, so about 50% of what the space costs (rent, power, heat) goes to it.",
+    );
+    expect(check.insights.some((s) => s.startsWith("Commissions is shrinking"))).toBe(true);
   });
 });
