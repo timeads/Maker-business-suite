@@ -13,23 +13,13 @@ import {
 import { Input, Label, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
+import { PERIODS, PERIOD_NAMES, budgetTotals, dollars, periodFor } from "@/lib/bookings/budget";
 import {
-  BUDGET_KEY,
-  PERIODS,
-  PERIOD_NAMES,
-  budgetTotals,
-  dollars,
-  fixedForMonths,
-  materialsPerStudent,
-  parseBudgetSettings,
-  periodFor,
-  sessionCosts,
-  sqftRate,
-  type BudgetSession,
-} from "@/lib/bookings/budget";
-import { BOOKINGS_MODULE } from "@/lib/bookings/config";
+  loadBudgetCosts,
+  type BudgetFixedRow as Fixed,
+  type BudgetRateRow as Rate,
+} from "@/lib/bookings/budget-load";
 import { formatWhen, localDay, zonedTimeToUtc } from "@/lib/bookings/slots";
-import { loadClassRuns } from "@/lib/bookings/studio-data";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
@@ -46,17 +36,7 @@ import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Budget" };
 
-type Fixed = {
-  id: string;
-  name: string;
-  monthly_cents: number;
-  from_month: string;
-  to_month: string | null;
-  active: boolean;
-};
-type Rate = { id: string; name: string; centi_cents_per_sqft: number; active: boolean };
 type Income = { id: string; label: string; amount_cents: number; received_on: string };
-type Costs = NonNullable<BudgetSession["costs"]> & { session_id: string };
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
@@ -88,117 +68,36 @@ export default async function BudgetPage({
     zonedTimeToUtc(period.until, 0, tenant.timezone) ?? new Date(`${period.until}T00:00:00Z`);
 
   const supabase = await createClient();
-  const [config, fixed, rates, income, services, costs, supplies, links, paid, runs, shop] =
-    await Promise.all([
-      supabase
-        .from("configs")
-        .select("body")
-        .eq("tenant_id", tenant.id)
-        .eq("module", BOOKINGS_MODULE)
-        .eq("key", BUDGET_KEY)
-        .maybeSingle(),
-      supabase
-        .from("budget_fixed_costs")
-        .select("id, name, monthly_cents, from_month, to_month, active")
-        .eq("tenant_id", tenant.id)
-        .order("name"),
-      supabase
-        .from("budget_material_rates")
-        .select("id, name, centi_cents_per_sqft, active")
-        .eq("tenant_id", tenant.id)
-        .order("name"),
-      supabase
-        .from("budget_other_income")
-        .select("id, label, amount_cents, received_on")
-        .eq("tenant_id", tenant.id)
-        .gte("received_on", period.from)
-        .lt("received_on", period.until)
-        .order("received_on"),
-      supabase
-        .from("services")
-        .select("id, name, frame_width_in, frame_height_in")
-        .eq("tenant_id", tenant.id),
-      supabase
-        .from("session_costs")
-        .select("session_id, teacher, teaching_cents, frame_width_in, frame_height_in")
-        .eq("tenant_id", tenant.id),
-      supabase
-        .from("class_supplies")
-        .select("id, active, per_student, unit_cost_cents")
-        .eq("tenant_id", tenant.id),
-      supabase
-        .from("class_supply_services")
-        .select("supply_id, service_id")
-        .eq("tenant_id", tenant.id),
-      // Money in from bookings made on our own pages: what each paid, by the day it
-      // was made. Bookings from a shop order are counted from the shop below.
-      supabase
-        .from("bookings")
-        .select("amount_cents")
-        .eq("tenant_id", tenant.id)
-        .eq("status", "confirmed")
-        .is("shop_order_id", null)
-        .gte("confirmed_at", startAt.toISOString())
-        .lt("confirmed_at", endAt.toISOString())
-        .limit(10000),
-      loadClassRuns(supabase, tenant.id, startAt, endAt),
-      // Workshops sold through the shop: the workshop items in its orders, as the
-      // earlier booking app counted them.
-      supabase.rpc("booking_shop_revenue", {
-        p_tenant_id: tenant.id,
-        p_from: startAt.toISOString(),
-        p_until: endAt.toISOString(),
-      }),
-    ]);
-
-  const settings = parseBudgetSettings(config.data?.body);
-  const serviceRows = (services.data ?? []) as {
-    id: string;
-    name: string;
-    frame_width_in: string | number;
-    frame_height_in: string | number;
-  }[];
-  const serviceById = new Map(serviceRows.map((s) => [s.id, s]));
-  const costRows = new Map(
-    ((costs.data ?? []) as Record<string, unknown>[]).map((c) => [
-      String(c.session_id),
-      {
-        teacher: (c.teacher as string | null) ?? null,
-        teaching_cents: c.teaching_cents === null ? null : Number(c.teaching_cents),
-        frame_width_in: c.frame_width_in === null ? null : Number(c.frame_width_in),
-        frame_height_in: c.frame_height_in === null ? null : Number(c.frame_height_in),
-      } satisfies Omit<Costs, "session_id">,
-    ]),
-  );
-  const sessions: BudgetSession[] = runs.map((run) => ({
-    id: run.id,
-    service_id: run.service_id,
-    starts_at: run.starts_at,
-    ends_at: run.ends_at,
-    cancelled: run.cancelled,
-    seats: run.seats,
-    frame_width_in: Number(serviceById.get(run.service_id)?.frame_width_in ?? 0),
-    frame_height_in: Number(serviceById.get(run.service_id)?.frame_height_in ?? 0),
-    costs: costRows.get(run.id) ?? null,
-  }));
-  const fixedRows = (fixed.data ?? []) as Fixed[];
-  const rateRows = (rates.data ?? []) as Rate[];
+  const [budget, income, paid, shop] = await Promise.all([
+    loadBudgetCosts(supabase, tenant, period, now),
+    supabase
+      .from("budget_other_income")
+      .select("id, label, amount_cents, received_on")
+      .eq("tenant_id", tenant.id)
+      .gte("received_on", period.from)
+      .lt("received_on", period.until)
+      .order("received_on"),
+    // Money in from bookings made on our own pages: what each paid, by the day it
+    // was made. Bookings from a shop order are counted from the shop below.
+    supabase
+      .from("bookings")
+      .select("amount_cents")
+      .eq("tenant_id", tenant.id)
+      .eq("status", "confirmed")
+      .is("shop_order_id", null)
+      .gte("confirmed_at", startAt.toISOString())
+      .lt("confirmed_at", endAt.toISOString())
+      .limit(10000),
+    // Workshops sold through the shop: the workshop items in its orders, as the
+    // earlier booking app counted them.
+    supabase.rpc("booking_shop_revenue", {
+      p_tenant_id: tenant.id,
+      p_from: startAt.toISOString(),
+      p_until: endAt.toISOString(),
+    }),
+  ]);
+  const { settings, rows, fixedRows, rateRows } = budget;
   const incomeRows = (income.data ?? []) as Income[];
-  const perStudent = materialsPerStudent(
-    ((supplies.data ?? []) as Record<string, unknown>[]).map((s) => ({
-      id: String(s.id),
-      active: Boolean(s.active),
-      per_student: Number(s.per_student),
-      unit_cost_cents: Number(s.unit_cost_cents),
-    })),
-    (links.data ?? []) as { supply_id: string; service_id: string }[],
-  );
-  const rows = sessionCosts(sessions, {
-    settings,
-    perStudent,
-    sqftCentiCents: sqftRate(rateRows),
-    now,
-  });
   const shopCents = Number(
     (shop.data as { revenue_cents?: number | string } | null)?.revenue_cents ?? 0,
   );
@@ -209,12 +108,7 @@ export default async function BudgetPage({
       0,
     );
   const otherCents = incomeRows.reduce((sum, i) => sum + i.amount_cents, 0);
-  const totals = budgetTotals(
-    rows,
-    fixedForMonths(fixedRows, period.begun),
-    bookingCents,
-    otherCents,
-  );
+  const totals = budgetTotals(rows, budget.fixedCents, bookingCents, otherCents);
   const cur = tenant.currency;
   const teacherName = new Map(settings.teachers.map((t) => [t.id, t.name]));
   const startsTogether = (row: (typeof rows)[number]) =>
@@ -373,7 +267,7 @@ export default async function BudgetPage({
                             href={`/w/${tenant.slug}/bookings/sessions/${row.session.id}`}
                             className="font-semibold hover:underline"
                           >
-                            {serviceById.get(row.session.service_id)?.name ?? "A class"}
+                            {budget.serviceNames.get(row.session.service_id) ?? "A class"}
                           </Link>
                           <span className="text-muted-foreground block text-xs">
                             {formatWhen(

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { loadRevenueSettings } from "@/lib/dashboard/data";
+import { loadBalanceSettings, loadRevenueSettings } from "@/lib/dashboard/data";
 import {
   EXPENSES_KEY,
   EXPENSES_MODULE,
@@ -388,9 +388,19 @@ export async function saveBalanceSettings(
 ): Promise<MoneySettingsState> {
   const ctx = await settingsContext(slug, "lines");
   if ("error" in ctx) return { error: ctx.error };
-  const parsed = balanceSettingsSchema.safeParse({ version: 1, ...(readBody(formData) ?? {}) });
+  // Each form sends only its own figures; the rest stay as saved.
+  const posted = readBody(formData);
+  const current = await loadBalanceSettings(ctx.supabase, ctx.tenant.id);
+  const parsed = balanceSettingsSchema.safeParse({
+    ...current,
+    ...(posted && typeof posted === "object" ? posted : {}),
+    version: 1,
+  });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Something in there doesn't look right." };
+  }
+  if (Object.keys(parsed.data.shared_by).length > 500) {
+    return { error: "That's more accounts than we can keep a choice for." };
   }
   const revenue = await loadRevenueSettings(ctx.supabase, ctx.tenant.id);
   const lineIds = new Set(revenue.lines.map((line) => line.id));
@@ -405,6 +415,10 @@ export async function saveBalanceSettings(
       hours: keep(parsed.data.hours),
       spend_cents: keep(parsed.data.spend_cents),
       space: keep(parsed.data.space),
+      bookings_line:
+        parsed.data.bookings_line && lineIds.has(parsed.data.bookings_line)
+          ? parsed.data.bookings_line
+          : null,
     },
     "Saved. The check below uses these figures for every date range.",
   );

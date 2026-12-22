@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { splitByPercent } from "./expenses";
 import { DASHBOARD_MODULE } from "./schema";
 
 /**
@@ -7,8 +8,10 @@ import { DASHBOARD_MODULE } from "./schema";
  * A person types in a snapshot once (hours worked and money spent on each
  * line over one stretch they kept track of, a month or so); the page sets
  * each line's share of those against its share of revenue for the range
- * shown. Nothing is worked out from the books and nothing is stored but the
- * snapshot (`dashboard` / `balance`). Pure: no network, no database.
+ * shown. Spending can also be read for the tracked month, two ways
+ * (`spendingTwoWays`): clear costs only, and with shared costs shared out by
+ * hours or floor space. Nothing is stored but the snapshot (`dashboard` /
+ * `balance`). Pure: no network, no database.
  */
 export const BALANCE_MODULE = DASHBOARD_MODULE;
 export const BALANCE_KEY = "balance";
@@ -36,6 +39,14 @@ export const balanceSettingsSchema = z.object({
   /** Space the lines share (aisles, a packing table both use), left out of the shares. */
   shared_space: z.number().min(0).max(10_000_000).default(0),
   note: z.string().trim().max(500).default(""),
+  /**
+   * For spending read from the books: how each shared account is shared out,
+   * by the hours on each line ("time", the default) or the floor space
+   * ("space"). Keyed like the expense sorter's accounts (`r:<id>` / `n:<name>`).
+   */
+  shared_by: z.record(z.string().min(1).max(200), z.enum(["time", "space"])).default({}),
+  /** The line whose spending comes from the Bookings budget instead of the books. */
+  bookings_line: lineId.nullable().default(null),
 });
 export type BalanceSettings = z.infer<typeof balanceSettingsSchema>;
 
@@ -375,4 +386,206 @@ export function balanceInsights(
   }
 
   return out;
+}
+
+export type SharedBy = "time" | "space";
+
+/** One expense of the tracked month as the books' sorting left it. */
+export type SpendExpense = {
+  accountKey: string;
+  account: string;
+  cents: number;
+  /** The expense sorter's choice; null while it waits in the inbox. */
+  sort: "line" | "split" | "shared" | "set_aside" | null;
+  lineId: string | null;
+  split: Record<string, number> | null;
+};
+
+export type SpendRow = {
+  id: string;
+  name: string;
+  revenueShare: number;
+  clearCents: number;
+  sharedCents: number;
+  withSharedCents: number;
+  clearShare: number | null;
+  withSharedShare: number | null;
+  verdictClear: Verdict;
+  verdictWithShared: Verdict;
+  /** Both ways read the same. */
+  agree: boolean;
+};
+
+export type SharedAccount = { key: string; name: string; cents: number; by: SharedBy };
+
+export type SpendingTwoWays = {
+  rows: SpendRow[];
+  totalClearCents: number;
+  totalWithSharedCents: number;
+  /** Shared accounts, largest first, with how each is shared out. */
+  shared: SharedAccount[];
+  /** Books spending on the bookings line, left out because the Bookings budget stands in. */
+  bookingsLeftOutCents: number;
+  /** What the Bookings budget says that line's classes cost; null when not used. */
+  bookingsCents: number | null;
+  setAsideCents: number;
+  /** Still in the expense inbox; counted as shared. */
+  unsortedCents: number;
+  /** Space-shared costs shared by hours because no floor space was given. */
+  spaceFellBackToTime: boolean;
+  /** Shared costs left out because there were neither hours nor floor space. */
+  sharedLeftOutCents: number;
+  insights: string[];
+};
+
+/**
+ * Spending per line for the tracked month, two ways, so a person can see
+ * whether how shared costs are split changes the answer:
+ *
+ * - clear costs only: expenses sorted to one line (a split by its percents),
+ *   and, for the bookings line, the Bookings budget instead of the books;
+ * - with shared costs shared out: plus every shared account (and anything
+ *   still in the inbox) shared by the hours on each line, or by floor space
+ *   for accounts marked "space".
+ *
+ * Set-aside expenses never count. `revenueShare` is each line's share of
+ * revenue to hold the spending against.
+ */
+export function spendingTwoWays(input: {
+  lines: { id: string; name: string; revenueShare: number }[];
+  expenses: SpendExpense[];
+  settings: BalanceSettings;
+  bookingsCents: number | null;
+}): SpendingTwoWays {
+  const { lines, expenses, settings } = input;
+  const ids = new Set(lines.map((l) => l.id));
+  const bookingsLine =
+    input.bookingsCents !== null && settings.bookings_line && ids.has(settings.bookings_line)
+      ? settings.bookings_line
+      : null;
+  const clear = new Map(lines.map((l) => [l.id, 0]));
+  const sharedByAccount = new Map<string, SharedAccount>();
+  let bookingsLeftOut = 0;
+  let setAside = 0;
+  let unsorted = 0;
+
+  const addClear = (id: string, cents: number) => {
+    if (id === bookingsLine) bookingsLeftOut += cents;
+    else clear.set(id, (clear.get(id) ?? 0) + cents);
+  };
+  const addShared = (e: SpendExpense, cents: number) => {
+    const by = settings.shared_by[e.accountKey] ?? "time";
+    const had = sharedByAccount.get(e.accountKey);
+    if (had) had.cents += cents;
+    else sharedByAccount.set(e.accountKey, { key: e.accountKey, name: e.account, cents, by });
+  };
+
+  for (const e of expenses) {
+    if (e.sort === "set_aside") {
+      setAside += e.cents;
+    } else if (e.sort === "line" && e.lineId && ids.has(e.lineId)) {
+      addClear(e.lineId, e.cents);
+    } else if (e.sort === "split" && e.split && Object.keys(e.split).every((id) => ids.has(id))) {
+      for (const [id, cents] of splitByPercent(e.cents, Object.entries(e.split)))
+        addClear(id, cents);
+    } else {
+      if (e.sort === null) unsorted += e.cents;
+      addShared(e, e.cents);
+    }
+  }
+  if (bookingsLine) clear.set(bookingsLine, (clear.get(bookingsLine) ?? 0) + input.bookingsCents!);
+
+  const hours = new Map(lines.map((l) => [l.id, settings.hours[l.id] ?? 0]));
+  const space = new Map(lines.map((l) => [l.id, settings.space[l.id] ?? 0]));
+  const hasHours = [...hours.values()].some((h) => h > 0);
+  const hasSpace = [...space.values()].some((v) => v > 0);
+  const shared = new Map(lines.map((l) => [l.id, 0]));
+  let spaceFellBackToTime = false;
+  let sharedLeftOut = 0;
+  for (const account of sharedByAccount.values()) {
+    let weights: Map<string, number> | null = null;
+    if (account.by === "space" && hasSpace) weights = space;
+    else if (hasHours) {
+      weights = hours;
+      if (account.by === "space") spaceFellBackToTime = true;
+    } else if (hasSpace) weights = space;
+    if (!weights) {
+      sharedLeftOut += account.cents;
+      continue;
+    }
+    for (const [id, cents] of splitByPercent(account.cents, [...weights])) {
+      shared.set(id, (shared.get(id) ?? 0) + cents);
+    }
+  }
+
+  const positive = (m: Map<string, number>) =>
+    [...m.values()].reduce((n, v) => n + Math.max(0, v), 0);
+  const totalClear = positive(clear);
+  const withShared = new Map(
+    lines.map((l) => [l.id, (clear.get(l.id) ?? 0) + (shared.get(l.id) ?? 0)]),
+  );
+  const totalWith = positive(withShared);
+
+  const rows = lines.map((line): SpendRow => {
+    const clearCents = clear.get(line.id) ?? 0;
+    const withCents = withShared.get(line.id) ?? 0;
+    const clearShare = totalClear > 0 ? Math.max(0, clearCents) / totalClear : null;
+    const withSharedShare = totalWith > 0 ? Math.max(0, withCents) / totalWith : null;
+    const verdictClear = verdictFor(line.revenueShare, clearShare);
+    const verdictWithShared = verdictFor(line.revenueShare, withSharedShare);
+    return {
+      id: line.id,
+      name: line.name,
+      revenueShare: line.revenueShare,
+      clearCents,
+      sharedCents: shared.get(line.id) ?? 0,
+      withSharedCents: withCents,
+      clearShare,
+      withSharedShare,
+      verdictClear,
+      verdictWithShared,
+      agree: verdictClear === verdictWithShared,
+    };
+  });
+
+  const insights: string[] = [];
+  if (totalClear > 0 || totalWith > 0) {
+    for (const r of rows) {
+      if (r.clearShare === null || r.withSharedShare === null) continue;
+      const both = `${pct(r.clearShare)} of spending on clear costs alone and ${pct(r.withSharedShare)} with shared costs shared out, for ${pct(r.revenueShare)} of revenue`;
+      if (r.agree && r.verdictClear === "heavy") {
+        insights.push(`${r.name} costs more than it brings in either way: ${both}.`);
+      } else if (r.agree && r.verdictClear === "light") {
+        insights.push(`${r.name} brings in more than it costs either way: ${both}.`);
+      } else if (!r.agree) {
+        insights.push(
+          `${r.name} depends on how shared costs are split (${VERDICT_WORDS[r.verdictClear].toLowerCase()} on clear costs alone, ${VERDICT_WORDS[r.verdictWithShared].toLowerCase()} with shared costs shared out): ${both}. Too close to call.`,
+        );
+      }
+    }
+    const steady = rows.filter((r) => r.agree && r.verdictClear === "even");
+    if (steady.length === rows.length) {
+      insights.push(
+        "Every line's spending is about in step with its revenue, whichever way shared costs are split.",
+      );
+    } else if (steady.length > 0) {
+      insights.push(
+        `${steady.map((r) => r.name).join(" and ")} ${steady.length === 1 ? "is" : "are"} about in balance either way.`,
+      );
+    }
+  }
+
+  return {
+    rows,
+    totalClearCents: totalClear,
+    totalWithSharedCents: totalWith,
+    shared: [...sharedByAccount.values()].sort((a, b) => b.cents - a.cents),
+    bookingsLeftOutCents: bookingsLeftOut,
+    bookingsCents: bookingsLine ? input.bookingsCents : null,
+    setAsideCents: setAside,
+    unsortedCents: unsorted,
+    spaceFellBackToTime,
+    sharedLeftOutCents: sharedLeftOut,
+    insights,
+  };
 }

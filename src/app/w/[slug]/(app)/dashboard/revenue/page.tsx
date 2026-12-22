@@ -7,7 +7,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth";
-import { TREND_WORDS, VERDICT_WORDS, balanceCheck } from "@/lib/dashboard/balance";
+import {
+  TREND_WORDS,
+  VERDICT_WORDS,
+  balanceCheck,
+  spendingTwoWays,
+  type SpendExpense,
+} from "@/lib/dashboard/balance";
+import { budgetCostCents, loadBudgetCosts } from "@/lib/bookings/budget-load";
 import {
   loadBalanceSettings,
   loadDashboardConfig,
@@ -26,6 +33,7 @@ import { canManage, getTenantContext } from "@/lib/tenants";
 import { RangePicker } from "../range-picker";
 import { Widget } from "../widget";
 import { BalanceForm } from "./balance-form";
+import { SpendingForm } from "./spending-form";
 import { BooksPayoutsForm, PayoutsForm, RemovePayouts } from "./payouts-form";
 
 export const metadata: Metadata = { title: "Revenue" };
@@ -238,6 +246,82 @@ export default async function RevenuePage({
       rangeDays,
       { monthRevenueCents, months: trendMonths },
     );
+  // Spending for the tracked month, read from the books (and the Bookings
+  // budget for the classes line), worked out two ways.
+  const hasBookings = entitlements.can("module.bookings");
+  const workshopLines = [
+    ...new Set(revenue.rules.filter((r) => r.match === "workshop").map((r) => r.line)),
+  ];
+  const balanceSettings = balanceSaved && {
+    ...balanceSaved,
+    bookings_line:
+      balanceSaved.bookings_line ??
+      (hasBookings && workshopLines.length === 1 ? workshopLines[0] : null),
+  };
+  let spending: ReturnType<typeof spendingTwoWays> | null = null;
+  if (balanceSettings && trackedMonth) {
+    const [y, m] = trackedMonth.split("-").map(Number);
+    const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`;
+    const [expenseRead, budgetCents] = await Promise.all([
+      supabase
+        .from("book_expenses")
+        .select("account, account_ref, amount_cents, sort, line_id, split")
+        .eq("tenant_id", tenant.id)
+        .eq("is_move", false)
+        .is("removed_at", null)
+        .gte("txn_date", `${trackedMonth}-01`)
+        .lt("txn_date", next)
+        .limit(5000),
+      hasBookings && manager && balanceSettings.bookings_line
+        ? loadBudgetCosts(
+            supabase,
+            tenant,
+            { from: `${trackedMonth}-01`, until: next, begun: [trackedMonth] },
+            new Date(),
+          )
+            .then(budgetCostCents)
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const expenses: SpendExpense[] = ((expenseRead.data ?? []) as Record<string, unknown>[]).map(
+      (e) => {
+        const name = String(e.account ?? "").trim() || "No account";
+        const ref = e.account_ref ? String(e.account_ref) : null;
+        return {
+          accountKey: ref ? `r:${ref}` : `n:${name}`,
+          account: name,
+          cents: Number(e.amount_cents ?? 0),
+          sort: (e.sort as SpendExpense["sort"]) ?? null,
+          lineId: e.line_id ? String(e.line_id) : null,
+          split: (e.split as Record<string, number> | null) ?? null,
+        };
+      },
+    );
+    if (!expenseRead.error && (expenses.length > 0 || budgetCents !== null)) {
+      const monthTotal = monthRevenueCents
+        ? Object.values(monthRevenueCents).reduce((n, v) => n + Math.max(0, v), 0)
+        : 0;
+      spending = spendingTwoWays({
+        lines: totals.map((t) => ({
+          id: t.id,
+          name: t.name,
+          revenueShare:
+            monthRevenueCents && monthTotal > 0
+              ? Math.max(0, monthRevenueCents[t.id] ?? 0) / monthTotal
+              : sum > 0
+                ? Math.max(0, t.cents) / sum
+                : 0,
+        })),
+        expenses,
+        settings: balanceSettings,
+        bookingsCents: budgetCents,
+      });
+    }
+  }
+  const spendingAgainst =
+    monthRevenueCents && balanceSaved?.tracked
+      ? `revenue in ${balanceSaved.tracked}`
+      : `revenue ${shown.phrase}`;
   // The last two years of months to pick from, newest first.
   const pickMonths = Array.from({ length: 24 }, (_, i) => {
     const [y, m] = thisMonthKey.split("-").map(Number);
@@ -472,6 +556,124 @@ export default async function RevenuePage({
                     half again away from its share of revenue.
                     {balanceSaved.note ? ` Your note: ${balanceSaved.note}` : ""}
                   </p>
+                  {spending && (
+                    <div className="flex flex-col gap-3 border-t pt-4">
+                      <CardTitle as="h4" className="text-title-sm">
+                        Spending in {balanceSaved.tracked || "that month"}, two ways
+                      </CardTitle>
+                      <p className="text-meta text-muted-foreground">
+                        From your books
+                        {spending.bookingsCents !== null ? " and your Bookings budget" : ""}.
+                        &ldquo;Clear costs&rdquo; counts only what certainly belongs to one line.
+                        &ldquo;With shared costs&rdquo; adds everything shared, by your hours or
+                        floor space. If a line reads the same both ways, how you&rsquo;d split the
+                        shared bills doesn&rsquo;t change the answer. Shares are held against{" "}
+                        {spendingAgainst}.
+                      </p>
+                      {spending.insights.length > 0 && (
+                        <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+                          {spending.insights.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <TableScroll>
+                        <Table>
+                          <thead>
+                            <tr>
+                              <Th sticky>Line</Th>
+                              <Th numeric>Revenue</Th>
+                              <Th numeric>Clear costs</Th>
+                              <Th numeric>Share</Th>
+                              <Th numeric>With shared costs</Th>
+                              <Th numeric>Share</Th>
+                              <Th>Both ways</Th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {spending.rows.map((r) => (
+                              <tr key={r.id}>
+                                <Td sticky className="font-medium">
+                                  {r.name}
+                                </Td>
+                                <Td numeric>{formatPercent(r.revenueShare)}</Td>
+                                <Td numeric>{money(r.clearCents)}</Td>
+                                <Td numeric>
+                                  {r.clearShare === null ? "—" : formatPercent(r.clearShare)}
+                                </Td>
+                                <Td numeric>{money(r.withSharedCents)}</Td>
+                                <Td numeric>
+                                  {r.withSharedShare === null
+                                    ? "—"
+                                    : formatPercent(r.withSharedShare)}
+                                </Td>
+                                <Td>
+                                  <Badge
+                                    tone={
+                                      !r.agree
+                                        ? "open"
+                                        : r.verdictClear === "heavy"
+                                          ? "waiting"
+                                          : r.verdictClear === "light"
+                                            ? "good"
+                                            : "closed"
+                                    }
+                                  >
+                                    {r.agree ? VERDICT_WORDS[r.verdictClear] : "Too close to call"}
+                                  </Badge>
+                                </Td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </Table>
+                      </TableScroll>
+                      <p className="text-meta text-muted-foreground">
+                        {money(spending.totalClearCents)} in clear costs and{" "}
+                        {money(spending.totalWithSharedCents - spending.totalClearCents)} shared.
+                        {spending.bookingsCents !== null
+                          ? ` The classes line uses the Bookings budget (${money(spending.bookingsCents)})${spending.bookingsLeftOutCents !== 0 ? `; ${money(spending.bookingsLeftOutCents)} sorted to it in the books is left out` : ""}.`
+                          : ""}
+                        {spending.setAsideCents !== 0
+                          ? ` ${money(spending.setAsideCents)} set aside as not spending isn't counted.`
+                          : ""}
+                        {spending.unsortedCents !== 0
+                          ? ` ${money(spending.unsortedCents)} still waiting to be sorted counts as shared.`
+                          : ""}
+                        {spending.spaceFellBackToTime
+                          ? " With no floor space given, space costs follow your hours."
+                          : ""}
+                        {spending.sharedLeftOutCents !== 0
+                          ? ` ${money(spending.sharedLeftOutCents)} shared is left out until you give hours or floor space.`
+                          : ""}{" "}
+                        Loan payments, transfers and other things that aren&rsquo;t spending belong
+                        under &ldquo;Set aside&rdquo; on{" "}
+                        <Link className="text-link" href={`${base}/dashboard/expenses`}>
+                          Expenses
+                        </Link>
+                        , and a cost that&rsquo;s plainly one line&rsquo;s can go to that line
+                        there.
+                      </p>
+                      {manager && (
+                        <details>
+                          <summary className="text-link w-fit cursor-pointer text-sm underline underline-offset-2">
+                            Choose how shared costs are shared
+                          </summary>
+                          <div className="mt-3">
+                            <SpendingForm
+                              slug={tenant.slug}
+                              lines={totals.map((t) => ({ id: t.id, name: t.name }))}
+                              bookingsLine={balanceSettings?.bookings_line ?? null}
+                              hasBookings={hasBookings}
+                              accounts={spending.shared}
+                              money={Object.fromEntries(
+                                spending.shared.map((a) => [a.key, money(a.cents)]),
+                              )}
+                            />
+                          </div>
+                        </details>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
               {manager &&

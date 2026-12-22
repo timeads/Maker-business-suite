@@ -419,8 +419,15 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   revenue for the range on read (`balanceCheck`, `verdictFor`), with floor
   space per line as a stand-in for a place's costs, the tracked month's own
   revenue, each line's share in the range's earlier and later half
-  (`lineTrends`) and plain findings by rule (`balanceInsights`, no model);
-  nothing else is stored or worked out from the books.
+  (`lineTrends`) and plain findings by rule (`balanceInsights`, no model).
+  Spending for the tracked month is also read two ways (`spendingTwoWays`,
+  pure): clear costs only (expenses sorted to a line, a split by its
+  percents; the `bookings_line` from the Bookings budget through
+  `loadBudgetCosts`, the one loader Bookings → Budget uses too, with books
+  spending sorted to it left out) and with shared accounts and the inbox
+  shared out by hours or, per account (`shared_by`), floor space; set-aside
+  never counts. A line that reads the same both ways is a finding, one that
+  doesn't is "too close to call". Only the settings are stored.
   Month-by-month entries (`money_line_entries`, `set_money_line_entries`):
   a monthly cost's own figure for one month, and revenue typed in for a
   line. Spreadsheets (`lib/dashboard/export.ts`, routes beside each page)
