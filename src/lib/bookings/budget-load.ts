@@ -160,3 +160,58 @@ export function budgetCostCents(costs: BudgetCosts): number {
     held.reduce((n, row) => n + row.teaching_cents + row.materials_cents, 0) + costs.fixedCents
   );
 }
+
+export type BudgetIncome = { id: string; label: string; amount_cents: number; received_on: string };
+
+/**
+ * What the classes of a period brought in, as Bookings → Budget counts it:
+ * bookings made on our own pages (by the day they were made), workshops sold
+ * through the shop, and other income typed in. Read as the person.
+ */
+export async function loadBudgetRevenue(
+  supabase: SupabaseClient,
+  tenant: { id: string; timezone: string },
+  period: { from: string; until: string },
+) {
+  const startAt =
+    zonedTimeToUtc(period.from, 0, tenant.timezone) ?? new Date(`${period.from}T00:00:00Z`);
+  const endAt =
+    zonedTimeToUtc(period.until, 0, tenant.timezone) ?? new Date(`${period.until}T00:00:00Z`);
+  const [income, paid, shop] = await Promise.all([
+    supabase
+      .from("budget_other_income")
+      .select("id, label, amount_cents, received_on")
+      .eq("tenant_id", tenant.id)
+      .gte("received_on", period.from)
+      .lt("received_on", period.until)
+      .order("received_on"),
+    // Bookings from a shop order are counted from the shop below.
+    supabase
+      .from("bookings")
+      .select("amount_cents")
+      .eq("tenant_id", tenant.id)
+      .eq("status", "confirmed")
+      .is("shop_order_id", null)
+      .gte("confirmed_at", startAt.toISOString())
+      .lt("confirmed_at", endAt.toISOString())
+      .limit(10000),
+    // Workshops sold through the shop: the workshop items in its orders.
+    supabase.rpc("booking_shop_revenue", {
+      p_tenant_id: tenant.id,
+      p_from: startAt.toISOString(),
+      p_until: endAt.toISOString(),
+    }),
+  ]);
+  const incomeRows = (income.data ?? []) as BudgetIncome[];
+  const shopCents = Number(
+    (shop.data as { revenue_cents?: number | string } | null)?.revenue_cents ?? 0,
+  );
+  const bookingCents =
+    shopCents +
+    ((paid.data ?? []) as { amount_cents: number }[]).reduce(
+      (sum, b) => sum + (b.amount_cents ?? 0),
+      0,
+    );
+  const otherCents = incomeRows.reduce((sum, i) => sum + i.amount_cents, 0);
+  return { incomeRows, bookingCents, otherCents };
+}

@@ -11,7 +11,15 @@ import type { BookExpenseRow } from "../types";
  *   account of its first line; a card refund (`Credit`) is money back, so it
  *   is kept as a negative amount;
  * - bills: the whole bill on its own date;
- * - journal entries: the debit side only, every debit line added up;
+ * - journal entries: one row per account the entry touches, so each amount
+ *   sits under its own account. Debits count; a credit counts (as money
+ *   back) only on an account the chart of accounts calls an expense (cost of
+ *   goods and other expenses included), so an entry that lowers a cost, such
+ *   as a month-end stock adjustment, takes it back off. Credits to the bank,
+ *   cards, loans and the like are the other side of a cost, never spending.
+ *   The first account debited keeps the entry's own id (so choices made on
+ *   it stay), the others add the account's id. Without the chart (it
+ *   couldn't be read), credits are left out as before;
  * - transfers and card payments: money moving between the business's own
  *   accounts (paying down a card or a loan, say). They are NOT expenses: kept
  *   marked as moves, never in the inbox and never counted, for the later debt
@@ -55,6 +63,28 @@ export function expensesQuery(entity: ExpenseEntity, since: string, page: number
   if (!(EXPENSE_ENTITIES as readonly string[]).includes(entity)) throw new Error("unknown kind");
   const start = Math.max(0, Math.trunc(page)) * EXPENSE_PAGE + 1;
   return `select * from ${entity} where TxnDate >= '${since}' orderby TxnDate startposition ${start} maxresults ${EXPENSE_PAGE}`;
+}
+
+/** The most accounts one question about the chart asks for. */
+export const CHART_PAGE = 1000;
+
+/** The chart's expense accounts, in use or not: whose credits are money back. */
+export const EXPENSE_CHART_QUERY = `select * from Account where Classification = 'Expense' and Active IN (true, false) startposition 1 maxresults ${CHART_PAGE}`;
+
+/**
+ * The ids of the chart's expense accounts, or null when the answer can't be
+ * trusted to be whole (nothing listed, or a full page).
+ */
+export function parseExpenseAccountIds(answer: unknown): Set<string> | null {
+  const listed = (answer as { QueryResponse?: { Account?: unknown } } | null)?.QueryResponse
+    ?.Account;
+  if (!Array.isArray(listed) || listed.length >= CHART_PAGE) return null;
+  const ids = new Set<string>();
+  for (const account of listed as { Id?: unknown }[]) {
+    const id = typeof account?.Id === "string" ? account.Id.trim() : "";
+    if (/^[A-Za-z0-9_-]{1,60}$/.test(id)) ids.add(id);
+  }
+  return ids;
 }
 
 type Ref = { value?: unknown; name?: unknown; type?: unknown } | null | undefined;
@@ -132,24 +162,87 @@ function expenseLines(record: QboRecord) {
     });
 }
 
-function debitLines(record: QboRecord) {
+function journalLines(record: QboRecord, spending: ReadonlySet<string> | null) {
   const lines = Array.isArray(record.Line) ? (record.Line as QboLine[]) : [];
   return lines
-    .filter(
-      (line) =>
-        line &&
-        line.DetailType === "JournalEntryLineDetail" &&
-        line.JournalEntryLineDetail?.PostingType === "Debit",
-    )
-    .map((line) => ({
-      account: name(line.JournalEntryLineDetail?.AccountRef),
-      account_ref: refId(line.JournalEntryLineDetail?.AccountRef),
-      payee: name(line.JournalEntryLineDetail?.Entity?.EntityRef),
-      amount_cents: amountCents(line.Amount),
-      description: text(line.Description, MAX_TEXT),
-      class: name(line.JournalEntryLineDetail?.ClassRef),
-      location: name(line.JournalEntryLineDetail?.DepartmentRef),
-    }));
+    .filter((line) => line && line.DetailType === "JournalEntryLineDetail")
+    .map((line) => {
+      const detail = line.JournalEntryLineDetail;
+      const ref = refId(detail?.AccountRef);
+      const debit = detail?.PostingType === "Debit";
+      const credit = detail?.PostingType === "Credit";
+      // A credit is money back only on an expense account.
+      const counted = debit || (credit && spending !== null && ref !== null && spending.has(ref));
+      const cents = amountCents(line.Amount);
+      return {
+        debit,
+        counted,
+        account: name(detail?.AccountRef),
+        account_ref: ref,
+        payee: name(detail?.Entity?.EntityRef),
+        amount_cents: debit ? cents : -cents,
+        description: text(line.Description, MAX_TEXT),
+        class: name(detail?.ClassRef),
+        location: name(detail?.DepartmentRef),
+      };
+    })
+    .filter((line) => line.counted);
+}
+
+/**
+ * A journal entry as one row per account it touches (see the top of this
+ * file). Accounts are told apart by the books' id, else the name; an account
+ * whose debits and counted credits cancel out has no row.
+ */
+export function parseJournalEntry(
+  record: QboRecord,
+  spending: ReadonlySet<string> | null = null,
+): BookExpenseRow[] {
+  if (!record || typeof record !== "object") return [];
+  const id = text(record.Id, 40);
+  const date = text(record.TxnDate).slice(0, 10);
+  if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  const memo = text(record.PrivateNote, MAX_TEXT) || text(record.Memo, MAX_TEXT);
+  const lines = journalLines(record, spending);
+  const keyOf = (line: { account_ref: string | null; account: string | null }) =>
+    line.account_ref ? `r:${line.account_ref}` : `n:${line.account ?? ""}`;
+  const groups = new Map<string, typeof lines>();
+  for (const line of lines) {
+    const key = keyOf(line);
+    groups.set(key, [...(groups.get(key) ?? []), line]);
+  }
+  // The entry's own id goes to the first account debited (as it did when an
+  // entry was one row under that account), else the first account.
+  const firstDebit =
+    lines.find((line) => line.debit && line.account) ??
+    lines.find((line) => line.debit) ??
+    lines[0];
+  const mainKey = firstDebit ? keyOf(firstDebit) : null;
+  const rows: BookExpenseRow[] = [];
+  let index = 0;
+  for (const [key, group] of groups) {
+    index += 1;
+    const total = group.reduce((sum, line) => sum + line.amount_cents, 0);
+    if (total === 0) continue;
+    const ref = group[0].account_ref;
+    const suffix = ref && id.length + 1 + ref.length <= 60 ? ref : `n${index}`;
+    rows.push({
+      entity: "JournalEntry",
+      external_id: key === mainKey ? id : `${id}:${suffix}`,
+      kind: "journal",
+      date,
+      memo,
+      payment_type: null,
+      amount_cents: total,
+      account: group[0].account,
+      account_ref: ref,
+      payee: group.find((line) => line.payee)?.payee ?? null,
+      from_account: null,
+      location: group.find((line) => line.location)?.location ?? null,
+      lines: group.slice(0, MAX_LINES).map(keptLine),
+    });
+  }
+  return rows;
 }
 
 /** What a row keeps of a line: its account, amount, description and class. */
@@ -202,22 +295,9 @@ export function parseExpense(entity: ExpenseEntity, record: QboRecord): BookExpe
         lines: lines.map(keptLine),
       };
     }
-    case "JournalEntry": {
-      const debits = debitLines(record);
-      if (debits.length === 0) return null;
-      const first = debits.find((line) => line.account);
-      return {
-        ...base,
-        payment_type: null,
-        amount_cents: debits.reduce((sum, line) => sum + line.amount_cents, 0),
-        account: first?.account ?? null,
-        account_ref: first?.account_ref ?? null,
-        payee: debits.find((line) => line.payee)?.payee ?? null,
-        from_account: null,
-        location: debits.find((line) => line.location)?.location ?? null,
-        lines: debits.slice(0, MAX_LINES).map(keptLine),
-      };
-    }
+    case "JournalEntry":
+      // One row per account: read with `parseJournalEntry`. Here, the first.
+      return parseJournalEntry(record)[0] ?? null;
     case "Transfer":
     case "CreditCardPayment": {
       const toRef = entity === "Transfer" ? record.ToAccountRef : record.CreditCardAccountRef;
@@ -239,9 +319,16 @@ export function parseExpense(entity: ExpenseEntity, record: QboRecord): BookExpe
 }
 
 /** The records of one kind in an answer, as rows. Anything unclear is left out. */
-export function parseExpenses(entity: ExpenseEntity, response: ExpensesResponse): BookExpenseRow[] {
+export function parseExpenses(
+  entity: ExpenseEntity,
+  response: ExpensesResponse,
+  spending: ReadonlySet<string> | null = null,
+): BookExpenseRow[] {
   const list = response.QueryResponse?.[entity];
   if (!Array.isArray(list)) return [];
+  if (entity === "JournalEntry") {
+    return (list as QboRecord[]).flatMap((record) => parseJournalEntry(record, spending));
+  }
   return (list as QboRecord[])
     .map((record) => parseExpense(entity, record))
     .filter((row): row is BookExpenseRow => row !== null);

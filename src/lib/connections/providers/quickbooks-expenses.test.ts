@@ -6,8 +6,11 @@ import {
   EXPENSE_PAGE,
   expensesQuery,
   expensesSince,
+  EXPENSE_CHART_QUERY,
   parseExpense,
+  parseExpenseAccountIds,
   parseExpenses,
+  parseJournalEntry,
 } from "./quickbooks-expenses";
 
 describe("reading expenses from the books", () => {
@@ -154,8 +157,8 @@ describe("reading expenses from the books", () => {
     expect(row).toMatchObject({ kind: "bill", payee: "Kiln Repairs", amount_cents: 45000 });
   });
 
-  it("takes only the debit side of a journal entry, added up", () => {
-    const row = parseExpense("JournalEntry", {
+  it("files a journal entry under each account it debits, the first keeping the entry's id", () => {
+    const rows = parseJournalEntry({
       Id: "5",
       TxnDate: "2026-10-31",
       PrivateNote: "Month end",
@@ -166,7 +169,7 @@ describe("reading expenses from the books", () => {
           Description: "Insurance for October",
           JournalEntryLineDetail: {
             PostingType: "Debit",
-            AccountRef: { name: "Insurance" },
+            AccountRef: { value: "11", name: "Insurance" },
             Entity: { EntityRef: { name: "Cover Co" } },
           },
         },
@@ -178,22 +181,34 @@ describe("reading expenses from the books", () => {
         {
           DetailType: "JournalEntryLineDetail",
           Amount: 42.5,
-          JournalEntryLineDetail: { PostingType: "Credit", AccountRef: { name: "Checking" } },
+          JournalEntryLineDetail: {
+            PostingType: "Credit",
+            AccountRef: { value: "35", name: "Checking" },
+          },
         },
       ],
     });
-    expect(row).toMatchObject({
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      external_id: "5",
       kind: "journal",
-      amount_cents: 4250,
+      memo: "Month end",
+      amount_cents: 3000,
       account: "Insurance",
+      account_ref: "11",
       payee: "Cover Co",
-      lines: [
-        { account: "Insurance", amount_cents: 3000, description: "Insurance for October" },
-        { account: "Fees", amount_cents: 1250, description: "" },
-      ],
+      lines: [{ account: "Insurance", amount_cents: 3000, description: "Insurance for October" }],
     });
+    expect(rows[1]).toMatchObject({
+      external_id: "5:n2",
+      amount_cents: 1250,
+      account: "Fees",
+      payee: null,
+    });
+    // The first row is what a single read gives.
+    expect(parseExpense("JournalEntry", { Id: "5", TxnDate: "2026-10-31", Line: [] })).toBeNull();
     expect(
-      parseExpense("JournalEntry", {
+      parseJournalEntry({
         Id: "6",
         TxnDate: "2026-10-31",
         Line: [
@@ -203,6 +218,104 @@ describe("reading expenses from the books", () => {
             JournalEntryLineDetail: { PostingType: "Credit" },
           },
         ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("takes a credit to an expense account back off, and only to one", () => {
+    // A month-end stock count: the cost of stock goes down, stock on hand up.
+    const entry = (credit: string, debit: string) => ({
+      Id: "90",
+      TxnDate: "2026-04-30",
+      Line: [
+        {
+          DetailType: "JournalEntryLineDetail",
+          Amount: 7678,
+          JournalEntryLineDetail: {
+            PostingType: "Credit",
+            AccountRef: { value: credit, name: "Purchases for Resale" },
+          },
+        },
+        {
+          DetailType: "JournalEntryLineDetail",
+          Amount: 7678,
+          JournalEntryLineDetail: {
+            PostingType: "Debit",
+            AccountRef: { value: debit, name: "Inventory" },
+          },
+        },
+      ],
+    });
+    const spending = new Set(["28"]);
+    const rows = parseJournalEntry(entry("28", "30"), spending);
+    expect(rows.map((r) => [r.external_id, r.account, r.amount_cents])).toEqual([
+      ["90:28", "Purchases for Resale", -767800],
+      ["90", "Inventory", 767800],
+    ]);
+    // Without the chart, or for an account that isn't an expense, credits stay out.
+    expect(parseJournalEntry(entry("28", "30"), null).map((r) => r.account)).toEqual(["Inventory"]);
+    expect(parseJournalEntry(entry("31", "30"), spending).map((r) => r.account)).toEqual([
+      "Inventory",
+    ]);
+    // Raised and lowered in one entry: the difference, and nothing when they cancel.
+    const both = parseJournalEntry(
+      {
+        Id: "91",
+        TxnDate: "2026-04-30",
+        Line: [
+          {
+            DetailType: "JournalEntryLineDetail",
+            Amount: 100,
+            JournalEntryLineDetail: { PostingType: "Debit", AccountRef: { value: "28" } },
+          },
+          {
+            DetailType: "JournalEntryLineDetail",
+            Amount: 40,
+            JournalEntryLineDetail: { PostingType: "Credit", AccountRef: { value: "28" } },
+          },
+          {
+            DetailType: "JournalEntryLineDetail",
+            Amount: 60,
+            JournalEntryLineDetail: { PostingType: "Credit", AccountRef: { value: "35" } },
+          },
+        ],
+      },
+      spending,
+    );
+    expect(both.map((r) => [r.external_id, r.amount_cents])).toEqual([["91", 6000]]);
+    expect(
+      parseJournalEntry(
+        {
+          Id: "92",
+          TxnDate: "2026-04-30",
+          Line: [
+            {
+              DetailType: "JournalEntryLineDetail",
+              Amount: 5,
+              JournalEntryLineDetail: { PostingType: "Debit", AccountRef: { value: "28" } },
+            },
+            {
+              DetailType: "JournalEntryLineDetail",
+              Amount: 5,
+              JournalEntryLineDetail: { PostingType: "Credit", AccountRef: { value: "28" } },
+            },
+          ],
+        },
+        spending,
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads the chart's expense accounts, in use or not, and only a whole answer", () => {
+    expect(EXPENSE_CHART_QUERY).toContain("Classification = 'Expense'");
+    expect(EXPENSE_CHART_QUERY).toContain("Active IN (true, false)");
+    expect(
+      parseExpenseAccountIds({ QueryResponse: { Account: [{ Id: "28" }, { Id: "x y" }, {}] } }),
+    ).toEqual(new Set(["28"]));
+    expect(parseExpenseAccountIds({ QueryResponse: {} })).toBeNull();
+    expect(
+      parseExpenseAccountIds({
+        QueryResponse: { Account: Array.from({ length: 1000 }, (_, i) => ({ Id: `${i}` })) },
       }),
     ).toBeNull();
   });
@@ -276,6 +389,36 @@ describe("the QuickBooks sync and expenses", () => {
       if (url.includes("/reports/")) return json(report);
       if (url.includes("/query?")) {
         if (url.includes("from Transfer") && options.failTransfers) return json({ Fault: {} }, 500);
+        if (url.includes("Classification = 'Expense'")) {
+          return json({ QueryResponse: { Account: [{ Id: "28" }] } });
+        }
+        if (url.includes("from JournalEntry ")) {
+          return json({
+            QueryResponse: {
+              JournalEntry: [
+                {
+                  Id: "j1",
+                  TxnDate: "2026-10-31",
+                  Line: [
+                    {
+                      DetailType: "JournalEntryLineDetail",
+                      Amount: 7,
+                      JournalEntryLineDetail: {
+                        PostingType: "Credit",
+                        AccountRef: { value: "28" },
+                      },
+                    },
+                    {
+                      DetailType: "JournalEntryLineDetail",
+                      Amount: 7,
+                      JournalEntryLineDetail: { PostingType: "Debit", AccountRef: { value: "30" } },
+                    },
+                  ],
+                },
+              ],
+            },
+          });
+        }
         if (url.includes("from Bill ")) {
           const page = url.includes("startposition 1 ") ? 0 : 1;
           const size = options.fullPage && page === 0 ? EXPENSE_PAGE : 1;
@@ -321,6 +464,8 @@ describe("the QuickBooks sync and expenses", () => {
     expect(
       all.filter((url) => url.includes("from Account where Classification = 'Liability'")),
     ).toHaveLength(1);
+    // So is the chart's expense accounts, asked once before the expenses.
+    expect(all.filter((url) => url.includes("Classification = 'Expense'"))).toHaveLength(1);
     const queries = all.filter((url) => !/from (Account|Item|Invoice) /.test(url));
     expect(queries).toHaveLength(5);
     expect(
@@ -330,7 +475,11 @@ describe("the QuickBooks sync and expenses", () => {
         ),
       ),
     ).toBe(true);
-    expect(state.bookExpenses.map((e) => e.row.external_id)).toEqual(["0-0"]);
+    expect(state.bookExpenses.map((e) => [e.row.external_id, e.row.amount_cents])).toEqual([
+      ["0-0", 1000],
+      ["j1:28", -700],
+      ["j1", 700],
+    ]);
     expect(state.expenseCloses).toHaveLength(1);
     expect(state.expenseCloses[0].entities).toEqual([
       "Purchase",
@@ -340,8 +489,9 @@ describe("the QuickBooks sync and expenses", () => {
       "CreditCardPayment",
     ]);
     expect(state.expenseCloses[0].run).toBe(state.bookExpenses[0].run);
-    // Five reports, five kinds of expense, the chart, then items and invoices.
-    expect(state.usage).toBe(5 + 5 + 1 + 2);
+    // Five reports, the expense accounts, five kinds of expense, the
+    // liabilities chart, then items and invoices.
+    expect(state.usage).toBe(5 + 1 + 5 + 1 + 2);
   });
 
   it("reads the monthly reports from three Januaries back, cash flow on the cash basis", async () => {
@@ -364,7 +514,8 @@ describe("the QuickBooks sync and expenses", () => {
 
   it("asks for the next page when one comes back full", async () => {
     const { state } = await run(true, { fullPage: true });
-    expect(state.bookExpenses).toHaveLength(EXPENSE_PAGE + 1);
+    // A full page of bills, the next page's one, and the journal entry's two accounts.
+    expect(state.bookExpenses).toHaveLength(EXPENSE_PAGE + 3);
   });
 
   it("leaves a kind it couldn't read untouched, and still finishes", async () => {

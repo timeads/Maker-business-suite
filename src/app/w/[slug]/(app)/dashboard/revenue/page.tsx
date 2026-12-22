@@ -26,7 +26,7 @@ import { formatMoney, formatPercent } from "@/lib/dashboard/format";
 import { hasLines } from "@/lib/dashboard/lines";
 import { payoutRevenueCents, payoutsByMonth } from "@/lib/dashboard/payouts";
 import { pageRange, periodRange } from "@/lib/dashboard/range";
-import { dashboardSchema } from "@/lib/dashboard/schema";
+import { loadRevenueByLine, localDay } from "@/lib/dashboard/revenue-by-line";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext } from "@/lib/tenants";
@@ -37,20 +37,6 @@ import { SpendingForm } from "./spending-form";
 import { BooksPayoutsForm, PayoutsForm, RemovePayouts } from "./payouts-form";
 
 export const metadata: Metadata = { title: "Revenue" };
-
-type Payout = {
-  id: string;
-  source: string;
-  line_id: string;
-  payout_day: string;
-  charges_cents: number;
-  refunds_cents: number;
-  fees_cents: number;
-  total_cents: number;
-};
-
-const localDay = (date: Date, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(date);
 
 /**
  * Money → Revenue: what came in, by business line, and nothing else (no
@@ -106,84 +92,14 @@ export default async function RevenuePage({
     );
   }
 
-  // The shop's own months, the books' paid invoices as sorted on Money →
-  // Invoices (always, whatever the main page's switch), no other income:
-  // revenue only.
-  const revenue = {
-    ...saved,
-    closed_months: "shop" as const,
-    books: { ...saved.books, invoices: true, other_income: false },
-  };
-  const layout = dashboardSchema.parse({
-    version: 1,
-    name: "Revenue",
-    range: config.range,
-    widgets: [
-      {
-        id: "lines-over-time",
-        type: "revenue_by_line_over_time",
-        size: "full",
-        grouping: "month",
-        title: "Revenue by line, month by month",
-      },
-    ],
-  });
-  const [data, payoutsRead] = await Promise.all([
-    loadDashboardData(supabase, tenant, layout, shown.range, revenue),
-    supabase
-      .from("money_payouts")
-      .select(
-        "id, source, line_id, payout_day, charges_cents, refunds_cents, fees_cents, total_cents, payout_key",
-      )
-      .eq("tenant_id", tenant.id)
-      .order("payout_day", { ascending: false })
-      .limit(2000),
-  ]);
-  if (payoutsRead.error) throw new Error(`Could not load payouts: ${payoutsRead.error.message}`);
-  const payouts = ((payoutsRead.data ?? []) as Record<string, unknown>[]).map((p) => ({
-    ...(p as unknown as Payout),
-    charges_cents: Number(p.charges_cents),
-    refunds_cents: Number(p.refunds_cents),
-    fees_cents: Number(p.fees_cents),
-    total_cents: Number(p.total_cents),
-    payout_key: String(p.payout_key ?? ""),
-  }));
-  const fromDay = localDay(shown.range.from, tenant.timezone);
-  const toDay = localDay(new Date(shown.range.to.getTime() - 1), tenant.timezone);
-  const inRange = payouts.filter((p) => p.payout_day >= fromDay && p.payout_day <= toDay);
-  const byMonth = payoutsByMonth(inRange);
-
-  // Payouts join their line's months, so the chart, its table and the totals agree.
-  const chart = data["lines-over-time"] as WidgetData | undefined;
-  const withPayouts: WidgetData | undefined =
-    chart?.type === "revenue_by_line_over_time"
-      ? {
-          ...chart,
-          series: chart.series.map((s) => {
-            if (s.beside) return s;
-            let added = 0;
-            const points = s.points.map((point) => {
-              const cents = byMonth.get(point.key)?.get(s.id) ?? 0;
-              if (cents === 0) return point;
-              added += cents;
-              return {
-                ...point,
-                value: Math.round(((point.value ?? 0) + cents / 100) * 100) / 100,
-              };
-            });
-            return { ...s, points, total: Math.round((s.total + added / 100) * 100) / 100 };
-          }),
-        }
-      : chart;
-
-  const totals =
-    withPayouts?.type === "revenue_by_line_over_time"
-      ? withPayouts.series.map((s) => ({
-          id: s.id,
-          name: s.name,
-          cents: Math.round(s.total * 100),
-        }))
-      : [];
+  const {
+    revenue,
+    layout,
+    payouts,
+    inRange,
+    chart: withPayouts,
+    totals,
+  } = await loadRevenueByLine(supabase, tenant, saved, config.range, shown.range);
   const sum = totals.reduce((acc, t) => acc + t.cents, 0);
   // Spending is a cost, so the check is only for people who see costs.
   const showBalance = entitlements.seesCosts && totals.length > 1;

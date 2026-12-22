@@ -135,7 +135,7 @@ describe("the books' cards and loans", () => {
     return {
       state,
       reports: urls.filter((url) => url.includes("/reports/")),
-      chart: urls.filter((url) => url.includes("from Account ")),
+      chart: urls.filter((url) => url.includes("Classification = 'Liability'")),
     };
   };
 

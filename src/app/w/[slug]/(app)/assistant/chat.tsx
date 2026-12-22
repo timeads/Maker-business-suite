@@ -13,6 +13,7 @@ import {
   restoreVersion,
 } from "./actions";
 import type { ProposalPreview } from "./preview";
+import { ReplyText } from "./reply-text";
 
 type Turn = {
   id: number;
@@ -197,11 +198,11 @@ export function Chat({
                 className={
                   turn.role === "user"
                     ? "bg-muted ml-auto max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-line"
-                    : "max-w-[85%] text-sm whitespace-pre-line"
+                    : "max-w-[85%] text-sm"
                 }
               >
                 <span className="sr-only">{turn.role === "user" ? "You: " : "Assistant: "}</span>
-                {turn.text}
+                {turn.role === "user" ? turn.text : <ReplyText text={turn.text} />}
               </div>
               {turn.proposals?.map((proposal) => (
                 <ProposalCard

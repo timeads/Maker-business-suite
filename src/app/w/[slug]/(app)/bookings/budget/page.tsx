@@ -16,10 +16,11 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { PERIODS, PERIOD_NAMES, budgetTotals, dollars, periodFor } from "@/lib/bookings/budget";
 import {
   loadBudgetCosts,
+  loadBudgetRevenue,
   type BudgetFixedRow as Fixed,
   type BudgetRateRow as Rate,
 } from "@/lib/bookings/budget-load";
-import { formatWhen, localDay, zonedTimeToUtc } from "@/lib/bookings/slots";
+import { formatWhen, localDay } from "@/lib/bookings/slots";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
@@ -62,52 +63,13 @@ export default async function BudgetPage({
   const today = localDay(now, tenant.timezone);
   const chosen = (await searchParams).period ?? "this_month";
   const period = periodFor(chosen, today);
-  const startAt =
-    zonedTimeToUtc(period.from, 0, tenant.timezone) ?? new Date(`${period.from}T00:00:00Z`);
-  const endAt =
-    zonedTimeToUtc(period.until, 0, tenant.timezone) ?? new Date(`${period.until}T00:00:00Z`);
 
   const supabase = await createClient();
-  const [budget, income, paid, shop] = await Promise.all([
+  const [budget, { incomeRows, bookingCents, otherCents }] = await Promise.all([
     loadBudgetCosts(supabase, tenant, period, now),
-    supabase
-      .from("budget_other_income")
-      .select("id, label, amount_cents, received_on")
-      .eq("tenant_id", tenant.id)
-      .gte("received_on", period.from)
-      .lt("received_on", period.until)
-      .order("received_on"),
-    // Money in from bookings made on our own pages: what each paid, by the day it
-    // was made. Bookings from a shop order are counted from the shop below.
-    supabase
-      .from("bookings")
-      .select("amount_cents")
-      .eq("tenant_id", tenant.id)
-      .eq("status", "confirmed")
-      .is("shop_order_id", null)
-      .gte("confirmed_at", startAt.toISOString())
-      .lt("confirmed_at", endAt.toISOString())
-      .limit(10000),
-    // Workshops sold through the shop: the workshop items in its orders, as the
-    // earlier booking app counted them.
-    supabase.rpc("booking_shop_revenue", {
-      p_tenant_id: tenant.id,
-      p_from: startAt.toISOString(),
-      p_until: endAt.toISOString(),
-    }),
+    loadBudgetRevenue(supabase, tenant, period),
   ]);
   const { settings, rows, fixedRows, rateRows } = budget;
-  const incomeRows = (income.data ?? []) as Income[];
-  const shopCents = Number(
-    (shop.data as { revenue_cents?: number | string } | null)?.revenue_cents ?? 0,
-  );
-  const bookingCents =
-    shopCents +
-    ((paid.data ?? []) as { amount_cents: number }[]).reduce(
-      (sum, b) => sum + (b.amount_cents ?? 0),
-      0,
-    );
-  const otherCents = incomeRows.reduce((sum, i) => sum + i.amount_cents, 0);
   const totals = budgetTotals(rows, budget.fixedCents, bookingCents, otherCents);
   const cur = tenant.currency;
   const teacherName = new Map(settings.teachers.map((t) => [t.id, t.name]));

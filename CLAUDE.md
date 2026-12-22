@@ -172,8 +172,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   and say so (`fromShop`). Keep the "closed months" tests in `data.test.ts`.
   Expenses (Money → Expenses to sort; docs/money-side-by-side.md): for a
   workspace with Money, the QuickBooks sync (read-only, the accounting
-  scope already granted) reads purchases, bills, journal entries' debit
-  side, transfers and card payments since the first of January last year
+  scope already granted) reads purchases, bills, journal entries (one row
+  per account; debits, and credits only to the chart's expense accounts, as
+  money back), transfers and card payments since the first of January last year
   (`quickbooks-expenses.ts`) into `book_expenses` through
   `file_book_expenses` (keyed by the books' kind and id; facts follow the
   books, the sorting never does) and `close_book_expenses` (what a complete

@@ -20,9 +20,11 @@ import {
   EXPENSE_ENTITIES,
   EXPENSE_PAGE,
   EXPENSE_PAGES,
+  EXPENSE_CHART_QUERY,
   expenseAnswerSize,
   expensesQuery,
   expensesSince,
+  parseExpenseAccountIds,
   parseExpenses,
   type ExpensesResponse,
 } from "./quickbooks-expenses";
@@ -239,7 +241,21 @@ export function createQuickBooksAdapter(fetchImpl: Fetch = fetch): ProviderAdapt
   async function expenses(realmId: string, token: TokenSet, since: string, store: SyncStore) {
     const run = crypto.randomUUID();
     const complete: string[] = [];
-    let calls = 0;
+    // The chart's expense accounts, so a journal entry's credit to one (a
+    // cost taken back off) counts. Trouble here only leaves credits out.
+    let calls = 1;
+    let spending: Set<string> | null = null;
+    try {
+      spending = parseExpenseAccountIds(await ask(realmId, token, EXPENSE_CHART_QUERY));
+    } catch (err) {
+      if (err instanceof ProviderHttpError && err.status === 401) {
+        throw new ReconnectRequiredError("QuickBooks no longer accepts this company's access");
+      }
+      console.warn(
+        `QuickBooks expense accounts not read for ${realmId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
     for (const entity of EXPENSE_ENTITIES) {
       try {
         let finished = false;
@@ -260,7 +276,7 @@ export function createQuickBooksAdapter(fetchImpl: Fetch = fetch): ProviderAdapt
               },
             },
           );
-          const rows = parseExpenses(entity, answer);
+          const rows = parseExpenses(entity, answer, spending);
           if (rows.length > 0) await store.fileBookExpenses(run, rows);
           if (expenseAnswerSize(entity, answer) < EXPENSE_PAGE) {
             finished = true;

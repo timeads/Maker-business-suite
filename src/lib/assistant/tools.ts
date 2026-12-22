@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { zonedTimeToUtc } from "../bookings/slots";
 import type { ModuleKey } from "../modules";
+import { BUSINESS_TOOLS, runBusinessTool } from "./business-tools";
 import { DEBT_TOOLS, MONEY_TOOLS, runMoneyTool } from "./money-tools";
 import { CONFIG_REGISTRY, configJsonSchema, findConfig, validateConfig } from "./registry";
 import { SETUP_TOOLS, SETUP_TOOL_MODULE, runSetupTool } from "./setup-tools";
@@ -92,7 +93,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "query_metrics",
     description:
-      "Reads sales figures synced from the connected store. Use it to answer questions about revenue, orders, best sellers or sales channels. Dates are calendar days in the workspace's timezone; `to` is inclusive.",
+      "Reads the connected store's own orders only (no invoices from the books, no payouts from another shop). Use it for orders, best sellers or sales channels; for revenue, use revenue_by_line where it is offered. Dates are calendar days in the workspace's timezone; `to` is inclusive.",
     input_schema: {
       type: "object",
       properties: {
@@ -138,7 +139,7 @@ const TOOL_MODULE: Record<string, ModuleKey> = {
  * chooses tools per person, no help desk search without the help desk.
  */
 export function toolsFor(
-  ctx: Pick<ToolContext, "manager"> & Partial<Pick<ToolContext, "can" | "onPlan">>,
+  ctx: Pick<ToolContext, "manager"> & Partial<Pick<ToolContext, "can" | "onPlan" | "seesCosts">>,
 ): Anthropic.Tool[] {
   const hidden = (module: ModuleKey) =>
     ctx.can ? notTheirs({ can: ctx.can, onPlan: ctx.onPlan }, module) : false;
@@ -149,6 +150,11 @@ export function toolsFor(
     ...TOOLS.filter((tool) => !TOOL_MODULE[tool.name] || !hidden(TOOL_MODULE[tool.name])),
     ...(money ? MONEY_TOOLS : []),
     ...(ctx.manager && money ? DEBT_TOOLS : []),
+    ...BUSINESS_TOOLS.filter((tool) =>
+      tool.name === "revenue_by_line"
+        ? money
+        : ctx.manager && ctx.seesCosts === true && opens("bookings"),
+    ),
     ...SETUP_TOOLS.filter((tool) => opens(SETUP_TOOL_MODULE[tool.name])),
     ...STOCK_TOOLS.filter((tool) => opens(STOCK_TOOL_MODULE[tool.name])),
   ];
@@ -182,6 +188,8 @@ export async function runTool(
   }
   const money = await runMoneyTool(name, args, ctx);
   if (money) return money;
+  const business = await runBusinessTool(name, args, ctx);
+  if (business) return business;
   const setup = await runSetupTool(name, ctx);
   if (setup) return setup;
   const stock = await runStockTool(name, args, ctx);
