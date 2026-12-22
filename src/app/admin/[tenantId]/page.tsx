@@ -113,7 +113,7 @@ export default async function AdminWorkspacePage({
         </Badge>
       </PageHeader>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Plan and billing</CardTitle>
@@ -154,50 +154,6 @@ export default async function AdminWorkspacePage({
             )}
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Internal plan</CardTitle>
-            <CardDescription>
-              Give this workspace a plan without Stripe: our own business, a thank-you, a longer
-              try-out. It behaves as that plan until the end date, then goes back to whatever Stripe
-              says. Stripe itself is never touched.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {grant && (
-              <dl className="bg-sunken grid gap-4 rounded-lg p-4 sm:grid-cols-2">
-                <Fact label={grantRunning ? "On now" : "Was on (ended)"}>
-                  {PLANS[grant.plan as keyof typeof PLANS]?.name ?? grant.plan}
-                </Fact>
-                <Fact label="Ends">
-                  {grant.ends_at ? formatMoment(grant.ends_at) : "No end date"}
-                </Fact>
-                <Fact label="Set">
-                  {formatMoment(grant.granted_at)}
-                  {grant.granted_by ? ` by ${grant.granted_by}` : ""}
-                </Fact>
-                <Fact label="Why">{grant.note}</Fact>
-              </dl>
-            )}
-            <PlanGrantForm
-              tenantId={workspace.id}
-              plans={PLAN_ORDER.map((key) => ({ key, name: PLANS[key].name }))}
-              current={
-                grant && grantRunning
-                  ? { plan: grant.plan, endsOn: grant.ends_at?.slice(0, 10) ?? "" }
-                  : null
-              }
-            />
-            <p className="text-muted-foreground text-xs">
-              The end date runs through the end of that day, UTC. To give someone a longer trial,
-              use this with an end date: a real trial lives on the Stripe subscription, and this
-              page doesn&apos;t change Stripe.
-            </p>
-            {grant && <EndGrantForm tenantId={workspace.id} name={workspace.name} />}
-          </CardContent>
-        </Card>
-
         <Card>
           <CardHeader>
             <CardTitle>What&apos;s in here</CardTitle>
@@ -215,7 +171,90 @@ export default async function AdminWorkspacePage({
             </dl>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>People</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-border divide-y">
+              {detail.members.map((member) => (
+                <li
+                  key={`${member.email}-${member.joined_at}`}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm first:pt-0 last:pb-0"
+                >
+                  <span className="min-w-0 break-all">{member.email ?? "No email"}</span>
+                  <span className="text-muted-foreground flex items-center gap-2 text-xs">
+                    <Badge tone={member.role === "owner" ? "open" : "closed"}>
+                      {ROLE_WORDS[member.role] ?? member.role}
+                    </Badge>
+                    joined {formatDay(member.joined_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Internal plan</CardTitle>
+          <CardDescription>
+            Give this workspace a plan without Stripe: our own business, a thank-you, a longer
+            try-out. It behaves as that plan until the end date, then goes back to whatever Stripe
+            says. Stripe itself is never touched.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            {grant ? (
+              <dl className="bg-sunken grid gap-4 rounded-lg p-4 sm:grid-cols-2">
+                <Fact label={grantRunning ? "On now" : "Was on (ended)"}>
+                  {PLANS[grant.plan as keyof typeof PLANS]?.name ?? grant.plan}
+                </Fact>
+                <Fact label="Ends">
+                  {grant.ends_at ? formatMoment(grant.ends_at) : "No end date"}
+                </Fact>
+                <Fact label="Set">
+                  {formatMoment(grant.granted_at)}
+                  {grant.granted_by ? ` by ${grant.granted_by}` : ""}
+                </Fact>
+                <Fact label="Why">{grant.note}</Fact>
+              </dl>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No internal plan. This workspace follows its Stripe subscription.
+              </p>
+            )}
+            {grant && grantRunning && (
+              <details>
+                <summary className="text-link w-fit cursor-pointer text-sm underline underline-offset-2">
+                  End it early
+                </summary>
+                <div className="mt-3">
+                  <EndGrantForm tenantId={workspace.id} name={workspace.name} />
+                </div>
+              </details>
+            )}
+          </div>
+          <div className="flex flex-col gap-3">
+            <PlanGrantForm
+              tenantId={workspace.id}
+              plans={PLAN_ORDER.map((key) => ({ key, name: PLANS[key].name }))}
+              current={
+                grant && grantRunning
+                  ? { plan: grant.plan, endsOn: grant.ends_at?.slice(0, 10) ?? "" }
+                  : null
+              }
+            />
+            <p className="text-muted-foreground text-xs">
+              The end date runs through the end of that day, UTC. To give someone a longer trial,
+              use this with an end date: a real trial lives on the Stripe subscription, and this
+              page doesn&apos;t change Stripe.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -269,7 +308,13 @@ export default async function AdminWorkspacePage({
             </p>
           )}
           <TableScroll>
-            <Table>
+            <Table className="table-fixed">
+              <colgroup>
+                <col className="w-[28%]" />
+                <col className="w-[28%]" />
+                <col className="w-[12%]" />
+                <col className="w-[32%]" />
+              </colgroup>
               <thead>
                 <tr>
                   <Th>Tool</Th>
@@ -287,7 +332,7 @@ export default async function AdminWorkspacePage({
                       {row.note && <p className="text-muted-foreground mt-1 text-xs">{row.note}</p>}
                     </Td>
                     <Td>{row.on ? "On" : "Off"}</Td>
-                    <Td className="min-w-56">
+                    <Td className="align-top">
                       <div className="flex flex-col gap-1.5">
                         <ToolGrantForm
                           tenantId={workspace.id}
@@ -349,113 +394,90 @@ export default async function AdminWorkspacePage({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>People</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="divide-border divide-y">
-            {detail.members.map((member) => (
-              <li
-                key={`${member.email}-${member.joined_at}`}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm first:pt-0 last:pb-0"
-              >
-                <span className="min-w-0 break-all">{member.email ?? "No email"}</span>
-                <span className="text-muted-foreground flex items-center gap-2 text-xs">
-                  <Badge tone={member.role === "owner" ? "open" : "closed"}>
-                    {ROLE_WORDS[member.role] ?? member.role}
-                  </Badge>
-                  joined {formatDay(member.joined_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Connections</CardTitle>
-          <CardDescription>
-            {detail.failed_jobs_7d > 0
-              ? `${detail.failed_jobs_7d} background ${detail.failed_jobs_7d === 1 ? "job" : "jobs"} failed in the last 7 days.`
-              : "No background jobs failed in the last 7 days."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {detail.connections.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Nothing connected yet.</p>
-          ) : (
-            <ul className="divide-border divide-y">
-              {detail.connections.map((c) => (
-                <li
-                  key={c.id}
-                  className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                      {c.provider} <Badge tone={HEALTH_TONE[c.health]}>{c.health}</Badge>
-                    </p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {c.last_synced_at
-                        ? `Last good sync ${formatMoment(c.last_synced_at)}`
-                        : "No sync yet"}{" "}
-                      · connected {formatDay(c.connected_at)}
-                    </p>
-                    {c.last_error && (
-                      <p className="text-brick mt-1 font-mono text-xs break-words">
-                        {c.last_error}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Connections</CardTitle>
+            <CardDescription>
+              {detail.failed_jobs_7d > 0
+                ? `${detail.failed_jobs_7d} background ${detail.failed_jobs_7d === 1 ? "job" : "jobs"} failed in the last 7 days.`
+                : "No background jobs failed in the last 7 days."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {detail.connections.length === 0 ? (
+              <p className="text-muted-foreground text-sm">Nothing connected yet.</p>
+            ) : (
+              <ul className="divide-border divide-y">
+                {detail.connections.map((c) => (
+                  <li
+                    key={c.id}
+                    className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        {c.provider} <Badge tone={HEALTH_TONE[c.health]}>{c.health}</Badge>
                       </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {c.last_synced_at
+                          ? `Last good sync ${formatMoment(c.last_synced_at)}`
+                          : "No sync yet"}{" "}
+                        · connected {formatDay(c.connected_at)}
+                      </p>
+                      {c.last_error && (
+                        <p className="text-brick mt-1 font-mono text-xs break-words">
+                          {c.last_error}
+                        </p>
+                      )}
+                    </div>
+                    {c.status === "active" && (
+                      <RequeueSyncButton
+                        tenantId={workspace.id}
+                        connectionId={c.id}
+                        provider={c.provider}
+                      />
                     )}
-                  </div>
-                  {c.status === "active" && (
-                    <RequeueSyncButton
-                      tenantId={workspace.id}
-                      connectionId={c.id}
-                      provider={c.provider}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent background jobs</CardTitle>
-          <CardDescription>The last 30, newest first.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {detail.jobs.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No jobs have run yet.</p>
-          ) : (
-            <ul className="divide-border divide-y">
-              {detail.jobs.map((job) => (
-                <li key={job.id} className="py-2 text-sm first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                    <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Badge tone={JOB_TONE[job.status] ?? "closed"}>{job.status}</Badge>
-                      <span>
-                        {job.provider} · {job.type}
-                        {job.topic ? ` · ${job.topic}` : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent background jobs</CardTitle>
+            <CardDescription>The last 30, newest first.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {detail.jobs.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No jobs have run yet.</p>
+            ) : (
+              <ul className="divide-border divide-y">
+                {detail.jobs.map((job) => (
+                  <li key={job.id} className="py-2 text-sm first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2">
+                        <Badge tone={JOB_TONE[job.status] ?? "closed"}>{job.status}</Badge>
+                        <span>
+                          {job.provider} · {job.type}
+                          {job.topic ? ` · ${job.topic}` : ""}
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      {formatMoment(job.finished_at ?? job.created_at)}
-                      {job.attempts > 1 ? ` · ${job.attempts} tries` : ""}
-                    </span>
-                  </div>
-                  {job.error && (
-                    <p className="text-brick mt-1 font-mono text-xs break-words">{job.error}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                      <span className="text-muted-foreground text-xs">
+                        {formatMoment(job.finished_at ?? job.created_at)}
+                        {job.attempts > 1 ? ` · ${job.attempts} tries` : ""}
+                      </span>
+                    </div>
+                    {job.error && (
+                      <p className="text-brick mt-1 font-mono text-xs break-words">{job.error}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Card>
         <CardHeader>

@@ -69,7 +69,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </form>
       </header>
       <main className="min-w-0 flex-1 px-4 pt-6 pb-16 md:px-8 md:pt-8">
-        <div className="flex w-full flex-col gap-6">{children}</div>
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">{children}</div>
       </main>
     </div>
   );

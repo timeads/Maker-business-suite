@@ -109,10 +109,10 @@ export function EndGrantForm({ tenantId, name }: { tenantId: string; name: strin
           event.preventDefault();
         }
       }}
-      className="border-border flex flex-col gap-3 border-t pt-4"
+      className="flex flex-col gap-3"
     >
       <div className="flex flex-col gap-1">
-        <Label htmlFor="end-note">End it early: why?</Label>
+        <Label htmlFor="end-note">Why end it early?</Label>
         <Input id="end-note" name="note" required maxLength={500} />
       </div>
       <SubmitButton
@@ -184,7 +184,7 @@ export function ToolGrantForm({
         {current ? "Change extra" : "Add as an extra"}
       </summary>
       <form action={action} className="mt-2 flex flex-col gap-2">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-ends`}>Ends on (optional)</Label>
             <Input
