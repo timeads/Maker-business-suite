@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FormMessage } from "@/components/ui/form-message";
 import { PageHeader } from "@/components/ui/page-header";
 import { SetupCard } from "@/components/setup/setup-card";
+import { HowToCard } from "./how-to-card";
 import { loadNotNow } from "@/lib/setup/data";
 import { sortItems, type SetupItem } from "@/lib/setup/items";
 import { SOCIAL_TOOL, socialSetupItems } from "@/lib/social/setup";
@@ -183,6 +184,8 @@ export default async function SocialPage({
         setupHref="social/setup"
         ending="would get your posts out in your own look"
       />
+
+      <HowToCard slug={tenant.slug} />
 
       <FormMessage kind="success">{SAVED[query.saved ?? ""]}</FormMessage>
 
