@@ -204,7 +204,26 @@ export default async function RevenuePage({
       <RangePicker here={here} shown={shown} timezone={tenant.timezone} />
 
       {totals.length > 0 && (
-        <StatGrid cols={totals.length <= 3 ? 3 : 4}>
+        <StatGrid
+          cols={
+            Math.min(6, Math.max(2, totals.length + (totals.length > 1 ? 1 : 0))) as
+              2 | 3 | 4 | 5 | 6
+          }
+        >
+          {totals.length > 1 && (
+            <Stat
+              label="Total revenue"
+              value={money(sum)}
+              note={[
+                `${totals.length} business lines`,
+                inRange.length > 0
+                  ? `${money(inRange.reduce((acc, p) => acc + payoutRevenueCents(p), 0))} from payouts`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
           {totals.map((t) => (
             <Stat
               key={t.id}
