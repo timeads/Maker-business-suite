@@ -245,6 +245,9 @@ function stockMenu(viewer: NavViewer): NavGroup[] {
     items.push(
       place("stock.balances", "Balances", "stock/balances"),
       place("stock.spend", "Spend", "stock/spend"),
+      place("stock.stock-or-debt", "Stock or debt", "stock/stock-or-debt", {
+        keywords: ["debt", "interest", "return", "budget", "margin", "inventory"],
+      }),
     );
   }
   // The guided setup, for everyone with Stock. No count: working it out

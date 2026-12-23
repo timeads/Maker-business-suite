@@ -1440,6 +1440,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   assistant's Stock tools, `lib/assistant/stock-tools.ts`, are read only with
   no costs, through `loadStock` / `loadIncoming` in `lib/stock/data.ts`); the workspace home card does the same for its
   facts (`lib/stock/home-summary.ts`, good news only).
+  Stock or debt (Stock → Stock or debt, owners and admins who see costs;
+  `lib/stock/stock-or-debt.ts`, pure, whole cents): each planned item's
+  yearly return on a dollar held (margin on cost × 365 ÷ days on the shelf,
+  from the reorder rows' own rate, cost, cover, case and buffer) against the
+  dearest active debt's rate from `loadDebtBook`; a month's buying split by
+  that line, "order these first" and cash above need. Read only, nothing
+  stored, no model call.
 - Michaels Marketplace (docs/michaels-connector.md): an optional connection
   (provider `michaels`, a pasted seller key in Vault, read only through
   `getMichaelsAccess()`), gated by the `michaels` entitlement key and shown
