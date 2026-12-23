@@ -9,6 +9,13 @@ import { checkMinimums, minimumWords, type OrderMinimum } from "@/lib/stock/po/m
 import { formatMoney } from "@/lib/dashboard/format";
 import { caseLabel, casesFor } from "@/lib/stock/engine";
 import { computePoTotals, type PoTotals } from "@/lib/stock/po/totals";
+import {
+  budgetCheck,
+  lineWords,
+  type LineAdvice,
+  type OrderBudget,
+} from "@/lib/stock/order-advice";
+import Link from "next/link";
 import { saveOrder } from "../../actions";
 import { Result, type OrderLine } from "../../forms";
 
@@ -19,6 +26,8 @@ export type EditLine = OrderLine & {
   suggested: number;
   /** How that number was reached, in plain words. */
   why: string;
+  /** Stock or debt for this item, on a draft for owners and admins who see costs. */
+  advice?: LineAdvice;
 };
 export type AddableItem = {
   id: string;
@@ -89,6 +98,8 @@ export function OrderForm({
   intro,
   minimums,
   currency,
+  budget = null,
+  stockOrDebtHref,
 }: {
   slug: string;
   orderId: string;
@@ -111,6 +122,9 @@ export function OrderForm({
   /** This supplier's minimums by weight (Settings live on the supplier's page). */
   minimums: OrderMinimum[];
   currency: string;
+  /** The month's stock budget, on a draft for owners and admins who see costs. */
+  budget?: OrderBudget | null;
+  stockOrDebtHref?: string;
 }) {
   const [state, action] = useActionState(saveOrder.bind(null, slug, orderId), {});
   const fresh = () => ({
@@ -183,6 +197,21 @@ export function OrderForm({
     ...(adding ? [{ product: adding.product, qty: Number(form.add.qty || adding.start) }] : []),
   ]);
 
+  // This order's items at cost as typed, against the month's stock budget.
+  const itemsCents = Math.round(
+    100 *
+      [
+        ...lines.map((line) => form.drafts[line.stock_item_id]),
+        ...(adding ? [{ qty: form.add.qty, cost: form.add.cost }] : []),
+      ].reduce((sum, draft) => {
+        const qty = Number.parseInt(draft?.qty || "0", 10) || 0;
+        const cost = Number.parseFloat(draft?.cost || "0");
+        return sum + (Number.isFinite(cost) ? qty * cost : 0);
+      }, 0),
+  );
+  const check = budget ? budgetCheck(itemsCents, budget) : null;
+  const cents = (value: number) => formatMoney(value / 100, currency, false, true);
+
   // Something typed that isn't saved yet: the Save button at the top lights up.
   const changed = JSON.stringify(form) !== JSON.stringify(fresh());
   const saveLabel = placed ? "Save changes" : "Save draft";
@@ -224,6 +253,35 @@ export function OrderForm({
               <span>{minimumWords(check)}</span>
             </p>
           ))}
+        </div>
+      )}
+      {budget && check && budget.monthlyBudgetCents > 0 && (
+        // Stock or debt: where this order leaves the month's stock budget, as typed.
+        <div
+          className={`rounded-md border-l-4 px-3 py-2 ${check.over ? "border-ochre bg-ochre-soft" : "border-mint-ink bg-mint-soft"}`}
+        >
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge tone={check.over ? "waiting" : "good"}>
+              {check.over ? "Over this month's stock budget" : "Within this month's stock budget"}
+            </Badge>
+            <span className="tabular-nums">
+              This order {cents(itemsCents)}
+              {budget.sentThisMonthCents > 0 &&
+                ` + ${cents(budget.sentThisMonthCents)} sent already this month`}{" "}
+              = {cents(check.togetherCents)} of {cents(budget.monthlyBudgetCents)}.
+            </span>
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
+            {check.over ? `${cents(-check.leftCents)} over. ` : `${cents(check.leftCents)} left. `}
+            The budget is a month of sales of the items that earn more than
+            {budget.debtName ? ` ${budget.debtName} costs` : " your debt costs"}
+            {check.over ? "; what's over could go to paying it down instead." : "."}{" "}
+            {stockOrDebtHref && (
+              <Link className="text-link underline" href={stockOrDebtHref}>
+                See Stock or debt
+              </Link>
+            )}
+          </p>
         </div>
       )}
       {placed && (
@@ -272,6 +330,9 @@ export function OrderForm({
                         <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
                           {line.why}
                         </span>
+                      )}
+                      {line.advice && (
+                        <AdviceLines words={lineWords(line.advice, qty, line.suggested, budget)} />
                       )}
                       {placed && line.qty_received > 0 && (
                         <span className="text-muted-foreground block text-xs tabular-nums">
@@ -638,5 +699,20 @@ export function OrderForm({
         {saveLabel}
       </SubmitButton>
     </form>
+  );
+}
+
+/** Stock or debt beside one line: the verdict, and only what matters as typed. */
+function AdviceLines({ words }: { words: ReturnType<typeof lineWords> }) {
+  return (
+    <span className="mt-1 flex flex-col gap-0.5 text-xs leading-snug">
+      <span className="flex flex-wrap items-center gap-1.5">
+        <Badge tone={words.tone}>{words.badge}</Badge>
+        {words.detail && <span className="text-muted-foreground">{words.detail}</span>}
+      </span>
+      {words.coming && <span className="text-muted-foreground">{words.coming}</span>}
+      {words.drafts && <span className="text-ochre-text">{words.drafts}</span>}
+      {words.warning && <span className="text-ochre-text">{words.warning}</span>}
+    </span>
   );
 }

@@ -31,7 +31,12 @@ import { CARRIER_WORDS, canAskCarrier, isCarrierStatus, parcelDates } from "@/li
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { gmailLink } from "@/lib/stock/mail/query";
-import { loadStock } from "../../data";
+import { loadSpendLines, loadStock } from "../../data";
+import { loadDebtBook } from "@/lib/dashboard/debt/data";
+import type { LineAdvice, OrderBudget } from "@/lib/stock/order-advice";
+import { aggregateSpend } from "@/lib/stock/spend";
+import { returnItems, stockOrDebt } from "@/lib/stock/stock-or-debt";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ArchiveButton,
   DeleteDraftButton,
@@ -248,6 +253,22 @@ export default async function StockOrderPage({
       why: row && isDraft ? explainSuggestion(row, today) : "",
     };
   });
+  // Stock or debt beside each line of a draft, for owners and admins who see costs.
+  const advice =
+    isDraft && editable && costs === true
+      ? await loadOrderAdvice(supabase, {
+          tenant,
+          orderId: order.id,
+          itemIds: lines.map((line) => line.stock_item_id),
+          rows,
+          reviewBufferDays: settings.review_buffer_days,
+          today,
+          withDebts: entitlements.can("module.dashboard"),
+        })
+      : null;
+  if (advice) {
+    for (const line of editLines) line.advice = advice.byItem.get(line.stock_item_id);
+  }
   const onOrder = new Set(lines.map((line) => line.stock_item_id));
   // Anything planned for can go on the order. This supplier's own items come
   // first; the rest follow, each saying who it usually comes from.
@@ -730,6 +751,8 @@ export default async function StockOrderPage({
               }
               minimums={minimums}
               currency={tenant.currency}
+              budget={advice?.budget ?? null}
+              stockOrDebtHref={`/w/${tenant.slug}/stock/stock-or-debt`}
             />
           ) : lines.length === 0 ? (
             <p className="text-muted-foreground text-sm">Nothing on this order.</p>
@@ -1071,4 +1094,88 @@ export default async function StockOrderPage({
       )}
     </>
   );
+}
+
+/**
+ * Stock or debt for a draft's lines (`lib/stock/stock-or-debt.ts`, the same
+ * figures as Stock → Stock or debt): each item's verdict, what's already on
+ * its way on sent orders, other drafts carrying it, and the month's stock
+ * budget with what's been sent so far this month. Debts are read as the
+ * member, so only owners and admins ever see any.
+ */
+async function loadOrderAdvice(
+  supabase: SupabaseClient,
+  input: {
+    tenant: { id: string; timezone: string };
+    orderId: string;
+    itemIds: string[];
+    rows: Parameters<typeof returnItems>[0];
+    reviewBufferDays: number;
+    today: string;
+    withDebts: boolean;
+  },
+): Promise<{ byItem: Map<string, LineAdvice>; budget: OrderBudget }> {
+  const [debts, spend, drafts] = await Promise.all([
+    input.withDebts
+      ? loadDebtBook(supabase, input.tenant.id)
+          .then((book) => book.debts)
+          .catch(() => [])
+      : Promise.resolve([]),
+    loadSpendLines(supabase, input.tenant).catch(() => []),
+    input.itemIds.length === 0
+      ? Promise.resolve({ data: [] })
+      : supabase
+          .from("purchase_order_lines")
+          .select("stock_item_id, qty_ordered, purchase_orders!inner(number, status)")
+          .eq("tenant_id", input.tenant.id)
+          .eq("purchase_orders.status", "draft")
+          .neq("po_id", input.orderId)
+          .in("stock_item_id", input.itemIds)
+          .gt("qty_ordered", 0)
+          .limit(1000),
+  ]);
+  const result = stockOrDebt(
+    returnItems(input.rows, input.reviewBufferDays),
+    debts.map((d) => ({
+      name: d.name,
+      rateBp: d.rateBp,
+      needsRate: d.needsRate,
+      balance: d.balance,
+      status: d.status,
+    })),
+  );
+  const onDrafts = new Map<string, { number: number; qty: number }[]>();
+  for (const row of (drafts.data ?? []) as {
+    stock_item_id: string;
+    qty_ordered: number;
+    purchase_orders: { number: number } | { number: number }[];
+  }[]) {
+    const po = Array.isArray(row.purchase_orders) ? row.purchase_orders[0] : row.purchase_orders;
+    if (!po) continue;
+    const list = onDrafts.get(row.stock_item_id) ?? [];
+    list.push({ number: po.number, qty: row.qty_ordered });
+    onDrafts.set(row.stock_item_id, list);
+  }
+  const wanted = new Set(input.itemIds);
+  const byItem = new Map<string, LineAdvice>();
+  for (const item of result.items) {
+    if (!wanted.has(item.id)) continue;
+    byItem.set(item.id, {
+      verdict: item.verdict,
+      returnBp: item.returnBp,
+      missing: item.missing,
+      onTheWay: item.onOrder,
+      onDrafts: (onDrafts.get(item.id) ?? []).sort((a, b) => a.number - b.number),
+    });
+  }
+  const sent = aggregateSpend(spend, new Date(`${input.today.slice(0, 7)}-01T00:00:00Z`));
+  return {
+    byItem,
+    budget: {
+      debtName: result.dearest?.name ?? null,
+      debtBp: result.dearest?.rateBp ?? null,
+      monthlyBudgetCents: result.monthlyBudgetCents,
+      sentThisMonthCents: Math.round(Number(sent.total) * 100),
+    },
+  };
 }

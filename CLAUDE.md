@@ -1446,7 +1446,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   from the reorder rows' own rate, cost, cover, case and buffer) against the
   dearest active debt's rate from `loadDebtBook`; a month's buying split by
   that line, "order these first" and cash above need. Read only, nothing
-  stored, no model call.
+  stored, no model call. A draft order shows the same figures beside each
+  line for those people (`loadOrderAdvice` on the order page, words from
+  `lib/stock/order-advice.ts`, pure): the verdict, units already on sent
+  orders, other drafts carrying the item, and the order as typed plus what
+  was sent this month against the month's stock budget.
 - Michaels Marketplace (docs/michaels-connector.md): an optional connection
   (provider `michaels`, a pasted seller key in Vault, read only through
   `getMichaelsAccess()`), gated by the `michaels` entitlement key and shown
