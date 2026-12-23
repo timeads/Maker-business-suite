@@ -203,12 +203,17 @@ async function context(slug: string) {
 /** Saves a post as a draft, schedules it, or sends it now, depending on the button pressed. */
 export async function savePost(
   slug: string,
-  postId: string | null,
+  boundPostId: string | null,
   _prev: SocialState,
   formData: FormData,
 ): Promise<SocialState> {
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
+  // A new post is saved once as a draft before its slides are drawn; the press that then
+  // schedules it names that draft, so it is scheduled rather than made a second time.
+  // (The database checks the post is this workspace's, as for any post id.)
+  const namedPost = String(formData.get("post_id") ?? "");
+  const postId = boundPostId ?? (UUID.test(namedPost) ? namedPost : null);
 
   const intent = String(formData.get("intent") ?? "draft");
   const caption = String(formData.get("caption") ?? "").trim();

@@ -130,7 +130,7 @@ export function Composer({
   photoNotes?: Record<string, string>;
   review?: ComposerReview;
 }) {
-  const [state, save] = useActionState(savePost.bind(null, slug, post?.id ?? null), {});
+  const [state, save, saving] = useActionState(savePost.bind(null, slug, post?.id ?? null), {});
   const [caption, setCaption] = useState(post?.caption ?? "");
   const [aiDraft, setAiDraft] = useState(post?.aiDraft ?? "");
   const [picked, setPicked] = useState<string[]>(post?.photoIds ?? []);
@@ -191,6 +191,10 @@ export function Composer({
   const [slides, setSlides] = useState<SlideDesign | null>(post?.slides ?? null);
   const [slidesChanged, setSlidesChanged] = useState(false);
   const [preparing, setPreparing] = useState("");
+  // The last step's words ("Scheduling…"), shown until the save itself is back: the buttons
+  // stay off until then, so a second press can't put the post back to a draft.
+  const [finishing, setFinishing] = useState("");
+  const busy = preparing || (saving ? finishing || "Saving…" : "");
   const [prepError, setPrepError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const [designNote, setDesignNote] = useState("");
@@ -375,7 +379,9 @@ export function Composer({
           );
           return;
         }
-        setPreparing("Scheduling…");
+        const words = intent === "now" ? "Sending…" : "Scheduling…";
+        setFinishing(words);
+        setPreparing(words);
         const second = new FormData(form, submitter);
         second.set("post_id", saved.postId);
         second.set("slides_changed", "0");
@@ -993,19 +999,19 @@ export function Composer({
 
         {review.state === "waiting" && <input type="hidden" name="after" value="review" />}
         <FormMessage>{prepError || state.error}</FormMessage>
-        {preparing && (
+        {busy && (
           <p role="status" className="bg-note rounded-sm px-3 py-2 text-sm">
-            {preparing}
+            {busy}
           </p>
         )}
-        <div className="flex flex-wrap gap-3" aria-busy={Boolean(preparing)}>
+        <div className="flex flex-wrap gap-3" aria-busy={Boolean(busy)}>
           {review.canSchedule ? (
             <>
               <SubmitButton
                 name="intent"
                 value="schedule"
                 pendingText="Saving…"
-                disabled={!connected || Boolean(preparing)}
+                disabled={!connected || Boolean(busy)}
               >
                 {review.canApprove && review.state === "waiting"
                   ? "Approve and schedule"
@@ -1015,22 +1021,32 @@ export function Composer({
                 name="intent"
                 value="now"
                 variant="outline"
-                disabled={!connected || Boolean(preparing)}
+                disabled={!connected || Boolean(busy)}
               >
                 Post now
               </SubmitButton>
               {review.state !== "waiting" && !review.canApprove && (
-                <SubmitButton name="intent" value="review" variant="outline">
+                <SubmitButton
+                  name="intent"
+                  value="review"
+                  variant="outline"
+                  disabled={Boolean(busy)}
+                >
                   Send for review
                 </SubmitButton>
               )}
             </>
           ) : (
-            <SubmitButton name="intent" value="review" pendingText="Sending…">
+            <SubmitButton
+              name="intent"
+              value="review"
+              pendingText="Sending…"
+              disabled={Boolean(busy)}
+            >
               {review.state === "waiting" ? "Save and keep it in review" : "Send for review"}
             </SubmitButton>
           )}
-          <SubmitButton name="intent" value="draft" variant="outline">
+          <SubmitButton name="intent" value="draft" variant="outline" disabled={Boolean(busy)}>
             Save as draft
           </SubmitButton>
         </div>
