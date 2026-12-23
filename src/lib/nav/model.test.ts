@@ -293,6 +293,7 @@ describe("buildNav: each tool's menu", () => {
       "Calendar",
       "Your month",
       "Review",
+      "Instagram grid",
       "Assets",
       "Emails",
       "Projects",

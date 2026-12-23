@@ -1114,6 +1114,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `ai_draft` is always the draft the person sees. `photos_show` (what Claude
   saw) is kept on the draft and fed to the project's next drafts as data.
   Keep `tests/db/social-drafts-again.test.ts` passing.
+  Previews (read only, nothing stored): the calendar's posts show their pictures and
+  open a preview of the whole post (`post-peek.tsx`); Social → Instagram grid
+  (`social/grid`) lays an Instagram account's posts out as its grid will look, newest
+  first (posted, scheduled, and drafts pencilled in unless hidden). Which pictures a
+  post shows is ONE rule, `lib/social/post-pictures.ts` (Instagram's own fitted copies
+  first; slides not yet drawn have none); addresses come from `loadPictureUrls`.
   Your month (Social → Your month, `social/month`): the month's posts on a
   calendar and its drafts gone through one at a time (`lib/social/month-review.ts`,
   pure: which month to open, the order, what's next). Approve, "Approve the

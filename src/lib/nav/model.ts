@@ -513,6 +513,7 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
             first("social.calendar", "Calendar", "social"),
             place("social.month", "Your month", "social/month"),
             place("social.review", "Review", "social/review", count(attention.socialReview)),
+            place("social.grid", "Instagram grid", "social/grid"),
             place("social.assets", "Assets", "social/library"),
             place("social.emails", "Emails", "social/emails"),
             place("social.projects", "Projects", "social/projects"),

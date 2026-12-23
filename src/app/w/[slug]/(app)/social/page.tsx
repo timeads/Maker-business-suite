@@ -14,9 +14,13 @@ import { formatDay, formatTime, localDay, zonedTimeToUtc } from "@/lib/bookings/
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
+import { PLACE_RULES, isPlace } from "@/lib/social/networks";
+import { picturesFor, undrawnSlides } from "@/lib/social/post-pictures";
+import { loadPictureUrls, type PictureUrl } from "@/lib/social/picture-urls";
 import { AllowMetaAccess } from "../settings/helpdesk/channels/form";
 import { socialAccess } from "./gate";
 import { PostFilterBar, filterQuery, narrow, postFilterOf } from "./post-filter";
+import { PostPeek } from "./post-peek";
 import { REVIEW_LABELS, STATUS_LABELS, socialChannels } from "./shared";
 
 export const metadata: Metadata = { title: "Social" };
@@ -30,6 +34,11 @@ type PostRow = {
   planned_for: string | null;
   updated_at: string;
   review: string | null;
+  asset_id: string | null;
+  asset_ids: string[] | null;
+  slides: { slides?: unknown[] } | null;
+  slides_key: string | null;
+  slides_drawn: string | null;
 };
 
 const SAVED: Record<string, string> = {
@@ -92,7 +101,8 @@ export default async function SocialPage({
     `${base}?month=${iso(new Date(Date.UTC(year, monthIndex - 1 + offset, 1))).slice(0, 7)}${filterQuery(filter)}`;
 
   const supabase = await createClient();
-  const columns = "id, caption, channels, status, scheduled_for, planned_for, updated_at, review";
+  const columns =
+    "id, caption, channels, status, scheduled_for, planned_for, updated_at, review, asset_id, asset_ids, slides, slides_key, slides_drawn";
   const [{ data: inMonth }, { data: drafts }, { data: failed }, channels, setupItems] =
     await Promise.all([
       narrow(supabase.from("social_posts").select(columns).eq("tenant_id", tenant.id), filter)
@@ -137,30 +147,54 @@ export default async function SocialPage({
     );
     byDay.set(day, [...(byDay.get(day) ?? []), post]);
   }
+  // Each post on the calendar shows its pictures (read once, for every post placed).
+  const pictureOf = await loadPictureUrls(
+    supabase,
+    tenant.id,
+    placed.flatMap((post) => (undrawnSlides(post) > 0 ? [] : picturesFor(post))),
+  );
+  const whenFormat = new Intl.DateTimeFormat("en-US", {
+    timeZone: tenant.timezone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
   const monthName = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
     month: "long",
     year: "numeric",
   }).format(first);
 
-  const chip = (post: PostRow) => (
-    <Link
-      key={post.id}
-      href={`${base}/${post.id}`}
-      className={cn(
-        "hover:border-primary block rounded border px-1.5 py-1 text-xs leading-snug",
-        CHIP[post.status] ?? CHIP.scheduled,
-      )}
-    >
-      <span className="font-medium tabular-nums">
-        {formatTime((post.scheduled_for ?? post.planned_for) as string, tenant.timezone)}
-      </span>{" "}
-      {post.status !== "scheduled" && (
-        <span>· {(post.review && REVIEW_LABELS[post.review]) || STATUS_LABELS[post.status]} </span>
-      )}
-      <span className="line-clamp-2">{snippet(post.caption)}</span>
-    </Link>
-  );
+  const chip = (post: PostRow) => {
+    const when = (post.scheduled_for ?? post.planned_for) as string;
+    const time = formatTime(when, tenant.timezone);
+    const slidesToDraw = undrawnSlides(post);
+    return (
+      <PostPeek
+        key={post.id}
+        post={{
+          id: post.id,
+          href: `${base}/${post.id}`,
+          time,
+          whenWords: `${whenFormat.format(new Date(when))} at ${formatTime(when, tenant.timezone, true)}`,
+          status:
+            post.status === "scheduled"
+              ? null
+              : (post.review && REVIEW_LABELS[post.review]) || STATUS_LABELS[post.status],
+          places: (post.channels ?? []).filter(isPlace).map((place) => PLACE_RULES[place].label),
+          caption: post.caption ?? "",
+          pictures:
+            slidesToDraw > 0
+              ? []
+              : picturesFor(post)
+                  .map((id) => pictureOf.get(id))
+                  .filter((picture): picture is PictureUrl => !!picture),
+          slidesToDraw,
+          chipClass: CHIP[post.status] ?? CHIP.scheduled,
+        }}
+      />
+    );
+  };
 
   return (
     <>
