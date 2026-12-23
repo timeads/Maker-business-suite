@@ -14,6 +14,7 @@ const item = (over: Partial<ReturnItem> = {}): ReturnItem => ({
   priceCents: 2000,
   costCents: 1000,
   onHand: 20,
+  onOrder: 0,
   coverageDays: 30,
   reviewBufferDays: 7,
   safetyUnits: 0,
@@ -117,16 +118,34 @@ describe("stockOrDebt", () => {
         item({ id: "low", name: "Low", health: "under", suggestedQty: 40, unitsPerDay: 1 }),
         item({ id: "over", name: "Over", health: "over", excessUnits: 50 }),
         item({ id: "nocost", name: "No cost", costCents: null }),
+        item({
+          id: "coming",
+          name: "On its way",
+          health: "out",
+          onHand: 0,
+          onOrder: 78,
+          suggestedQty: 0,
+        }),
       ],
       [debt("Card", 2500)],
     );
-    expect(result.items.map((i) => i.id)).toEqual(["out", "over", "low", "slow", "nocost"]);
-    expect(result.monthlyBudgetCents).toBe(60_000 + 60_000 + 30_000);
+    expect(result.items.map((i) => i.id)).toEqual([
+      "out",
+      "coming",
+      "over",
+      "low",
+      "slow",
+      "nocost",
+    ]);
+    expect(result.monthlyBudgetCents).toBe(60_000 + 60_000 + 60_000 + 30_000);
     expect(result.monthlyBelowCents).toBe(3_000);
     expect(result.orderFirst.map((i) => i.id)).toEqual(["out", "low"]);
     expect(result.orderFirstCents).toBe(60_000 + 40_000);
     expect(result.weeklyLostCents).toBe(14_000);
     expect(result.cashToFreeCents).toBe(50_000);
+    // Out, but 78 on their way cover it: listed apart, never ordered again.
+    expect(result.coming.map((i) => i.id)).toEqual(["coming"]);
+    expect(result.onOrderCents).toBe(78_000);
   });
 });
 

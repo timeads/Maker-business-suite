@@ -31,6 +31,8 @@ export type ReturnItem = {
   priceCents: number | null;
   costCents: number | null;
   onHand: number;
+  /** Units on sent orders still to arrive. */
+  onOrder: number;
   coverageDays: number;
   reviewBufferDays: number;
   safetyUnits: number;
@@ -59,8 +61,10 @@ export type ItemReturn = ReturnItem & {
   monthlyBuyCents: number;
   /** Cash in stock above what the plan needs (overstock, or all of it when it stopped selling). */
   cashAboveNeedCents: number;
-  /** The suggested order, at cost. */
+  /** The suggested order, at cost (it already counts what's on its way). */
   orderCents: number;
+  /** What's on its way, at cost. */
+  onOrderCents: number;
 };
 
 export type DebtRate = { name: string; rateBp: number; balanceCents: number };
@@ -80,6 +84,10 @@ export type StockOrDebt = {
   orderFirstCents: number;
   /** Margin lost a week while the "order first" items that are out stay out. */
   weeklyLostCents: number;
+  /** Out or running low, but what's on its way already covers them: nothing more to order. */
+  coming: ItemReturn[];
+  /** Everything on its way, at cost: money already spoken for. */
+  onOrderCents: number;
   /** Cash that selling down overstock and stopped items would free, once. */
   cashToFreeCents: number;
 };
@@ -103,6 +111,7 @@ export function itemReturn(item: ReturnItem, dearestBp: number | null): ItemRetu
     monthlyBuyCents: cost === null ? 0 : round(cost * rate * 30),
     cashAboveNeedCents: Math.max(excessValue, stoppedValue),
     orderCents: cost === null ? 0 : cost * Math.max(0, item.suggestedQty),
+    onOrderCents: cost === null ? 0 : cost * Math.max(0, item.onOrder),
   };
   const missing =
     cost === null
@@ -168,6 +177,11 @@ export function stockOrDebt(
         b.weeklyMarginCents - a.weeklyMarginCents,
     )
     .slice(0, ORDER_FIRST_LIMIT);
+  const coming = figured
+    .filter(
+      (i) => (i.health === "out" || i.health === "under") && i.onOrder > 0 && i.suggestedQty <= 0,
+    )
+    .sort((a, b) => b.weeklyMarginCents - a.weeklyMarginCents);
   const sum = (list: ItemReturn[], pick: (i: ItemReturn) => number) =>
     list.reduce((total, i) => total + pick(i), 0);
   return {
@@ -186,6 +200,8 @@ export function stockOrDebt(
       (i) => i.weeklyMarginCents,
     ),
     cashToFreeCents: sum(figured, (i) => i.cashAboveNeedCents),
+    coming,
+    onOrderCents: sum(figured, (i) => i.onOrderCents),
   };
 }
 
@@ -199,6 +215,7 @@ export function returnItems(rows: StockRow[], reviewBufferDays: number): ReturnI
     priceCents: row.price === null ? null : Math.round(row.price * 100),
     costCents: row.cost.source === "none" ? null : row.cost.cost.cents,
     onHand: Number(row.item.on_hand ?? 0),
+    onOrder: row.onOrder,
     coverageDays: row.coverageDays,
     reviewBufferDays,
     safetyUnits: Number(row.item.safety_stock ?? 0),

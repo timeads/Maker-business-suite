@@ -81,6 +81,7 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
   );
   const money = (cents: number) => formatMoney(cents / 100, tenant.currency, false, true);
   const base = `/w/${tenant.slug}`;
+  const count = (units: number) => units.toLocaleString("en-US");
   const counts = (verdict: Verdict) => result.items.filter((i) => i.verdict === verdict).length;
   const dearest = result.dearest;
   const shown = result.items.slice(0, LIST_LIMIT);
@@ -128,7 +129,7 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
         </Card>
       )}
 
-      <StatGrid>
+      <StatGrid cols={5}>
         <Stat
           label="Stock budget a month"
           value={money(result.monthlyBudgetCents)}
@@ -155,11 +156,16 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
           value={money(result.cashToFreeCents)}
           note="Overstock and items that stopped selling, at cost: selling it down frees it once"
         />
+        <Stat
+          label="Already on its way"
+          value={money(result.onOrderCents)}
+          note="Sent orders still to arrive, at cost: already counted before anything more is suggested"
+        />
       </StatGrid>
 
       <Section
         title="Order these first"
-        description="Items worth stocking that are out or running low: out first, then your best sellers, then the most margin a week. Quantities are the reorder list's own."
+        description="Items worth stocking that are out or running low, even counting what's on its way: out first, then your best sellers, then the most margin a week. The amount to order is the reorder list's own, after what's on its way."
       >
         {result.orderFirst.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -172,7 +178,9 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
                 <tr>
                   <Th>Item</Th>
                   <Th>Stock</Th>
-                  <Th numeric>Order</Th>
+                  <Th numeric>On hand</Th>
+                  <Th numeric>On its way</Th>
+                  <Th numeric>Order more</Th>
                   <Th numeric>At cost</Th>
                   <Th numeric>Margin a week</Th>
                   <Th numeric>Yearly return</Th>
@@ -189,7 +197,9 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
                         {HEALTH_WORDS[item.health]}
                       </Badge>
                     </Td>
-                    <Td numeric>{item.suggestedQty.toLocaleString("en-US")}</Td>
+                    <Td numeric>{count(item.onHand)}</Td>
+                    <Td numeric>{item.onOrder > 0 ? count(item.onOrder) : "–"}</Td>
+                    <Td numeric>{count(item.suggestedQty)}</Td>
                     <Td numeric>{money(item.orderCents)}</Td>
                     <Td numeric>{money(item.weeklyMarginCents)}</Td>
                     <Td numeric>{item.returnBp === null ? "–" : percentFromBp(item.returnBp)}</Td>
@@ -198,6 +208,46 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
               </tbody>
             </Table>
           </TableScroll>
+        )}
+        {result.coming.length > 0 && (
+          <>
+            <h3 className="text-title-sm mt-2">Already on its way</h3>
+            <p className="text-muted-foreground text-sm">
+              Out or running low, but what you&apos;ve ordered covers them: nothing more to buy.
+            </p>
+            <TableScroll>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Item</Th>
+                    <Th>Stock</Th>
+                    <Th numeric>On hand</Th>
+                    <Th numeric>On its way</Th>
+                    <Th numeric>At cost</Th>
+                    <Th numeric>Margin a week</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.coming.map((item) => (
+                    <tr key={item.id}>
+                      <Td>
+                        <ItemName item={item} base={base} />
+                      </Td>
+                      <Td>
+                        <Badge tone={item.health === "out" ? "bad" : "waiting"}>
+                          {HEALTH_WORDS[item.health]}
+                        </Badge>
+                      </Td>
+                      <Td numeric>{count(item.onHand)}</Td>
+                      <Td numeric>{count(item.onOrder)}</Td>
+                      <Td numeric>{money(item.onOrderCents)}</Td>
+                      <Td numeric>{money(item.weeklyMarginCents)}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </TableScroll>
+          </>
         )}
         <p className="text-muted-foreground text-sm">
           Whatever is left after this and your usual buying can go to{" "}
@@ -218,6 +268,8 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
               <tr>
                 <Th>Item</Th>
                 <Th>What to do</Th>
+                <Th numeric>On hand</Th>
+                <Th numeric>On its way</Th>
                 <Th numeric>Margin</Th>
                 <Th numeric>Days on the shelf</Th>
                 <Th numeric>Yearly return</Th>
@@ -236,6 +288,8 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
                       {item.missing ?? VERDICT_WORDS[item.verdict]}
                     </Badge>
                   </Td>
+                  <Td numeric>{count(item.onHand)}</Td>
+                  <Td numeric>{item.onOrder > 0 ? count(item.onOrder) : "–"}</Td>
                   <Td numeric>
                     {item.marginCents === null || item.costCents === null
                       ? "–"
@@ -278,7 +332,10 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
             <p>
               Costs and sales rates are the reorder list&apos;s own: sold-out days are left out of
               the rate, and the cost is yours, else what deliveries cost, else the shop&apos;s.
-              Nothing here is saved, and nothing is ordered or paid by this page.
+              What&apos;s on its way is every sent order still to arrive: it counts toward
+              &quot;running low&quot; and comes off what to order more of, so a delivery already
+              coming is never bought twice. Nothing here is saved, and nothing is ordered or paid by
+              this page.
             </p>
           </CardContent>
         </Card>
