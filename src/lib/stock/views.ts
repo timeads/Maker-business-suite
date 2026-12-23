@@ -31,6 +31,7 @@ export const VIEWS = [
   ["nosales", "Dead Stock"],
   ["hidden", "Hidden"],
   ["atrisk", "At-risk Top Sellers"],
+  ["due", "Order now"],
   ["out", "Out of stock"],
   ["under", "Running low"],
   ["healthy", "Healthy"],
@@ -45,6 +46,7 @@ export const MAIN_VIEW_COUNT = 5;
 export const VIEW_NOTES: Partial<Record<ViewKey, string>> = {
   atrisk:
     "Your best sellers (the top fifth by what they bring in) that need ordering within a week.",
+  due: "Everything to order in the next two weeks, counting what's already on its way. Tick them and draft an order.",
   nosales: "Nothing sold in 90 days, and there's still some on the shelf.",
   hidden:
     "Out of sight and out of planning: hidden by you, by a rule under Settings → Stock, or by your shop. Press “Unhide” on any you hid yourself.",
@@ -67,6 +69,7 @@ export function viewRows(rows: StockRow[], today: string): Record<ViewKey, Stock
     nosales: listed.filter(isDeadStock),
     hidden: rows.filter((row) => !isListed(row)),
     atrisk: planned.filter((row) => isAtRisk(row, top, today)),
+    due: planned.filter((row) => row.due),
     out: byHealth("out"),
     under: byHealth("under"),
     healthy: byHealth("healthy"),

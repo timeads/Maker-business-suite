@@ -1445,7 +1445,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   yearly return on a dollar held (margin on cost × 365 ÷ days on the shelf,
   from the reorder rows' own rate, cost, cover, case and buffer) against the
   dearest active debt's rate from `loadDebtBook`; a month's buying split by
-  that line, "order these first" and cash above need. Read only, nothing
+  that line, "order these first" (the items `row.due` marks, the same rule
+  as Everything's "Order now" view and the Stock page, so what's on its way
+  is counted the one way, less those that earn less) and cash above need.
+  Everything shows the verdict per item in an "Against your debt" column for
+  the same people (`DebtCheck`, outside `COLUMNS`, never in the spreadsheet). Read only, nothing
   stored, no model call. A draft order shows the same figures beside each
   line for those people (`loadOrderAdvice` on the order page, words from
   `lib/stock/order-advice.ts`, pure): the verdict, units already on sent
@@ -1726,7 +1730,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   re-read through server actions, with a 20s poll as a fallback, so nothing
   depends on the live payload. Message text is rendered as text nodes and
   plain links, never as markup (`splitBody`). Other tools post heads-ups with
-  `postAlert()`, which must never throw. Pages that need the whole window
+  `postAlert()`, which must never throw; Bookings and Stock post none (the
+  owner's choice, `QUIET_APPS`): their pages show what needs doing. Only an
+  `urgent` one goes (the Michaels connection's key and safety-stop warnings). Pages that need the whole window
   live beside the `(app)` route group, not inside it.
 - Brand kit: a workspace has one or more brands (`brands`: name, slug, main
   or not, put away or not; never deleted, and posts, accounts and emails point

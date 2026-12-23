@@ -661,20 +661,35 @@ export function ArchiveButton({
 }
 
 /** "Delete this draft", with an "are you sure?" since there is no undo. */
-export function DeleteDraftButton({ slug, orderId }: { slug: string; orderId: string }) {
+export function DeleteDraftButton({
+  slug,
+  orderId,
+  reference,
+}: {
+  slug: string;
+  orderId: string;
+  /** Given on the Orders list: a small "Delete" on the draft's row, named in the question. */
+  reference?: string;
+}) {
   const [state, action] = useActionState(deleteDraftOrder.bind(null, slug, orderId), {});
   return (
     <form
       action={action}
       onSubmit={(event) => {
-        if (!window.confirm("Delete this draft for good? This can't be undone.")) {
+        const which = reference ? `draft ${reference}` : "this draft";
+        if (!window.confirm(`Delete ${which} for good? This can't be undone.`)) {
           event.preventDefault();
         }
       }}
       className="flex flex-col items-end gap-1 print:hidden"
     >
-      <SubmitButton variant="danger" size="sm" pendingText="Deleting…">
-        Delete this draft
+      <SubmitButton
+        variant={reference ? "ghost" : "danger"}
+        size="sm"
+        pendingText="Deleting…"
+        aria-label={reference ? `Delete draft ${reference}` : undefined}
+      >
+        {reference ? "Delete" : "Delete this draft"}
       </SubmitButton>
       {state.error && <span className="text-brick max-w-56 text-right text-xs">{state.error}</span>}
     </form>

@@ -43,6 +43,11 @@ export type ReturnItem = {
   isDeadStock: boolean;
   /** The engine's suggested order, raised to whole cases. */
   suggestedQty: number;
+  /**
+   * Its reorder date is within two weeks (`row.due`, the rule Everything's
+   * "Order now" and the Stock page use). It counts what's on its way.
+   */
+  due: boolean;
   topSeller: boolean;
 };
 
@@ -79,12 +84,12 @@ export type StockOrDebt = {
   monthlyBudgetCents: number;
   /** The same for items that earn less: the part that could go to debt instead. */
   monthlyBelowCents: number;
-  /** Items worth stocking that are out or running low, the most margin lost first. */
+  /** Items worth stocking whose reorder date is within two weeks, out of stock first. */
   orderFirst: ItemReturn[];
   orderFirstCents: number;
   /** Margin lost a week while the "order first" items that are out stay out. */
   weeklyLostCents: number;
-  /** Out or running low, but what's on its way already covers them: nothing more to order. */
+  /** Out or running low, but what's on its way covers them for now: nothing to order yet. */
   coming: ItemReturn[];
   /** Everything on its way, at cost: money already spoken for. */
   onOrderCents: number;
@@ -169,7 +174,7 @@ export function stockOrDebt(
     );
   const earns = figured.filter((i) => i.verdict === "protect" || i.verdict === "worth");
   const orderFirst = earns
-    .filter((i) => (i.health === "out" || i.health === "under") && i.suggestedQty > 0)
+    .filter((i) => i.due && i.suggestedQty > 0)
     .sort(
       (a, b) =>
         Number(b.health === "out") - Number(a.health === "out") ||
@@ -179,7 +184,10 @@ export function stockOrDebt(
     .slice(0, ORDER_FIRST_LIMIT);
   const coming = figured
     .filter(
-      (i) => (i.health === "out" || i.health === "under") && i.onOrder > 0 && i.suggestedQty <= 0,
+      (i) =>
+        (i.health === "out" || i.health === "under") &&
+        i.onOrder > 0 &&
+        !(i.due && i.suggestedQty > 0),
     )
     .sort((a, b) => b.weeklyMarginCents - a.weeklyMarginCents);
   const sum = (list: ItemReturn[], pick: (i: ItemReturn) => number) =>
@@ -224,6 +232,7 @@ export function returnItems(rows: StockRow[], reviewBufferDays: number): ReturnI
     excessUnits: row.health.excessUnits,
     isDeadStock: row.plan.isDeadStock,
     suggestedQty: row.suggestedQty,
+    due: row.due,
     topSeller: top.has(row.item.id),
   }));
 }

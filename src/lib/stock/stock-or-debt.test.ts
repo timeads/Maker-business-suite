@@ -23,6 +23,7 @@ const item = (over: Partial<ReturnItem> = {}): ReturnItem => ({
   excessUnits: 0,
   isDeadStock: false,
   suggestedQty: 0,
+  due: false,
   topSeller: false,
   ...over,
 });
@@ -113,9 +114,17 @@ describe("stockOrDebt", () => {
           topSeller: true,
           health: "out",
           suggestedQty: 60,
+          due: true,
           onHand: 0,
         }),
-        item({ id: "low", name: "Low", health: "under", suggestedQty: 40, unitsPerDay: 1 }),
+        item({
+          id: "low",
+          name: "Low",
+          health: "under",
+          suggestedQty: 40,
+          due: true,
+          unitsPerDay: 1,
+        }),
         item({ id: "over", name: "Over", health: "over", excessUnits: 50 }),
         item({ id: "nocost", name: "No cost", costCents: null }),
         item({
@@ -126,26 +135,38 @@ describe("stockOrDebt", () => {
           onOrder: 78,
           suggestedQty: 0,
         }),
+        // Out on the shelf, 78 coming, a suggestion for the next order, but
+        // its reorder date is weeks away: not "order first" yet.
+        item({
+          id: "later",
+          name: "Later",
+          health: "out",
+          onHand: -1,
+          onOrder: 78,
+          suggestedQty: 12,
+          due: false,
+        }),
       ],
       [debt("Card", 2500)],
     );
     expect(result.items.map((i) => i.id)).toEqual([
       "out",
+      "later",
       "coming",
       "over",
       "low",
       "slow",
       "nocost",
     ]);
-    expect(result.monthlyBudgetCents).toBe(60_000 + 60_000 + 60_000 + 30_000);
+    expect(result.monthlyBudgetCents).toBe(60_000 + 60_000 + 60_000 + 60_000 + 30_000);
     expect(result.monthlyBelowCents).toBe(3_000);
     expect(result.orderFirst.map((i) => i.id)).toEqual(["out", "low"]);
     expect(result.orderFirstCents).toBe(60_000 + 40_000);
     expect(result.weeklyLostCents).toBe(14_000);
     expect(result.cashToFreeCents).toBe(50_000);
     // Out, but 78 on their way cover it: listed apart, never ordered again.
-    expect(result.coming.map((i) => i.id)).toEqual(["coming"]);
-    expect(result.onOrderCents).toBe(78_000);
+    expect(result.coming.map((i) => i.id)).toEqual(["later", "coming"]);
+    expect(result.onOrderCents).toBe(156_000);
   });
 });
 

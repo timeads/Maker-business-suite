@@ -17,10 +17,12 @@ import {
   viewRows,
 } from "@/lib/stock/views";
 import { overstockUnits } from "@/lib/stock/plan";
+import { loadDebtBook } from "@/lib/dashboard/debt/data";
+import { returnItems, stockOrDebt } from "@/lib/stock/stock-or-debt";
 import { canManage } from "@/lib/tenants";
 import { loadOrderTracking, loadStock } from "../data";
 import { stockAccess } from "../gate";
-import { ItemsGrid } from "./grid";
+import { ItemsGrid, type DebtCheck } from "./grid";
 import { WidePage } from "@/components/ui/wide-page";
 
 export const metadata: Metadata = { title: "Everything in stock" };
@@ -50,9 +52,17 @@ export default async function StockItemsPage({
   const base = `/w/${tenant.slug}/stock`;
 
   const supabase = await createClient();
-  const [{ rows, suppliers, today, savedViews }, tracking] = await Promise.all([
+  // Stock or debt beside each item, for owners and admins who see costs
+  // (debts are theirs alone, and need Money).
+  const advises = canManage(role) && entitlements.seesCosts === true;
+  const [{ rows, suppliers, today, savedViews, settings }, tracking, debts] = await Promise.all([
     loadStock(supabase, tenant),
     loadOrderTracking(supabase, tenant),
+    advises && entitlements.can("module.dashboard")
+      ? loadDebtBook(supabase, tenant.id)
+          .then((book) => book.debts)
+          .catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   // A saved view fills in whatever the address doesn't say for itself. With
@@ -80,6 +90,33 @@ export default async function StockItemsPage({
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(query.page ?? "1", 10) || 1));
   const onPage = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  let debtCheck: DebtCheck | null = null;
+  if (advises) {
+    const check = stockOrDebt(
+      returnItems(rows, settings.review_buffer_days),
+      debts.map((d) => ({
+        name: d.name,
+        rateBp: d.rateBp,
+        needsRate: d.needsRate,
+        balance: d.balance,
+        status: d.status,
+      })),
+    );
+    const onPageIds = new Set(onPage.map((row) => row.item.id));
+    debtCheck = {
+      debt: check.dearest ? { name: check.dearest.name, rateBp: check.dearest.rateBp } : null,
+      href: `${base}/stock-or-debt`,
+      items: Object.fromEntries(
+        check.items
+          .filter((item) => onPageIds.has(item.id))
+          .map((item) => [
+            item.id,
+            { verdict: item.verdict, returnBp: item.returnBp, missing: item.missing },
+          ]),
+      ),
+    };
+  }
 
   // The view and search, carried by the sort links, the page links and the download.
   const keep = new URLSearchParams({ show });
@@ -124,6 +161,7 @@ export default async function StockItemsPage({
         sort={sort}
         currency={tenant.currency}
         overstock={overstockUnits(views.all)}
+        debtCheck={debtCheck}
         emptyText={
           rows.length === 0
             ? "Your shop's items appear here after the next sync."

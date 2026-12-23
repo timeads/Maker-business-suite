@@ -148,7 +148,7 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
           note={
             result.weeklyLostCents > 0
               ? `${money(result.weeklyLostCents)} of margin a week lost while they're out`
-              : `${result.orderFirst.length} item${result.orderFirst.length === 1 ? "" : "s"} out or running low`
+              : `${result.orderFirst.length} item${result.orderFirst.length === 1 ? "" : "s"} to order in the next two weeks`
           }
         />
         <Stat
@@ -165,11 +165,17 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
 
       <Section
         title="Order these first"
-        description="Items worth stocking that are out or running low, even counting what's on its way: out first, then your best sellers, then the most margin a week. The amount to order is the reorder list's own, after what's on its way."
+        description="Items worth stocking whose reorder date is in the next two weeks, the same dates as Everything (they count what's on its way): out first, then your best sellers, then the most margin a week. The amount is the reorder list's own."
       >
+        <p className="text-sm">
+          <Link className="text-link underline" href={`${base}/stock/items?show=due`}>
+            Open these on Everything
+          </Link>{" "}
+          to tick them and draft an order.
+        </p>
         {result.orderFirst.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Nothing worth stocking is out or running low.
+            Nothing worth stocking needs ordering in the next two weeks.
           </p>
         ) : (
           <TableScroll>
@@ -193,7 +199,15 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
                       <ItemName item={item} base={base} />
                     </Td>
                     <Td>
-                      <Badge tone={item.health === "out" ? "bad" : "waiting"}>
+                      <Badge
+                        tone={
+                          item.health === "out"
+                            ? "bad"
+                            : item.health === "under"
+                              ? "waiting"
+                              : "open"
+                        }
+                      >
                         {HEALTH_WORDS[item.health]}
                       </Badge>
                     </Td>
@@ -213,7 +227,8 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
           <>
             <h3 className="text-title-sm mt-2">Already on its way</h3>
             <p className="text-muted-foreground text-sm">
-              Out or running low, but what you&apos;ve ordered covers them: nothing more to buy.
+              Out or running low, but what you&apos;ve ordered covers them for now: nothing to buy
+              until their reorder date.
             </p>
             <TableScroll>
               <Table>
@@ -332,10 +347,11 @@ export default async function StockOrDebtPage({ params }: { params: Promise<{ sl
             <p>
               Costs and sales rates are the reorder list&apos;s own: sold-out days are left out of
               the rate, and the cost is yours, else what deliveries cost, else the shop&apos;s.
-              What&apos;s on its way is every sent order still to arrive: it counts toward
-              &quot;running low&quot; and comes off what to order more of, so a delivery already
-              coming is never bought twice. Nothing here is saved, and nothing is ordered or paid by
-              this page.
+              What&apos;s on its way is every sent order still to arrive: it pushes the reorder date
+              later and comes off what to order more of, so a delivery already coming is never
+              bought twice. &quot;Order these first&quot; is Everything&apos;s &quot;Order now&quot;
+              list, less the items that earn less than your debt costs. Nothing here is saved, and
+              nothing is ordered or paid by this page.
             </p>
           </CardContent>
         </Card>

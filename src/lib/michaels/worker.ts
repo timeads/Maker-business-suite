@@ -308,7 +308,8 @@ export async function runClaimedLook(look: ClaimedLook, deps: LookDeps): Promise
         p_tenant_id: look.tenant_id,
         p_key: alert.key,
       });
-      if (fresh === true) await postAlert(admin, look.tenant_id, "stock", alert.text);
+      if (fresh === true)
+        await postAlert(admin, look.tenant_id, "stock", alert.text, null, { urgent: true });
     }
   } catch (err) {
     console.error(

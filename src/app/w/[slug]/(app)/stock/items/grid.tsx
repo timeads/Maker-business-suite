@@ -31,6 +31,62 @@ import {
 } from "../actions";
 import { RequestKey, Result } from "../forms";
 
+/**
+ * Stock or debt beside each item (owners and admins who see costs): how much
+ * a dollar held in it earns a year against the dearest debt's rate. Worked
+ * out on the server by `stockOrDebt`; null for everyone else.
+ */
+export type DebtCheck = {
+  debt: { name: string; rateBp: number } | null;
+  href: string;
+  items: Record<
+    string,
+    {
+      verdict: "protect" | "worth" | "below" | "unknown";
+      returnBp: number | null;
+      missing: string | null;
+    }
+  >;
+};
+
+const DEBT_BADGES: Record<
+  DebtCheck["items"][string]["verdict"],
+  { words: string; tone: BadgeTone }
+> = {
+  protect: { words: "Keep in stock first", tone: "good" },
+  worth: { words: "Worth stocking", tone: "open" },
+  below: { words: "Earns less than your debt", tone: "waiting" },
+  unknown: { words: "Can't tell yet", tone: "closed" },
+};
+
+const yearlyPercent = (bp: number) => {
+  const value = bp / 100;
+  return `${value >= 10 ? Math.round(value).toLocaleString("en-US") : value.toFixed(1)}%`;
+};
+
+function DebtCell({ check, id }: { check: DebtCheck; id: string }) {
+  const item = check.items[id];
+  if (!item) return <span className="text-muted-foreground">–</span>;
+  const badge = DEBT_BADGES[item.verdict];
+  const against = check.debt
+    ? ` (${check.debt.name} costs ${yearlyPercent(check.debt.rateBp)})`
+    : "";
+  return (
+    <span
+      title={
+        item.returnBp !== null
+          ? `Earns about ${yearlyPercent(item.returnBp)} a year on what it costs to keep${against}`
+          : (item.missing ?? undefined)
+      }
+    >
+      <Badge tone={badge.tone}>{badge.words}</Badge>
+      <span className="text-muted-foreground mt-0.5 block text-xs whitespace-nowrap">
+        {item.returnBp !== null ? `${yearlyPercent(item.returnBp)} a year` : item.missing}
+      </span>
+    </span>
+  );
+}
+
 const TONES: Record<GridRow["health"], BadgeTone> = {
   out: "bad",
   under: "waiting",
@@ -349,6 +405,7 @@ export function ItemsGrid({
   currency,
   emptyText,
   overstock,
+  debtCheck = null,
 }: {
   slug: string;
   rows: GridRow[];
@@ -372,6 +429,7 @@ export function ItemsGrid({
   currency: string;
   emptyText: string;
   overstock: number;
+  debtCheck?: DebtCheck | null;
 }) {
   const base = `/w/${slug}/stock`;
   const [state, action] = useActionState(bulkItems.bind(null, slug), {});
@@ -995,6 +1053,20 @@ export function ItemsGrid({
                     </th>
                   );
                 })}
+                {debtCheck && (
+                  <th
+                    className="px-3 py-2 font-semibold whitespace-nowrap"
+                    title={
+                      debtCheck.debt
+                        ? `A year's return on a dollar held, against ${debtCheck.debt.name} at ${yearlyPercent(debtCheck.debt.rateBp)}`
+                        : "A year's return on a dollar held"
+                    }
+                  >
+                    <Link href={debtCheck.href} className="hover:text-foreground">
+                      Against your debt
+                    </Link>
+                  </th>
+                )}
                 {canEdit && <th className="w-16 px-3 py-2" />}
               </tr>
             </thead>
@@ -1031,6 +1103,11 @@ export function ItemsGrid({
                       {cell(row, column.key)}
                     </td>
                   ))}
+                  {debtCheck && (
+                    <td className="px-3 py-2.5">
+                      <DebtCell check={debtCheck} id={row.id} />
+                    </td>
+                  )}
                   {canEdit && (
                     <td className="px-3 py-2.5 text-right">
                       <HideButton slug={slug} row={row} />

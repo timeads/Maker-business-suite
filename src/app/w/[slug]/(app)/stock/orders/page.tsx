@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { cn } from "@/lib/utils";
 import { loadOrderList } from "../data";
-import { NewOrderForm } from "../forms";
+import { DeleteDraftButton, NewOrderForm } from "../forms";
 import { stockAccess } from "../gate";
 import { WidePage } from "@/components/ui/wide-page";
 
@@ -70,6 +70,9 @@ export default async function StockOrdersPage({
     archived_at: string | null;
   }[];
   const base = `/w/${tenant.slug}/stock/orders`;
+  // Drafts never emailed or checked in can be deleted from their row (the
+  // database refuses any other).
+  const canDelete = canManage(role) && entitlements.canWrite;
   // Orders just drafted from the items ticked under Everything.
   const fresh = new Set(
     (flags.new ?? "")
@@ -228,6 +231,11 @@ export default async function StockOrdersPage({
                     <th className="py-2 pr-3 font-semibold">Status</th>
                     <th className="py-2 pr-3 font-semibold">Shipping</th>
                     <th className="py-2 text-right font-semibold">Value</th>
+                    {canDelete && (
+                      <th className="py-2 pl-3">
+                        <span className="sr-only">Delete</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-border divide-y">
@@ -290,6 +298,17 @@ export default async function StockOrdersPage({
                         <td className="py-2.5 text-right tabular-nums">
                           {order.value ? formatMoney(Number(order.value), tenant.currency) : "–"}
                         </td>
+                        {canDelete && (
+                          <td className="py-1.5 pl-3 text-right">
+                            {order.status === "draft" && (
+                              <DeleteDraftButton
+                                slug={tenant.slug}
+                                orderId={order.id}
+                                reference={order.reference}
+                              />
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
