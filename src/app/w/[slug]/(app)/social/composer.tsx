@@ -383,6 +383,9 @@ export function Composer({
         setFinishing(words);
         setPreparing(words);
         const second = new FormData(form, submitter);
+        // The buttons are off while this runs, and a button that's off isn't in a form's
+        // data: say which one was pressed, or the save takes it as "Save as draft".
+        second.set("intent", intent);
         second.set("post_id", saved.postId);
         second.set("slides_changed", "0");
         second.delete("photos");
