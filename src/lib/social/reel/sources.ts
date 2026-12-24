@@ -12,6 +12,8 @@ const choice = z.object({ id: z.string(), name: z.string() });
 const sourceSchema = z.object({
   name: z.string(),
   about: z.string(),
+  /** What its videos look like when nothing is wrong, for the reviewer. */
+  looks: z.string().min(1),
   presets: z.array(choice).min(1),
   scenes: z.array(choice).min(1),
   lengths: z.array(z.union([z.literal(15), z.literal(30)])).min(1),

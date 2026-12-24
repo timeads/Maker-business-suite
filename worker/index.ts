@@ -117,6 +117,7 @@ import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
 import { drainBillsCalendars } from "../src/lib/stock/balance/calendar-worker";
 import { drainStitchDesigns } from "../src/lib/stitch/worker";
 import { drainReelRenders } from "../src/lib/social/reel/worker";
+import { drainVideoReviews } from "../src/lib/social/reel/review-worker";
 
 const POLL_MS = 5_000;
 const SCHEDULE_EVERY_MS = 5 * 60 * 1000;
@@ -652,6 +653,13 @@ const startStitchDesigns = () =>
  * deployment has a render service (RENDER_URL and RENDER_TOKEN).
  */
 const startReelRenders = () => drainReelRenders(getAdminClient());
+
+/**
+ * The reviewer's look at each video made from an app (docs/social-autopilot.md):
+ * writes down what it found, and nothing else. Before the next video is made,
+ * since both need the render service.
+ */
+const startVideoReviews = () => drainVideoReviews(getAdminClient());
 
 /**
  * Adds deliveries that were checked in to the shop's own count, for
@@ -1462,6 +1470,7 @@ async function main() {
       (await attempt(syncBookingCalendars, 0)) +
       (await attempt(syncBillsCalendars, 0)) +
       (await attempt(startStitchDesigns, 0)) +
+      (await attempt(startVideoReviews, 0)) +
       (await attempt(startReelRenders, 0));
 
     if (Date.now() - lastPostStats > POST_STATS_EVERY_MS) {

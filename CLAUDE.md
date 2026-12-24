@@ -1217,6 +1217,15 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   video whose `checks` aren't clean. Never an app's name in the suite's code
   paths. Keep `tests/db/social-video-sources.test.ts`,
   `render/check.test.mjs` and `render/sources.test.mjs` passing.
+  Step 2, the checks a person sees on it: filing the draft queues one
+  `social_video_reviews` row; the worker (`reel/review-worker.ts`) gets stills
+  from the render service (`POST /look`) and asks `reel/reviewer.ts`, where
+  code (`settle`) decides: anything not wholly looked at is `broken`, never
+  `passed`. A look belongs to a fingerprint of the files and words. Repeats
+  and each place's rules are pure code on read (`reel/repeat.ts`). None of it
+  schedules, posts or changes a post. Keep
+  `tests/db/social-video-reviews.test.ts` and the three `reel/*.test.ts`
+  beside them passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

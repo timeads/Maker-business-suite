@@ -25,7 +25,7 @@ WORKDIR /home/worker
 RUN cd pipeline && printf '{"name":"contentskills-pipeline","private":true,"type":"module"}\n' > package.json \
     && node pipeline/setup.mjs \
     && echo "$(find /home/worker/pipeline/.tools/browser -name chrome-headless-shell -type f | head -1)" > /home/worker/chrome-bin
-COPY --chown=worker chrome-wrapper.sh start.sh plan.mjs film.mjs check.mjs sources.mjs server.mjs NOTICE /home/worker/render/
+COPY --chown=worker chrome-wrapper.sh start.sh plan.mjs film.mjs check.mjs look.mjs sources.mjs server.mjs NOTICE /home/worker/render/
 COPY --chown=worker sources /home/worker/render/sources
 RUN chmod +x /home/worker/render/chrome-wrapper.sh /home/worker/render/start.sh
 ENV CHROME_PATH=/home/worker/render/chrome-wrapper.sh PIPELINE_DIR=/home/worker/pipeline PORT=8080

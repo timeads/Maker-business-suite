@@ -2,12 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
-import { Label, Select } from "@/components/ui/input";
+import { Label, Select, Textarea } from "@/components/ui/input";
 import { SaveButton } from "@/components/ui/save-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { VideoSource } from "@/lib/social/reel/sources";
 import { saveVideoSources } from "./actions";
-import { makeReel, makeVideo, type ReelState } from "./reel-actions";
+import { checkVideoAgain, makeReel, makeVideo, noteMissed, type ReelState } from "./reel-actions";
 
 /** "Make a reel": a short video from the project's photos and clips, filed as a draft. */
 export function MakeReelForm({
@@ -154,11 +154,67 @@ export function MakeVideoForm({
       <p className="text-muted-foreground text-xs">
         {left <= 0
           ? "You've made all the reels and videos your plan includes this month."
-          : "Every one comes out different, even with the same choices. It's checked for silence, blank or frozen pictures and unsafe flashing, then arrives as a draft; nothing is posted until you schedule it."}
+          : "Every one comes out different, even with the same choices. It's checked for silence, blank or frozen pictures and unsafe flashing, then arrives as a draft that Claude looks over too (a little of your AI allowance each time); nothing is posted until you schedule it."}
       </p>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
     </form>
+  );
+}
+
+/** "Check again": one more look, for a video or words that changed, or a look that broke. */
+export function CheckAgainForm({
+  slug,
+  postId,
+  first,
+}: {
+  slug: string;
+  postId: string;
+  first: boolean;
+}) {
+  const [state, action] = useActionState<ReelState, FormData>(
+    checkVideoAgain.bind(null, slug, postId),
+    {},
+  );
+  return (
+    <form action={action} className="flex flex-col items-start gap-2">
+      <SubmitButton variant="outline" size="sm" pendingText="Asking…">
+        {first ? "Check it" : "Check again"}
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+    </form>
+  );
+}
+
+/** "It missed something": kept, and shown to the reviewer from then on. */
+export function MissedForm({
+  slug,
+  postId,
+  reviewId,
+}: {
+  slug: string;
+  postId: string;
+  reviewId: string;
+}) {
+  const [state, action] = useActionState<ReelState, FormData>(
+    noteMissed.bind(null, slug, postId, reviewId),
+    {},
+  );
+  return (
+    <details>
+      <summary className="text-link w-fit cursor-pointer">It missed something</summary>
+      <form action={action} className="mt-2 flex flex-col items-start gap-2">
+        <Label htmlFor="missed">What did it miss?</Label>
+        <Textarea id="missed" name="missed" rows={2} maxLength={500} required />
+        <p className="text-muted-foreground text-xs">
+          Claude is shown this on every video it checks from now on.
+        </p>
+        <SubmitButton variant="outline" size="sm" pendingText="Saving…">
+          Save
+        </SubmitButton>
+        <FormMessage>{state.error}</FormMessage>
+      </form>
+    </details>
   );
 }
 
