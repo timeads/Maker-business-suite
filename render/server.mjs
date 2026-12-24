@@ -7,6 +7,7 @@
 //                  pictures and sound), measured before it goes anywhere:
 //                  one that fails the technical check is never uploaded
 //                  (docs/social-autopilot.md)
+//   POST /look     stills from one finished video, for the reviewer
 //   GET  /health   {ok, busy}
 //
 // It holds no secrets but its own RENDER_TOKEN and has no database: the
@@ -31,6 +32,7 @@ import {
   readProbe,
 } from "./check.mjs";
 import { filmSource } from "./film.mjs";
+import { checkLook, stillArgs, stillTimes } from "./look.mjs";
 import { checkRequest, cutShots, finishArgs, projectFiles, trackArgs } from "./plan.mjs";
 import { checkFilm, joinArgs, loadSources } from "./sources.mjs";
 
@@ -211,6 +213,32 @@ async function film(job) {
   }
 }
 
+/** Stills from a finished video, as JPEGs in base64, with when each one is. */
+async function look(job) {
+  const work = await mkdtemp(join(tmpdir(), "look-"));
+  try {
+    const file = join(work, "video.mp4");
+    await fetchTo(job.url, file);
+    const length = await seconds(file).catch(() => NaN);
+    if (!(length > 0)) throw new Problem("media", "no length");
+    const stills = [];
+    for (const at of stillTimes(length)) {
+      const still = join(work, "still.jpg");
+      // One that comes out empty mustn't be mistaken for the one before it.
+      await rm(still, { force: true });
+      try {
+        await run("ffmpeg", stillArgs(file, at, still), { timeout: 60_000 });
+        stills.push({ at, jpeg: (await readFile(still)).toString("base64") });
+      } catch (err) {
+        throw new Problem("media", err.tail ?? err.message);
+      }
+    }
+    return { ok: true, seconds: length, stills };
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
 async function render(job) {
   const work = await mkdtemp(join(tmpdir(), "reel-"));
   const project = `reel-${randomBytes(6).toString("hex")}`;
@@ -284,11 +312,17 @@ function reply(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+/** What can be asked for, one at a time. */
+const JOBS = {
+  "/render": { check: (b) => checkRequest(b, HOST), run: render, did: "made", what: "reel" },
+  "/film": { check: (b) => checkFilm(b, HOST, SOURCES), run: film, did: "made", what: "video" },
+  "/look": { check: (b) => checkLook(b, HOST), run: look, did: "looked at", what: "video" },
+};
+
 const server = createServer((req, res) => {
   if (req.method === "GET" && req.url === "/health") return reply(res, 200, { ok: true, busy });
-  const filming = req.url === "/film";
-  if (req.method !== "POST" || !(filming || req.url === "/render"))
-    return reply(res, 404, { ok: false });
+  const kind = req.method === "POST" && Object.hasOwn(JOBS, req.url) ? JOBS[req.url] : null;
+  if (!kind) return reply(res, 404, { ok: false });
   if (!authorised(req.headers.authorization)) return reply(res, 401, { ok: false });
   if (busy) return reply(res, 409, { ok: false, code: "busy" });
   busy = true;
@@ -319,7 +353,7 @@ const server = createServer((req, res) => {
     let job;
     try {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      job = filming ? checkFilm(body, HOST, SOURCES) : checkRequest(body, HOST);
+      job = kind.check(body);
     } catch {
       return refuse(400);
     }
@@ -329,9 +363,9 @@ const server = createServer((req, res) => {
       JOB_LIMIT_MS + 60_000,
     );
     try {
-      const out = await (filming ? film(job) : render(job));
+      const out = await kind.run(job);
       console.log(
-        `render: made a ${out.seconds}s ${filming ? "video" : "reel"} in ${Math.round((Date.now() - started) / 1000)}s`,
+        `render: ${kind.did} a ${out.seconds}s ${kind.what} in ${Math.round((Date.now() - started) / 1000)}s`,
       );
       answer(200, out);
     } catch (err) {

@@ -10,12 +10,14 @@ import { publicAssetUrl } from "@/lib/social/worker";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { HowWorkedOut } from "@/components/setup/how-worked-out";
+import { loadVideoChecks } from "@/lib/social/reel/checks";
 import { scheduleExplained, targetExplained } from "@/lib/social/explain";
 import { Composer, DeletePostForm, RetryPostForm, SettleTargetForm } from "../composer";
 import { socialAccess } from "../gate";
 import { SendBackForm } from "../review-forms";
 import { RedraftForm, RestoreVersionForm } from "../draft-forms";
 import { AddStoryForm, PostAgainForm } from "../format-forms";
+import { VideoChecksCard } from "../video-checks";
 import {
   REVIEW_LABELS,
   STATUS_LABELS,
@@ -97,6 +99,7 @@ export default async function PostPage({
       .limit(10),
   ]);
   if (!post) notFound();
+  const videoChecks = (await loadVideoChecks(supabase, tenant, [id])).get(id);
   // The Story beside this post, if one was made.
   const { data: storyRow } = await supabase
     .from("social_posts")
@@ -297,6 +300,15 @@ export default async function PostPage({
             </>
           )}
         </p>
+      )}
+
+      {videoChecks && (
+        <VideoChecksCard
+          slug={tenant.slug}
+          postId={post.id as string}
+          checks={videoChecks}
+          canAsk={entitlements.canWrite && ["draft", "scheduled"].includes(post.status as string)}
+        />
       )}
 
       {entitlements.canWrite &&

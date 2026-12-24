@@ -1,6 +1,7 @@
 {
   "name": "Unwell frequencies",
   "about": "One hundred chaotic systems playing ambient and rave music, with the picture they make.",
+  "looks": "Loud, flat colors with jittering line drawings, sound waves, particles, kaleidoscope patterns, halftone dots, and cartoon eyes and flowers. It smears, tears, tilts and glitches on purpose, and shapes run off the edges. Over the middle or lower part is a stack of small dark labels in a typewriter face, like lines of code: tempo, key, chaos, then an instrument on each line (kick, clap, hat, bass, acid, lead, pluck, pad) with a pattern of x's and dots, names such as lorenz, rossler, halvorsen, dadras and thomas, and numbers. The labels may shake, slant, overlap a little and change from still to still.",
   "presets": [
     { "id": "night-bus", "name": "Night bus", "film": { "patch": "Night bus" } },
     { "id": "cathedral-leak", "name": "Cathedral leak", "film": { "patch": "Cathedral leak" } },

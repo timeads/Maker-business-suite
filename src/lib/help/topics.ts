@@ -1146,8 +1146,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       "An owner or admin switches the app on under Settings → Social & emails → Videos from apps.",
       "Open Social → Videos. Pick a sound, a scene and a length, then press “Make a video”.",
       "It takes several minutes. When it's ready, press “Open the draft”, write the caption and schedule it.",
+      "Look at “Checks on this video” on the draft. After changing the words, press “Check again”.",
     ],
     notes: [
+      "Claude looks at stills from the video and at your words for mistakes, and the page warns you about repeats and each network's rules. These only point things out; you decide.",
+      "Claude can't hear the sound, so have a listen yourself. Each look uses a little of your AI allowance.",
+      "If a check passed and shouldn't have, press “It missed something” and say what. Claude is shown that from then on.",
       "Every video is checked for silence, blank or frozen pictures, distorted sound and unsafe flashing. One that fails is thrown away and the page says why.",
       "Videos count toward the same monthly number as reels.",
       "Nothing is posted until you schedule it.",

@@ -1,6 +1,6 @@
 # Social autopilot: videos that make, check and post themselves
 
-Plan, 24 Dec 2026. Step 1 is built; the rest is not. It was asked for by the owner, for
+Plan, 24 Dec 2026. Steps 1 and 2 are built; the rest is not. It was asked for by the owner, for
 three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
 that share **one brand** with one TikTok and one Instagram account. It
 is built as part of Social, for any workspace, with nothing about those apps
@@ -20,7 +20,7 @@ a second way in, off until an owner switches it on.
 | A render service                           | Built for project reels (`render/`). Photos and clips only, and the sound track is silent                                          |
 | Learning from results                      | Partly. Facebook and Instagram only; opening line, kind and topic (`post-stats.ts`, `results.ts`)                                  |
 | Videos made from an app, with its sound    | Step 1, below                                                                                                                      |
-| Checks on a finished video                 | The technical check (step 1, below)                                                                                                |
+| Checks on a finished video                 | All three, shown to a person (steps 1 and 2)                                                                                       |
 | Posting with nobody pressing               | Not built, and refused on purpose today                                                                                            |
 
 ## The rule this changes
@@ -133,7 +133,7 @@ video and caption are handed over to post from the phone.
 
 1. **Unwell frequencies as a video source**, with sound, and "Make a video" by
    hand: it arrives as a draft. Technical check included. **Built**, below.
-2. **Reviewer and repeat check**, shown on every made video.
+2. **Reviewer and repeat check**, shown on every made video. **Built**, below.
 3. **The other two apps.**
 4. **Autopilot**: first "Ask me first", then "Automatic" for a series, on
    Instagram. A suggested start is three posts a week.
@@ -169,6 +169,46 @@ To go live: apply `20270406000100_social_video_sources.sql`, then deploy the
 render service again (it is uploaded by hand, see
 [reels-plan.md](reels-plan.md)), then the web and worker. An older render
 service answers "not found", which becomes a failed video, never a draft.
+
+## Step 2, as built
+
+The checks point things out on Social → Videos and on the post itself. In this
+step they advise: a person can still schedule a post they flagged. Refusing to
+post, trying again by itself and the weekly limit belong to step 4.
+
+- **A look is queued with the draft.** Filing a video from a source puts one
+  row in `social_video_reviews`, by a trigger, in the same step.
+- **Stills come from the very file that would be posted.** The worker asks the
+  render service's `POST /look` for eight, the first and last picture
+  included, through a short-lived link. It shares the service's one-at-a-time
+  lock; when that is busy the look goes back in line.
+- **The reviewer** (`src/lib/social/reel/reviewer.ts`) sees the stills, what
+  the app normally looks like (`looks` in `source.json`), the measured sound,
+  the words for every place, the brand's name and site, and the last ten
+  things people said it missed. It isn't told anything about why the video or
+  words were chosen.
+- **Code decides** (`settle`): it must have described every still and found
+  nothing. A refusal, an answer cut short, no allowance left, a timeout or an
+  error is "Couldn't be checked", never a pass. Nothing is retried by itself.
+- **A look belongs to a fingerprint** of the post's files and words, taken when
+  it is claimed. Change either and the page says "Changed since its check" and
+  offers "Check again" (ten a day for one post, since each uses AI allowance).
+  The same file and words can't be asked about twice for a better answer.
+- **"It missed something"** keeps a person's words on a look that passed. They
+  can only make the reviewer look harder; they never excuse anything.
+- **Repeats and rules** (`src/lib/social/reel/repeat.ts`) is plain code, worked
+  out when the page is read, against the brand's posts that went out or are
+  scheduled: the same sound and scene within 14 days, nearly the same caption
+  or the same opening line within 60, the wrong brand, no place picked, no
+  caption of its own, and each network's own limits (`checkPlace`).
+
+What it can't do: hear the sound, see what happens between two stills, or
+promise it catches everything. How well it judges should be watched on real
+videos before step 4 leans on it.
+
+To go live: apply `20270407000100_social_video_reviews.sql`, then deploy the
+render service from this code, then the web and worker. An older render service
+answers "not found", which becomes "Couldn't be checked".
 
 ## For the owner
 

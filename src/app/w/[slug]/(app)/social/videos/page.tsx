@@ -11,6 +11,7 @@ import {
   videoRecipeSchema,
   videoWords,
 } from "@/lib/social/reel/sources";
+import { loadVideoChecks } from "@/lib/social/reel/checks";
 import { REELS_OFF } from "@/lib/social/reel/words";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +19,7 @@ import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../gate";
 import { MakeVideoForm } from "../reel-forms";
 import { REEL_STATUS } from "../shared";
+import { checksInShort } from "../video-checks";
 
 export const metadata: Metadata = { title: "Videos" };
 
@@ -64,6 +66,11 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
   ]);
   const sources = sourcesOn(config?.body);
   const videos = (rows ?? []) as VideoRow[];
+  const checks = await loadVideoChecks(
+    supabase,
+    tenant,
+    videos.flatMap((v) => (v.post_id ? [v.post_id] : [])),
+  );
   const limit = entitlements.limit("reels");
   const left = Math.max(0, limit - Number(used ?? 0));
   const day = new Intl.DateTimeFormat("en-US", {
@@ -127,6 +134,8 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
             <ul className="divide-border flex flex-col divide-y">
               {videos.map((video) => {
                 const recipe = videoRecipeSchema.safeParse(video.recipe);
+                const checked = video.post_id ? checks.get(video.post_id) : undefined;
+                const short = checked ? checksInShort(checked) : null;
                 const words = recipe.success ? videoWords(video.source, recipe.data) : null;
                 return (
                   <li key={video.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
@@ -140,6 +149,7 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
                     {video.status === "failed" && video.problem && (
                       <span className="min-w-0 basis-full">{video.problem}</span>
                     )}
+                    {short && <Badge tone={short.tone}>{short.words}</Badge>}
                     {video.post_id && (
                       <Link href={`${base}/social/${video.post_id}`} className="text-link">
                         Open the draft

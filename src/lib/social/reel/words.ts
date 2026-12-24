@@ -77,3 +77,19 @@ export function checkProblem(codes: string[]): string {
 }
 
 export const REELS_OFF = "Reels aren't switched on for this workspace yet. They will be soon.";
+
+/** The words for a refused "Check again" or "It missed something". */
+const REVIEW_REFUSALS: Record<string, string> = {
+  review_waiting: "It's already being checked. Look again in a minute or two.",
+  already_reviewed: "This video and these words have already been checked.",
+  already_out: "This post has already gone out.",
+  too_many_reviews: "This video has been checked ten times today. Try again tomorrow.",
+  needs_words: "Say what it missed.",
+  "Video not found": "That video isn't here any more.",
+  "Review not found": "That check isn't here any more.",
+};
+
+export function videoReviewRefusal(message: string | undefined | null): string {
+  const key = Object.keys(REVIEW_REFUSALS).find((k) => (message ?? "").includes(k));
+  return key ? REVIEW_REFUSALS[key] : "That didn't work. Try again in a moment.";
+}

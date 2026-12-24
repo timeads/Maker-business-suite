@@ -6,8 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { reelService } from "@/lib/social/reel/service";
 import { VIDEO_SOURCES, offers } from "@/lib/social/reel/sources";
-import { REELS_OFF, reelRefusal } from "@/lib/social/reel/words";
+import { REELS_OFF, reelRefusal, videoReviewRefusal } from "@/lib/social/reel/words";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenants";
 
 /**
@@ -100,4 +101,47 @@ export async function makeVideo(
     message:
       "Your video is on its way. It takes several minutes; it'll be a draft here and in Social when it's ready.",
   };
+}
+
+/** "Check again" on a video from an app: the worker takes one more look. */
+export async function checkVideoAgain(
+  slug: string,
+  postId: string,
+  _prev: ReelState,
+  _formData: FormData,
+): Promise<ReelState> {
+  const ctx = await asker(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!UUID.test(postId)) return { error: videoReviewRefusal("Video not found") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("request_social_video_review", {
+    p_tenant_id: ctx.tenant.id,
+    p_post_id: postId,
+  });
+  if (error) return { error: videoReviewRefusal(error.message) };
+  revalidatePath(`/w/${slug}/social/${postId}`);
+  revalidatePath(`/w/${slug}/social/videos`);
+  return {};
+}
+
+/** "It missed something": the person's own words, shown to the reviewer from then on. */
+export async function noteMissed(
+  slug: string,
+  postId: string,
+  reviewId: string,
+  _prev: ReelState,
+  formData: FormData,
+): Promise<ReelState> {
+  const ctx = await asker(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!UUID.test(reviewId)) return { error: videoReviewRefusal("Review not found") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("note_social_video_miss", {
+    p_tenant_id: ctx.tenant.id,
+    p_review_id: reviewId,
+    p_missed: String(formData.get("missed") ?? ""),
+  });
+  if (error) return { error: videoReviewRefusal(error.message) };
+  revalidatePath(`/w/${slug}/social/${postId}`);
+  return {};
 }

@@ -62,7 +62,8 @@ type BrandWords = { name: string; site: string | null };
 
 class ReelFailure extends Error {}
 
-const inFlight = new Set<string>();
+/** What the render service is busy with for this worker: one thing at a time. */
+export const inFlight = new Set<string>();
 
 type AssetRow = {
   id: string;
