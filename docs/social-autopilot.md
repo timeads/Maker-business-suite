@@ -162,6 +162,12 @@ Each step has its own migration, cross-tenant tests and pull request.
 - What was measured is kept (`reel_renders.checks`), and
   `file_social_video_draft` refuses a video without a clean one. It files ONE
   draft; nothing is scheduled or posted, and nothing is retried by itself.
+- A video can take longer to make than Node's `fetch` waits for a first word (5
+  minutes), so after a minute the service sends its headers and then a space
+  every minute. From then on `ok` in the answer says how it went, not the
+  status.
+- The service joins and measures a second of test video when it starts, and
+  doesn't start if it can't: the image's ffmpeg is older than a laptop's.
 - The flashing check follows the WCAG measure on a small copy of each frame.
   It is a careful screen, not a certified photosensitivity test.
 

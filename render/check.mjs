@@ -22,6 +22,9 @@ export const LIMITS = {
   bytes: 50 * 1024 * 1024,
 };
 
+// `framelog=verbose` keeps ebur128 from printing every frame. `quiet` would too,
+// but only from ffmpeg 6 on, and the service's image has 5.1.
+
 /** The one pass: decodes all of it, prints what the filters find, and pipes small pictures out. */
 export function measureArgs(file) {
   return [
@@ -37,7 +40,7 @@ export function measureArgs(file) {
     `[0:v]split[a][b];[a]blackdetect=d=${LIMITS.black}:pix_th=0.08,` +
       `freezedetect=n=0.0005:d=${LIMITS.frozen},nullsink;` +
       `[b]scale=${GRID.w}:${GRID.h}:flags=area,format=rgb24[small];` +
-      `[0:a]silencedetect=n=-50dB:d=${LIMITS.silence},ebur128=peak=true:framelog=quiet[sound]`,
+      `[0:a]silencedetect=n=-50dB:d=${LIMITS.silence},ebur128=peak=true:framelog=verbose[sound]`,
     "-map",
     "[small]",
     "-f",
@@ -59,7 +62,7 @@ export function loudnessArgs(sound, sampleRate) {
     "-i",
     sound,
     "-af",
-    "ebur128=peak=true:framelog=quiet",
+    "ebur128=peak=true:framelog=verbose",
     "-f",
     "null",
     "-",

@@ -4,6 +4,8 @@ import {
   clippedShare,
   countFlashes,
   gainFor,
+  loudnessArgs,
+  measureArgs,
   overBy,
   problemsIn,
   readLoudness,
@@ -25,6 +27,14 @@ const LIGHT = [200, 200, 200];
 /** `times` flashes in one second at 30 frames a second. */
 const flashing = (times, a = DARK, b = LIGHT) =>
   Array.from({ length: 30 }, (_, f) => (Math.floor((f * times * 2) / 30) % 2 ? b : a));
+
+describe("what ffmpeg is asked", () => {
+  it("uses nothing newer than the service's own ffmpeg, 5.1", () => {
+    const asked = [...measureArgs("v.mp4"), ...loudnessArgs("s.pcm", 44100)].join(" ");
+    expect(asked).toContain("framelog=verbose");
+    expect(asked).not.toContain("framelog=quiet");
+  });
+});
 
 describe("flashing", () => {
   it("counts pairs of opposing changes in any one second", () => {
