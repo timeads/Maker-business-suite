@@ -22,6 +22,7 @@ import { takenAtFrom } from "@/lib/social/taken-at";
 import { ASSET_TYPES, MAX_FILES_PER_UPLOAD } from "@/lib/social/asset-limits";
 import type { LibraryFiling } from "@/lib/social/import/plan";
 import { REVIEW_KEY, reviewError, reviewSettingsSchema } from "@/lib/social/review";
+import { VIDEO_SOURCES, VIDEO_SOURCES_KEY, videoSourcesSchema } from "@/lib/social/reel/sources";
 import { placeRuleError } from "@/lib/social/networks";
 import { tiktokOptionsSchema, type TikTokOptions } from "@/lib/social/tiktok-options";
 import { publicAssetUrl } from "@/lib/social/worker";
@@ -601,6 +602,27 @@ export async function saveReviewSettings(
   });
   if (!parsed.success) return { error: OOPS };
   if (!(await saveSocialConfig(ctx, REVIEW_KEY, parsed.data))) return { error: OOPS };
+  done(slug);
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return { message: "Saved." };
+}
+
+/** Settings → Social & emails → Videos from apps. Owners and admins only. */
+export async function saveVideoSources(
+  slug: string,
+  _prev: SocialState,
+  formData: FormData,
+): Promise<SocialState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!canManage(ctx.role)) return { error: "Only owners and admins can change this." };
+  const ticked = formData.getAll("sources").map(String);
+  const parsed = videoSourcesSchema.safeParse({
+    version: 1,
+    sources: VIDEO_SOURCES.map((s) => s.id).filter((id) => ticked.includes(id)),
+  });
+  if (!parsed.success) return { error: OOPS };
+  if (!(await saveSocialConfig(ctx, VIDEO_SOURCES_KEY, parsed.data))) return { error: OOPS };
   done(slug);
   revalidatePath(`/w/${slug}/settings`, "layout");
   return { message: "Saved." };

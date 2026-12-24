@@ -1,6 +1,6 @@
 # Social autopilot: videos that make, check and post themselves
 
-Plan, 24 Dec 2026. Nothing here is built. It was asked for by the owner, for
+Plan, 24 Dec 2026. Step 1 is built; the rest is not. It was asked for by the owner, for
 three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
 that share **one brand** with one TikTok and one Instagram account. It
 is built as part of Social, for any workspace, with nothing about those apps
@@ -19,8 +19,8 @@ a second way in, off until an owner switches it on.
 | Drafts, review, calendar                   | Built                                                                                                                              |
 | A render service                           | Built for project reels (`render/`). Photos and clips only, and the sound track is silent                                          |
 | Learning from results                      | Partly. Facebook and Instagram only; opening line, kind and topic (`post-stats.ts`, `results.ts`)                                  |
-| Videos made from an app, with its sound    | Not built                                                                                                                          |
-| Checks on a finished video                 | Only that it is an MP4 of the right shape, length and size (`mp4.ts`)                                                              |
+| Videos made from an app, with its sound    | Step 1, below                                                                                                                      |
+| Checks on a finished video                 | The technical check (step 1, below)                                                                                                |
 | Posting with nobody pressing               | Not built, and refused on purpose today                                                                                            |
 
 ## The rule this changes
@@ -132,7 +132,7 @@ video and caption are handed over to post from the phone.
 ## Order
 
 1. **Unwell frequencies as a video source**, with sound, and "Make a video" by
-   hand: it arrives as a draft. Technical check included.
+   hand: it arrives as a draft. Technical check included. **Built**, below.
 2. **Reviewer and repeat check**, shown on every made video.
 3. **The other two apps.**
 4. **Autopilot**: first "Ask me first", then "Automatic" for a series, on
@@ -140,6 +140,35 @@ video and caption are handed over to post from the phone.
 5. **TikTok results and the learner**, once there are posts to learn from.
 
 Each step has its own migration, cross-tenant tests and pull request.
+
+## Step 1, as built
+
+- A source is `render/sources/<id>`: the app's page and `source.json`, the one
+  list of its choices, read by the render service and by the suite
+  (`src/lib/social/reel/sources.ts`).
+- Which sources a workspace uses is the config `social` / `video_sources`
+  (Settings → Social & emails → Videos from apps; owners and admins; none by
+  default). With one on, Social's menu has **Videos**.
+- "Make a video" asks `request_video_render`: a `reel_renders` row with the
+  source and its recipe (preset, scene, seed). It shares the reels' monthly
+  allowance and waiting line.
+- The worker asks the service's `POST /film`. It films the page with the
+  network switched off, evens out the sound to about -14 LUFS, measures the
+  finished file and uploads it only if nothing is wrong (`render/check.mjs`):
+  shape, length and size, picture and sound in step, black or frozen
+  pictures, silence, too quiet, clipping, flashing (more than three flashes in
+  any second, or red ones), and any error on the page. A measurement that
+  can't be made is a fail.
+- What was measured is kept (`reel_renders.checks`), and
+  `file_social_video_draft` refuses a video without a clean one. It files ONE
+  draft; nothing is scheduled or posted, and nothing is retried by itself.
+- The flashing check follows the WCAG measure on a small copy of each frame.
+  It is a careful screen, not a certified photosensitivity test.
+
+To go live: apply `20270406000100_social_video_sources.sql`, then deploy the
+render service again (it is uploaded by hand, see
+[reels-plan.md](reels-plan.md)), then the web and worker. An older render
+service answers "not found", which becomes a failed video, never a draft.
 
 ## For the owner
 

@@ -515,6 +515,12 @@ const TOOLS: Def[] = [
         keywords: ["approve", "approval", "review", "send back", "who can schedule", "sign off"],
       },
       {
+        id: "social.videos",
+        name: "Videos from apps",
+        path: "social/videos",
+        keywords: ["video", "make a video", "app", "music", "sound", "tiktok", "reel"],
+      },
+      {
         id: "social.style",
         name: "Style notes",
         path: "social/style",

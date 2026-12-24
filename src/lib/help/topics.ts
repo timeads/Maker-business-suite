@@ -1138,6 +1138,22 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    slug: "video-from-an-app",
+    group: "social",
+    title: "Make a video from one of your apps",
+    summary: "A short video with the app's own pictures and sound, ready as a draft.",
+    steps: [
+      "An owner or admin switches the app on under Settings → Social & emails → Videos from apps.",
+      "Open Social → Videos. Pick a sound, a scene and a length, then press “Make a video”.",
+      "It takes several minutes. When it's ready, press “Open the draft”, write the caption and schedule it.",
+    ],
+    notes: [
+      "Every video is checked for silence, blank or frozen pictures, distorted sound and unsafe flashing. One that fails is thrown away and the page says why.",
+      "Videos count toward the same monthly number as reels.",
+      "Nothing is posted until you schedule it.",
+    ],
+  },
+  {
     slug: "design-an-image",
     group: "social",
     title: "Design a picture in your brand",

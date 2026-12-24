@@ -18,7 +18,7 @@ import { DraftFromProjectForm } from "../../draft-forms";
 import { MakeReelForm } from "../../reel-forms";
 import { ProjectForm, UploadForm } from "../../forms";
 import { socialAccess } from "../../gate";
-import { STATUS_LABELS, composerChoices } from "../../shared";
+import { REEL_STATUS, STATUS_LABELS, composerChoices } from "../../shared";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -29,12 +29,6 @@ const ROLE_LABELS = {
 } as const;
 type Role = keyof typeof ROLE_LABELS;
 
-const REEL_STATUS = {
-  queued: { words: "Waiting its turn", tone: "waiting" },
-  working: { words: "Being made", tone: "open" },
-  done: { words: "Ready", tone: "good" },
-  failed: { words: "Didn't work", tone: "bad" },
-} as const;
 type ReelRow = {
   id: string;
   status: keyof typeof REEL_STATUS;

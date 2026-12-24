@@ -642,6 +642,15 @@ describe("buildNav: Instagram & Facebook in the help desk", () => {
   });
 });
 
+describe("Social's Videos", () => {
+  it("is a place only where an app to make them from is switched on", () => {
+    const rows = (v: NavViewer) =>
+      tool(buildNav(v), "social").menu.flatMap((group) => group.items.map((item) => item.id));
+    expect(rows(viewer())).not.toContain("social.videos");
+    expect(rows(viewer({ videoSources: true }))).toContain("social.videos");
+  });
+});
+
 describe("buildNav: tools per person", () => {
   const member = (tools: Feature[]) =>
     viewer({

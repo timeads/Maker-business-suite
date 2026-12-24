@@ -29,6 +29,11 @@ export default async function SocialSettingsPage({
           href: "settings/social/review",
         },
         {
+          name: "Videos from apps",
+          about: "The apps you can make short videos from, with their own sound.",
+          href: "settings/social/videos",
+        },
+        {
           name: "Style notes",
           about: "What Claude has learned from how you change its drafts.",
           href: "settings/social/style",

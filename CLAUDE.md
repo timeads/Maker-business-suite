@@ -1205,6 +1205,18 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   away and is written down, never retried without a person. Nothing runs
   without `RENDER_URL` / `RENDER_TOKEN`. Keep
   `tests/db/social-reels.test.ts` and `render/plan.test.mjs` passing.
+  Videos from apps (docs/social-autopilot.md, step 1): a video source is a
+  reviewed folder in `render/sources/<id>` (its page, and `source.json`, the
+  one list of its choices; also a line in `lib/social/reel/sources.ts`),
+  switched on per workspace by the config `social` / `video_sources` (none by
+  default). Social → Videos asks `request_video_render` (a `reel_renders` row
+  with `source` and `recipe`, on the reels' allowance and queue); the service
+  films it offline (`POST /film`), measures the finished file
+  (`render/check.mjs`; what can't be measured fails) and uploads it only when
+  nothing is wrong; `file_social_video_draft` files ONE draft and refuses a
+  video whose `checks` aren't clean. Never an app's name in the suite's code
+  paths. Keep `tests/db/social-video-sources.test.ts`,
+  `render/check.test.mjs` and `render/sources.test.mjs` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

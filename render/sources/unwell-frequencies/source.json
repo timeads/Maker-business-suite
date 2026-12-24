@@ -1,0 +1,36 @@
+{
+  "name": "Unwell frequencies",
+  "about": "One hundred chaotic systems playing ambient and rave music, with the picture they make.",
+  "presets": [
+    { "id": "night-bus", "name": "Night bus", "film": { "patch": "Night bus" } },
+    { "id": "cathedral-leak", "name": "Cathedral leak", "film": { "patch": "Cathedral leak" } },
+    { "id": "basement-4am", "name": "Basement 4 a.m.", "film": { "patch": "Basement 4 a.m." } },
+    {
+      "id": "jungle-arithmetic",
+      "name": "Jungle arithmetic",
+      "film": { "patch": "Jungle arithmetic" }
+    }
+  ],
+  "scenes": [
+    { "id": "drop", "name": "Drop", "film": { "plan": [["drop", 9999]] } },
+    {
+      "id": "build-drop",
+      "name": "Build, then drop",
+      "film": {
+        "plan": [
+          ["build", 4],
+          ["drop", 9999]
+        ]
+      }
+    },
+    { "id": "drift", "name": "Drift", "film": { "plan": [["drift", 9999]] } },
+    { "id": "wreck", "name": "Wreck", "film": { "plan": [["wreck", 9999]] } },
+    { "id": "fall", "name": "Fall forever", "film": { "plan": [["fall", 9999]] } }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "UNWELL_FILM",
+    "sampleRate": 44100,
+    "settings": { "fps": 30, "w": 1080, "h": 1920, "inner": 960, "lift": 0.2 }
+  }
+}
