@@ -292,3 +292,11 @@ export function photoReasons(
     matchPhotos(onPost, about, { limit: 10 }).map((match) => [match.asset.id, match.reason]),
   );
 }
+
+/** How a reel or a video being made is getting on. */
+export const REEL_STATUS = {
+  queued: { words: "Waiting its turn", tone: "waiting" },
+  working: { words: "Being made", tone: "open" },
+  done: { words: "Ready", tone: "good" },
+  failed: { words: "Didn't work", tone: "bad" },
+} as const;

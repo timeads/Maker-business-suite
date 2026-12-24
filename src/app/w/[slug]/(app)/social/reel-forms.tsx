@@ -1,10 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
 import { Label, Select } from "@/components/ui/input";
+import { SaveButton } from "@/components/ui/save-button";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { makeReel, type ReelState } from "./reel-actions";
+import type { VideoSource } from "@/lib/social/reel/sources";
+import { saveVideoSources } from "./actions";
+import { makeReel, makeVideo, type ReelState } from "./reel-actions";
 
 /** "Make a reel": a short video from the project's photos and clips, filed as a draft. */
 export function MakeReelForm({
@@ -69,6 +72,129 @@ export function MakeReelForm({
       </p>
       <FormMessage>{state.error}</FormMessage>
       {state.message && <p className="text-sm">{state.message}</p>}
+    </form>
+  );
+}
+
+/** "Make a video": one of the workspace's apps, filmed with its own sound, filed as a draft. */
+export function MakeVideoForm({
+  slug,
+  sources,
+  brands,
+  left,
+}: {
+  slug: string;
+  sources: VideoSource[];
+  brands: { id: string; name: string; main: boolean }[];
+  /** Reels and videos left this month on the plan. */
+  left: number;
+}) {
+  const [state, action] = useActionState<ReelState, FormData>(makeVideo.bind(null, slug), {});
+  const [sourceId, setSourceId] = useState(sources[0].id);
+  const source = sources.find((s) => s.id === sourceId) ?? sources[0];
+  const pick = (name: string, label: string, options: { id: string | number; name: string }[]) => (
+    <div className="flex flex-col gap-1.5 sm:w-52">
+      <Label htmlFor={`video-${name}`}>{label}</Label>
+      <Select id={`video-${name}`} name={name} key={source.id}>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-4">
+        <div className="flex flex-col gap-1.5 sm:w-52">
+          <Label htmlFor="video-source">App</Label>
+          <Select
+            id="video-source"
+            name="source"
+            value={source.id}
+            onChange={(e) => setSourceId(e.target.value)}
+          >
+            {sources.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {pick("preset", "Sound", source.presets)}
+        {pick("scene", "Scene", source.scenes)}
+        {pick(
+          "length",
+          "Length",
+          source.lengths.map((n) => ({ id: n, name: `${n} seconds` })),
+        )}
+        {brands.length > 1 && (
+          <div className="flex flex-col gap-1.5 sm:w-52">
+            <Label htmlFor="video-brand">For</Label>
+            <Select
+              id="video-brand"
+              name="brand_id"
+              defaultValue={brands.find((b) => b.main)?.id ?? brands[0].id}
+            >
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>
+                  {brand.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+      </div>
+      <div>
+        <SubmitButton disabled={left <= 0} pendingText="Starting…">
+          Make a video
+        </SubmitButton>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        {left <= 0
+          ? "You've made all the reels and videos your plan includes this month."
+          : "Every one comes out different, even with the same choices. It's checked for silence, blank or frozen pictures and unsafe flashing, then arrives as a draft; nothing is posted until you schedule it."}
+      </p>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+    </form>
+  );
+}
+
+/** Settings → Social & emails → Videos from apps. */
+export function VideoSourcesForm({
+  slug,
+  sources,
+  on,
+}: {
+  slug: string;
+  sources: { id: string; name: string; about: string }[];
+  on: string[];
+}) {
+  const [state, action] = useActionState(saveVideoSources.bind(null, slug), {});
+  return (
+    <form action={action} className="flex flex-col gap-5">
+      {sources.map((source) => (
+        <label key={source.id} className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="sources"
+            value={source.id}
+            defaultChecked={on.includes(source.id)}
+            className="mt-1"
+          />
+          <span>
+            <span className="font-semibold">{source.name}</span>
+            <span className="text-muted-foreground block text-xs">{source.about}</span>
+          </span>
+        </label>
+      ))}
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+      <SaveButton pendingText="Saving…" className="w-fit">
+        Save
+      </SaveButton>
     </form>
   );
 }

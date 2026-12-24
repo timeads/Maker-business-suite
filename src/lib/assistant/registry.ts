@@ -180,6 +180,13 @@ import {
   styleNotesSchema,
 } from "../social/style-notes";
 import { reviewDayWords } from "../social/month";
+import {
+  DEFAULT_VIDEO_SOURCES,
+  VIDEO_SOURCES,
+  VIDEO_SOURCES_KEY,
+  sourcesOn,
+  videoSourcesSchema,
+} from "../social/reel/sources";
 import { BRAND_MODULE, KIT_KEY, brandKitSchema } from "../brand/kit";
 import {
   DEFAULT_SHIPPING_SETTINGS,
@@ -738,6 +745,15 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     defaultBody: () => DEFAULT_REVIEW,
   },
   {
+    module: SOCIAL_MODULE,
+    key: VIDEO_SOURCES_KEY,
+    feature: "social",
+    name: "Videos from apps",
+    description: `Which apps short videos can be made from under Social, Videos: sources lists the ids switched on. There are: ${VIDEO_SOURCES.map((s) => `${s.id} (${s.name})`).join(", ")}. Making a video is always a person's press and it arrives as a draft; this never makes or posts one.`,
+    schema: videoSourcesSchema,
+    defaultBody: () => DEFAULT_VIDEO_SOURCES,
+  },
+  {
     module: BRAND_MODULE,
     key: KIT_KEY,
     feature: "social",
@@ -1101,6 +1117,12 @@ export function describeConfig(entry: ConfigEntry, body: unknown): string[] {
         : "Anyone who can write can schedule; review is optional",
       `Who approves: ${approverWords(review)}`,
     ];
+  }
+  if (entry.module === SOCIAL_MODULE && entry.key === VIDEO_SOURCES_KEY) {
+    const on = sourcesOn(body);
+    return on.length > 0
+      ? on.map((source) => `Videos can be made from ${source.name}`)
+      : ["No apps are switched on for videos"];
   }
   if (entry.module === SOCIAL_MODULE && entry.key === LINKS_KEY) {
     const links = list("links") as { label: string; url: string }[];

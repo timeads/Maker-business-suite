@@ -24,6 +24,8 @@ import { getEntitlements } from "@/lib/entitlements";
 import { HELPDESK_MODULE } from "@/lib/helpdesk/config";
 import { MANUAL_KEY, parseManual } from "@/lib/helpdesk/manual/config";
 import { PANEL_COOKIE, buildNav } from "@/lib/nav/model";
+import { SOCIAL_MODULE } from "@/lib/social/plan";
+import { VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext, listMyTenants } from "@/lib/tenants";
 
@@ -107,6 +109,16 @@ export default async function WorkspaceLayout({
             .eq("module", HELPDESK_MODULE)
             .in("key", [MANUAL_KEY, CHANNELS_KEY])
         : Promise.resolve({ data: null }),
+      // Social's menu has Videos only where an app to make them from is on.
+      entitlements.can("module.social")
+        ? supabase
+            .from("configs")
+            .select("body")
+            .eq("tenant_id", ctx.tenant.id)
+            .eq("module", SOCIAL_MODULE)
+            .eq("key", VIDEO_SOURCES_KEY)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]),
   );
   const [
@@ -116,7 +128,7 @@ export default async function WorkspaceLayout({
     jar,
     { data: brandRows },
     brands,
-    [attention, { data: michaels }, { data: deskRows }],
+    [attention, { data: michaels }, { data: deskRows }, { data: videoSources }],
   ] = await Promise.all([
     listMyTenants(),
     isPlatformAdmin(),
@@ -149,6 +161,7 @@ export default async function WorkspaceLayout({
         channels.facebook ||
         channels.instagram_comments ||
         channels.facebook_comments,
+      videoSources: sourcesOn(videoSources?.body).length > 0,
     },
     attention,
   );

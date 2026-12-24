@@ -3,6 +3,10 @@
 //   POST /render   one reel: fetch the shots from signed links, join them,
 //                  decorate them with ContentSkills' footage mode, shrink the
 //                  file and PUT it to the one signed upload link.
+//   POST /film     one video from a video source in sources/ (its own
+//                  pictures and sound), measured before it goes anywhere:
+//                  one that fails the technical check is never uploaded
+//                  (docs/social-autopilot.md)
 //   GET  /health   {ok, busy}
 //
 // It holds no secrets but its own RENDER_TOKEN and has no database: the
@@ -15,7 +19,20 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  clippedShare,
+  gainFor,
+  loudnessArgs,
+  measureArgs,
+  overBy,
+  problemsIn,
+  readLoudness,
+  readMeasures,
+  readProbe,
+} from "./check.mjs";
+import { filmSource } from "./film.mjs";
 import { checkRequest, cutShots, finishArgs, projectFiles, trackArgs } from "./plan.mjs";
+import { checkFilm, joinArgs, loadSources } from "./sources.mjs";
 
 const TOKEN = process.env.RENDER_TOKEN ?? "";
 const HOST = process.env.RENDER_STORAGE_HOST ?? "";
@@ -24,6 +41,7 @@ const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 64 * 1024;
 const MAX_FILE = 60 * 1024 * 1024;
 const JOB_LIMIT_MS = 15 * 60 * 1000;
+const SOURCES = loadSources();
 
 if (TOKEN.length < 24 || !HOST) {
   console.error("render: RENDER_TOKEN (24+ characters) and RENDER_STORAGE_HOST are needed.");
@@ -46,12 +64,12 @@ class Problem extends Error {
   }
 }
 
-function run(command, args, { cwd, timeout = JOB_LIMIT_MS, env } = {}) {
+function run(command, args, { cwd, timeout = JOB_LIMIT_MS, env, keep: most = 6000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd, env: { ...process.env, ...env } });
     let tail = "";
     const keep = (chunk) => {
-      tail = (tail + chunk.toString()).slice(-6000);
+      tail = (tail + chunk.toString()).slice(-most);
     };
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
@@ -102,6 +120,95 @@ async function captionStyle() {
   const file = join(PIPELINE, "library/themes/lifestyle/captions/catalog.json");
   const catalog = JSON.parse(await readFile(file, "utf8"));
   return catalog.items?.[0]?.id ?? "soft-word";
+}
+
+async function upload(url, file) {
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "video/mp4", "cache-control": "max-age=3600" },
+    body: await readFile(file),
+    redirect: "error",
+    signal: AbortSignal.timeout(180_000),
+  });
+  if (!res.ok) throw new Problem("upload", `status ${res.status}`);
+}
+
+/** Runs a measuring pass: what ffmpeg said, and the small pictures it piped out. */
+function listen(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const pictures = [];
+    let said = "";
+    child.stdout.on("data", (chunk) => pictures.push(chunk));
+    child.stderr.on("data", (chunk) => (said += chunk));
+    const timer = setTimeout(() => child.kill("SIGKILL"), 5 * 60 * 1000);
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve({ said, pictures: Buffer.concat(pictures) });
+      else reject(new Error(`ffmpeg exited ${code}: ${said.slice(-1500)}`));
+    });
+  });
+}
+
+/** Films a source, evens out its sound, checks the finished file and only then sends it up. */
+async function film(job) {
+  const work = await mkdtemp(join(tmpdir(), "film-"));
+  try {
+    const video = join(work, "video.mp4");
+    const sound = join(work, "sound.pcm");
+    const finished = join(work, "finished.mp4");
+    const { errors } = await filmSource({ ...job, video, sound, limitMs: JOB_LIMIT_MS });
+    if (errors.length > 0) console.error(`render: the source said: ${errors[0]}`);
+
+    // A check that breaks is a fail, not a pass.
+    let figures;
+    try {
+      const raw = await readFile(sound);
+      const samples = new Int16Array(raw.buffer, raw.byteOffset, raw.length >> 1);
+      const before = readLoudness((await listen(loudnessArgs(sound, job.sampleRate))).said);
+      let gain = gainFor(before);
+      // Measured again each time it's made: twice more at most.
+      for (let tries = 0; tries < 3; tries++) {
+        await run("ffmpeg", joinArgs({ ...job, video, sound, gain, out: finished }));
+        const [{ said, pictures }, probe] = await Promise.all([
+          listen(measureArgs(finished)),
+          run(
+            "ffprobe",
+            ["-v", "error", "-show_streams", "-show_format", "-of", "json", finished],
+            {
+              keep: Infinity,
+            },
+          ),
+        ]);
+        figures = {
+          ...readProbe(JSON.parse(probe)),
+          ...readMeasures(said, pictures, job.film.fps),
+          clipped: clippedShare(samples),
+          pageErrors: errors.length,
+          gain,
+        };
+        const over = overBy(figures.peak);
+        if (!over) break;
+        gain = Math.round((gain - over) * 10) / 10;
+      }
+    } catch (err) {
+      throw new Problem("check", err.tail ?? err.message);
+    }
+    const problems = problemsIn(figures, {
+      seconds: job.seconds,
+      fps: job.film.fps,
+      width: job.film.w,
+      height: job.film.h,
+    });
+    if (problems.length > 0) {
+      throw Object.assign(new Problem("check", problems.join(", ")), { problems, figures });
+    }
+    await upload(job.upload.url, finished);
+    return { ok: true, seconds: job.seconds, bytes: figures.bytes, problems, figures };
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
 }
 
 async function render(job) {
@@ -158,14 +265,7 @@ async function render(job) {
     const length = await seconds(finished);
 
     // 5. Up to the one upload link.
-    const res = await fetch(job.upload.url, {
-      method: "PUT",
-      headers: { "content-type": "video/mp4", "cache-control": "max-age=3600" },
-      body: await readFile(finished),
-      redirect: "error",
-      signal: AbortSignal.timeout(180_000),
-    });
-    if (!res.ok) throw new Problem("upload", `status ${res.status}`);
+    await upload(job.upload.url, finished);
 
     const qa = made
       .split("\n")
@@ -186,7 +286,9 @@ function reply(res, status, body) {
 
 const server = createServer((req, res) => {
   if (req.method === "GET" && req.url === "/health") return reply(res, 200, { ok: true, busy });
-  if (req.method !== "POST" || req.url !== "/render") return reply(res, 404, { ok: false });
+  const filming = req.url === "/film";
+  if (req.method !== "POST" || !(filming || req.url === "/render"))
+    return reply(res, 404, { ok: false });
   if (!authorised(req.headers.authorization)) return reply(res, 401, { ok: false });
   if (busy) return reply(res, 409, { ok: false, code: "busy" });
   busy = true;
@@ -216,7 +318,8 @@ const server = createServer((req, res) => {
     if (answered) return;
     let job;
     try {
-      job = checkRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")), HOST);
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      job = filming ? checkFilm(body, HOST, SOURCES) : checkRequest(body, HOST);
     } catch {
       return refuse(400);
     }
@@ -226,15 +329,20 @@ const server = createServer((req, res) => {
       JOB_LIMIT_MS + 60_000,
     );
     try {
-      const out = await render(job);
+      const out = await (filming ? film(job) : render(job));
       console.log(
-        `render: made a ${out.seconds}s reel in ${Math.round((Date.now() - started) / 1000)}s`,
+        `render: made a ${out.seconds}s ${filming ? "video" : "reel"} in ${Math.round((Date.now() - started) / 1000)}s`,
       );
       answer(200, out);
     } catch (err) {
       const code = err instanceof Problem ? err.code : "render";
       console.error(`render: ${code}: ${String(err.detail ?? err.message ?? "").slice(-1500)}`);
-      answer(code === "bad_request" ? 400 : 422, { ok: false, code });
+      answer(code === "bad_request" ? 400 : 422, {
+        ok: false,
+        code,
+        problems: err.problems,
+        figures: err.figures,
+      });
     } finally {
       clearTimeout(timer);
       busy = false;
