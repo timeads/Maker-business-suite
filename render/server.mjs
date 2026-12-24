@@ -43,6 +43,8 @@ const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 64 * 1024;
 const MAX_FILE = 60 * 1024 * 1024;
 const JOB_LIMIT_MS = 15 * 60 * 1000;
+/** How often a long job says it is still going. Node's fetch hangs up after 5 minutes of nothing. */
+const STILL_HERE_MS = Number(process.env.STILL_HERE_MS ?? 60_000);
 const SOURCES = loadSources();
 
 if (TOKEN.length < 24 || !HOST) {
@@ -307,6 +309,33 @@ async function render(job) {
   }
 }
 
+/**
+ * A second of test picture and sound, joined and measured with the very
+ * commands a video gets: a machine whose ffmpeg can't do it never starts.
+ */
+async function tryTools() {
+  const work = await mkdtemp(join(tmpdir(), "try-"));
+  try {
+    const video = join(work, "video.mp4");
+    const sound = join(work, "sound.pcm");
+    const out = join(work, "finished.mp4");
+    const make = ["-nostdin", "-v", "error", "-f", "lavfi", "-i"];
+    const picture = ["testsrc2=s=108x192:r=30:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p"];
+    await run("ffmpeg", [...make, ...picture, video]);
+    await run("ffmpeg", [...make, "sine=d=1:r=44100", "-ac", "2", "-f", "s16le", sound]);
+    const { loudness } = readLoudness((await listen(loudnessArgs(sound, 44100))).said);
+    const job = { video, sound, sampleRate: 44100, seconds: 1, gain: 0, out };
+    await run("ffmpeg", joinArgs(job));
+    const { said, pictures } = await listen(measureArgs(out));
+    const figures = readMeasures(said, pictures, 30);
+    if (!Number.isFinite(loudness) || !Number.isFinite(figures.loudness)) {
+      throw new Error("no loudness could be read");
+    }
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
 function reply(res, status, body) {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
@@ -334,7 +363,9 @@ const server = createServer((req, res) => {
   const answer = (status, body) => {
     if (answered) return;
     answered = true;
-    reply(res, status, body);
+    // Once a long job has said it is still going, `ok` alone says how it went.
+    if (res.headersSent) res.end(JSON.stringify(body));
+    else reply(res, status, body);
   };
   const refuse = (status) => {
     answer(status, { ok: false, code: "bad_request" });
@@ -362,6 +393,12 @@ const server = createServer((req, res) => {
       () => answer(504, { ok: false, code: "render" }),
       JOB_LIMIT_MS + 60_000,
     );
+    // Spaces before the answer, which JSON allows.
+    const stillHere = setInterval(() => {
+      if (answered) return;
+      if (!res.headersSent) res.writeHead(200, { "content-type": "application/json" });
+      res.write(" ");
+    }, STILL_HERE_MS);
     try {
       const out = await kind.run(job);
       console.log(
@@ -379,11 +416,16 @@ const server = createServer((req, res) => {
       });
     } finally {
       clearTimeout(timer);
+      clearInterval(stillHere);
       busy = false;
     }
   });
 });
 
+await tryTools().catch((err) => {
+  console.error(`render: ffmpeg here can't check a video: ${err.tail ?? err.message}`);
+  process.exit(1);
+});
 await mkdir(join(PIPELINE, "projects"), { recursive: true });
 server.requestTimeout = JOB_LIMIT_MS + 120_000;
 server.headersTimeout = 60_000;
