@@ -38,7 +38,13 @@ export function checkFilm(body, host, sources) {
     global: source.film.global,
     sampleRate: source.film.sampleRate,
     seconds: body.length,
-    film: { ...source.film.settings, ...preset.film, ...scene.film, seed: body.seed },
+    film: {
+      ...source.film.settings,
+      ...preset.film,
+      ...scene.film,
+      seconds: body.length,
+      seed: body.seed,
+    },
     upload: { url: body.upload.url },
   };
 }

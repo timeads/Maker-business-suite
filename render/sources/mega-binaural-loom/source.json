@@ -1,0 +1,97 @@
+{
+  "name": "Mega binaural loom",
+  "about": "Binaural beats woven like cloth: each ear gets its own tone, and the pattern moves with the sound.",
+  "looks": "One moving op-art pattern fills the whole picture: woven threads, rings, waves, geometric tiles, a tunnel, marbled liquid, spirals of dots, a kaleidoscope, a knot or contour lines, in flat strong colors. Close stripes can shimmer, two patterns can be faded together, and some have grain, halftone dots, a tufted look or mosaic tiles, on purpose. Near the top a band across the whole width has the piece's name (such as Evening cloth or Night swim) on the left and 'Headphones on' on the right. Under it are three blocks, blue, near-black and red, for left ear, beat and right ear, each with a number and no unit; the numbers may change from still to still.",
+  "presets": [
+    {
+      "id": "evening-cloth",
+      "name": "Evening cloth",
+      "film": {
+        "piece": "Evening cloth"
+      }
+    },
+    {
+      "id": "twin-rings",
+      "name": "Twin rings",
+      "film": {
+        "piece": "Twin rings"
+      }
+    },
+    {
+      "id": "rain-desk",
+      "name": "Rain desk",
+      "film": {
+        "piece": "Rain desk"
+      }
+    },
+    {
+      "id": "night-swim",
+      "name": "Night swim",
+      "film": {
+        "piece": "Night swim"
+      }
+    },
+    {
+      "id": "three-stones",
+      "name": "Three stones",
+      "film": {
+        "piece": "Three stones"
+      }
+    },
+    {
+      "id": "engine-room",
+      "name": "Engine room",
+      "film": {
+        "piece": "Engine room"
+      }
+    },
+    {
+      "id": "morning-climb",
+      "name": "Morning climb",
+      "film": {
+        "piece": "Morning climb"
+      }
+    },
+    {
+      "id": "campfire-choir",
+      "name": "Campfire choir",
+      "film": {
+        "piece": "Campfire choir"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "steady",
+      "name": "Steady",
+      "film": {
+        "show": "steady"
+      }
+    },
+    {
+      "id": "slows-down",
+      "name": "Slows down",
+      "film": {
+        "show": "slows"
+      }
+    },
+    {
+      "id": "changing-patterns",
+      "name": "Changing patterns",
+      "film": {
+        "show": "patterns"
+      }
+    }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "LOOM_FILM",
+    "sampleRate": 44100,
+    "settings": {
+      "fps": 30,
+      "w": 1080,
+      "h": 1920,
+      "top": 0.12
+    }
+  }
+}
