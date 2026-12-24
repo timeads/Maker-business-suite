@@ -1,6 +1,6 @@
 # Social autopilot: videos that make, check and post themselves
 
-Plan, 24 Dec 2026. Steps 1 and 2 are built; the rest is not. It was asked for by the owner, for
+Plan, 24 Dec 2026. Steps 1 to 3 are built; the rest is not. It was asked for by the owner, for
 three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
 that share **one brand** with one TikTok and one Instagram account. It
 is built as part of Social, for any workspace, with nothing about those apps
@@ -19,7 +19,7 @@ a second way in, off until an owner switches it on.
 | Drafts, review, calendar                   | Built                                                                                                                              |
 | A render service                           | Built for project reels (`render/`). Photos and clips only, and the sound track is silent                                          |
 | Learning from results                      | Partly. Facebook and Instagram only; opening line, kind and topic (`post-stats.ts`, `results.ts`)                                  |
-| Videos made from an app, with its sound    | Step 1, below                                                                                                                      |
+| Videos made from an app, with its sound    | Built for all three apps (steps 1 and 3)                                                                                           |
 | Checks on a finished video                 | All three, shown to a person (steps 1 and 2)                                                                                       |
 | Posting with nobody pressing               | Not built, and refused on purpose today                                                                                            |
 
@@ -63,11 +63,10 @@ own choices (presets, scenes, lengths). A workspace switches sources on in a
 config. Code is never uploaded or fetched while rendering, which keeps the
 safety rule in [reels-plan.md](reels-plan.md).
 
-- **Unwell frequencies** first: it already has an offline film mode with a seed
-  and a sound track.
-- **Unwell equations** needs its randomness seeded, so a video can be repeated.
-- **Mega binaural loom** needs a film mode. Its captions make no claims about
-  sleep, focus, anxiety or health.
+- **Unwell frequencies**, **Unwell equations** and **Mega binaural loom** are
+  all there. What was changed in each page is in `render/sources/README.md`.
+- The loom's name, description and captions make no claims about sleep, focus,
+  anxiety or health.
 
 ## The checks
 
@@ -134,7 +133,7 @@ video and caption are handed over to post from the phone.
 1. **Unwell frequencies as a video source**, with sound, and "Make a video" by
    hand: it arrives as a draft. Technical check included. **Built**, below.
 2. **Reviewer and repeat check**, shown on every made video. **Built**, below.
-3. **The other two apps.**
+3. **The other two apps.** **Built**, below.
 4. **Autopilot**: first "Ask me first", then "Automatic" for a series, on
    Instagram. A suggested start is three posts a week.
 5. **TikTok results and the learner**, once there are posts to learn from.
@@ -209,6 +208,23 @@ videos before step 4 leans on it.
 To go live: apply `20270407000100_social_video_reviews.sql`, then deploy the
 render service from this code, then the web and worker. An older render service
 answers "not found", which becomes "Couldn't be checked".
+
+## Step 3, as built
+
+- Two more folders in `render/sources`, and a line each in
+  `src/lib/social/reel/sources.ts`. Nothing else in the suite changed: no
+  migration, and no names in its code paths.
+- **Unwell equations:** eight equations, each by itself, mutating, or in a
+  meltdown that runs through the others.
+- **Mega binaural loom:** eight pieces, each steady, slowing down, or changing
+  patterns. "Headphones on" is in the picture, because the effect needs them.
+- The page is now also told how long the video is (`seconds`), so a change can
+  be fitted to it.
+
+To go live: deploy the render service from this code **first**, then the web
+and worker, then switch the apps on under Settings → Social & emails → Videos
+from apps. An older render service refuses a source it doesn't have, which
+becomes a failed video, never a draft.
 
 ## For the owner
 

@@ -22,7 +22,7 @@ describe("the sources", () => {
       const page = readFileSync(join(source.dir, "index.html"), "utf8");
       expect(page, id).toContain(source.film.global);
       expect(page, id).not.toMatch(/(?:src|href)\s*=\s*["']?https?:|url\(["']?https?:|@import/i);
-      for (const file of page.matchAll(/url\(([\w.-]+)\)/g)) {
+      for (const file of page.matchAll(/(?:url\(|<script src=")([\w.-]+)[)"]/g)) {
         expect(existsSync(join(source.dir, file[1])), file[1]).toBe(true);
       }
       for (const choice of [...source.presets, ...source.scenes]) {
@@ -34,9 +34,30 @@ describe("the sources", () => {
   });
 
   it("names presets its page really has", () => {
-    const source = sources["unwell-frequencies"];
+    const names = {
+      "unwell-frequencies": (film) => `'${film.patch}':`,
+      "unwell-equations": (film) => `{ id:'${film.world}',`,
+      "mega-binaural-loom": (film) => `'${film.piece}': () =>`,
+    };
+    expect(Object.keys(names).sort()).toEqual(Object.keys(sources).sort());
+    for (const [id, name] of Object.entries(names)) {
+      const page = readFileSync(join(sources[id].dir, "index.html"), "utf8");
+      for (const preset of sources[id].presets) expect(page).toContain(name(preset.film));
+    }
+  });
+
+  it("names scenes the loom really has", () => {
+    const source = sources["mega-binaural-loom"];
     const page = readFileSync(join(source.dir, "index.html"), "utf8");
-    for (const preset of source.presets) expect(page).toContain(`'${preset.film.patch}':`);
+    for (const scene of source.scenes) expect(page).toContain(`\n    ${scene.film.show}() {`);
+  });
+
+  it("say nothing about health where the words can reach a caption", () => {
+    const claims = /sleep|focus|anxi|stress|heal|calm|relax|medit|brain|mood|therap|cure/i;
+    for (const { name, about, looks, presets, scenes } of Object.values(sources)) {
+      const words = [name, about, looks, ...[...presets, ...scenes].map((c) => c.name)].join(" ");
+      expect(words).not.toMatch(claims);
+    }
   });
 });
 
@@ -44,7 +65,8 @@ describe("what a request to film may say", () => {
   it("turns ids into what the page is told", () => {
     const job = checkFilm(request(), HOST, sources);
     expect(job).toMatchObject({ global: "UNWELL_FILM", seconds: 15, sampleRate: 44100 });
-    expect(job.film).toMatchObject({ seed: 7, w: 1080, h: 1920, fps: 30, patch: "Night bus" });
+    expect(job.film).toMatchObject({ seed: 7, seconds: 15, w: 1080, h: 1920, fps: 30 });
+    expect(job.film.patch).toBe("Night bus");
   });
 
   it("takes only the choices listed, and only our storage", () => {
