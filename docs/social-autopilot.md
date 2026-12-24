@@ -1,0 +1,151 @@
+# Social autopilot: videos that make, check and post themselves
+
+Plan, 24 Dec 2026. Nothing here is built. It was asked for by the owner, for
+three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
+that share **one brand** with one TikTok and one Instagram account. It
+is built as part of Social, for any workspace, with nothing about those apps
+in the suite's own code paths.
+
+A person can still make and post a video by hand at any time. The autopilot is
+a second way in, off until an owner switches it on.
+
+## What is already here
+
+| Needed                                     | State                                                                                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A separate brand with its own accounts     | Built. Settings → Brand kit, then Settings → Social accounts                                                                       |
+| Posting to Instagram and TikTok, no Zernio | Built, through our own apps ([tiktok-linkedin.md](tiktok-linkedin.md)). Needs the live keys, and TikTok's review for public videos |
+| Sending once, and never guessing           | Built (`begin_social_target`, `pending`, `unsure`)                                                                                 |
+| Drafts, review, calendar                   | Built                                                                                                                              |
+| A render service                           | Built for project reels (`render/`). Photos and clips only, and the sound track is silent                                          |
+| Learning from results                      | Partly. Facebook and Instagram only; opening line, kind and topic (`post-stats.ts`, `results.ts`)                                  |
+| Videos made from an app, with its sound    | Not built                                                                                                                          |
+| Checks on a finished video                 | Only that it is an MP4 of the right shape, length and size (`mp4.ts`)                                                              |
+| Posting with nobody pressing               | Not built, and refused on purpose today                                                                                            |
+
+## The rule this changes
+
+CLAUDE.md rule 6 says AI drafts never send themselves, with one exception.
+This would be the second, and needs the owner's yes before step 4 is built:
+
+> Social's autopilot may schedule a post nobody pressed, for a brand and series
+> an owner switched to Automatic, only when every check passed on exactly that
+> file and those words, inside the weekly limit, after the waiting time.
+
+What stays true:
+
+- No model is on the posting path; `send-guard.test.ts` keeps passing. The
+  models write and review earlier, and their answers are stored as data. Code
+  in the database decides.
+- Only an owner can switch it on. The assistant may not propose it.
+- The approval trigger learns one more kind of approval, "autopilot", accepted
+  only from the one function that re-checks everything above.
+
+## How a post is made
+
+1. **Recipe.** Which series, preset, seed, moment, length and kind of opening.
+   Kept with the post, so the video can be made again and the learner knows
+   what was tried.
+2. **Video.** The render service opens the app's page in its own Chrome, steps
+   it frame by frame, takes its sound, and makes a 1080x1920 MP4.
+3. **Words.** A caption for each network, through `writeDraft`, with the
+   brand's voice, style notes and `openingGuide()`.
+4. **Checks.** Below.
+5. **Out.** "Ask me first": it waits in Review. "Automatic": it is scheduled,
+   shown on the calendar as going by itself, and can be stopped for at least
+   12 hours before it goes.
+
+### Video sources
+
+Each app is a **video source**: a reviewed folder in `render/sources/<name>`
+that answers three calls (`start(recipe)`, `frame(n)`, `sound()`) and lists its
+own choices (presets, scenes, lengths). A workspace switches sources on in a
+config. Code is never uploaded or fetched while rendering, which keeps the
+safety rule in [reels-plan.md](reels-plan.md).
+
+- **Unwell frequencies** first: it already has an offline film mode with a seed
+  and a sound track.
+- **Unwell equations** needs its randomness seeded, so a video can be repeated.
+- **Mega binaural loom** needs a film mode. Its captions make no claims about
+  sleep, focus, anxiety or health.
+
+## The checks
+
+Three, each separate. All must pass. One that breaks or times out is a fail.
+
+| Check                | What it looks for                                                                                                                                                                           | How                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Technical**        | Plays to the end; right size, length and weight; not silent, clipped or far too quiet; no long black or frozen stretch; picture and sound the same length; no flashing beyond the safe rate | Measured in the render service with ffmpeg. No model                                                             |
+| **Reviewer**         | An empty or broken picture; cut-off or unreadable words; a menu, cursor or error on screen; a caption that doesn't match the video; spelling; health claims; the wrong app or link          | A model call apart from the writer's, shown frames, sound measurements and the words, never the writer's reasons |
+| **Repeat and rules** | Too like a recent video, caption or opening; right brand and accounts; each network's own rules; inside the weekly limit                                                                    | Code, against what has gone out                                                                                  |
+
+- The reviewer cannot listen. What it knows of the sound is what was measured,
+  so odd-sounding but valid audio can pass. That is one reason a series starts
+  on "Ask me first".
+- A fail goes back with its reason, for two more tries at most. Then it waits
+  for a person with the reason shown. It is never posted.
+- The pass belongs to a fingerprint of the file and the words. Change either
+  and it is checked again.
+- After posting, the worker asks the network whether it is really there. Two
+  failures in a row, or an account that needs connecting again, pause the
+  autopilot and tell the owners.
+- When a person turns down something the checks passed, the reason is kept and
+  shown to the reviewer as an example from then on.
+
+## Learning what works
+
+Extends Results; it doesn't replace it.
+
+- **More facts per post:** source, preset, scene, length, opening and posting
+  time, straight from the recipe.
+- **More results:** TikTok views, likes, comments and shares. This needs one
+  more TikTok permission, to be confirmed and asked for in the same review.
+- **A fair comparison:** each post against that account's own usual, on that
+  network, at the same age (2 days, then 7). Views, saves and shares count for
+  more than likes.
+- **Choosing the next recipe:** about 7 in 10 follow what has done well and 3
+  in 10 try something new, so it doesn't settle too early. Code picks; a model
+  only explains.
+- **No early conclusions:** nothing before eight posts with results, or from
+  fewer than three of a kind.
+- **A weekly note** in plain words: what did well, what didn't, what it will
+  try next. An owner can pin or ban a preset.
+- It can change recipes, openings and times. It can never change the checks,
+  the limits or which accounts are used.
+
+## TikTok
+
+Instagram can go automatic first. TikTok has two hurdles that are TikTok's
+decision, not ours:
+
+- Until TikTok has reviewed our app, every video goes up as "Only you".
+- TikTok expects a person to choose who can see each post and to agree to it.
+  An autopilot does that once, in settings, for all posts. TikTok may not
+  accept that, and its guidelines are unfriendly to tools used only for one's
+  own accounts. **Confirm on TikTok's own pages before step 4**; they couldn't
+  be opened while this was written.
+
+Until both are settled, the autopilot prepares and checks each TikTok video,
+and a person presses once to send it. If TikTok refuses the app, the finished
+video and caption are handed over to post from the phone.
+
+## Order
+
+1. **Unwell frequencies as a video source**, with sound, and "Make a video" by
+   hand: it arrives as a draft. Technical check included.
+2. **Reviewer and repeat check**, shown on every made video.
+3. **The other two apps.**
+4. **Autopilot**: first "Ask me first", then "Automatic" for a series, on
+   Instagram. A suggested start is three posts a week.
+5. **TikTok results and the learner**, once there are posts to learn from.
+
+Each step has its own migration, cross-tenant tests and pull request.
+
+## For the owner
+
+- Make the TikTok and Instagram accounts. Instagram must be a **professional**
+  account linked to a Facebook Page, because the suite connects it that way.
+- Choose the brand's name.
+- Say whether the live site has its Meta and TikTok keys, and where TikTok's
+  review stands. It has the longest wait.
+- Say yes or no to the change to rule 6 above.
