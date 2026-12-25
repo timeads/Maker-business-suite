@@ -19,7 +19,9 @@ import {
   type FieldLimit,
 } from "@/lib/website/limits";
 import { safeSiteFetch } from "@/lib/website/safe-fetch";
+import { FOOTER_NOTE_MAX, LABEL_KEYS, LABEL_MAX } from "@/lib/website/sections";
 import {
+  isLivePreview,
   parseSiteVersion,
   readStatusFacts,
   statusView,
@@ -126,6 +128,32 @@ const siteTextSchema = z
     cancellation_policy: textField(SITE_TEXT_LIMITS.cancellation_policy, "The cancellation policy"),
     seo_title: textField(SITE_TEXT_LIMITS.seo_title, "The search title"),
     seo_description: textField(SITE_TEXT_LIMITS.seo_description, "The search description"),
+    footer_note: textField({ max: FOOTER_NOTE_MAX, hint: FOOTER_NOTE_MAX }, "The footer note"),
+    // Sent whole: a key left out, null or blank goes back to the site's own words.
+    labels: z
+      .strictObject(
+        Object.fromEntries(
+          LABEL_KEYS.map((key) => [
+            key,
+            z
+              .string()
+              .max(
+                LABEL_MAX,
+                `Each of the words on class pages can be up to ${LABEL_MAX} characters.`,
+              )
+              .nullish(),
+          ]),
+        ),
+        { error: "That isn't one of the words on class pages." },
+      )
+      .transform((labels) =>
+        Object.fromEntries(
+          Object.entries(labels).filter(
+            (entry): entry is [string, string] =>
+              typeof entry[1] === "string" && entry[1].trim() !== "",
+          ),
+        ),
+      ),
   })
   .partial();
 
@@ -344,10 +372,26 @@ export async function rebuildSite(slug: string, kind: HookKind): Promise<EditRes
   return { ok: true, revision: await revisionOf(ctx) };
 }
 
-/** Notes the draft's revision for the preview, then asks the preview to build. */
+/**
+ * Notes the draft's revision for the preview, then asks the preview to build.
+ * When the preview address is a live preview server already showing the
+ * current draft (docs/website-v2.md), nothing is noted or built: the bar just
+ * opens it.
+ */
 export async function previewSite(slug: string): Promise<PreviewResult> {
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
+  const { data: statusRow, error: statusError } = await ctx.supabase.rpc("website_status", {
+    p_tenant_id: ctx.tenant.id,
+  });
+  if (statusError) {
+    return { error: refusal(statusError, "The preview didn't start. Please try again.") };
+  }
+  const facts = readStatusFacts(statusRow);
+  const url = facts.preview_url;
+  if (url && isLivePreview(facts, await versionAt(url))) {
+    return { ok: true, revision: facts.draft_revision, url, live: true };
+  }
   const { data, error } = await ctx.supabase.rpc("website_request_preview", {
     p_tenant_id: ctx.tenant.id,
   });
@@ -358,8 +402,8 @@ export async function previewSite(slug: string): Promise<PreviewResult> {
   const { failed } = await build(ctx, "preview");
   refresh(slug);
   return failed
-    ? { ok: true, revision, hookFailed: true, message: HOOK_FAILED.preview }
-    : { ok: true, revision };
+    ? { ok: true, revision, url, hookFailed: true, message: HOOK_FAILED.preview }
+    : { ok: true, revision, url };
 }
 
 /** What a build of the site at `address` says it was made from; null when it can't be read. */

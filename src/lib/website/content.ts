@@ -13,6 +13,22 @@
 
 import { isSizeLabel, type SizeLabel } from "./limits";
 import { websitePhotoUrl } from "./photo-url";
+import {
+  LABEL_KEYS,
+  MAX_FAQ_ITEMS,
+  MAX_GALLERY_PHOTOS,
+  MAX_PAGES,
+  MAX_SECTIONS_PER_PAGE,
+  anchorOk,
+  isSectionKind,
+  isTheme,
+  isUuid,
+  linkOk,
+  slugOk,
+  type LabelKey,
+  type SectionKind,
+  type SectionTheme,
+} from "./sections";
 
 export type Photo = { url: string; width: number; height: number };
 
@@ -27,6 +43,8 @@ export type SiteText = {
   cancellation_policy: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  /** Schema 2 only (§4.1). */
+  footer_note?: string | null;
 };
 
 export type SitePiece = {
@@ -50,28 +68,114 @@ export type SiteClassExtra = {
   what_to_bring: string | null;
 };
 
+/** A Button (§4.1): both parts there, the link one of the contract's forms. */
+export type SiteButton = { label: string; link: string };
+
+type SectionBase = {
+  id: string;
+  theme: SectionTheme | null;
+  anchor: string | null;
+  nav_label: string | null;
+};
+
+/** A section as the site reads it (§4.1): its kind's fields spread beside id, theme and anchor. */
+export type SiteSection = SectionBase &
+  (
+    | {
+        type: "hero";
+        heading: string | null;
+        body: string | null;
+        button: SiteButton | null;
+        piece_id: string | null;
+        photo: Photo | null;
+        alt: string | null;
+        caption: string | null;
+      }
+    | { type: "classes"; heading: string | null; empty_text: string | null }
+    | { type: "work"; heading: string | null; piece_ids: string[] | null; show_count: boolean }
+    | {
+        type: "about";
+        heading: string | null;
+        body: string | null;
+        photo: Photo | null;
+        alt: string | null;
+      }
+    | {
+        type: "newsletter";
+        heading: string | null;
+        body: string | null;
+        button_label: string | null;
+      }
+    | { type: "text"; heading: string | null; body: string }
+    | {
+        type: "text_photo";
+        heading: string | null;
+        body: string;
+        photo: Photo;
+        alt: string | null;
+        photo_side: "left" | "right";
+        button: SiteButton | null;
+      }
+    | {
+        type: "gallery";
+        heading: string | null;
+        photos: { photo: Photo; alt: string | null; caption: string | null }[];
+      }
+    | { type: "quote"; text: string; attribution: string | null }
+    | {
+        type: "faq";
+        heading: string | null;
+        items: { question: string; answer: string }[];
+      }
+    | { type: "button"; heading: string | null; body: string | null; button: SiteButton }
+  );
+
+export type SitePage = {
+  id: string;
+  /** '' is home: exactly one, always first. */
+  slug: string;
+  title: string;
+  in_nav: boolean;
+  nav_label: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  sections: SiteSection[];
+};
+
+/** The words on class pages (§4.3): every key, null where the site's own words stand. */
+export type SiteLabels = Record<LabelKey, string | null>;
+
 type ContentBody = {
   site: SiteText;
   pieces: SitePiece[];
   class_extras: SiteClassExtra[];
 };
 
-export type PublishedSiteContent = ContentBody & {
-  found: true;
-  version: number;
-  published_at: string;
-  draft: false;
+/** What schema 2 adds (§4.1). A schema-1 answer has none of these keys. */
+export type SchemaTwo = {
+  schema: 2;
+  labels: SiteLabels;
+  pages: SitePage[];
 };
 
-export type DraftSiteContent = ContentBody & {
-  found: true;
-  /** The last published version, or 0 when nothing has been published. */
-  version: number;
-  /** When that version was published; null when the draft answer doesn't say or nothing was. */
-  published_at: string | null;
-  draft: true;
-  draft_revision: number;
-};
+export type PublishedSiteContent = ContentBody &
+  Partial<SchemaTwo> & {
+    found: true;
+    version: number;
+    published_at: string;
+    draft: false;
+  };
+
+export type DraftSiteContent = ContentBody &
+  Partial<SchemaTwo> & {
+    found: true;
+    /** The last published version, or 0 when nothing has been published. */
+    version: number;
+    /** When that version was published; null when the draft answer doesn't say or nothing was. */
+    published_at: string | null;
+    draft: true;
+    draft_revision: number;
+  };
 
 export type SiteContent = PublishedSiteContent | DraftSiteContent;
 export type NotFound = { found: false };
@@ -164,16 +268,220 @@ function toClassExtra(raw: unknown, photoUrl: PhotoUrl): SiteClassExtra | null {
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+/** A Button with both parts and a link of the contract's forms, else null. */
+function toButton(raw: unknown): SiteButton | null {
+  const button = obj(raw);
+  const label = text(button.label);
+  const link = text(button.link);
+  return label && link && linkOk(link) ? { label, link } : null;
+}
+
+const pieceId = (value: unknown): string | null => (isUuid(value) ? value : null);
+
+/**
+ * One section from the snapshot (its fields spread beside id, type, theme and
+ * anchor; photos as `{path, width, height}`), or null when it can't be sent:
+ * an unknown kind, or a required part missing (the snapshot leaves unfinished
+ * sections out, so only a broken row meets this). Gallery photos without a
+ * picture and questions without both halves are left out; a list left empty
+ * drops the section.
+ */
+function toSection(raw: unknown, photoUrl: PhotoUrl): SiteSection | null {
+  const s = obj(raw);
+  const id = text(s.id);
+  const type = s.type;
+  if (!id || !isSectionKind(type)) return null;
+  const base: SectionBase = {
+    id,
+    theme: isTheme(s.theme) ? s.theme : null,
+    anchor: typeof s.anchor === "string" && anchorOk(s.anchor) ? s.anchor : null,
+    nav_label: text(s.nav_label),
+  };
+  const heading = text(s.heading);
+  const body = text(s.body);
+  switch (type as SectionKind) {
+    case "hero":
+      return {
+        ...base,
+        type: "hero",
+        heading,
+        body,
+        button: toButton(s.button),
+        piece_id: pieceId(s.piece_id),
+        photo: toPhoto(s.photo, photoUrl),
+        alt: text(s.alt),
+        caption: text(s.caption),
+      };
+    case "classes":
+      return { ...base, type: "classes", heading, empty_text: text(s.empty_text) };
+    case "work":
+      return {
+        ...base,
+        type: "work",
+        heading,
+        // Kept as given: the site skips ids it has no piece for.
+        piece_ids: Array.isArray(s.piece_ids)
+          ? [...new Set(s.piece_ids.filter((value): value is string => isUuid(value)))]
+          : null,
+        show_count: s.show_count !== false,
+      };
+    case "about":
+      return {
+        ...base,
+        type: "about",
+        heading,
+        body,
+        photo: toPhoto(s.photo, photoUrl),
+        alt: text(s.alt),
+      };
+    case "newsletter":
+      return { ...base, type: "newsletter", heading, body, button_label: text(s.button_label) };
+    case "text":
+      return body ? { ...base, type: "text", heading, body } : null;
+    case "text_photo": {
+      const photo = toPhoto(s.photo, photoUrl);
+      if (!body || !photo) return null;
+      return {
+        ...base,
+        type: "text_photo",
+        heading,
+        body,
+        photo,
+        alt: text(s.alt),
+        photo_side: s.photo_side === "left" ? "left" : "right",
+        button: toButton(s.button),
+      };
+    }
+    case "gallery": {
+      const photos = list(s.photos)
+        .map((item) => {
+          const p = obj(item);
+          const photo = toPhoto(p.photo, photoUrl);
+          return photo ? { photo, alt: text(p.alt), caption: text(p.caption) } : null;
+        })
+        .filter((item) => item !== null)
+        .slice(0, MAX_GALLERY_PHOTOS);
+      return photos.length > 0 ? { ...base, type: "gallery", heading, photos } : null;
+    }
+    case "quote": {
+      const words = text(s.text);
+      return words
+        ? { ...base, type: "quote", text: words, attribution: text(s.attribution) }
+        : null;
+    }
+    case "faq": {
+      const items = list(s.items)
+        .map((item) => {
+          const i = obj(item);
+          const question = text(i.question);
+          const answer = text(i.answer);
+          return question && answer ? { question, answer } : null;
+        })
+        .filter((item) => item !== null)
+        .slice(0, MAX_FAQ_ITEMS);
+      return items.length > 0 ? { ...base, type: "faq", heading, items } : null;
+    }
+    case "button": {
+      const button = toButton(s.button);
+      return button ? { ...base, type: "button", heading, body, button } : null;
+    }
+  }
+}
+
+/** "press-kit" → "Press kit": a title for a page whose own went missing. */
+const titleFromSlug = (slug: string) => {
+  const words = slug.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * The pages (§4.1), or null when the snapshot has none to send (then the
+ * answer is schema 1). Home ('') first, then the others in the snapshot's
+ * order; a page whose address breaks the contract, or repeats, is left out.
+ * On each page: a hero only as its first section, at most 30 sections, an
+ * anchor of its own at most once (a repeat is sent without one); on the
+ * whole site one classes and one newsletter section, the first met.
+ */
+function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePage[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const pages: (SitePage & { home: boolean })[] = [];
+  const onSite = new Set<SectionKind>();
+  for (const item of raw) {
+    const p = obj(item);
+    const id = text(p.id);
+    const slug = typeof p.slug === "string" ? p.slug : null;
+    if (!id || slug === null || seen.has(slug) || (slug !== "" && !slugOk(slug))) continue;
+    seen.add(slug);
+    const anchors = new Set<string>();
+    const sections: SiteSection[] = [];
+    for (const rawSection of list(p.sections)) {
+      const section = toSection(rawSection, photoUrl);
+      if (!section) continue;
+      // The header lists home's sections only (§4.2): no menu name elsewhere.
+      if (slug !== "") section.nav_label = null;
+      if (section.type === "hero" && sections.length > 0) continue;
+      if (section.type === "classes" || section.type === "newsletter") {
+        if (onSite.has(section.type)) continue;
+        onSite.add(section.type);
+      }
+      if (section.anchor) {
+        if (anchors.has(section.anchor)) section.anchor = null;
+        else anchors.add(section.anchor);
+      }
+      sections.push(section);
+      if (sections.length >= MAX_SECTIONS_PER_PAGE) break;
+    }
+    pages.push({
+      home: slug === "",
+      id,
+      slug,
+      title: text(p.title) ?? (slug === "" ? displayName.trim() || "Home" : titleFromSlug(slug)),
+      // Home is never listed (§4.1): its sections make the header.
+      in_nav: slug !== "" && p.in_nav !== false,
+      nav_label: text(p.nav_label),
+      seo_title: text(p.seo_title),
+      seo_description: text(p.seo_description),
+      sections,
+    });
+  }
+  const home = pages.find((page) => page.home);
+  if (!home) return null;
+  return [home, ...pages.filter((page) => !page.home)]
+    .slice(0, MAX_PAGES)
+    .map(({ home: _home, ...page }) => page);
+}
+
+/**
+ * A version's content without the keys kept for ourselves (those starting
+ * with "_", such as `_draft`, the whole draft a restore brings back). The
+ * database already leaves them out of what it serves
+ * (`website_published_content`); nothing below reads them either.
+ */
+function ownKeysOnly(content: Obj): Obj {
+  return Object.fromEntries(Object.entries(content).filter(([key]) => !key.startsWith("_")));
+}
+
+/** Every §4.3 key, null where nothing of the business's own is set. */
+function toLabels(raw: unknown): SiteLabels {
+  const labels = obj(raw);
+  return Object.fromEntries(LABEL_KEYS.map((key) => [key, text(labels[key])])) as SiteLabels;
+}
+
 /**
  * The contract's answer from a snapshot (`{site, pieces, class_extras}` in
  * storage terms). At most one piece is the hero: the first one marked.
+ *
+ * A snapshot with pages (docs/website-v2.md) is a schema-2 answer: `schema: 2`,
+ * `site.footer_note`, `labels` with every §4.3 key and `pages`. Without pages
+ * (or without a home page among them) it is the v1 answer, key for key.
  */
 export function toPublicContent(
   snapshot: unknown,
   meta: ContentMeta,
   photoUrl: PhotoUrl = websitePhotoUrl,
 ): SiteContent {
-  const content = obj(snapshot);
+  const content = ownKeysOnly(obj(snapshot));
   let heroSeen = false;
   const pieces = list(content.pieces)
     .map((raw) => toPiece(raw, photoUrl))
@@ -184,8 +492,17 @@ export function toPublicContent(
       heroSeen = true;
       return piece;
     });
-  const body: ContentBody = {
-    site: toSiteText(content.site, photoUrl),
+  const site = toSiteText(content.site, photoUrl);
+  const pages = toPages(content.pages, site.display_name, photoUrl);
+  const body: ContentBody | (ContentBody & SchemaTwo) = {
+    ...(pages
+      ? {
+          schema: 2 as const,
+          site: { ...site, footer_note: text(obj(content.site).footer_note) },
+          labels: toLabels(content.labels),
+          pages,
+        }
+      : { site }),
     pieces,
     class_extras: list(content.class_extras)
       .map((raw) => toClassExtra(raw, photoUrl))

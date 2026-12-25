@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { previewBus } from "@/lib/website/preview-bus";
 
 /**
  * Draft edits save by themselves: each change is merged into a waiting patch,
@@ -29,9 +30,14 @@ export async function flushAllSaves(): Promise<boolean> {
   return results.every(Boolean);
 }
 
-/** Tells the publish bar the draft changed (a save, a move, an add or delete). */
+/**
+ * Tells the publish bar the draft changed (a save, a move, an add or delete),
+ * and the live preview pane, which reloads the site (`previewBus` "saved").
+ * Every successful autosave calls it, and so must every other draft change.
+ */
 export function noteDraftChanged(): void {
   for (const listener of savedListeners) listener();
+  previewBus.emit("saved");
 }
 
 /** Called after any draft change lands. Returns the way to stop listening. */

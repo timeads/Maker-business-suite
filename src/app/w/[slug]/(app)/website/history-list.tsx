@@ -106,7 +106,7 @@ export function HistoryList({
       <ConfirmDialog
         open={asking !== null}
         title={`Restore version ${asking ?? ""}?`}
-        body={`This copies version ${asking ?? ""} into your draft. Your words are replaced, and pieces that aren't in version ${asking ?? ""} are kept but hidden. Your live site doesn't change until you publish.`}
+        body={`This copies version ${asking ?? ""} into your draft. Your words are replaced. Pieces, pages and sections that aren't in version ${asking ?? ""} are kept but hidden (pages come off the menu), and nothing is deleted. Your live site doesn't change until you publish.`}
         confirm="Restore it"
         busy={pending}
         onConfirm={() => asking !== null && restore(asking)}
