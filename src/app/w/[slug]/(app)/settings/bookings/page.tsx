@@ -12,9 +12,15 @@ import {
   questionsToText,
 } from "@/lib/bookings/config";
 import { WEBSITE_KEY, parseWebsite } from "@/lib/bookings/website";
+import { ONLINE_CUTOFF_KEY, cutoffWords, parseOnlineCutoff } from "@/lib/bookings/online-cutoff";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { BookingEmailsForm, BookingQuestionsForm, WebsiteForm } from "../../bookings/forms";
+import {
+  BookingEmailsForm,
+  BookingQuestionsForm,
+  OnlineCutoffForm,
+  WebsiteForm,
+} from "../../bookings/forms";
 import { bookingsAccess } from "../../bookings/gate";
 
 export const metadata: Metadata = { title: "Booking page settings" };
@@ -35,11 +41,12 @@ export default async function BookingSettingsPage({
     .select("key, body")
     .eq("tenant_id", tenant.id)
     .eq("module", BOOKINGS_MODULE)
-    .in("key", [FORM_KEY, EMAILS_KEY, WEBSITE_KEY]);
+    .in("key", [FORM_KEY, EMAILS_KEY, WEBSITE_KEY, ONLINE_CUTOFF_KEY]);
   const body = (key: string) => (data ?? []).find((row) => row.key === key)?.body;
   const form = parseBookingForm(body(FORM_KEY));
   const emails = parseBookingEmails(body(EMAILS_KEY));
   const website = parseWebsite(body(WEBSITE_KEY));
+  const cutoff = parseOnlineCutoff(body(ONLINE_CUTOFF_KEY));
   const canEdit = canManage(role) && entitlements.canWrite;
 
   return (
@@ -47,7 +54,7 @@ export default async function BookingSettingsPage({
       <SectionHeading
         back={{ href: `/w/${tenant.slug}/bookings`, label: "Bookings" }}
         title="Bookings"
-        description="What you ask people when they book, and the emails they get from you."
+        description="What you ask people when they book, when online booking closes, and the emails they get from you."
       />
       <Card>
         <CardHeader>
@@ -67,6 +74,27 @@ export default async function BookingSettingsPage({
           ) : (
             <p className="text-muted-foreground text-sm">
               An owner or admin can change these emails.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>When online booking closes</CardTitle>
+          <CardDescription>
+            Give yourself time to get ready: a class stops taking bookings and waitlist places on
+            your booking page and your website a set time before it starts, and your website shows
+            it as closed.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {canEdit ? (
+            <OnlineCutoffForm slug={tenant.slug} minutes={cutoff.minutes} />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              {cutoff.minutes > 0
+                ? `Online booking closes ${cutoffWords(cutoff.minutes)} before each class starts. An owner or admin can change this.`
+                : "People can book online right up until a class starts. An owner or admin can change this."}
             </p>
           )}
         </CardContent>

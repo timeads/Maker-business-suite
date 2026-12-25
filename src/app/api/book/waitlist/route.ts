@@ -49,6 +49,7 @@ export async function POST(request: Request) {
       return there({ error: "details" });
     }
     const joined = await joinWaitlist({ tenantId: tenant.id, sessionId, name, email, seats: 1 });
+    if (joined === "closed") return there({ error: "closed" });
     return there(joined ? { notice: "waitlisted" } : { error: "gone" });
   }
   if (field("website")) return back("error=failed");
@@ -56,5 +57,6 @@ export async function POST(request: Request) {
     return back(`error=details&waitlist=${UUID.test(sessionId) ? sessionId : ""}`);
   }
   const ok = await joinWaitlist({ tenantId: tenant.id, sessionId, name, email, seats: 1 });
+  if (ok === "closed") return back("error=closed");
   return back(ok ? "notice=waitlisted" : "error=gone");
 }

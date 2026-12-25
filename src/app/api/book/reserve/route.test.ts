@@ -127,4 +127,15 @@ describe("booking from the business's own website", () => {
       location: `${SITE}/`,
     });
   });
+
+  it("sends a refusal for a class whose online booking has closed back like any other", async () => {
+    result = { ok: false, reason: "closed" };
+    expect(await post({ return_to: PAGE })).toEqual({
+      status: 303,
+      location: `${PAGE}?error=closed`,
+    });
+    expect(await post({})).toMatchObject({
+      location: `${SITE}/book/tiernan/intro-to-clay?error=closed`,
+    });
+  });
 });

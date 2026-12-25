@@ -257,6 +257,9 @@ const TOOLS: Def[] = [
           "emails to customers",
           "extra questions",
           "booking form",
+          "cut-off",
+          "stop taking bookings",
+          "online booking closes",
         ],
       },
       {
