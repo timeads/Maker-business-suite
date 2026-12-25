@@ -205,6 +205,29 @@ describe("rows from the database", () => {
     expect(fromDraftRow({ version: 2 }, url)).toBeNull();
   });
 
+  it("reads nothing of a version's own keys (`_draft`, anything starting with _)", () => {
+    const answer = fromPublishedRow(
+      {
+        version: 3,
+        published_at: "2026-12-01T10:00:00Z",
+        content: {
+          ...snapshot,
+          _draft: { pages: [{ id: "p", slug: "", title: "Hidden draft", sections: [] }] },
+          _pages: [{ id: "p", slug: "", title: "Also ours", sections: [] }],
+        },
+      },
+      url,
+    );
+    expect(answer).toEqual(
+      fromPublishedRow(
+        { version: 3, published_at: "2026-12-01T10:00:00Z", content: snapshot },
+        url,
+      ),
+    );
+    expect(answer).not.toHaveProperty("pages");
+    expect(JSON.stringify(answer)).not.toMatch(/_draft|Hidden draft|Also ours/);
+  });
+
   it("says not found plainly", () => {
     expect(notFound).toEqual({ found: false });
   });
@@ -460,6 +483,39 @@ describe("schema 2", () => {
     expect(pages[2]!.sections).toHaveLength(30);
     expect(siteContentContract.safeParse(answer).success).toBe(true);
   });
+
+  it("never lists home, and sends a menu name only on home's sections", () => {
+    const answer = toPublicContent(
+      {
+        site: { display_name: "S" },
+        pages: [
+          {
+            id: "h",
+            slug: "",
+            title: "Home",
+            in_nav: true,
+            sections: [{ id: "c", type: "classes", nav_label: "Classes" }],
+          },
+          {
+            id: "p",
+            slug: "press",
+            title: "Press",
+            in_nav: true,
+            sections: [{ id: "t", type: "text", body: "Words", nav_label: "Stray" }],
+          },
+        ],
+      },
+      { draft: true, version: 0, draft_revision: 1 },
+      url,
+    );
+    expect(answer.pages!.map((p) => [p.slug, p.in_nav])).toEqual([
+      ["", false],
+      ["press", true],
+    ]);
+    expect(answer.pages![0]!.sections[0]!.nav_label).toBe("Classes");
+    expect(answer.pages![1]!.sections[0]!.nav_label).toBeNull();
+    expect(siteContentContract.safeParse(answer).success).toBe(true);
+  });
 });
 
 describe("the contract schema", () => {
@@ -490,6 +546,9 @@ describe("the contract schema", () => {
     expect(passes((a) => (a.labels.extra = null))).toBe(false);
     expect(passes((a) => delete a.site.footer_note)).toBe(false);
     expect(passes((a) => (a.pieces[1].hero = true))).toBe(false);
+    expect(passes((a) => (a.pages[0].in_nav = true))).toBe(false);
+    expect(passes((a) => (a.pages[1].sections[0].nav_label = "Studio"))).toBe(false);
+    expect(passes((a) => (a.pages[0].sections[0].button.link = "HTTPS://example.com"))).toBe(false);
     expect(siteContentContract.safeParse({ found: false }).success).toBe(true);
     expect(siteContentContract.safeParse({ found: false, why: "x" }).success).toBe(false);
   });

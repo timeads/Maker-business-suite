@@ -418,6 +418,8 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
     for (const rawSection of list(p.sections)) {
       const section = toSection(rawSection, photoUrl);
       if (!section) continue;
+      // The header lists home's sections only (§4.2): no menu name elsewhere.
+      if (slug !== "") section.nav_label = null;
       if (section.type === "hero" && sections.length > 0) continue;
       if (section.type === "classes" || section.type === "newsletter") {
         if (onSite.has(section.type)) continue;
@@ -435,7 +437,8 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
       id,
       slug,
       title: text(p.title) ?? (slug === "" ? displayName.trim() || "Home" : titleFromSlug(slug)),
-      in_nav: p.in_nav !== false,
+      // Home is never listed (§4.1): its sections make the header.
+      in_nav: slug !== "" && p.in_nav !== false,
       nav_label: text(p.nav_label),
       seo_title: text(p.seo_title),
       seo_description: text(p.seo_description),
@@ -447,6 +450,16 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
   return [home, ...pages.filter((page) => !page.home)]
     .slice(0, MAX_PAGES)
     .map(({ home: _home, ...page }) => page);
+}
+
+/**
+ * A version's content without the keys kept for ourselves (those starting
+ * with "_", such as `_draft`, the whole draft a restore brings back). The
+ * database already leaves them out of what it serves
+ * (`website_published_content`); nothing below reads them either.
+ */
+function ownKeysOnly(content: Obj): Obj {
+  return Object.fromEntries(Object.entries(content).filter(([key]) => !key.startsWith("_")));
 }
 
 /** Every §4.3 key, null where nothing of the business's own is set. */
@@ -468,7 +481,7 @@ export function toPublicContent(
   meta: ContentMeta,
   photoUrl: PhotoUrl = websitePhotoUrl,
 ): SiteContent {
-  const content = obj(snapshot);
+  const content = ownKeysOnly(obj(snapshot));
   let heroSeen = false;
   const pieces = list(content.pieces)
     .map((raw) => toPiece(raw, photoUrl))

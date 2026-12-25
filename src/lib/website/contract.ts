@@ -188,6 +188,14 @@ const pagesContract = z
     if (pages[0]?.slug !== "" || pages.filter((p) => p.slug === "").length !== 1) {
       ctx.addIssue({ code: "custom", message: "exactly one home page, first" });
     }
+    for (const page of pages) {
+      if (page.slug === "" && page.in_nav) {
+        ctx.addIssue({ code: "custom", message: "home is never listed (in_nav false)" });
+      }
+      if (page.slug !== "" && page.sections.some((s) => s.nav_label !== null)) {
+        ctx.addIssue({ code: "custom", message: "a menu name only on home's sections" });
+      }
+    }
     if (new Set(pages.map((p) => p.slug)).size !== pages.length) {
       ctx.addIssue({ code: "custom", message: "a page address repeats" });
     }

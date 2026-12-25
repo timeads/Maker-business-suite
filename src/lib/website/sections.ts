@@ -18,7 +18,7 @@
  */
 
 import { z } from "zod";
-import { SITE_LINK } from "./limits";
+import { httpsLinkOk } from "./limits";
 
 /* ---------------------------------------------------------------- kinds -- */
 
@@ -170,17 +170,21 @@ export function anchorFrom(label: string, taken: ReadonlySet<string> = new Set()
   return firstFree(base, ANCHOR_MAX, (anchor) => anchorOk(anchor) && !taken.has(anchor));
 }
 
+/** `mailto:`, an address (`name@host.tld`, no `?` or blank inside it), then optionally `?…` with no blank. */
+const MAILTO = /^mailto:[^@?\s]+@[^@?\s]+\.[^@?\s]+(?:\?\S*)?$/;
+
 /**
- * A Button's link, exactly the contract's forms (§4.1): `https://` with a
- * host, `mailto:` and an email address (`name@host.tld`, anything after it
- * such as `?subject=` kept), `/` (home), `/<page>`, `#<anchor>` (on the
+ * A Button's link, exactly the contract's forms (§4.1) and only what the
+ * site's own check takes: `https://` as `httpsLinkOk` (`SITE_LINK`), `mailto:`
+ * and an email address (`MAILTO`), `/` (home), `/<page>`, `#<anchor>` (on the
  * same page), `/<page>#<anchor>`, `/#<anchor>` (on home), or `/classes`.
+ * Schemes in small letters only. The twin of `private.website_link_ok`.
  */
 export function linkOk(link: string): boolean {
   if (typeof link !== "string" || link === "" || link.length > SECTION_LIMITS.link) return false;
   if (link === "/" || link === "/classes") return true;
-  if (link.startsWith("https://")) return SITE_LINK.test(link);
-  if (link.startsWith("mailto:")) return /^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/i.test(link);
+  if (link.startsWith("https://")) return httpsLinkOk(link);
+  if (link.startsWith("mailto:")) return MAILTO.test(link);
   if (link.startsWith("#")) return anchorOk(link.slice(1));
   if (!link.startsWith("/")) return false;
   const [page, anchor, ...rest] = link.slice(1).split("#");
@@ -706,6 +710,18 @@ export function emptyFields<K extends SectionKind>(type: K): SectionFields[K] {
   const checked = validateSection(type, {});
   if (!checked.ok) throw new Error(`No empty fields for ${type}`);
   return checked.fields as SectionFields[K];
+}
+
+/** Why a menu name is refused on a page other than home (the database's own words). */
+export const NAV_LABEL_HOME_ONLY = "Only sections on your home page can have a name in the menu.";
+
+/**
+ * Whether a section on the page with this address may carry this menu name:
+ * the header lists home's sections only (§4.2), so elsewhere only none (null
+ * or blank). The twin of `website_save_section`'s refusal.
+ */
+export function navLabelAllowed(pageSlug: string, label: string | null | undefined): boolean {
+  return pageSlug === "" || label == null || label.trim() === "";
 }
 
 /** The anchor a section answers to: its own, else its kind's default, else none. */

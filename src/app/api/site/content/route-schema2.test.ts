@@ -97,6 +97,29 @@ describe("the endpoint's schema-2 answers", () => {
     expect(publishedV2Contract.safeParse(answer).success).toBe(true);
   });
 
+  it("never shows the draft a version keeps beside it (`_draft`), even if one slips through", async () => {
+    snapshots = {
+      published: {
+        ...snapshot2,
+        _draft: {
+          pages: [
+            {
+              id: "0e0e0e0e-0000-4000-8000-0000000000ff",
+              slug: "secret-plans",
+              title: "Secret plans",
+              sections: [{ id: "x", type: "text", hidden: true, fields: { body: "Not yet" } }],
+            },
+          ],
+        },
+        _anything: "ours",
+      },
+      draft: snapshot2,
+    };
+    const answer = await get("?workspace=ada");
+    expect(answer).toEqual(schema2);
+    expect(JSON.stringify(answer)).not.toMatch(/_draft|_anything|Secret plans|Not yet/);
+  });
+
   it("answers the draft as schema 2", async () => {
     const answer = await get(`?workspace=ada&draft=${TOKEN}`);
     expect(draftV2Contract.safeParse(answer).success).toBe(true);

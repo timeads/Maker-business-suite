@@ -11,6 +11,8 @@ import {
   THEME_KEYS,
   anchorOk,
   isSectionKind,
+  navLabelAllowed,
+  NAV_LABEL_HOME_ONLY,
   slugFrom,
   slugOk,
   validateSection,
@@ -257,6 +259,33 @@ export async function saveSection(slug: string, input: SectionInput): Promise<Se
 
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
+
+  if (typeof section.nav_label === "string") {
+    // A menu name only on home's sections (§4.2): the section's own page.
+    let page = pageId;
+    if (id !== null) {
+      const { data, error } = await ctx.supabase
+        .from("website_sections")
+        .select("page_id")
+        .eq("tenant_id", ctx.tenant.id)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) return { error: OOPS };
+      const row = data as { page_id?: string } | null;
+      if (!row?.page_id) return { error: NO_SECTION };
+      page = row.page_id;
+    }
+    const { data, error } = await ctx.supabase
+      .from("website_pages")
+      .select("slug")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("id", page)
+      .maybeSingle();
+    if (error) return { error: OOPS };
+    const row = data as { slug?: string } | null;
+    if (typeof row?.slug !== "string") return { error: NO_PAGE };
+    if (!navLabelAllowed(row.slug, section.nav_label)) return { error: NAV_LABEL_HOME_ONLY };
+  }
 
   if (input.fields !== undefined || id === null) {
     // The kind decides what its fields may hold: a new section's is given,

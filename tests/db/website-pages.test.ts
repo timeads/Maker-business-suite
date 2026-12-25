@@ -566,8 +566,8 @@ describe("sections", () => {
     await expect(saveSection(alice, a.id, null, null, { type: "quote" })).rejects.toThrow(
       /kind can't change/,
     );
-    // Naming its own kind is fine.
-    await saveSection(alice, a.id, null, null, { type: "text", nav_label: "News" });
+    // Naming its own kind is fine; a blank menu name is none.
+    await saveSection(alice, a.id, null, null, { type: "text", nav_label: " " });
   });
 
   it("refuse everything the plan lists, in plain words", async () => {
@@ -587,6 +587,14 @@ describe("sections", () => {
       [() => add({ type: "text", anchor: "intro-" + "x".repeat(40) }), /too long/],
       [() => add({ type: "text", nav_label: "n".repeat(121) }), /too long/],
       [() => add({ type: "text", hidden: "no" }), /yes or no/],
+      [
+        () => add({ type: "text", nav_label: "News" }),
+        /Only sections on your home page can have a name in the menu/,
+      ],
+      [
+        () => change({ nav_label: "News" }),
+        /Only sections on your home page can have a name in the menu/,
+      ],
       [
         () => add({ type: "text", fields: { subtitle: "x" } }),
         /The text section doesn't keep "subtitle"/,
@@ -1121,7 +1129,8 @@ describe("the schema-2 snapshot", () => {
       not_found_text: null,
     });
     expect(s.pages!.map((p) => [p.slug, p.title, p.in_nav, p.nav_label])).toEqual([
-      ["", "Shape Studio", true, null],
+      // Home is never listed (§4.1).
+      ["", "Shape Studio", false, null],
       ["faq", "FAQ", true, "Help"],
       ["studio", "Studio", false, null],
     ]);
@@ -1200,6 +1209,32 @@ describe("the schema-2 snapshot", () => {
     expect(studioOut.seo_title).toBe("The studio");
   });
 
+  it("sends a menu name only on home's sections", async () => {
+    const { owner, tenant } = await freshSite("Menu");
+    await saveText(owner, { display_name: "Menu" }, tenant);
+    await ensure(owner, tenant);
+    const other = await savePage(owner, null, { slug: "other", title: "Other" }, tenant);
+    const words = await saveSection(
+      owner,
+      null,
+      other,
+      null,
+      { type: "text", fields: { body: "Hi" } },
+      tenant,
+    );
+    // Kept from before the rule (a save refuses it now).
+    await db.query("update public.website_sections set nav_label = 'Stray' where id = $1", [words]);
+    const s = await snapshot(tenant);
+    expect(s.pages![1].sections[0]).toMatchObject({ id: words, nav_label: null });
+    expect(s.pages![0].sections.map((x) => x.nav_label)).toEqual([
+      null,
+      "Classes",
+      "Work",
+      "About",
+      "Newsletter",
+    ]);
+  });
+
   it("is exactly v1's answer for a workspace with no pages", async () => {
     const { owner, tenant } = await freshSite("Plain");
     await saveText(owner, { display_name: "Plain", footer_note: "Not sent yet" }, tenant);
@@ -1223,7 +1258,26 @@ describe("the schema-2 snapshot", () => {
 });
 
 describe("restore", () => {
-  it("brings a schema-2 version's pages and sections back by id and removes the others", async () => {
+  const versionContent = async (tenant: string, version: number) =>
+    (
+      await db.query<{ c: Snap & { _draft?: { pages: (SnapPage & Record<string, unknown>)[] } } }>(
+        "select content as c from public.website_versions where tenant_id = $1 and version = $2",
+        [tenant, version],
+      )
+    ).rows[0].c;
+  const pageRow = async (id: string) =>
+    (
+      await db.query<{ slug: string; title: string; in_nav: boolean; position: number }>(
+        "select slug, title, in_nav, position from public.website_pages where id = $1",
+        [id],
+      )
+    ).rows[0];
+  const showingOnly = (snap: Snap, ids: string[]) => ({
+    ...snap,
+    pages: snap.pages!.filter((p) => ids.includes(p.id as string)),
+  });
+
+  it("brings a version's pages and sections back by id, keeping what it didn't have, hidden", async () => {
     const { owner, tenant } = await freshSite("Back");
     const pic = await photo(tenant);
     await saveText(
@@ -1257,13 +1311,20 @@ describe("restore", () => {
     await deleteSection(owner, gallery, tenant);
     await savePage(owner, press, { slug: "news", title: "News" }, tenant);
     const extra = await savePage(owner, null, { slug: "press", title: "Taken" }, tenant);
-    await saveSection(owner, null, extra, null, { type: "quote", fields: { text: "Hi" } }, tenant);
-    const hiddenOnHome = await saveSection(
+    const quote = await saveSection(
+      owner,
+      null,
+      extra,
+      null,
+      { type: "quote", fields: { text: "Hi" } },
+      tenant,
+    );
+    const laterOnHome = await saveSection(
       owner,
       null,
       home,
       null,
-      { type: "text", hidden: true },
+      { type: "text", fields: { body: "Added later" } },
       tenant,
     );
     await deletePage(owner, (await pagesOf(tenant)).find((p) => p.slug === "news")!.id, tenant);
@@ -1272,25 +1333,307 @@ describe("restore", () => {
     const r0 = await revision(tenant);
     await restore(owner, v, tenant);
     expect(await revision(tenant)).toBeGreaterThan(r0);
-    expect(await snapshot(tenant)).toEqual(published);
+    // What the version had is back exactly; what it didn't have isn't shown.
+    expect(showingOnly(await snapshot(tenant), [home, press])).toEqual(published);
     expect((await pagesOf(tenant)).map((p) => [p.id, p.slug])).toEqual([
       [home, ""],
       [press, "press"],
+      // Added since: kept, on the first free address like its own.
+      [extra, "press-2"],
     ]);
+    expect(await pageRow(extra)).toMatchObject({ title: "Taken", in_nav: false, position: 3 });
     expect((await sectionsOf(press)).map((s) => [s.id, s.type, s.anchor, s.theme])).toEqual([
       [text, "text", "words", "bone"],
       [gallery, "gallery", null, null],
     ]);
+    expect((await sectionsOf(press))[0].fields).toEqual({ heading: "News", body: "Old" });
     expect((await sectionsOf(press))[1].fields).toEqual({ photos: [{ photo_id: pic, alt: "A" }] });
-    expect((await sectionsOf(home)).some((s) => s.id === hiddenOnHome)).toBe(false);
+    expect(await sectionsOf(extra)).toMatchObject([
+      { id: quote, hidden: true, fields: { text: "Hi" } },
+    ]);
+    // A section added to a page the version had: kept, hidden, at the end.
+    const homeNow = await sectionsOf(home);
+    expect(homeNow.at(-1)).toMatchObject({ id: laterOnHome, hidden: true });
+    expect(homeNow.filter((s) => !s.hidden).map((s) => s.type)).toEqual([
+      "hero",
+      "classes",
+      "work",
+      "about",
+      "newsletter",
+    ]);
     const { rows } = await db.query(
       "select footer_note, labels from public.website_text where tenant_id = $1",
       [tenant],
     );
     expect(rows[0]).toEqual({ footer_note: "v1", labels: { sold_out: "Gone" } });
+    // Nothing was deleted, so publishing again carries everything.
+    await publish(owner, tenant);
   });
 
-  it("rebuilds home from a schema-1 version's words where there are pages", async () => {
+  it("keeps the whole draft beside a version, and never serves it", async () => {
+    const { owner, tenant } = await freshSite("Kept");
+    await saveText(owner, { display_name: "Kept" }, tenant);
+    const home = await ensure(owner, tenant);
+    const hidden = await saveSection(
+      owner,
+      null,
+      home,
+      null,
+      { type: "text", hidden: true, fields: { heading: "Not yet" } },
+      tenant,
+    );
+    const v = (await publish(owner, tenant)).version;
+    const content = await versionContent(tenant, v);
+    const draftHome = content._draft!.pages[0];
+    expect(draftHome).toMatchObject({ id: home, slug: "", position: 1, in_nav: true });
+    expect(draftHome).not.toHaveProperty("tenant_id");
+    const kept = (draftHome.sections as Record<string, unknown>[]).find((s) => s.id === hidden);
+    expect(kept).toMatchObject({
+      type: "text",
+      hidden: true,
+      page_id: home,
+      fields: { heading: "Not yet" },
+    });
+    expect(Object.keys(kept!).sort()).toEqual(
+      [
+        "anchor",
+        "created_at",
+        "fields",
+        "hidden",
+        "id",
+        "nav_label",
+        "page_id",
+        "position",
+        "theme",
+        "type",
+        "updated_at",
+      ].sort(),
+    );
+    // The answer has no key of ours; the snapshot never had one.
+    const served = (
+      await service<{ c: { content: Record<string, unknown> } }>(
+        "select public.website_published_content($1) as c",
+        [tenant],
+      )
+    )[0].c.content;
+    expect(Object.keys(served).sort()).toEqual([
+      "class_extras",
+      "labels",
+      "pages",
+      "pieces",
+      "schema",
+      "site",
+    ]);
+    expect(JSON.stringify(served)).not.toContain("Not yet");
+    expect(served).toEqual(await snapshot(tenant));
+    // Any key starting with "_" is left out, not only `_draft`.
+    await db.query(
+      `update public.website_versions set content = content || '{"_later": 1}'::jsonb
+       where tenant_id = $1 and version = $2`,
+      [tenant, v],
+    );
+    expect(
+      (
+        await service<{ c: { content: Record<string, unknown> } }>(
+          "select public.website_published_content($1) as c",
+          [tenant],
+        )
+      )[0].c.content,
+    ).not.toHaveProperty("_later");
+  });
+
+  it("brings a hidden, unfinished section back from publish exactly as it was", async () => {
+    const { owner, tenant } = await freshSite("Hidden");
+    const pic = await photo(tenant);
+    await saveText(owner, { display_name: "Hidden" }, tenant);
+    const home = await ensure(owner, tenant);
+    const studio = await savePage(owner, null, { slug: "studio", title: "Studio" }, tenant);
+    const shown = await saveSection(
+      owner,
+      null,
+      studio,
+      null,
+      { type: "text", fields: { body: "Shown" } },
+      tenant,
+    );
+    const half = await saveSection(
+      owner,
+      null,
+      studio,
+      shown,
+      {
+        type: "text_photo",
+        hidden: true,
+        anchor: "half",
+        theme: "marigold",
+        fields: { heading: "Half done", photo_id: pic, photo_side: "left" },
+      },
+      tenant,
+    );
+    const quiet = await saveSection(
+      owner,
+      null,
+      studio,
+      half,
+      { type: "quote", hidden: true, fields: { text: "Shh" } },
+      tenant,
+    );
+    const before = await sectionsOf(studio);
+    const v = (await publish(owner, tenant)).version;
+
+    await deleteSection(owner, half, tenant);
+    await deleteSection(owner, quiet, tenant);
+    await deletePage(owner, studio, tenant);
+    expect((await pagesOf(tenant)).map((p) => p.id)).toEqual([home]);
+
+    await restore(owner, v, tenant);
+    expect((await pagesOf(tenant)).map((p) => p.id)).toEqual([home, studio]);
+    expect(await sectionsOf(studio)).toEqual(before);
+    expect(await sectionsOf(studio)).toMatchObject([
+      { id: shown, hidden: false },
+      {
+        id: half,
+        hidden: true,
+        anchor: "half",
+        theme: "marigold",
+        fields: { heading: "Half done", photo_id: pic, photo_side: "left" },
+      },
+      { id: quiet, hidden: true, fields: { text: "Shh" } },
+    ]);
+  });
+
+  it("keeps a page added after the version, out of the menu, and a section it replaced, hidden", async () => {
+    const { owner, tenant } = await freshSite("Later");
+    await saveText(owner, { display_name: "Later" }, tenant);
+    const home = await ensure(owner, tenant);
+    const [hero, , work] = await sectionsOf(home);
+    const v = (await publish(owner, tenant)).version;
+
+    const faq = await savePage(owner, null, { slug: "faq", title: "FAQ" }, tenant);
+    await saveSection(
+      owner,
+      null,
+      faq,
+      null,
+      { type: "faq", fields: { items: [{ question: "Q?", answer: "A." }] } },
+      tenant,
+    );
+    // A new opening section and work section in place of the version's.
+    await deleteSection(owner, hero.id, tenant);
+    await deleteSection(owner, work.id, tenant);
+    const hero2 = await saveSection(
+      owner,
+      null,
+      home,
+      null,
+      { type: "hero", fields: { body: "New" } },
+      tenant,
+    );
+    const work2 = await saveSection(owner, null, home, hero2, { type: "work" }, tenant);
+
+    await restore(owner, v, tenant);
+    expect(await pageRow(faq)).toMatchObject({ slug: "faq", in_nav: false, position: 2 });
+    expect((await sectionsOf(faq)).map((s) => s.hidden)).toEqual([true]);
+    const homeNow = await sectionsOf(home);
+    expect(homeNow[0].id).toBe(hero.id);
+    expect(homeNow.slice(-2)).toMatchObject([
+      { id: hero2, type: "hero", hidden: true },
+      // #work is the version's work section's again: the kept one gets its own.
+      { id: work2, type: "work", hidden: true, anchor: "work-2" },
+    ]);
+    const s = await snapshot(tenant);
+    expect(s.pages!.map((p) => [p.slug, p.in_nav, p.sections.length])).toEqual([
+      ["", false, 5],
+      ["faq", false, 0],
+    ]);
+
+    // Sections can still be put in order (a hidden opening section anywhere),
+    // and the kept one is shown again only once the other is hidden, at the top.
+    const order = homeNow.map((s) => s.id);
+    await as(owner, "select public.website_order_sections($1, $2, $3::uuid[])", [
+      tenant,
+      home,
+      [order[0], order.at(-1), ...order.slice(1, -1)],
+    ]);
+    await expect(
+      saveSection(owner, hero2, null, null, { hidden: false }, tenant),
+    ).rejects.toMatchObject({
+      code: "22023",
+      message: "Your home page already shows an opening section: hide it before you show this one",
+    });
+    await saveSection(owner, hero.id, null, null, { hidden: true }, tenant);
+    await saveSection(owner, hero2, null, null, { hidden: false }, tenant);
+    expect((await sectionsOf(home))[0]).toMatchObject({ id: hero2, hidden: false, position: 1 });
+    expect((await snapshot(tenant)).pages![0].sections[0]).toMatchObject({
+      id: hero2,
+      body: "New",
+    });
+  });
+
+  it("never shows a second classes or newsletter section", async () => {
+    const { owner, tenant } = await freshSite("Once");
+    await saveText(owner, { display_name: "Once" }, tenant);
+    const home = await ensure(owner, tenant);
+    const classes = (await sectionsOf(home)).find((s) => s.type === "classes")!;
+    const v = (await publish(owner, tenant)).version;
+    await deleteSection(owner, classes.id, tenant);
+    const other = await savePage(owner, null, { slug: "learn", title: "Learn" }, tenant);
+    const classes2 = await saveSection(owner, null, other, null, { type: "classes" }, tenant);
+    await restore(owner, v, tenant);
+    expect((await sectionsOf(other))[0]).toMatchObject({ id: classes2, hidden: true });
+    await expect(
+      saveSection(owner, classes2, null, null, { hidden: false }, tenant),
+    ).rejects.toMatchObject({
+      code: "22023",
+      message: "Your site already shows a classes section: hide it before you show this one",
+    });
+  });
+
+  it("restores what a version from before the draft was kept carries, deleting nothing", async () => {
+    const { owner, tenant } = await freshSite("Before");
+    await saveText(owner, { display_name: "Before" }, tenant);
+    const home = await ensure(owner, tenant);
+    const press = await savePage(owner, null, { slug: "press", title: "Press" }, tenant);
+    const shown = await saveSection(
+      owner,
+      null,
+      press,
+      null,
+      { type: "text", fields: { body: "Old words" } },
+      tenant,
+    );
+    const hiddenThen = await saveSection(
+      owner,
+      null,
+      press,
+      shown,
+      { type: "text", hidden: true, fields: { body: "Never shown" } },
+      tenant,
+    );
+    const v = (await publish(owner, tenant)).version;
+    // As a version published before `_draft` was kept.
+    await db.query(
+      "update public.website_versions set content = content - '_draft' where tenant_id = $1 and version = $2",
+      [tenant, v],
+    );
+    const published = await snapshot(tenant);
+
+    await saveSection(owner, shown, null, null, { fields: { body: "New words" } }, tenant);
+    await saveSection(owner, hiddenThen, null, null, { hidden: false }, tenant);
+    const added = await savePage(owner, null, { slug: "shop", title: "Shop" }, tenant);
+
+    await restore(owner, v, tenant);
+    expect(showingOnly(await snapshot(tenant), [home, press])).toEqual(published);
+    expect((await pagesOf(tenant)).map((p) => p.id)).toEqual([home, press, added]);
+    expect(await pageRow(added)).toMatchObject({ in_nav: false });
+    expect(await sectionsOf(press)).toMatchObject([
+      { id: shown, hidden: false, fields: { body: "Old words" } },
+      // Not in the version (it was hidden then): kept, hidden.
+      { id: hiddenThen, hidden: true, fields: { body: "Never shown" } },
+    ]);
+  });
+
+  it("keeps every page and section for a schema-1 version, its words into home", async () => {
     const { owner, tenant } = await freshSite("Older");
     const pic = await photo(tenant);
     await saveText(
@@ -1299,27 +1642,49 @@ describe("restore", () => {
       tenant,
     );
     const v1 = (await publish(owner, tenant)).version;
-    const v1Content = (
-      await db.query<{ c: Snap }>(
-        "select content as c from public.website_versions where tenant_id = $1 and version = $2",
-        [tenant, v1],
-      )
-    ).rows[0].c;
+    const v1Content = await versionContent(tenant, v1);
     expect(v1Content).not.toHaveProperty("pages");
+    expect(v1Content).not.toHaveProperty("_draft");
 
     const home = await ensure(owner, tenant);
-    const hero = (await sectionsOf(home))[0];
-    await saveSection(owner, hero.id, null, null, { fields: { body: "Later intro" } }, tenant);
-    await savePage(owner, null, { slug: "press", title: "Press" }, tenant);
+    const homeBefore = await sectionsOf(home);
+    const [hero, , , about] = homeBefore;
+    await saveSection(
+      owner,
+      hero.id,
+      null,
+      null,
+      { fields: { heading: "Hello", body: "Later intro" } },
+      tenant,
+    );
+    await saveSection(owner, about.id, null, null, { fields: { body: "Later bio" } }, tenant);
+    const press = await savePage(owner, null, { slug: "press", title: "Press" }, tenant);
+    const words = await saveSection(
+      owner,
+      null,
+      press,
+      null,
+      { type: "text", fields: { body: "Press words" } },
+      tenant,
+    );
     await saveText(owner, { intro: "Later words" }, tenant);
 
     await restore(owner, v1, tenant);
-    const pages = await pagesOf(tenant);
-    expect(pages.map((p) => [p.slug, p.title])).toEqual([["", "Older"]]);
-    const sections = await sectionsOf(pages[0].id);
-    expect(sections.map((s) => s.type)).toEqual(["hero", "classes", "work", "about", "newsletter"]);
-    expect(sections[0].fields).toMatchObject({ body: "First intro" });
+    expect((await pagesOf(tenant)).map((p) => [p.id, p.slug, p.title])).toEqual([
+      [home, "", "Older"],
+      [press, "press", "Press"],
+    ]);
+    expect(await pageRow(press)).toMatchObject({ in_nav: true });
+    const sections = await sectionsOf(home);
+    expect(sections.map((s) => [s.id, s.type, s.hidden])).toEqual(
+      homeBefore.map((s) => [s.id, s.type, false]),
+    );
+    // Only the words change: the heading set since stays.
+    expect(sections[0].fields).toEqual({ heading: "Hello", body: "First intro" });
     expect(sections[3].fields).toEqual({ body: "First bio", photo_id: pic });
+    expect(await sectionsOf(press)).toMatchObject([
+      { id: words, hidden: false, fields: { body: "Press words" } },
+    ]);
     const s = await snapshot(tenant);
     expect(s.site).toMatchObject({
       intro: "First intro",
@@ -1332,8 +1697,31 @@ describe("restore", () => {
     const { owner, tenant } = await freshSite("Still");
     await saveText(owner, { display_name: "Still" }, tenant);
     const v = (await publish(owner, tenant)).version;
+    expect(await versionContent(tenant, v)).not.toHaveProperty("_draft");
     await restore(owner, v, tenant);
     expect(await pagesOf(tenant)).toEqual([]);
+  });
+
+  it("refuses to publish more than 20 pages", async () => {
+    const { owner, tenant } = await freshSite("Crowded");
+    await saveText(owner, { display_name: "Crowded" }, tenant);
+    await ensure(owner, tenant);
+    for (let i = 1; i < 20; i += 1) {
+      await savePage(owner, null, { slug: `p${i}`, title: `P${i}` }, tenant);
+    }
+    const v = (await publish(owner, tenant)).version;
+    // A restore can keep a page past the 20 (one added after a version had 20).
+    const lastPage = (await pagesOf(tenant)).at(-1)!.id;
+    await deletePage(owner, lastPage, tenant);
+    const extra = await savePage(owner, null, { slug: "extra", title: "Extra" }, tenant);
+    await restore(owner, v, tenant);
+    expect(await pagesOf(tenant)).toHaveLength(21);
+    await expect(publish(owner, tenant)).rejects.toMatchObject({
+      code: "22023",
+      message: "Your site can have at most 20 pages: delete one or more before you publish",
+    });
+    await deletePage(owner, extra, tenant);
+    await publish(owner, tenant);
   });
 });
 

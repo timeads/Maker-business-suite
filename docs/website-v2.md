@@ -70,9 +70,30 @@ classes", link: "/#classes"}`), classes, work, about (`body` = `bio`, `photo`
 - `website_text` gains `footer_note` (≤ 200) and `labels jsonb` (only the §4.3
   keys, each ≤ 300; null or missing = the site's default). The answer always
   sends every §4.3 key, null where unset.
-- **Restore** of a version with pages brings pages and sections back by id
-  (others removed: a page deleted since comes back). Restore of a schema-1
-  version rebuilds home from that version's words the §4.4 way.
+- **Restore never loses what a person made** (v1's promise: missing pieces are
+  kept hidden). `website_publish` keeps the whole draft beside each new
+  version under the private key `_draft`: every page and section, hidden and
+  unfinished ones included, every column as stored (fields with photo ids,
+  positions). `website_published_content` drops every top-level key starting
+  with `_` from what it serves, and `content.ts` ignores them too.
+  `website_restore`:
+  - with `_draft`: pages and sections come back exactly from it, by id (a
+    page or section deleted since comes back);
+  - a schema-2 version from before `_draft`: what it carries (its pages and
+    their shown sections) comes back, by id;
+  - either way NOTHING is deleted: a page the version didn't have stays, out
+    of the menu (`in_nav` false), after the version's pages, on its own
+    address or the first free one like it (`press-2`; home's own becomes
+    `home`); a section it didn't have stays, hidden, at the end of its page,
+    with a link name of its own if the version's sections now use its one
+    (`work-2`). A second opening section kept hidden can't be shown while the
+    other one shows (and goes back to the top when it is), nor a second
+    classes or newsletter section; a hidden opening section may sit anywhere;
+  - a schema-1 version (no pages) where there are pages: every page and
+    section stays; its intro goes into home's first opening section, its bio
+    and about photo into home's first about section (where those exist), and
+    its text, pieces and class extras as v1.
+    Publish refuses more than 20 pages (a restore can keep one past them).
 - **Preview**: the bar's Preview just opens the preview address (at the page
   being edited) in a new tab. If the preview address is a live preview server
   (its `/site-version.json` already reports the current draft revision), no
@@ -123,15 +144,21 @@ hidden, fields}`, only keys given change on an existing section; type can't
   below; nav_label cleared, anchor the first free `<kind's>-<n>` where the
   kind's own is taken (the app reads it back); refused for hero / classes /
   newsletter), `website_delete_section(p_tenant_id, p_id)`,
-  `website_order_sections(p_tenant_id, p_page_id, p_ids uuid[])` (hero stays
-  first). `website_save_text` accepts `footer_note` and `labels`.
+  `website_order_sections(p_tenant_id, p_page_id, p_ids uuid[])` (a shown
+  hero stays first). `website_save_text` accepts `footer_note` and `labels`.
+  A `nav_label` on a section of a page other than home is refused ("Only
+  sections on your home page can have a name in the menu"), in the action too
+  (`navLabelAllowed`).
 - `private.website_snapshot` adds `schema: 2`, `pages` (pages in header order,
   home first; each with VISIBLE, FINISHED sections in order, photos resolved,
   `fields` spread into the section object) when the workspace has pages, plus
   `site.footer_note`, `labels`, and the copied `intro` / `bio` /
   `about_photo`. `website_publish` additionally refuses an unfinished visible
   section ("The text section on Press needs its words before you publish").
-  `website_restore` as above. `website_status` adds `has_pages`.
+  `website_restore` as above. `website_status` adds `has_pages`. The answer
+  sends home with `in_nav: false` (home is never listed) and `nav_label: null`
+  on every section of other pages; `content.ts` does the same and
+  `contract.ts` holds both.
 - Tests: `tests/db/website-pages.test.ts` (RLS and cross-tenant for both
   tables and every function, member without the tool, every save refusal,
   ensure from v1 content, revision bumps, publish refusing unfinished, the
@@ -139,6 +166,20 @@ hidden, fields}`, only keys given change on an existing section; type can't
 
 ## App
 
+- **One link rule, the site's.** The site checks a Button's link with
+  `isValidLink` (an https link must parse with WHATWG `new URL()`, protocol
+  `https:`, a host). `private.website_https_ok` (also behind
+  `website_link_ok` and v1's `website_url`, the Instagram link), `SITE_LINK`
+  in `limits.ts` and `linkOk` in `sections.ts` agree exactly, held by the link
+  cases in the shared case file: `https://` and `mailto:` in small letters
+  only; no whitespace of any kind (Unicode spaces too); a port 1–65535; a host
+  of labels of letters, digits and dashes, none empty and none `xn--` (punycode
+  can't be checked in SQL); a last label of digits (or `0x` hex) only as a
+  whole dotted IPv4 address (four parts 0–255, no leading zeros); no IPv6
+  (refused on purpose: no brackets); no name or password. A mailto is
+  `name@host.tld` with no `?` or blank inside it, then optionally `?…`. In
+  TypeScript `httpsLinkOk` also asks `new URL()`; a test holds that the rule
+  alone never takes what the parser refuses.
 - `src/lib/website/sections.ts` (pure): kinds, defaults (theme, anchor, words),
   limits, Zod schema per kind, `validateSection`, `sectionFinished`,
   `linkOk`, `slugOk`, `slugFrom(title)`, `anchorFrom(label)`,
@@ -163,6 +204,31 @@ hidden, fields}`, only keys given change on an existing section; type can't
   emits `saved`, cards emit `show`, the pane emits `select`.
 - `website/live-preview.tsx`: the pane. Settings → Website: the preview
   address's help explains the live preview server and `FRAME_ANCESTORS`.
+
+## End-to-end test
+
+`tests/e2e/website-editor.spec.ts` adds a page with a text-and-photo section
+(uploading `tests/e2e/fixtures/rug.jpg`), adds a quote, moves it up, publishes
+and checks the order after a reload, then deletes the page, all through the
+real editor by roles and labels. CI and this repo's default `pnpm test:e2e`
+have no Supabase, so it skips itself unless a signed-in test workspace is
+given:
+
+```sh
+E2E_SUPABASE_URL=https://<test-project>.supabase.co \
+E2E_SUPABASE_PUBLISHABLE_KEY=<its publishable key> \
+SUPABASE_SECRET_KEY=<its secret key> \
+E2E_EMAIL=<test user> E2E_PASSWORD=<their password> \
+E2E_WORKSPACE=<slug of a workspace they own> \
+pnpm exec playwright test tests/e2e/website-editor.spec.ts
+```
+
+The app's sign-in is magic link or Google only, so the test signs in with
+Supabase's password sign-in (make the user with a password in the dashboard)
+and hands the session cookies to the browser. `playwright.config.ts` points
+the app at the same project when `E2E_SUPABASE_URL` is set. The workspace
+needs Website on its plan, its site named, and nothing unfinished showing, so
+the publish can go. Use a test project, never production.
 
 ## Order of work
 

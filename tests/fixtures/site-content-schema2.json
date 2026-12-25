@@ -84,7 +84,7 @@
       "id": "0e0e0e0e-0000-4000-8000-000000000001",
       "slug": "",
       "title": "Northlight Ceramics",
-      "in_nav": true,
+      "in_nav": false,
       "nav_label": null,
       "seo_title": null,
       "seo_description": null,

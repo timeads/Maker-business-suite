@@ -62,12 +62,54 @@ export const YEAR_MAX = 9999;
 export const SIZE_MAX = 100000;
 
 /**
- * A web address the site keeps (the Instagram link): the same rule as the
- * database's `private.website_url`, which refuses anything else. https only, a
- * host of letters, digits, dots and dashes (so no name or password), an
- * optional port, then no spaces.
+ * A web address the site takes (a Button's https link, the Instagram link):
+ * the twin of the database's `private.website_https_ok` (used by
+ * `website_link_ok` and `website_url`), written so the suite never keeps what
+ * the site's own check (`isValidLink`: WHATWG `new URL()`, protocol `https:`,
+ * a host) refuses. Held equal by the link cases in
+ * tests/fixtures/website-section-cases.json, which both sides run.
+ *
+ *  - `https://` in small letters (not `HTTPS://` or `Https://`);
+ *  - a host of labels of letters, digits and dashes split by dots, none
+ *    empty and none starting `xn--` (punycode can't be checked in the
+ *    database, and the parser refuses bad punycode). When the last label is
+ *    all digits (or `0x` and hex, which the parser also reads as a number)
+ *    the host must be a dotted IPv4 address: four parts, each 0–255, no
+ *    leading zeros. No IPv6 (`[…]`) and no name or password;
+ *  - a port, if any, 1–65535 (no leading zero);
+ *  - then `/`, `?` or `#` and anything but blank characters: no whitespace of
+ *    any kind (`\s` knows the Unicode spaces, as the SQL's spelled-out list).
+ *
+ * No `i` flag: the scheme is matched in small letters only, the host's
+ * letters in either case.
  */
-export const SITE_LINK = /^https:\/\/[a-z0-9.-]*[a-z0-9](:[0-9]{1,5})?([/?#]\S*)?$/i;
+export const SITE_LINK = new RegExp(
+  "^https://(?:" +
+    // IPv4
+    "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}" +
+    // or names: the last one not a number
+    "|(?:(?![xX][nN]--)[a-zA-Z0-9-]+\\.)*" +
+    "(?![0-9]+(?:[:/?#]|$))(?!0[xX][0-9a-fA-F]*(?:[:/?#]|$))(?![xX][nN]--)[a-zA-Z0-9-]+" +
+    ")" +
+    "(?::(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?" +
+    "(?:[/?#]\\S*)?$",
+);
+
+/**
+ * An https link the site takes: `SITE_LINK`, and (as the site itself asks)
+ * one WHATWG `new URL()` reads, with protocol `https:` and a host. The rule
+ * alone already implies the second part; asking both keeps it so if either
+ * ever changes.
+ */
+export function httpsLinkOk(link: string): boolean {
+  if (typeof link !== "string" || !SITE_LINK.test(link)) return false;
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" && url.hostname !== "";
+  } catch {
+    return false;
+  }
+}
 
 /** Over the hint (worth a gentle word) or over the cap (won't save). */
 export function lengthNote(value: string, limit: FieldLimit): "ok" | "long" | "too_long" {

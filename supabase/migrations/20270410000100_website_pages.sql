@@ -117,16 +117,83 @@ as $$
                        'site-version', 'content-export', 'preview');
 $$;
 
--- A Button's link: https://…, mailto:…, /, /<page>, #<anchor>, /#<anchor>,
--- /<page>#<anchor> or /classes. At most 500 characters.
+-- A web address the site's own check (`isValidLink`: WHATWG `new URL()`,
+-- protocol https:, a host) takes, written so that nothing it refuses gets
+-- through; its TypeScript twin is `SITE_LINK` in src/lib/website/limits.ts
+-- (with `httpsLinkOk`, which also asks `new URL()`), held equal by the shared
+-- link cases in tests/fixtures/website-section-cases.json.
+--  - `https://` in small letters (not HTTPS:// or Https://);
+--  - a host of labels of letters, digits and dashes split by dots, none empty
+--    and none starting xn-- (we can't check punycode here, and the site's
+--    parser refuses bad punycode). When the last label is all digits (or
+--    0x and hex, which the parser also reads as a number) the host must be
+--    a dotted IPv4 address: four parts, each 0–255, no leading zeros. No
+--    IPv6 ([…]) and no name or password;
+--  - a port, if any, 1–65535 (no leading zero);
+--  - then /, ? or # and anything but blank characters: no whitespace of any
+--    kind anywhere, the Unicode spaces JavaScript's \s knows included (the
+--    same list as website_trim, spelled out since the database's own
+--    [[:space:]] only knows the ASCII ones).
+create function private.website_https_ok(p_link text)
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select coalesce(p_link ~ (
+    '^https://(?:'
+      -- IPv4
+      || '(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}'
+      -- or names: the last one not a number
+      || '|(?:(?![xX][nN]--)[a-zA-Z0-9-]+\.)*'
+      || '(?![0-9]+(?:[:/?#]|$))(?!0[xX][0-9a-fA-F]*(?:[:/?#]|$))(?![xX][nN]--)[a-zA-Z0-9-]+'
+    || ')'
+    || '(?::(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?'
+    || '(?:[/?#][^ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*)?$'),
+    false);
+$$;
+
+-- A web address the site keeps (the Instagram link, v1's rule) now follows
+-- the same https rule as a Button's link. Null or blank is null.
+create or replace function private.website_url(p_url text, p_max int, p_what text)
+returns text
+language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_url text := btrim(coalesce(p_url, ''));
+begin
+  if v_url = '' then
+    return null;
+  end if;
+  if char_length(v_url) > p_max then
+    raise exception '% is too long: keep it under % characters', p_what, p_max
+      using errcode = '22023';
+  end if;
+  if v_url !~ '^https://' then
+    raise exception '% should start with https://', p_what using errcode = '22023';
+  end if;
+  if not private.website_https_ok(v_url) then
+    raise exception '% doesn''t look like a web address', p_what using errcode = '22023';
+  end if;
+  return v_url;
+end;
+$$;
+
+-- A Button's link: https://… (website_https_ok), mailto:…, /, /<page>,
+-- #<anchor>, /#<anchor>, /<page>#<anchor> or /classes. At most 500
+-- characters. Schemes in small letters only. A mailto: is an address
+-- (name@host.tld, no ? or blank inside it), then optionally ?… with no blank.
 create function private.website_link_ok(p_link text)
 returns boolean
 language sql immutable set search_path = ''
 as $$
   select coalesce(
     p_link is not null and char_length(p_link) <= 500 and (
-      p_link ~* '^https://[a-z0-9.-]*[a-z0-9](:[0-9]{1,5})?([/?#][^[:space:]]*)?$'
-      or p_link ~* '^mailto:[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+      private.website_https_ok(p_link)
+      or p_link ~ (
+        '^mailto:'
+        || '[^@? \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
+        || '@[^@? \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
+        || '\.[^@? \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
+        || '(?:\?[^ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*)?$')
       or p_link = '/'
       or p_link = '/classes'
       or p_link ~ '^/?#[a-z][a-z0-9-]{0,39}$'
@@ -637,7 +704,8 @@ end;
 $$;
 
 -- Positions 1..N in the order they stand: pages (home first), or one page's
--- sections.
+-- sections (a showing opening section first; a hidden one stays where it is,
+-- since a restore may keep a second one, hidden, at the end).
 create function private.website_renumber_pages(p_tenant_id uuid)
 returns void
 language sql security definer set search_path = ''
@@ -658,7 +726,8 @@ as $$
   update public.website_sections w set position = o.n
   from (
     select x.id,
-           row_number() over (order by (x.type <> 'hero'), x.position, x.created_at, x.id)::int as n
+           row_number() over (order by (x.type <> 'hero' or x.hidden), x.position, x.created_at,
+                                    x.id)::int as n
     from public.website_sections x where x.tenant_id = p_tenant_id and x.page_id = p_page_id
   ) o
   where w.id = o.id and w.position <> o.n;
@@ -866,13 +935,17 @@ begin
              'id', p.id,
              'slug', p.slug,
              'title', p.title,
-             'in_nav', p.slug = '' or p.in_nav,
+             -- Home is never listed (§4.1: its sections make the header).
+             'in_nav', p.slug <> '' and p.in_nav,
              'nav_label', p.nav_label,
              'seo_title', p.seo_title,
              'seo_description', p.seo_description,
              'sections', coalesce((
-               select jsonb_agg(private.website_section_json(s)
-                                order by s.position, s.created_at, s.id)
+               -- A menu name only on home's sections (§4.2).
+               select jsonb_agg(
+                        case when p.slug = '' then private.website_section_json(s)
+                             else private.website_section_json(s) || '{"nav_label": null}'::jsonb end
+                        order by s.position, s.created_at, s.id)
                from public.website_sections s
                where s.tenant_id = p_tenant_id and s.page_id = p.id and not s.hidden
                  and private.website_section_finished(s.type, s.fields)
@@ -1208,6 +1281,8 @@ declare
   v_pos int;
   v_after public.website_sections;
   v_where text;
+  v_nav text;
+  v_hidden boolean;
 begin
   perform private.require_tool(p_tenant_id, 'website');
   perform private.website_known_keys(s, array[
@@ -1253,6 +1328,18 @@ begin
   if s ? 'anchor' then
     v_anchor := private.website_anchor_value(s -> 'anchor');
   end if;
+  if s ? 'nav_label' then
+    v_nav := private.website_blank_null(
+      private.website_words(s -> 'nav_label', 120, 'The name in the menu'));
+    -- The header lists home's sections only (§4.2).
+    if v_nav is not null and v_page.slug <> '' then
+      raise exception 'Only sections on your home page can have a name in the menu'
+        using errcode = '22023';
+    end if;
+  end if;
+  if s ? 'hidden' then
+    v_hidden := private.website_bool(s -> 'hidden', 'Hide this section');
+  end if;
   if s ? 'fields' then
     -- A change is checked against what the section keeps (v_section.fields;
     -- null for a new one): fields handed back as kept aren't checked again.
@@ -1282,7 +1369,8 @@ begin
     elsif p_after is null then
       v_pos := case when exists (
         select 1 from public.website_sections w
-        where w.tenant_id = p_tenant_id and w.page_id = v_page.id and w.type = 'hero')
+        where w.tenant_id = p_tenant_id and w.page_id = v_page.id and w.type = 'hero'
+          and w.position = 1)
         then 2 else 1 end;
     else
       select * into v_after from public.website_sections w
@@ -1297,11 +1385,7 @@ begin
     insert into public.website_sections (tenant_id, page_id, position, type, theme, anchor, nav_label,
                                          hidden, fields)
     values (
-      p_tenant_id, v_page.id, v_pos, v_type, v_theme, v_anchor,
-      case when s ? 'nav_label'
-        then private.website_blank_null(
-          private.website_words(s -> 'nav_label', 120, 'The name in the menu')) end,
-      case when s ? 'hidden' then private.website_bool(s -> 'hidden', 'Hide this section') else false end,
+      p_tenant_id, v_page.id, v_pos, v_type, v_theme, v_anchor, v_nav, coalesce(v_hidden, false),
       coalesce(v_fields, '{}'::jsonb))
     returning id into v_id;
     perform private.website_renumber_sections(p_tenant_id, v_page.id);
@@ -1311,17 +1395,36 @@ begin
   if s ? 'anchor' then
     perform private.website_anchor_check(p_tenant_id, v_page.id, v_id, v_type, v_anchor);
   end if;
+  -- Shown again (a restore keeps what a version didn't have, hidden): never a
+  -- second opening section on the page or a second classes or newsletter
+  -- section on the site, and an opening section goes back to the top.
+  if v_section.hidden and v_hidden is false then
+    if v_type = 'hero' and exists (
+      select 1 from public.website_sections w
+      where w.tenant_id = p_tenant_id and w.page_id = v_page.id and w.type = 'hero'
+        and not w.hidden and w.id <> v_id) then
+      raise exception '% already shows an opening section: hide it before you show this one',
+        initcap(left(v_where, 1)) || substr(v_where, 2) using errcode = '22023';
+    end if;
+    if v_type in ('classes', 'newsletter') and exists (
+      select 1 from public.website_sections w
+      where w.tenant_id = p_tenant_id and w.type = v_type and not w.hidden and w.id <> v_id) then
+      raise exception 'Your site already shows a % section: hide it before you show this one',
+        v_kind using errcode = '22023';
+    end if;
+  end if;
   update public.website_sections w set
     theme = case when s ? 'theme' then v_theme else w.theme end,
     anchor = case when s ? 'anchor' then v_anchor else w.anchor end,
-    nav_label = case when s ? 'nav_label'
-      then private.website_blank_null(
-        private.website_words(s -> 'nav_label', 120, 'The name in the menu'))
-      else w.nav_label end,
-    hidden = case when s ? 'hidden'
-      then private.website_bool(s -> 'hidden', 'Hide this section') else w.hidden end,
+    nav_label = case when s ? 'nav_label' then v_nav else w.nav_label end,
+    hidden = coalesce(v_hidden, w.hidden),
     fields = case when s ? 'fields' then v_fields else w.fields end
   where w.id = v_id;
+  if v_type = 'hero' and v_section.hidden and v_hidden is false and v_section.position > 1 then
+    update public.website_sections w set position = w.position + 1
+    where w.tenant_id = p_tenant_id and w.page_id = v_page.id and w.position < v_section.position;
+    update public.website_sections w set position = 1 where w.id = v_id;
+  end if;
   return v_id;
 end;
 $$;
@@ -1397,7 +1500,7 @@ end;
 $$;
 
 -- One page's sections in a new order: exactly its sections, each once, the
--- opening section (if any) first.
+-- showing opening section (if any) first.
 create function public.website_order_sections(p_tenant_id uuid, p_page_id uuid, p_ids uuid[])
 returns void
 language plpgsql security definer set search_path = ''
@@ -1424,7 +1527,8 @@ begin
       using errcode = '22023';
   end if;
   if exists (select 1 from public.website_sections w
-             where w.page_id = p_page_id and w.type = 'hero' and w.id <> p_ids[1]) then
+             where w.page_id = p_page_id and w.type = 'hero' and not w.hidden
+               and w.id <> p_ids[1]) then
     raise exception 'The opening section stays at the top of the page' using errcode = '22023';
   end if;
   update public.website_sections w set position = o.n::int
@@ -1437,7 +1541,56 @@ $$;
 -- Publish, restore and status (replace v1's)
 -- ---------------------------------------------------------------------------
 
--- As v1, and refuses while a visible section is unfinished, naming it.
+-- The whole draft's pages and sections, kept beside a version under the
+-- private key `_draft` so a restore loses nothing a person made: hidden and
+-- unfinished sections included, every column as stored (fields with photo
+-- ids, not pictures), pages in order with their sections in order. Empty
+-- ({}) for a workspace with no pages. Never served: every answer drops the
+-- version's top-level keys that start with "_" (website_published_content).
+create function private.website_draft_copy(p_tenant_id uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((
+    select jsonb_build_object('_draft', jsonb_build_object(
+      'pages', jsonb_agg(
+        (to_jsonb(p) - 'tenant_id') || jsonb_build_object('sections', coalesce((
+          select jsonb_agg(to_jsonb(x) - 'tenant_id' order by x.position, x.created_at, x.id)
+          from public.website_sections x
+          where x.tenant_id = p_tenant_id and x.page_id = p.id), '[]'::jsonb))
+        order by (p.slug <> ''), p.position, p.created_at, p.id)))
+    from public.website_pages p
+    where p.tenant_id = p_tenant_id
+    having count(*) > 0), '{}'::jsonb);
+$$;
+
+-- What a published version serves: its content without the keys kept for
+-- ourselves (those starting with "_", such as `_draft`).
+create function private.website_public_version(p_content jsonb)
+returns jsonb
+language sql immutable set search_path = ''
+as $$
+  select case when jsonb_typeof(p_content) = 'object' then coalesce((
+    select jsonb_object_agg(e.key, e.value) from jsonb_each(p_content) e
+    where left(e.key, 1) <> '_'), '{}'::jsonb) else p_content end;
+$$;
+
+-- The latest published version, or null (v1's, without the private keys).
+create or replace function public.website_published_content(p_tenant_id uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('version', v.version, 'published_at', v.published_at,
+                            'content', private.website_public_version(v.content))
+  from public.website_versions v
+  where v.tenant_id = p_tenant_id
+  order by v.version desc
+  limit 1;
+$$;
+
+-- As v1, and refuses while a visible section is unfinished, naming it, or
+-- while the site has more than 20 pages (a restore keeps pages a version
+-- didn't have). The version keeps the whole draft too (`_draft`).
 create or replace function public.website_publish(p_tenant_id uuid)
 returns jsonb
 language plpgsql security definer set search_path = ''
@@ -1474,6 +1627,11 @@ begin
       v_missing.n, v_missing.title using errcode = '22023';
   end if;
 
+  if (select count(*) from public.website_pages p where p.tenant_id = p_tenant_id) > 20 then
+    raise exception 'Your site can have at most 20 pages: delete one or more before you publish'
+      using errcode = '22023';
+  end if;
+
   select s.type, s.fields, p.slug, p.title into v_unfinished
   from public.website_sections s
   join public.website_pages p on p.id = s.page_id
@@ -1493,7 +1651,8 @@ begin
                          where v.tenant_id = p_tenant_id), 0) + 1;
   insert into public.website_versions (tenant_id, version, content, published_at, published_by,
                                        from_revision)
-  values (p_tenant_id, v_version, private.website_snapshot(p_tenant_id), v_at,
+  values (p_tenant_id, v_version,
+          private.website_snapshot(p_tenant_id) || private.website_draft_copy(p_tenant_id), v_at,
           (select auth.uid()), v_site.draft_revision);
   update public.website_sites s set
     published_version = v_version,
@@ -1531,9 +1690,22 @@ begin
 end;
 $$;
 
--- As v1 (text, pieces, class extras), plus: a version with pages brings its
--- pages and sections back by id and removes the others; a version without
--- pages, restored where pages exist, rebuilds home from its words (§4.4).
+-- The pieces a version holds: kept as v1 (text, pieces, class extras), and
+-- then the pages. Restoring never loses what a person made: nothing is
+-- deleted, and what the version didn't have is kept, hidden.
+--  - A version with `_draft` (published since the draft is kept beside it)
+--    brings every page and section back exactly as the draft held them, by
+--    id: hidden and unfinished ones, fields, positions and every column.
+--  - A schema-2 version without `_draft` brings back what it carries: its
+--    pages and their (visible, finished) sections, by id.
+--  - Either way, a page the version didn't have stays, out of the menu
+--    (in_nav false), after the version's pages, on its own address (or the
+--    first free one like it); a section it didn't have stays, hidden, at the
+--    end of its page, its link name changed only if the version's sections
+--    now use it.
+--  - A schema-1 version (no pages) where there are pages keeps every page
+--    and section: its intro goes into home's first opening section, its bio
+--    and about photo into home's first about section, where those exist.
 create or replace function public.website_restore(p_tenant_id uuid, p_version int)
 returns void
 language plpgsql security definer set search_path = ''
@@ -1556,6 +1728,11 @@ declare
   v_hero boolean;
   v_page_ids uuid[] := '{}';
   v_section_ids uuid[] := '{}';
+  v_pages jsonb;
+  v_raw boolean;
+  v_slugs jsonb;
+  v_keep record;
+  v_text public.website_text;
   v_uuid constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 begin
   perform private.require_tool(p_tenant_id, 'website');
@@ -1655,30 +1832,47 @@ begin
     and not (e.service_id = any (v_services));
 
   -- Pages.
-  if coalesce(jsonb_typeof(v_content -> 'pages'), 'null') <> 'array' then
-    -- A schema-1 version: home again from its words, where there are pages.
-    if exists (select 1 from public.website_pages w where w.tenant_id = p_tenant_id) then
-      delete from public.website_pages w where w.tenant_id = p_tenant_id;
-      perform private.website_make_home(p_tenant_id);
+  if jsonb_typeof(v_content #> '{_draft,pages}') = 'array' then
+    v_pages := v_content #> '{_draft,pages}';
+    v_raw := true;
+  elsif jsonb_typeof(v_content -> 'pages') = 'array' then
+    v_pages := v_content -> 'pages';
+    v_raw := false;
+  else
+    -- A schema-1 version: its words into home's sections, where there are
+    -- pages; every page and section stays.
+    select * into v_text from public.website_text w where w.tenant_id = p_tenant_id;
+    select p.id into v_page_id from public.website_pages p
+    where p.tenant_id = p_tenant_id and p.slug = '';
+    if v_page_id is not null then
+      update public.website_sections w set
+        fields = (w.fields - 'body')
+          || case when private.website_has_text(v_text.intro)
+                  then jsonb_build_object('body', v_text.intro) else '{}'::jsonb end
+      where w.id = (select x.id from public.website_sections x
+                    where x.tenant_id = p_tenant_id and x.page_id = v_page_id and x.type = 'hero'
+                    order by x.position, x.created_at, x.id limit 1);
+      update public.website_sections w set
+        fields = (w.fields - 'body' - 'photo_id')
+          || case when private.website_has_text(v_text.bio)
+                  then jsonb_build_object('body', v_text.bio) else '{}'::jsonb end
+          || case when v_text.about_photo_id is not null
+                  then jsonb_build_object('photo_id', v_text.about_photo_id) else '{}'::jsonb end
+      where w.id = (select x.id from public.website_sections x
+                    where x.tenant_id = p_tenant_id and x.page_id = v_page_id and x.type = 'about'
+                    order by x.position, x.created_at, x.id limit 1);
     end if;
     return;
   end if;
 
-  select coalesce(array_agg((x ->> 'id')::uuid), '{}') into v_page_ids
-  from jsonb_array_elements(v_content -> 'pages') x where (x ->> 'id') ~* v_uuid;
-  select coalesce(array_agg((s ->> 'id')::uuid), '{}') into v_section_ids
-  from jsonb_array_elements(v_content -> 'pages') x,
-       jsonb_array_elements(coalesce(x -> 'sections', '[]')) s
-  where (s ->> 'id') ~* v_uuid;
-  delete from public.website_pages w
-  where w.tenant_id = p_tenant_id and not (w.id = any (v_page_ids));
-  delete from public.website_sections w
-  where w.tenant_id = p_tenant_id and not (w.id = any (v_section_ids));
-  -- Parked on their own addresses while the version's are put back.
+  -- Every page parked on an address of its own while the version's are put
+  -- back; the addresses they had are remembered for the pages kept.
+  select coalesce(jsonb_object_agg(w.id::text, w.slug), '{}'::jsonb) into v_slugs
+  from public.website_pages w where w.tenant_id = p_tenant_id;
   update public.website_pages w set slug = 'restore-' || w.id::text where w.tenant_id = p_tenant_id;
 
   v_n := 0;
-  for v_page in select x from jsonb_array_elements(v_content -> 'pages') x
+  for v_page in select x from jsonb_array_elements(v_pages) x
   loop
     v_n := v_n + 1;
     v_page_id := null;
@@ -1692,7 +1886,7 @@ begin
         values (v_page_id, p_tenant_id, v_n, 'restore-' || v_page_id::text);
       end if;
     end if;
-    if v_page_id is null then
+    if v_page_id is null or v_page_id = any (v_page_ids) then
       insert into public.website_pages (tenant_id, position, slug)
       values (p_tenant_id, v_n, 'restore-' || gen_random_uuid()::text)
       returning id into v_page_id;
@@ -1706,6 +1900,7 @@ begin
       seo_title = v_page ->> 'seo_title',
       seo_description = v_page ->> 'seo_description'
     where w.id = v_page_id;
+    v_page_ids := v_page_ids || v_page_id;
 
     v_m := 0;
     for v_sec in select x from jsonb_array_elements(coalesce(v_page -> 'sections', '[]')) x
@@ -1722,7 +1917,7 @@ begin
           values (v_id, p_tenant_id, v_page_id, v_m, v_sec ->> 'type');
         end if;
       end if;
-      if v_id is null then
+      if v_id is null or v_id = any (v_section_ids) then
         insert into public.website_sections (tenant_id, page_id, position, type)
         values (p_tenant_id, v_page_id, v_m, v_sec ->> 'type')
         returning id into v_id;
@@ -1734,11 +1929,110 @@ begin
         theme = v_sec ->> 'theme',
         anchor = v_sec ->> 'anchor',
         nav_label = v_sec ->> 'nav_label',
-        hidden = false,
-        fields = private.website_fields_from_version(p_tenant_id, v_sec)
+        -- The draft as it was; a version only ever held showing sections.
+        hidden = case when v_raw then coalesce((v_sec ->> 'hidden')::boolean, false) else false end,
+        fields = case when v_raw
+                      then case when jsonb_typeof(v_sec -> 'fields') = 'object'
+                                then v_sec -> 'fields' else '{}'::jsonb end
+                      else private.website_fields_from_version(p_tenant_id, v_sec) end
       where w.id = v_id;
+      v_section_ids := v_section_ids || v_id;
     end loop;
   end loop;
+
+  -- Pages the version didn't have: kept, out of the menu, after its pages.
+  for v_keep in
+    select w.id from public.website_pages w
+    where w.tenant_id = p_tenant_id and not (w.id = any (v_page_ids))
+    order by w.position, w.created_at, w.id
+  loop
+    v_n := v_n + 1;
+    update public.website_pages w set
+      position = v_n,
+      in_nav = false,
+      slug = private.website_free_slug(p_tenant_id, v_slugs ->> v_keep.id::text)
+    where w.id = v_keep.id;
+  end loop;
+  perform private.website_renumber_pages(p_tenant_id);
+
+  -- Sections the version didn't have: kept, hidden, at the end of their page.
+  for v_keep in
+    select w.id, w.page_id, w.type, w.anchor from public.website_sections w
+    join public.website_pages p on p.id = w.page_id
+    where w.tenant_id = p_tenant_id and not (w.id = any (v_section_ids))
+    order by p.position, w.position, w.created_at, w.id
+  loop
+    update public.website_sections w set
+      hidden = true,
+      anchor = private.website_free_anchor(p_tenant_id, v_keep.page_id, v_keep.id, v_keep.type,
+                                           v_keep.anchor),
+      position = 1 + (select max(x.position) from public.website_sections x
+                      where x.tenant_id = p_tenant_id and x.page_id = v_keep.page_id)
+    where w.id = v_keep.id;
+  end loop;
+end;
+$$;
+
+-- A page address free on the site for a page a restore kept: its own when
+-- it is free (home's '' only while the site has no home), else the first
+-- free "<address>-<n>" (home's own: "home", "home-2", …).
+create function private.website_free_slug(p_tenant_id uuid, p_slug text)
+returns text
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_base text := coalesce(p_slug, '');
+  v_try text;
+  v_n int := 2;
+begin
+  if v_base = '' then
+    if not exists (select 1 from public.website_pages w
+                   where w.tenant_id = p_tenant_id and w.slug = '') then
+      return '';
+    end if;
+    v_base := 'home';
+  end if;
+  v_try := v_base;
+  while not private.website_slug_ok(v_try) or exists (
+    select 1 from public.website_pages w where w.tenant_id = p_tenant_id and w.slug = v_try)
+  loop
+    v_try := rtrim(left(v_base, 59 - char_length(v_n::text)), '-') || '-' || v_n;
+    v_n := v_n + 1;
+    if v_n > 10000 then
+      return 'restore-' || gen_random_uuid()::text;
+    end if;
+  end loop;
+  return v_try;
+end;
+$$;
+
+-- A link name for a section a restore kept: its own when no other section
+-- on the page answers to it (counting kinds' own, as website_anchor_check),
+-- else the first free "<name>-<n>". Null stays null when the kind has none
+-- of its own or that one is free.
+create function private.website_free_anchor(
+  p_tenant_id uuid, p_page_id uuid, p_section_id uuid, p_type text, p_anchor text)
+returns text
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_base text := coalesce(p_anchor, private.website_default_anchor(p_type));
+  v_try text;
+  v_n int := 2;
+begin
+  if v_base is null then
+    return p_anchor;
+  end if;
+  v_try := v_base;
+  while exists (
+    select 1 from public.website_sections s
+    where s.tenant_id = p_tenant_id and s.page_id = p_page_id and s.id <> p_section_id
+      and coalesce(s.anchor, private.website_default_anchor(s.type)) = v_try)
+  loop
+    v_try := rtrim(left(v_base, 39 - char_length(v_n::text)), '-') || '-' || v_n;
+    v_n := v_n + 1;
+  end loop;
+  return case when v_try = v_base then p_anchor else v_try end;
 end;
 $$;
 
@@ -1843,7 +2137,12 @@ begin
     'private.website_label_keys()',
     'private.website_labels_value(jsonb)',
     'private.website_put_text(uuid, jsonb)',
-    'private.website_fields_from_version(uuid, jsonb)'
+    'private.website_fields_from_version(uuid, jsonb)',
+    'private.website_https_ok(text)',
+    'private.website_draft_copy(uuid)',
+    'private.website_public_version(jsonb)',
+    'private.website_free_slug(uuid, text)',
+    'private.website_free_anchor(uuid, uuid, uuid, text, text)'
   ]
   loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', fn);

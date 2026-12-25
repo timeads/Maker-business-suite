@@ -1893,5 +1893,624 @@
     "valid": true,
     "finished": false,
     "note": "button: a button of only a space and no link isn't finished"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://Example.COM/Shop"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: capitals in the host (the scheme small)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://1.2.3.4"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an IPv4 address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://0.0.0.0:443/x"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an IPv4 address of zeros, with a port"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://255.255.255.255"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an IPv4 address at its highest"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:1"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: port 1"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:65535/"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: port 65535"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://studio-2.example.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: digits and a dash in a label"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://123abc.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a label starting with digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.0x1g"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a last label like 0x but not hex is a name"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://localhost"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: one label"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com?q=1"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a query straight after the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com#top"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a fragment straight after the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@b.co"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a short mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@example.com?subject=Hello&body=Hi%20there"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: mailto with a subject and body"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "HTTPS://example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: HTTPS in capitals"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "Https://example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: Https in mixed case"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "MAILTO:hi@example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: MAILTO in capitals"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "Mailto:hi@example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: Mailto in mixed case"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\u00a0b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a no-break space in the path"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://exa\u00a0mple.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a no-break space in the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\u2003b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an em space in the path"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/\u3000"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an ideographic space at the end"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\u200ab"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a hair space"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\ufeffb"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a byte-order mark"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\tb"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a tab"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\nb"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a line break"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/\u2028"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a line separator"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@exam\u00a0ple.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a no-break space in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@example.com?subject=Hi there"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a space after the ? in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:99999/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: port 99999"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:65536"
+      }
+    },
+    "valid": false,
+    "note": "link refused: port 65536"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:0"
+      }
+    },
+    "valid": false,
+    "note": "link refused: port 0"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:080"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a port with a leading zero"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a colon with no port"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.123"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a last label of digits that isn't an IPv4 address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://1.2.3.4.5"
+      }
+    },
+    "valid": false,
+    "note": "link refused: five parts of digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://1.2.3"
+      }
+    },
+    "valid": false,
+    "note": "link refused: three parts of digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://999.1.1.1"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv4 part over 255"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://256.1.1.1"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv4 part of 256"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://01.2.3.4"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv4 part with a leading zero"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://12"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a host of only digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.0x1f"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a last label of 0x and hex (read as a number)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://a..b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an empty label"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://.example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a host starting with a dot"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com."
+      }
+    },
+    "valid": false,
+    "note": "link refused: a host ending with a dot"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://a_b.example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an underscore in the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://xn--a.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a punycode label (bad punycode)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://xn--mnchen-3ya.de"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a punycode label (we can't check punycode)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://[::1]/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv6 address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://user@example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a name before the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com\\path"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a backslash straight after the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:?x@b.co"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a ? before the @ in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@?b.co"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a ? straight after the @ in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@b?.co"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a ? inside a mailto's domain"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a mailto without a dot in its domain"
   }
 ]

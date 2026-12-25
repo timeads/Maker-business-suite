@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import cases from "../../../tests/fixtures/website-section-cases.json";
+import { SITE_LINK, httpsLinkOk } from "./limits";
 import {
   LABEL_DEFAULTS,
   LABEL_KEYS,
@@ -11,6 +13,7 @@ import {
   emptyFields,
   linkOk,
   linkTarget,
+  navLabelAllowed,
   overCap,
   sectionFinished,
   sectionMissing,
@@ -215,6 +218,36 @@ describe("links, addresses and anchors", () => {
     ]) {
       expect(linkOk(bad), bad).toBe(false);
     }
+  });
+
+  it("takes an https link only where the site's own check (new URL) does too", () => {
+    const links = (cases as { fields: unknown }[])
+      .map((c) => (c.fields as { button?: { link?: unknown } } | null)?.button?.link)
+      .filter((link): link is string => typeof link === "string" && link.startsWith("https://"));
+    expect(links.length).toBeGreaterThan(40);
+    for (const link of links) {
+      let parses = false;
+      try {
+        const u = new URL(link);
+        parses = u.protocol === "https:" && u.hostname !== "";
+      } catch {
+        parses = false;
+      }
+      // The rule alone never takes what the parser refuses.
+      if (SITE_LINK.test(link)) expect(parses, link).toBe(true);
+      expect(httpsLinkOk(link), link).toBe(SITE_LINK.test(link));
+    }
+    // IPv6 is refused on purpose, though the parser reads it.
+    expect(httpsLinkOk("https://[::1]/")).toBe(false);
+    expect(linkOk("HTTPS://example.com")).toBe(false);
+    expect(linkOk("MAILTO:a@b.co")).toBe(false);
+  });
+
+  it("allows a menu name only on home's sections", () => {
+    expect(navLabelAllowed("", "Classes")).toBe(true);
+    expect(navLabelAllowed("press", "Press")).toBe(false);
+    expect(navLabelAllowed("press", null)).toBe(true);
+    expect(navLabelAllowed("press", " ")).toBe(true);
   });
 
   it("checks page addresses", () => {
