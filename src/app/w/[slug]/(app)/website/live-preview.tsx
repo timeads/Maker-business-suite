@@ -177,7 +177,11 @@ export function LivePreview({
         <CouldNotShow
           onRetry={null}
           settingsHref={canSetUp ? settingsHref : undefined}
-          detail="The preview address needs to start with https://."
+          detail={
+            origin && origin === appOrigin
+              ? "Your preview address can't be this app's own address."
+              : "The preview address needs to start with https://."
+          }
         />
       )}
     </div>

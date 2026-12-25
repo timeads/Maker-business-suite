@@ -97,6 +97,9 @@ export type SiteTextPatch = Partial<{
 export type IdResult = { ok: true; revision: number; id: string } | ActionError;
 export type PageResult = IdResult;
 export type SectionResult = IdResult;
+/** A copied section: its id and the link name it was given (null: its kind's own, or none). */
+export type DuplicateResult =
+  { ok: true; revision: number; id: string; anchor: string | null } | ActionError;
 
 /** What `savePage` takes: only the keys given change. */
 export type PagePatch = Partial<{

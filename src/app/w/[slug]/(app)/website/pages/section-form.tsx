@@ -274,7 +274,11 @@ function HeroPicture({ slug, section, setFields, pictures, addPicture, pieces, b
     if (next === "piece") set({ photo_id: null });
     if (next === "photo") set({ piece_id: null });
   };
-  const withPhoto = pieces.filter((piece) => piece.photo);
+  // Only pieces shown on the site (with a photo) can open the page; one
+  // already chosen stays in the list so the choice reads as it is.
+  const withPhoto = pieces.filter(
+    (piece) => piece.photo && (piece.visible || piece.id === pieceId),
+  );
   return (
     <fieldset className="border-border flex flex-col gap-3 rounded-xl border p-3">
       <legend className="text-label px-1 font-semibold">Picture</legend>
@@ -356,6 +360,17 @@ function HeroPicture({ slug, section, setFields, pictures, addPicture, pieces, b
   );
 }
 
+/**
+ * Picked pieces in the order on Pieces (as the help says they show); any id
+ * no longer among the pieces stays at the end, as it was.
+ */
+function inPiecesOrder(ids: string[], pieces: DraftPiece[]): string[] {
+  const wanted = new Set(ids);
+  const known = pieces.filter((piece) => wanted.has(piece.id)).map((piece) => piece.id);
+  const listed = new Set(known);
+  return [...known, ...ids.filter((one) => !listed.has(one))];
+}
+
 /** The work section: every visible piece (less a hero's), or the ones ticked. */
 function WorkPieces({ section, setFields, pieces }: FormProps) {
   const id = useId();
@@ -411,9 +426,12 @@ function WorkPieces({ section, setFields, pieces }: FormProps) {
                       checked={picked.includes(piece.id)}
                       onChange={(event) =>
                         set({
-                          piece_ids: event.target.checked
-                            ? [...picked, piece.id]
-                            : picked.filter((one) => one !== piece.id),
+                          piece_ids: inPiecesOrder(
+                            event.target.checked
+                              ? [...picked, piece.id]
+                              : picked.filter((one) => one !== piece.id),
+                            pieces,
+                          ),
                         })
                       }
                     />

@@ -13,12 +13,15 @@ export function SectionPicker({
   open,
   kinds,
   busy,
+  error = null,
   onPick,
   onClose,
 }: {
   open: boolean;
   kinds: SectionKind[];
   busy: boolean;
+  /** Why the section asked for wasn't added: shown here, with the picker still open. */
+  error?: string | null;
   onPick: (kind: SectionKind) => void;
   onClose: () => void;
 }) {
@@ -66,6 +69,11 @@ export function SectionPicker({
             Cancel
           </Button>
         </div>
+        {error && (
+          <p role="alert" className="text-brick text-meta">
+            {error}
+          </p>
+        )}
         {kinds.length === 0 ? (
           <p className="text-muted-foreground text-body">
             Nothing more can go here. A page holds up to 30 sections, and a few kinds can only be on

@@ -43,9 +43,10 @@ import {
   anchorOk,
   effectiveAnchor,
   emptyFields,
+  overCap,
   sectionMissing,
   slugOk,
-  validateSection,
+  validateSectionChange,
   type SectionKind,
   type SectionTheme,
 } from "@/lib/website/sections";
@@ -164,6 +165,12 @@ export function PageEditor({
   const [picking, setPicking] = useState<{ after: string | null; index: number | null } | null>(
     null,
   );
+  // A refusal of the section asked for, shown in the picker (which stays open).
+  const [pickError, setPickError] = useState<string | null>(null);
+  const pickAt = (spot: { after: string | null; index: number | null } | null) => {
+    setPickError(null);
+    setPicking(spot);
+  };
 
   // Layout: on a phone one tab at a time; on a desktop the preview beside, resizable or hidden.
   const [tab, setTab] = useState<"edit" | "preview">("edit");
@@ -299,6 +306,14 @@ export function PageEditor({
     const spot = picking;
     if (!spot) return;
     setSaid(null);
+    setPickError(null);
+    // A second Your work, About you or Questions on this page: its kind's own
+    // link name is taken, so it gets the next free one (about-2).
+    const own = SECTION_INFO[kind].anchor;
+    const taken = new Set(
+      sections.map((s) => effectiveAnchor(s)).filter((a): a is string => Boolean(a)),
+    );
+    const anchor = own && taken.has(own) ? anchorFrom(own, taken) : null;
     start(async () => {
       try {
         const fields = emptyFields(kind) as Fields;
@@ -308,9 +323,10 @@ export function PageEditor({
           after: spot.after,
           type: kind,
           fields,
+          ...(anchor ? { anchor } : {}),
         });
         if ("error" in done) {
-          setSaid(done.error);
+          setPickError(done.error);
           return;
         }
         if (!done.id) return;
@@ -318,7 +334,7 @@ export function PageEditor({
           id: done.id,
           type: kind,
           theme: null,
-          anchor: null,
+          anchor,
           nav_label: null,
           hidden: false,
           fields,
@@ -335,7 +351,7 @@ export function PageEditor({
         previewBus.emit("show", done.id);
         reveal(done.id);
       } catch {
-        setSaid(NETWORK);
+        setPickError(NETWORK);
       }
     });
   };
@@ -353,11 +369,12 @@ export function PageEditor({
         }
         if (!done.id) return;
         const copyId = done.id;
+        const copyAnchor = done.anchor;
         setSections((current) => {
           const at = current.findIndex((s) => s.id === section.id);
           const source = at >= 0 ? current[at] : section;
           const next = current.slice();
-          next.splice(at + 1, 0, { ...source, id: copyId, anchor: null, nav_label: null });
+          next.splice(at + 1, 0, { ...source, id: copyId, anchor: copyAnchor, nav_label: null });
           return next;
         });
         setOpen(copyId);
@@ -446,7 +463,7 @@ export function PageEditor({
         </div>
 
         {spotKinds(null).length > 0 && (
-          <AddSpot onAdd={() => setPicking({ after: null, index: null })} disabled={pending} />
+          <AddSpot onAdd={() => pickAt({ after: null, index: null })} disabled={pending} />
         )}
 
         {sections.length === 0 ? (
@@ -505,7 +522,7 @@ export function PageEditor({
                     />
                     {spotKinds(index).length > 0 && (
                       <AddSpot
-                        onAdd={() => setPicking({ after: section.id, index })}
+                        onAdd={() => pickAt({ after: section.id, index })}
                         disabled={pending}
                         last={index === sections.length - 1}
                       />
@@ -585,8 +602,9 @@ export function PageEditor({
         open={picking !== null}
         kinds={pickerKinds}
         busy={pending}
+        error={pickError}
         onPick={add}
-        onClose={() => setPicking(null)}
+        onClose={() => pickAt(null)}
       />
       <ConfirmDialog
         open={deleting !== null}
@@ -887,6 +905,9 @@ function SectionCard({
     saveSection(slug, { id: section.id, pageId, after: null, ...patch }),
   );
   const blur = () => void autosave.flush();
+  // The fields as they were saved when the card was drawn: a field still as it
+  // was isn't checked again (a long v1 bio), as the server does.
+  const [savedFields] = useState(() => section.fields);
 
   // The latest fields, so a change worked out from them never starts from an old copy.
   const latest = useRef(section.fields);
@@ -899,7 +920,7 @@ function SectionCard({
     latest.current = fields;
     onLocal((s) => ({ ...s, fields }));
     // Only what the site can take goes to the server (a link it can't use, words over the cap).
-    const checked = validateSection(section.type, fields);
+    const checked = validateSectionChange(section.type, fields, savedFields);
     if (!checked.ok) {
       setRefused(`${checked.error} This won't save until it's fixed.`);
       return;
@@ -914,6 +935,12 @@ function SectionCard({
 
   const missing = sectionMissing(section.type, section.fields);
   const note = notFinishedNote(missing);
+  // Words longer than their cap (a long v1 bio) are kept, not "not finished".
+  const cap = overCap(section.type, section.fields);
+  const longNote =
+    cap === null
+      ? null
+      : `These words are over ${cap.toLocaleString("en")} characters. Shorten them to change this section.`;
   const words = firstWords(section.type, section.fields);
   const name = info.name;
   const inHeader = isHome && Boolean(section.nav_label);
@@ -1011,6 +1038,7 @@ function SectionCard({
           {section.hidden ? " It's hidden for now, so publishing isn't held up by it." : ""}
         </p>
       )}
+      {longNote && <p className="text-ochre-text text-meta px-3 pb-2 sm:px-4">{longNote}</p>}
 
       {open && (
         <div id={bodyId} className="border-border/60 flex flex-col gap-4 border-t p-3 sm:p-5">
@@ -1166,7 +1194,11 @@ function InHeader({
   onBlur: () => void;
 }) {
   const [words, setWords] = useState(section.nav_label ?? "");
-  const shown = Boolean(section.nav_label) || words !== "";
+  // Ticked: the box shows, even while it is emptied to type new words (an
+  // empty box saves no name, so the section is out of the header until words
+  // are typed; leaving it empty unticks it).
+  const [ticked, setTicked] = useState(Boolean(section.nav_label));
+  const shown = ticked || Boolean(section.nav_label);
   const anchorFor = (label: string) => {
     if (effectiveAnchor(section)) return {};
     const taken = new Set(
@@ -1192,9 +1224,11 @@ function InHeader({
             if (event.target.checked) {
               const label = words.trim() || defaultWords;
               setWords(label);
+              setTicked(true);
               onChange({ nav_label: label, ...anchorFor(label) });
             } else {
               setWords("");
+              setTicked(false);
               onChange({ nav_label: null });
             }
           }}
@@ -1210,8 +1244,12 @@ function InHeader({
           onChange={(value) => {
             setWords(value);
             if (value.trim()) onChange({ nav_label: value, ...anchorFor(value) });
+            else onChange({ nav_label: null });
           }}
-          onBlur={onBlur}
+          onBlur={() => {
+            if (!words.trim()) setTicked(false);
+            onBlur();
+          }}
         />
       )}
     </div>
@@ -1234,6 +1272,12 @@ function LinkName({
 }) {
   const id = useId();
   const [value, setValue] = useState(section.anchor ?? "");
+  // A link name given elsewhere ("Show in the header" makes one) shows here too.
+  const [seen, setSeen] = useState(section.anchor);
+  if (seen !== section.anchor) {
+    setSeen(section.anchor);
+    setValue(section.anchor ?? "");
+  }
   const fallback = SECTION_INFO[section.type].anchor;
   const taken = new Set(
     siblings

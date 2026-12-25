@@ -560,6 +560,76 @@ export function validateSection(type: string, fields: unknown): ValidateResult {
   return { ok: true, fields: parsed.data as AnySectionFields };
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * `validateSection` for a change to a section that is already saved: a field
+ * handed back exactly as `stored` keeps it isn't checked again (words longer
+ * than a cap that came from v1, such as a long bio), so changing one field
+ * never fails on another nobody touched. The twin of the database's
+ * `website_section_fields(…, p_old)`. Untouched fields come back as they were.
+ */
+export function validateSectionChange(
+  type: string,
+  fields: unknown,
+  stored: unknown,
+): ValidateResult {
+  if (
+    !stored ||
+    typeof stored !== "object" ||
+    !fields ||
+    typeof fields !== "object" ||
+    Array.isArray(fields)
+  ) {
+    return validateSection(type, fields);
+  }
+  const before = stored as Record<string, unknown>;
+  const probe: Record<string, unknown> = { ...(fields as Record<string, unknown>) };
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(probe)) {
+    if (value !== undefined && value !== null && key in before && same(value, before[key])) {
+      kept[key] = value;
+      delete probe[key];
+    }
+  }
+  const checked = validateSection(type, probe);
+  if (!checked.ok) return checked;
+  return { ok: true, fields: { ...checked.fields, ...kept } as AnySectionFields };
+}
+
+/**
+ * When the only thing wrong with a section's fields is words longer than
+ * their cap (a v1 bio made into the about section, kept whole), the largest
+ * of those caps; otherwise null.
+ */
+export function overCap(type: string, fields: unknown): number | null {
+  if (!isSectionKind(type) || !fields || typeof fields !== "object") return null;
+  const parsed = SECTION_SCHEMAS[type].safeParse(fields);
+  if (parsed.success) return null;
+  let cap = 0;
+  for (const issue of parsed.error.issues) {
+    if (issue.code !== "too_big" || issue.origin !== "string") return null;
+    cap = Math.max(cap, Number(issue.maximum));
+  }
+  return cap > 0 ? cap : null;
+}
+
+/** A copy with every string longer than its cap cut to it (for working out what is missing). */
+function withinCaps(type: SectionKind, fields: unknown): unknown {
+  const parsed = SECTION_SCHEMAS[type].safeParse(fields);
+  if (parsed.success) return fields;
+  const copy = structuredClone(fields) as Record<string | number, unknown>;
+  for (const issue of parsed.error.issues) {
+    if (issue.code !== "too_big" || issue.origin !== "string") continue;
+    let at: Record<string | number, unknown> = copy;
+    const path = issue.path.filter((part) => typeof part !== "symbol") as (string | number)[];
+    for (const part of path.slice(0, -1)) at = at[part] as Record<string | number, unknown>;
+    const last = path[path.length - 1]!;
+    at[last] = (at[last] as string).slice(0, Number(issue.maximum));
+  }
+  return copy;
+}
+
 const filled = (value: unknown) => typeof value === "string" && value.trim() !== "";
 const wholeButton = (value: unknown) => {
   const b = value as Button | null | undefined;
@@ -569,10 +639,15 @@ const wholeButton = (value: unknown) => {
 /**
  * Which required parts are still missing, in words for "Not finished: it
  * won't show until …" (`it has its words`); empty when it is ready to show.
- * Fields that don't validate count as missing everything ("it's fixed").
+ * Fields that don't validate count as missing everything ("it's fixed"),
+ * except words that are only longer than their cap (see `overCap`): the
+ * database keeps those as they are, so the rest is judged as usual.
  */
 export function sectionMissing(type: string, fields: unknown): string[] {
-  const checked = validateSection(type, fields);
+  const checked = validateSection(
+    type,
+    isSectionKind(type) && overCap(type, fields) !== null ? withinCaps(type, fields) : fields,
+  );
   if (!checked.ok) return ["it's fixed"];
   const f = checked.fields as Record<string, unknown>;
   const missing: string[] = [];

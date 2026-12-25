@@ -10,7 +10,9 @@ import { asService, asUser, createTestDb, createUser } from "./harness";
  * supabase/migrations/20270410000100_website_pages.sql) and in TypeScript
  * (`validateSection` / `sectionFinished`, src/lib/website/sections.ts). Both
  * run every case in tests/fixtures/website-section-cases.json and must give
- * the case's answer. "$PHOTO" in a case is a photo of the workspace.
+ * the case's answer. "$PHOTO" in a case is a photo of the workspace; the
+ * piece ids the cases name are the workspace's pieces (the database checks
+ * them, which TypeScript can't).
  */
 
 type Case = { type: string; fields: unknown; valid: boolean; finished?: boolean; note: string };
@@ -51,6 +53,21 @@ beforeAll(async () => {
     );
     return rows[0].id;
   });
+  const pieceIds = new Set<string>();
+  for (const c of cases as Case[]) {
+    const ids = JSON.stringify(c.fields).match(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+    );
+    for (const one of ids ?? []) pieceIds.add(one.toLowerCase());
+  }
+  let position = 0;
+  for (const one of pieceIds) {
+    position += 1;
+    await db.query(
+      "insert into public.website_pieces (id, tenant_id, position) values ($1, $2, $3)",
+      [one, tenant, position],
+    );
+  }
 });
 
 describe("the section cases", () => {

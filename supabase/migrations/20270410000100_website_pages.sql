@@ -135,6 +135,28 @@ as $$
     ), false);
 $$;
 
+-- Words with the blank characters JavaScript's String.prototype.trim()
+-- takes off (spaces, tabs, line breaks, no-break and other Unicode spaces,
+-- the byte-order mark) taken off both ends, so the database and the editor
+-- agree on what is blank. Null is ''.
+create function private.website_trim(p_text text)
+returns text
+language sql immutable set search_path = ''
+as $$
+  select regexp_replace(
+    coalesce(p_text, ''),
+    '^[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+|[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$',
+    '', 'g');
+$$;
+
+-- Words that are really there (not only blank characters, as website_trim).
+create function private.website_has_text(p_text text)
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select private.website_trim(p_text) <> '';
+$$;
+
 -- The plain name of a kind, for refusals ("The text section on Press …").
 create function private.website_kind_words(p_type text)
 returns text
@@ -299,7 +321,9 @@ begin
     raise exception 'The button''s link in the % section should be a web address (https://…), an email (mailto:…), one of your pages (/press) or a part of a page (#faq)',
       p_kind using errcode = '22023';
   end if;
-  if v_label is null and v_link is null then
+  -- Both blank (only spaces, as JavaScript's trim() reads them) is no button.
+  if not private.website_has_text(v_label #>> '{}')
+     and not private.website_has_text(v_link #>> '{}') then
     return null;
   end if;
   return jsonb_strip_nulls(jsonb_build_object('label', v_label, 'link', v_link));
@@ -307,10 +331,18 @@ end;
 $$;
 
 -- THE rule for a section's fields: known keys only, words under their caps,
--- the link rule, photos the workspace's, at most 24 gallery photos and 30
--- questions. Required words may be missing (see website_section_finished).
--- Answers the fields as kept: blanks and nulls left out.
-create function private.website_section_fields(p_tenant uuid, p_type text, p_fields jsonb)
+-- the link rule, photos and pieces the workspace's, at most 24 gallery photos
+-- and 30 questions. Required words may be missing (see
+-- website_section_finished). Answers the fields as kept: blanks and nulls
+-- left out.
+--
+-- p_old, when given, is what the section keeps now: a field handed back
+-- exactly as it is kept isn't checked again (words made long before a cap,
+-- such as a v1 bio, or a piece taken off Pieces since), so changing one
+-- field never fails on another nobody touched. A piece already in a work
+-- section's list isn't looked for again either.
+create function private.website_section_fields(
+  p_tenant uuid, p_type text, p_fields jsonb, p_old jsonb default null)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -341,6 +373,10 @@ begin
     if not (v_key = any (v_keys)) then
       raise exception 'The % section doesn''t keep "%"', v_kind, v_key using errcode = '22023';
     end if;
+    if jsonb_typeof(p_old) = 'object' and p_old -> v_key = v_value then
+      v_out := v_out || jsonb_build_object(v_key, v_value);
+      continue;
+    end if;
     case v_key
       when 'button' then
         v_value := private.website_button_value(v_value, v_kind);
@@ -348,6 +384,12 @@ begin
         v_value := to_jsonb(private.website_photo_id(p_tenant, v_value));
       when 'piece_id' then
         v_value := private.website_uuid_value(v_value, 'That piece');
+        if v_value is not null and not exists (
+          select 1 from public.website_pieces x
+          where x.tenant_id = p_tenant and x.id = (v_value #>> '{}')::uuid) then
+          raise exception 'We couldn''t find that piece among yours: pick it again'
+            using errcode = 'P0002';
+        end if;
       when 'piece_ids' then
         if jsonb_typeof(v_value) = 'null' then
           v_value := null;
@@ -370,6 +412,14 @@ begin
             end if;
             if v_list @> jsonb_build_array(v_item) then
               raise exception 'The % section names a piece twice', v_kind using errcode = '22023';
+            end if;
+            if not coalesce(jsonb_typeof(p_old -> 'piece_ids') = 'array'
+                            and p_old -> 'piece_ids' @> jsonb_build_array(v_item), false)
+               and not exists (
+                 select 1 from public.website_pieces x
+                 where x.tenant_id = p_tenant and x.id = (v_item #>> '{}')::uuid) then
+              raise exception 'We couldn''t find one of the pieces in the % section among yours: pick it again',
+                v_kind using errcode = 'P0002';
             end if;
             v_list := v_list || jsonb_build_array(v_item);
           end loop;
@@ -457,12 +507,13 @@ begin
 end;
 $$;
 
--- Words that are really there (not only spaces or line breaks).
+-- Words that are really there (not only blank characters: website_trim).
 create function private.website_has_words(p_value jsonb)
 returns boolean
 language sql immutable set search_path = ''
 as $$
-  select coalesce(jsonb_typeof(p_value) = 'string' and (p_value #>> '{}') ~ '[^[:space:]]', false);
+  select coalesce(jsonb_typeof(p_value) = 'string' and private.website_has_text(p_value #>> '{}'),
+                  false);
 $$;
 
 create function private.website_button_done(p_value jsonb)
@@ -556,12 +607,12 @@ $$;
 -- Helpers for the checked functions (no caller checks)
 -- ---------------------------------------------------------------------------
 
--- Words with nothing in them (only spaces or line breaks) are null.
+-- Words with nothing in them (only blank characters: website_trim) are null.
 create function private.website_blank_null(p_text text)
 returns text
 language sql immutable set search_path = ''
 as $$
-  select case when p_text ~ '[^[:space:]]' then p_text end;
+  select case when private.website_has_text(p_text) then p_text end;
 $$;
 
 -- What to call a page in a refusal.
@@ -570,8 +621,8 @@ returns text
 language sql immutable set search_path = ''
 as $$
   select case when p_slug = '' then 'your home page'
-              when coalesce(btrim(p_title), '') = '' then '/' || p_slug
-              else btrim(p_title) end;
+              when not private.website_has_text(p_title) then '/' || p_slug
+              else private.website_trim(p_title) end;
 $$;
 
 -- The site row, locked: page and section writes take turns.
@@ -634,7 +685,7 @@ begin
       and coalesce(s.anchor, private.website_default_anchor(s.type)) = v_anchor
   ) then
     select * into v_page from public.website_pages p where p.id = p_page_id;
-    raise exception 'Another section on % already uses #%: give this one its own anchor',
+    raise exception 'Another section on % already uses #%: give this one its own link name',
       private.website_page_name(v_page.slug, v_page.title), v_anchor using errcode = '22023';
   end if;
 end;
@@ -678,7 +729,7 @@ begin
     return v_id;
   end if;
   select * into v_text from public.website_text w where w.tenant_id = p_tenant_id;
-  v_title := coalesce(nullif(btrim(v_text.display_name), ''), 'Home');
+  v_title := coalesce(nullif(private.website_trim(v_text.display_name), ''), 'Home');
 
   insert into public.website_pages (tenant_id, position, slug, title)
   values (p_tenant_id, 1, '', v_title)
@@ -800,8 +851,9 @@ begin
       join public.services s on s.id = e.service_id and s.tenant_id = e.tenant_id
       where e.tenant_id = p_tenant_id
         and s.active
-        and (e.photo_id is not null or btrim(e.summary) <> '' or btrim(e.whats_included) <> ''
-             or btrim(e.what_to_bring) <> '')
+        and (e.photo_id is not null or private.website_has_text(e.summary)
+             or private.website_has_text(e.whats_included)
+             or private.website_has_text(e.what_to_bring))
     ), '[]'::jsonb)
   );
 
@@ -892,7 +944,7 @@ begin
         using errcode = '22023';
     end if;
     v_text := private.website_words(v_value, 300, 'Each of the words on class pages');
-    if v_text ~ '[^[:space:]]' then
+    if private.website_has_text(v_text) then
       v_out := v_out || jsonb_build_object(v_key, v_text);
     end if;
   end loop;
@@ -1038,7 +1090,7 @@ begin
     end if;
   end if;
   if p ? 'title' then
-    v_title := btrim(private.website_words(p -> 'title', 120, 'The page''s title'));
+    v_title := private.website_trim(private.website_words(p -> 'title', 120, 'The page''s title'));
     if v_title = '' then
       raise exception 'Give the page a title' using errcode = '22023';
     end if;
@@ -1202,7 +1254,9 @@ begin
     v_anchor := private.website_anchor_value(s -> 'anchor');
   end if;
   if s ? 'fields' then
-    v_fields := private.website_section_fields(p_tenant_id, v_type, s -> 'fields');
+    -- A change is checked against what the section keeps (v_section.fields;
+    -- null for a new one): fields handed back as kept aren't checked again.
+    v_fields := private.website_section_fields(p_tenant_id, v_type, s -> 'fields', v_section.fields);
   end if;
 
   if v_id is null then
@@ -1399,18 +1453,19 @@ begin
   perform private.website_site_row(p_tenant_id);
   select * into v_site from public.website_sites s where s.tenant_id = p_tenant_id for update;
 
-  if coalesce((select btrim(w.display_name) from public.website_text w
-               where w.tenant_id = p_tenant_id), '') = '' then
-    raise exception 'Give your site a name (About and site text) before you publish'
+  if not private.website_has_text((select w.display_name from public.website_text w
+                                    where w.tenant_id = p_tenant_id)) then
+    raise exception 'Give your site a name (Site-wide) before you publish'
       using errcode = '22023';
   end if;
   select row_number() over (order by x.position, x.created_at, x.id) as n, x.title, x.photo_id
   into v_missing
   from public.website_pieces x
   where x.tenant_id = p_tenant_id and x.visible
-  order by (btrim(x.title) = '' or x.photo_id is null) desc, x.position, x.created_at, x.id
+  order by (not private.website_has_text(x.title) or x.photo_id is null) desc, x.position,
+           x.created_at, x.id
   limit 1;
-  if found and btrim(v_missing.title) = '' then
+  if found and not private.website_has_text(v_missing.title) then
     raise exception 'Piece % on the site needs a title before you publish', v_missing.n
       using errcode = '22023';
   end if;
@@ -1768,7 +1823,9 @@ begin
     'private.website_section_words(jsonb, text, text)',
     'private.website_uuid_value(jsonb, text)',
     'private.website_button_value(jsonb, text)',
-    'private.website_section_fields(uuid, text, jsonb)',
+    'private.website_trim(text)',
+    'private.website_has_text(text)',
+    'private.website_section_fields(uuid, text, jsonb, jsonb)',
     'private.website_has_words(jsonb)',
     'private.website_button_done(jsonb)',
     'private.website_section_finished(text, jsonb)',

@@ -14,8 +14,10 @@ import {
   slugFrom,
   slugOk,
   validateSection,
+  validateSectionChange,
 } from "@/lib/website/sections";
 import type {
+  DuplicateResult,
   EditResult,
   IdResult,
   PagePatch,
@@ -260,22 +262,29 @@ export async function saveSection(slug: string, input: SectionInput): Promise<Se
     // The kind decides what its fields may hold: a new section's is given,
     // an existing one's is read (it never changes).
     let type = input.type as string | undefined;
+    let stored: unknown = null;
     if (id !== null) {
       const { data, error } = await ctx.supabase
         .from("website_sections")
-        .select("type")
+        .select("type, fields")
         .eq("tenant_id", ctx.tenant.id)
         .eq("id", id)
         .maybeSingle();
       if (error) return { error: OOPS };
-      const stored = (data as { type?: string } | null)?.type;
-      if (!stored) return { error: NO_SECTION };
-      if (type !== undefined && type !== stored) {
+      const row = data as { type?: string; fields?: unknown } | null;
+      if (!row?.type) return { error: NO_SECTION };
+      if (type !== undefined && type !== row.type) {
         return { error: "A section's kind can't change. Add a new section instead." };
       }
-      type = stored;
+      type = row.type;
+      stored = row.fields ?? null;
     }
-    const checked = validateSection(type ?? "", input.fields ?? {});
+    // Fields handed back as the section keeps them aren't checked again (a
+    // long v1 bio), as the database does.
+    const checked =
+      id === null
+        ? validateSection(type ?? "", input.fields ?? {})
+        : validateSectionChange(type ?? "", input.fields ?? {}, stored);
     if (!checked.ok) return { error: checked.error };
     section.fields = checked.fields;
   }
@@ -298,8 +307,11 @@ export async function saveSection(slug: string, input: SectionInput): Promise<Se
   return { ok: true, id: data, revision: await revisionOf(ctx) };
 }
 
-/** A copy of a section just below it (not the opening, classes or newsletter). */
-export async function duplicateSection(slug: string, id: string): Promise<SectionResult> {
+/**
+ * A copy of a section just below it (not the opening, classes or newsletter),
+ * with the link name the database gave it (e.g. about-2), read back as the member.
+ */
+export async function duplicateSection(slug: string, id: string): Promise<DuplicateResult> {
   if (!isId(id)) return { error: NO_SECTION };
   const ctx = await context(slug);
   if ("error" in ctx) return { error: ctx.error };
@@ -309,7 +321,19 @@ export async function duplicateSection(slug: string, id: string): Promise<Sectio
   });
   if (error || typeof data !== "string") return { error: refusal(error) };
   refresh(slug);
-  return { ok: true, id: data, revision: await revisionOf(ctx) };
+  const { data: copy } = await ctx.supabase
+    .from("website_sections")
+    .select("anchor")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("id", data)
+    .maybeSingle();
+  const anchor = (copy as { anchor?: unknown } | null)?.anchor;
+  return {
+    ok: true,
+    id: data,
+    anchor: typeof anchor === "string" && anchorOk(anchor) ? anchor : null,
+    revision: await revisionOf(ctx),
+  };
 }
 
 export async function deleteSection(slug: string, id: string): Promise<EditResult> {

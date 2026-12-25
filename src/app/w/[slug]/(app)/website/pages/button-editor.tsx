@@ -167,7 +167,7 @@ export function ButtonEditor({
               autoComplete="off"
               placeholder="hello@example.com"
               value={email}
-              aria-describedby={`${id}-email-help`}
+              aria-describedby={email.trim() && !emailReady ? `${id}-email-help` : undefined}
               onChange={(event) => {
                 setEmail(event.target.value);
                 const next = event.target.value.trim();
@@ -193,7 +193,7 @@ export function ButtonEditor({
               autoComplete="off"
               placeholder="https://example.com"
               value={web}
-              aria-describedby={`${id}-web-help`}
+              aria-describedby={web.trim() && !webReady ? `${id}-web-help` : undefined}
               onChange={(event) => {
                 setWeb(event.target.value);
                 const next = event.target.value.trim();

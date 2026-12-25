@@ -23,6 +23,17 @@ the contract's; the site styles every block from its own design.
 - **Photos in sections** are `website_photos` ids inside `fields`
   (`photo_id`, gallery `photos[].photo_id`), checked to be the workspace's on
   save and turned into `{path,width,height}` by the snapshot, exactly like pieces.
+  A hero's `piece_id` and a work section's `piece_ids` are checked to be the
+  workspace's pieces when they change.
+- **Blank** is what JavaScript's `trim()` takes off (spaces, tabs, line
+  breaks, no-break and the other Unicode spaces, the byte-order mark), in SQL
+  as in TypeScript (`private.website_trim` / `website_has_text`).
+- **Changing a section** checks only the fields that changed: a field handed
+  back exactly as kept isn't checked again (`website_section_fields(…,
+p_old)`, `validateSectionChange`), so an about section made from a v1 bio
+  longer than its cap keeps it whole, says "These words are over 5,000
+  characters. Shorten them to change this section." and its other fields
+  still save.
 - **What is refused on save** (plain words, 22023): bad or reserved slugs, a
   second home, deleting home, a Button link outside the contract's forms, an
   anchor that breaks its pattern or repeats on its page (counting the kinds'
@@ -40,7 +51,8 @@ the contract's; the site styles every block from its own design.
   (Raised with the site session: the brief's "refuse to save missing required
   fields" is read as "refuse to publish them".)
 - **Moving to schema 2** (§4.4): `website_ensure_pages(tenant)` makes the home
-  page from today's content the first time the editor opens v2 (no pages yet):
+  page from today's content the first time the editor opens v2 (no pages yet;
+  called from the browser once Pages has drawn, never during a server render):
   hero (`body` = `intro`, `piece_id` null, `button` = `{label: "See upcoming
 classes", link: "/#classes"}`), classes, work, about (`body` = `bio`, `photo`
   = `about_photo`), newsletter, with `nav_label`s Classes, Work, About,
@@ -89,9 +101,11 @@ classes", link: "/#classes"}`), classes, work, about (`body` = `bio`, `photo`
   `fields jsonb not null default '{}'`, timestamps.
 - `website_text`: `footer_note text not null default ''`,
   `labels jsonb not null default '{}'`.
-- `private.website_section_fields(p_tenant uuid, p_type text, p_fields jsonb)
-returns jsonb`: the ONE SQL rule per kind (known keys only, caps, link rule,
-  photo ids the workspace's, counts), returning the normalised fields.
+- `private.website_section_fields(p_tenant uuid, p_type text, p_fields jsonb,
+p_old jsonb default null) returns jsonb`: the ONE SQL rule per kind (known
+  keys only, caps, link rule, photo and piece ids the workspace's, counts),
+  returning the normalised fields; with `p_old`, fields unchanged from it
+  aren't checked again.
   `private.website_section_finished(p_type text, p_fields jsonb) returns boolean`.
   `private.website_link_ok(text) returns boolean`,
   `private.website_slug_ok(text) returns boolean` (pattern and not reserved).
@@ -106,7 +120,8 @@ p_section jsonb) returns uuid` (null id adds below `p_after`, or at the top
   when `p_after` is null; `p_section` = `{type, theme, anchor, nav_label,
 hidden, fields}`, only keys given change on an existing section; type can't
   change), `website_duplicate_section(p_tenant_id, p_id) returns uuid` (just
-  below; anchor and nav_label cleared; refused for hero / classes /
+  below; nav_label cleared, anchor the first free `<kind's>-<n>` where the
+  kind's own is taken (the app reads it back); refused for hero / classes /
   newsletter), `website_delete_section(p_tenant_id, p_id)`,
   `website_order_sections(p_tenant_id, p_page_id, p_ids uuid[])` (hero stays
   first). `website_save_text` accepts `footer_note` and `labels`.

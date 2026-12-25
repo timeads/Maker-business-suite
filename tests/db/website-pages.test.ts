@@ -239,6 +239,46 @@ describe("the rules", () => {
   });
 });
 
+describe("blank words", () => {
+  it("are what JavaScript's trim() takes off, Unicode spaces included", async () => {
+    const { rows } = await db.query<{ v: string; has: boolean; trimmed: string }>(
+      `select v, private.website_has_text(v) as has, private.website_trim(v) as trimmed
+       from unnest($1::text[]) with ordinality as x (v, n) order by n`,
+      [
+        [
+          " ",
+          "\u00a0",
+          "\u2000\u200a\u2028\u2029\u3000\ufeff\u1680\u202f\u205f\t\n\r\v\f",
+          "\u00a0Hi\u3000",
+          "\u200b",
+        ],
+      ],
+    );
+    expect(rows.map((r) => [r.has, r.trimmed])).toEqual([
+      [false, ""],
+      [false, ""],
+      [false, ""],
+      [true, "Hi"],
+      // Not blank to trim() either (a zero-width space isn't a space to it).
+      [true, "\u200b"],
+    ]);
+    for (const r of rows) expect(r.has, JSON.stringify(r.v)).toBe(r.v.trim() !== "");
+  });
+
+  it("are blank in a section's menu name and the site's name at publish", async () => {
+    const { owner, tenant } = await freshSite("Blanks");
+    const home = await ensure(owner, tenant);
+    const [hero] = await sectionsOf(home);
+    await saveSection(owner, hero.id, null, null, { nav_label: "\u00a0\u3000" }, tenant);
+    expect((await sectionsOf(home))[0].nav_label).toBeNull();
+    await saveText(owner, { display_name: "\u00a0" }, tenant);
+    await expect(publish(owner, tenant)).rejects.toMatchObject({
+      code: "22023",
+      message: expect.stringMatching(/Give your site a name \(Site-wide\)/),
+    });
+  });
+});
+
 describe("the home page made from v1's words", () => {
   it("is the §4.4 page, made once, and the answer keeps v1's intro, bio and about photo", async () => {
     const { owner, tenant } = await freshSite("Vera");
@@ -305,6 +345,54 @@ describe("the home page made from v1's words", () => {
     expect(await ensure(owner, tenant)).toBe(home);
     expect(await revision(tenant)).toBe(r1);
     expect((await sectionsOf(home)).length).toBe(5);
+  });
+
+  it("keeps a bio longer than a section's cap whole, and the about section's other words still change", async () => {
+    const { owner, tenant } = await freshSite("Longbio");
+    const bio = "w".repeat(6000);
+    await saveText(owner, { display_name: "Long Bio", bio }, tenant);
+    const home = await ensure(owner, tenant);
+    const about = (await sectionsOf(home)).find((s) => s.type === "about")!;
+    expect(about.fields).toEqual({ body: bio });
+
+    // The editor sends the fields whole: the untouched long body doesn't stop the heading.
+    await saveSection(
+      owner,
+      about.id,
+      null,
+      null,
+      { fields: { heading: "Me", body: bio } },
+      tenant,
+    );
+    expect((await sectionsOf(home)).find((s) => s.id === about.id)!.fields).toEqual({
+      heading: "Me",
+      body: bio,
+    });
+    // Changed words are held to the cap.
+    await expect(
+      saveSection(
+        owner,
+        about.id,
+        null,
+        null,
+        { fields: { heading: "Me", body: `${bio}!` } },
+        tenant,
+      ),
+    ).rejects.toMatchObject({ code: "22023", message: expect.stringMatching(/too long/) });
+    // A new section is checked whole.
+    await expect(
+      saveSection(
+        owner,
+        null,
+        home,
+        null,
+        { type: "about", anchor: "me", fields: { body: bio } },
+        tenant,
+      ),
+    ).rejects.toMatchObject({ code: "22023", message: expect.stringMatching(/too long/) });
+    // And it isn't "not finished": publishing takes it.
+    await publish(owner, tenant);
+    expect((await snapshot(tenant)).site.bio).toBe(bio);
   });
 
   it("calls home 'Home' while the site has no name", async () => {
@@ -552,6 +640,10 @@ describe("sections", () => {
         /already uses #news/,
       ],
       [() => change({ fields: { body: 5 } }), /should be words/],
+      [
+        () => add({ type: "text", anchor: "about" }, home),
+        /already uses #about: give this one its own link name/,
+      ],
     ];
     for (const [call, message] of refused) {
       await expect(call(), String(message)).rejects.toMatchObject({
@@ -579,6 +671,70 @@ describe("sections", () => {
         fields: { photos: [{ photo_id: photoA }, { photo_id: photoB }] },
       }),
     ).rejects.toMatchObject({ code: "P0002" });
+  });
+
+  it("refuse pieces that aren't the workspace's, and keep ones already chosen", async () => {
+    const pieceOf = async (tenant: string, position: number) =>
+      (
+        await db.query<{ id: string }>(
+          "insert into public.website_pieces (tenant_id, position) values ($1, $2) returning id",
+          [tenant, position],
+        )
+      ).rows[0].id;
+    const mine = await pieceOf(tenantA, 900);
+    const gone = await pieceOf(tenantA, 901);
+    const theirs = await pieceOf(tenantB, 900);
+    const nowhere = "00000000-0000-4000-8000-00000000abcd";
+
+    for (const id of [theirs, nowhere]) {
+      await expect(
+        saveSection(alice, null, press, null, { type: "hero", fields: { piece_id: id } }),
+      ).rejects.toMatchObject({
+        code: "P0002",
+        message: expect.stringMatching(/couldn't find that piece/),
+      });
+      await expect(
+        saveSection(alice, null, press, null, {
+          type: "work",
+          anchor: "pieces-x",
+          fields: { piece_ids: [mine, id] },
+        }),
+      ).rejects.toMatchObject({
+        code: "P0002",
+        message: expect.stringMatching(/couldn't find one of the pieces in the work section/),
+      });
+    }
+
+    const hero = await saveSection(alice, null, press, null, {
+      type: "hero",
+      fields: { piece_id: mine },
+    });
+    const work = await saveSection(alice, null, press, null, {
+      type: "work",
+      anchor: "pieces-x",
+      fields: { piece_ids: [mine, gone] },
+    });
+    // A piece taken off Pieces since doesn't stop the section changing.
+    await db.query("delete from public.website_pieces where id = $1", [gone]);
+    await saveSection(alice, work, null, null, {
+      fields: { heading: "Rugs", piece_ids: [mine, gone] },
+    });
+    await saveSection(alice, work, null, null, { fields: { heading: "Rugs", piece_ids: [gone] } });
+    // …but it can't be picked again once dropped, nor another workspace's added.
+    await saveSection(alice, work, null, null, { fields: { piece_ids: [mine] } });
+    await expect(
+      saveSection(alice, work, null, null, { fields: { piece_ids: [mine, gone] } }),
+    ).rejects.toMatchObject({ code: "P0002" });
+    await expect(
+      saveSection(alice, work, null, null, { fields: { piece_ids: [mine, theirs] } }),
+    ).rejects.toMatchObject({ code: "P0002" });
+    await expect(
+      saveSection(alice, hero, null, null, { fields: { piece_id: theirs } }),
+    ).rejects.toMatchObject({ code: "P0002" });
+
+    await deleteSection(alice, hero);
+    await deleteSection(alice, work);
+    await db.query("delete from public.website_pieces where id = any($1)", [[mine, theirs]]);
   });
 
   it("are at most 30 a page", async () => {
@@ -825,6 +981,10 @@ describe("the schema-2 snapshot", () => {
     const pic = await photo(tenant);
     const pic2 = await photo(tenant);
     const piece = "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7";
+    await db.query(
+      "insert into public.website_pieces (id, tenant_id, position, visible) values ($1, $2, 1, false)",
+      [piece, tenant],
+    );
     await saveText(
       owner,
       {

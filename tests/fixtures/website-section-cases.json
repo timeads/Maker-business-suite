@@ -1844,5 +1844,54 @@
     },
     "valid": false,
     "note": "a kind in capitals"
+  },
+  {
+    "type": "text",
+    "fields": { "body": "\u00a0" },
+    "valid": true,
+    "finished": false,
+    "note": "text: a body of only a no-break space is blank"
+  },
+  {
+    "type": "text",
+    "fields": { "body": "\u2003\u3000\ufeff\u2028\u202f\u205f\u1680\u00a0" },
+    "valid": true,
+    "finished": false,
+    "note": "text: a body of only other Unicode spaces is blank"
+  },
+  {
+    "type": "quote",
+    "fields": { "text": "\u00a0Kind words\u00a0" },
+    "valid": true,
+    "finished": true,
+    "note": "quote: words inside no-break spaces are there"
+  },
+  {
+    "type": "faq",
+    "fields": { "items": [{ "question": "\u00a0", "answer": "Yes" }] },
+    "valid": true,
+    "finished": false,
+    "note": "faq: a question of only a no-break space is blank"
+  },
+  {
+    "type": "hero",
+    "fields": { "button": { "label": " ", "link": "" } },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a button of only a space and no link is no button"
+  },
+  {
+    "type": "hero",
+    "fields": { "button": { "label": "\u00a0", "link": "" } },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a button of only a no-break space and no link is no button"
+  },
+  {
+    "type": "button",
+    "fields": { "button": { "label": " ", "link": "" } },
+    "valid": true,
+    "finished": false,
+    "note": "button: a button of only a space and no link isn't finished"
   }
 ]

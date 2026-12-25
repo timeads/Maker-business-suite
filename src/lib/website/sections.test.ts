@@ -11,11 +11,13 @@ import {
   emptyFields,
   linkOk,
   linkTarget,
+  overCap,
   sectionFinished,
   sectionMissing,
   slugFrom,
   slugOk,
   validateSection,
+  validateSectionChange,
 } from "./sections";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
@@ -328,5 +330,28 @@ describe("defaultHomePage", () => {
       expect(s).toMatchObject({ theme: null, anchor: null, hidden: false });
       expect(sectionFinished(s.type, s.fields)).toBe(true);
     }
+  });
+});
+
+describe("a change to a saved section", () => {
+  const longBio = "w".repeat(6000);
+
+  it("checks only the fields that changed (a long v1 bio stays whole)", () => {
+    const stored = { body: longBio };
+    const kept = validateSectionChange("about", { heading: "Me", body: longBio }, stored);
+    expect(kept).toMatchObject({ ok: true, fields: { heading: "Me", body: longBio } });
+    const changed = validateSectionChange("about", { body: `${longBio}!` }, stored);
+    expect(changed.ok).toBe(false);
+    expect(validateSectionChange("about", { body: longBio }, null).ok).toBe(false);
+  });
+
+  it("calls words only over their cap over-long, not unfinished", () => {
+    expect(overCap("about", { body: longBio })).toBe(5000);
+    expect(sectionMissing("about", { body: longBio })).toEqual([]);
+    expect(sectionMissing("text", { heading: "h".repeat(200), body: "" })).toEqual([
+      "it has its words",
+    ]);
+    expect(overCap("about", { body: "fine" })).toBeNull();
+    expect(overCap("about", { body: longBio, mood: "x" })).toBeNull();
   });
 });

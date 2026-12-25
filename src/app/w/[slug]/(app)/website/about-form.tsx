@@ -214,56 +214,74 @@ export function AboutForm({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Footer</CardTitle>
-          <CardDescription>A short line at the foot of every page, if you like.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <WordsField
-            label="Footer note"
-            value={footer}
-            limit={{ max: FOOTER_NOTE_MAX, hint: 120 }}
-            placeholder="Made by hand, one at a time"
-            onChange={(value) => {
-              setFooter(value);
-              autosave.set({ footer_note: value });
-            }}
-            onBlur={blur}
-          />
-        </CardContent>
-      </Card>
+      {hasPages ? (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Footer</CardTitle>
+              <CardDescription>
+                A short line at the foot of every page, if you like.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <WordsField
+                label="Footer note"
+                value={footer}
+                limit={{ max: FOOTER_NOTE_MAX, hint: 120 }}
+                placeholder="Made by hand, one at a time"
+                onChange={(value) => {
+                  setFooter(value);
+                  autosave.set({ footer_note: value });
+                }}
+                onBlur={blur}
+              />
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Words on class pages</CardTitle>
-          <CardDescription>
-            The small words around each class. Leave one blank to keep your site&apos;s own, shown
-            in grey.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          {LABEL_KEYS.map((key) => (
-            <WordsField
-              key={key}
-              className={LABEL_WORDS[key].multiline ? "sm:col-span-2" : undefined}
-              label={LABEL_WORDS[key].label}
-              value={labels[key] ?? ""}
-              placeholder={LABEL_DEFAULTS[key]}
-              limit={{ max: LABEL_MAX, hint: LABEL_WORDS[key].multiline ? 160 : 40 }}
-              multiline={LABEL_WORDS[key].multiline}
-              rows={2}
-              onChange={(value) => {
-                const next = { ...labels, [key]: value };
-                setLabels(next);
-                // Sent whole: a blank one goes back to the site's own words.
-                autosave.set({ labels: next });
-              }}
-              onBlur={blur}
-            />
-          ))}
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Words on class pages</CardTitle>
+              <CardDescription>
+                The small words around each class. Leave one blank to keep your site&apos;s own,
+                shown in grey.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              {LABEL_KEYS.map((key) => (
+                <WordsField
+                  key={key}
+                  className={LABEL_WORDS[key].multiline ? "sm:col-span-2" : undefined}
+                  label={LABEL_WORDS[key].label}
+                  value={labels[key] ?? ""}
+                  placeholder={LABEL_DEFAULTS[key]}
+                  limit={{ max: LABEL_MAX, hint: LABEL_WORDS[key].multiline ? 160 : 40 }}
+                  multiline={LABEL_WORDS[key].multiline}
+                  rows={2}
+                  onChange={(value) => {
+                    const next = { ...labels, [key]: value };
+                    setLabels(next);
+                    // Sent whole: a blank one goes back to the site's own words.
+                    autosave.set({ labels: next });
+                  }}
+                  onBlur={blur}
+                />
+              ))}
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        // The footer note and the words on class pages reach the site only with
+        // pages (schema 2), so they wait for them.
+        <p className="text-meta text-muted-foreground">
+          These come with pages.{" "}
+          <Link
+            href={`/w/${slug}/website/pages`}
+            className="text-link font-semibold hover:underline"
+          >
+            Open Pages to start.
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
