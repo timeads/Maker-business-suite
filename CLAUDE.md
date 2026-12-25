@@ -876,6 +876,14 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `allowedReturnTo`, https only), otherwise exactly as before. That config
   is a person's setting, not the assistant's. Keep
   `tests/db/booking-class-feed.test.ts` and the route tests passing.
+  When online booking closes (config `bookings` / `online_cutoff`, minutes
+  before a class starts, 0 by default, Settings → Bookings;
+  `lib/bookings/online-cutoff.ts`) is read by the database itself
+  (`private.online_booking_closed`): inside it the bookings guard refuses an
+  online booking (`online_closed`), `join_waitlist` and customer moves refuse
+  too, `/book` leaves the date out and the class feed says
+  `bookings_closed: true`. Manual adds, shop orders and Eventbrite are never
+  held by it. Keep `tests/db/booking-online-cutoff.test.ts` passing.
   What a business can vary about the product-page picker is a config
   (`bookings` / `shop_page`, `lib/bookings/shop-page.ts`), set under Settings
   → Bookings → Shop product page, where the two theme snippets are built

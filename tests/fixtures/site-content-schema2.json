@@ -1,0 +1,309 @@
+{
+  "found": true,
+  "version": 9,
+  "published_at": "2027-04-10T15:30:00.000Z",
+  "draft": false,
+  "schema": 2,
+  "site": {
+    "display_name": "Northlight Ceramics",
+    "tagline": "Wheel-thrown pots and weekend classes",
+    "intro": "Small-batch stoneware made by hand, and classes for anyone who wants to try the wheel.",
+    "bio": "I started throwing pots in a shared studio ten years ago.\n\nNow I make tableware in small batches and teach beginners on Saturdays.",
+    "about_photo": {
+      "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/3f0a9b10-1c2d-4e5f-8a6b-7c8d9e0f1a2b.jpg",
+      "width": 1800,
+      "height": 2400
+    },
+    "instagram_url": "https://www.instagram.com/example.studio",
+    "contact_email": "hello@example.com",
+    "cancellation_policy": "Cancel up to 48 hours before a class for a full refund. After that we can move you to another date.",
+    "seo_title": "Northlight Ceramics: handmade stoneware and pottery classes",
+    "seo_description": "Small-batch stoneware and beginner pottery classes.",
+    "footer_note": "Studio visits by appointment."
+  },
+  "labels": {
+    "class_eyebrow": "Workshop",
+    "class_about_heading": null,
+    "class_included_heading": "What you get",
+    "class_bring_heading": null,
+    "class_policy_heading": null,
+    "book_button": "Book a place",
+    "waitlist_button": null,
+    "waitlist_note": null,
+    "sold_out": "Full",
+    "eventbrite_note": null,
+    "not_found_text": null
+  },
+  "pieces": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "title": "Speckled serving bowl",
+      "photo": {
+        "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/a1b2c3d4-aaaa-4000-8000-000000000001.jpg",
+        "width": 2400,
+        "height": 2400
+      },
+      "alt": "A wide cream bowl with brown speckles on a wooden table",
+      "year": 2026,
+      "size": 11,
+      "size_label": "across",
+      "materials": "Stoneware, satin glaze",
+      "hero": true
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "title": "Tall blue vase",
+      "photo": {
+        "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/a1b2c3d4-aaaa-4000-8000-000000000002.jpg",
+        "width": 1600,
+        "height": 2400
+      },
+      "alt": null,
+      "year": null,
+      "size": 14.5,
+      "size_label": "tall",
+      "materials": null,
+      "hero": false
+    }
+  ],
+  "class_extras": [
+    {
+      "service": "wheel-throwing-for-beginners",
+      "photo": {
+        "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/c0ffee00-0000-4000-8000-000000000001.jpg",
+        "width": 2400,
+        "height": 1600
+      },
+      "summary": "Three hours on the wheel. You'll make two or three pots to take home once they're fired.",
+      "whats_included": "Clay, tools, glazing and firing.",
+      "what_to_bring": "Clothes you don't mind getting muddy."
+    }
+  ],
+  "pages": [
+    {
+      "id": "0e0e0e0e-0000-4000-8000-000000000001",
+      "slug": "",
+      "title": "Northlight Ceramics",
+      "in_nav": false,
+      "nav_label": null,
+      "seo_title": null,
+      "seo_description": null,
+      "sections": [
+        {
+          "id": "5ec00000-0000-4000-8000-000000000001",
+          "type": "hero",
+          "theme": null,
+          "anchor": null,
+          "nav_label": null,
+          "heading": "Pots for every day",
+          "body": "Small-batch stoneware made by hand, and classes for anyone who wants to try the wheel.",
+          "button": { "label": "See upcoming classes", "link": "/#classes" },
+          "piece_id": "a1b2c3d4-0001-4000-8000-000000000001",
+          "photo": null,
+          "alt": null,
+          "caption": null
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000002",
+          "type": "classes",
+          "theme": null,
+          "anchor": null,
+          "nav_label": "Classes",
+          "heading": null,
+          "empty_text": "No classes are on the calendar right now. Follow along on Instagram to hear when the next ones open."
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000003",
+          "type": "work",
+          "theme": null,
+          "anchor": null,
+          "nav_label": "Work",
+          "heading": "Recent work",
+          "piece_ids": null,
+          "show_count": true
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000004",
+          "type": "quote",
+          "theme": "marigold",
+          "anchor": null,
+          "nav_label": null,
+          "text": "I came for one class and now I have a shelf of my own mugs.",
+          "attribution": "A Saturday student"
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000005",
+          "type": "about",
+          "theme": null,
+          "anchor": null,
+          "nav_label": "About",
+          "heading": null,
+          "body": "I started throwing pots in a shared studio ten years ago.\n\nNow I make tableware in small batches and teach beginners on Saturdays.",
+          "photo": {
+            "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/3f0a9b10-1c2d-4e5f-8a6b-7c8d9e0f1a2b.jpg",
+            "width": 1800,
+            "height": 2400
+          },
+          "alt": "The maker at the wheel, hands covered in clay"
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000006",
+          "type": "newsletter",
+          "theme": "bone",
+          "anchor": null,
+          "nav_label": "Newsletter",
+          "heading": "Hear about new classes first",
+          "body": "One email when new dates open. Nothing else.",
+          "button_label": null
+        }
+      ]
+    },
+    {
+      "id": "0e0e0e0e-0000-4000-8000-000000000002",
+      "slug": "studio",
+      "title": "The studio",
+      "in_nav": true,
+      "nav_label": null,
+      "seo_title": "Inside the studio",
+      "seo_description": "Where the pots are made and the classes happen.",
+      "sections": [
+        {
+          "id": "5ec00000-0000-4000-8000-000000000007",
+          "type": "text",
+          "theme": null,
+          "anchor": "welcome",
+          "nav_label": null,
+          "heading": "A small room with three wheels",
+          "body": "The studio is a converted garage with good light, three wheels and one kiln.\n\nClasses are six people at most."
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000008",
+          "type": "text_photo",
+          "theme": "indigo",
+          "anchor": null,
+          "nav_label": null,
+          "heading": "Firing",
+          "body": "Everything is fired twice: once to harden it, once more after glazing.",
+          "photo": {
+            "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/f1f1f1f1-0000-4000-8000-000000000001.jpg",
+            "width": 2400,
+            "height": 1800
+          },
+          "alt": "The kiln, open, with shelves of pots",
+          "photo_side": "left",
+          "button": { "label": "Ask about a visit", "link": "mailto:hello@example.com" }
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000009",
+          "type": "gallery",
+          "theme": null,
+          "anchor": "photos",
+          "nav_label": null,
+          "heading": "Around the studio",
+          "photos": [
+            {
+              "photo": {
+                "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/9a9a9a9a-0000-4000-8000-000000000001.jpg",
+                "width": 2400,
+                "height": 1600
+              },
+              "alt": "Shelves of drying mugs",
+              "caption": "Drying before the first firing"
+            },
+            {
+              "photo": {
+                "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/9a9a9a9a-0000-4000-8000-000000000002.png",
+                "width": 1200,
+                "height": 1200
+              },
+              "alt": null,
+              "caption": null
+            }
+          ]
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000010",
+          "type": "work",
+          "theme": "marigold",
+          "anchor": "favourites",
+          "nav_label": null,
+          "heading": "A few favourites",
+          "piece_ids": [
+            "a1b2c3d4-0002-4000-8000-000000000002",
+            "a1b2c3d4-0001-4000-8000-000000000001"
+          ],
+          "show_count": false
+        }
+      ]
+    },
+    {
+      "id": "0e0e0e0e-0000-4000-8000-000000000003",
+      "slug": "faq",
+      "title": "Questions",
+      "in_nav": true,
+      "nav_label": "FAQ",
+      "seo_title": null,
+      "seo_description": null,
+      "sections": [
+        {
+          "id": "5ec00000-0000-4000-8000-000000000011",
+          "type": "faq",
+          "theme": null,
+          "anchor": null,
+          "nav_label": null,
+          "heading": null,
+          "items": [
+            {
+              "question": "Do I need any experience?",
+              "answer": "No. The beginners' class starts from the very first step."
+            },
+            {
+              "question": "When can I collect my pots?",
+              "answer": "About three weeks after the class, once they've been glazed and fired."
+            }
+          ]
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000012",
+          "type": "button",
+          "theme": null,
+          "anchor": null,
+          "nav_label": null,
+          "heading": "Still wondering?",
+          "body": "Have a look at the dates, or write to me.",
+          "button": { "label": "See upcoming classes", "link": "/classes" }
+        }
+      ]
+    },
+    {
+      "id": "0e0e0e0e-0000-4000-8000-000000000004",
+      "slug": "press",
+      "title": "Press",
+      "in_nav": false,
+      "nav_label": null,
+      "seo_title": null,
+      "seo_description": null,
+      "sections": [
+        {
+          "id": "5ec00000-0000-4000-8000-000000000013",
+          "type": "text",
+          "theme": "bone",
+          "anchor": null,
+          "nav_label": null,
+          "heading": null,
+          "body": "For press enquiries and photos, please get in touch."
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000014",
+          "type": "button",
+          "theme": "indigo",
+          "anchor": null,
+          "nav_label": null,
+          "heading": null,
+          "body": null,
+          "button": { "label": "Back to the studio", "link": "/studio#welcome" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2516 @@
+[
+  {
+    "type": "hero",
+    "fields": {},
+    "valid": true,
+    "finished": true,
+    "note": "hero: nothing filled in is a finished hero (everything optional)"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "heading": "Hello",
+      "body": "Rugs made by hand",
+      "button": {
+        "label": "See upcoming classes",
+        "link": "/#classes"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: heading, body and a whole button"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: button null means no button"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": ""
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "hero: a button with words but no link is unfinished"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": {
+        "label": "",
+        "link": "/press"
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "hero: a button with a link but no words is unfinished"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": {
+        "label": "",
+        "link": ""
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a button with neither is no button"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": {
+        "label": "Go"
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "hero: a button missing its link key is unfinished"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "heading": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: heading at its cap of 120"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "heading": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "hero: heading over 120"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "photo_id": "$PHOTO",
+      "alt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "caption": "On the loom"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a photo with alt at its cap of 300 and a caption"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "caption": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "hero: caption over 300"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "piece_id": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a piece id"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "piece_id": null,
+      "photo_id": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "hero: null piece and photo"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "piece_id": "not-a-uuid"
+    },
+    "valid": false,
+    "note": "hero: a piece id that isn't an id"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "subtitle": "x"
+    },
+    "valid": false,
+    "note": "hero: unknown key"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "heading": 5
+    },
+    "valid": false,
+    "note": "hero: heading that isn't words"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": "/#classes"
+    },
+    "valid": false,
+    "note": "hero: button that isn't {label, link}"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/",
+        "style": "big"
+      }
+    },
+    "valid": false,
+    "note": "hero: button with an unknown key"
+  },
+  {
+    "type": "hero",
+    "fields": {
+      "button": {
+        "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "link": "/"
+      }
+    },
+    "valid": false,
+    "note": "hero: button label over 120"
+  },
+  {
+    "type": "classes",
+    "fields": {},
+    "valid": true,
+    "finished": true,
+    "note": "classes: defaults"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "heading": "Upcoming classes",
+      "empty_text": "Nothing on just now"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes: heading and empty text"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "empty_text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes: empty_text at its cap of 5000"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "empty_text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "classes: empty_text over 5000"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "body": "x"
+    },
+    "valid": false,
+    "note": "classes: unknown key body"
+  },
+  {
+    "type": "work",
+    "fields": {},
+    "valid": true,
+    "finished": true,
+    "note": "work: defaults (every visible piece)"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "heading": "Work",
+      "piece_ids": ["6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7", "0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d"],
+      "show_count": false
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work: chosen pieces, no count"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": null,
+      "show_count": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work: nulls are the defaults"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": []
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work: an empty list of pieces"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7"
+    },
+    "valid": false,
+    "note": "work: piece_ids not a list"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": ["nope"]
+    },
+    "valid": false,
+    "note": "work: a piece id that isn't an id"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": ["6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7", "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7"]
+    },
+    "valid": false,
+    "note": "work: a piece named twice"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": ["6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7", "0A1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D"]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work: ids in capitals are ids"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "piece_ids": [""]
+    },
+    "valid": false,
+    "note": "work: an empty piece id"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "show_count": "yes"
+    },
+    "valid": false,
+    "note": "work: show_count not yes or no"
+  },
+  {
+    "type": "about",
+    "fields": {
+      "heading": "About",
+      "body": "I make rugs.",
+      "photo_id": "$PHOTO",
+      "alt": "Me at the loom"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "about: everything"
+  },
+  {
+    "type": "about",
+    "fields": {
+      "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "about: body at its cap of 5000"
+  },
+  {
+    "type": "about",
+    "fields": {
+      "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "about: body over 5000"
+  },
+  {
+    "type": "about",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/"
+      }
+    },
+    "valid": false,
+    "note": "about: unknown key button"
+  },
+  {
+    "type": "about",
+    "fields": {
+      "alt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "about: alt over 300"
+  },
+  {
+    "type": "newsletter",
+    "fields": {
+      "heading": "Newsletter",
+      "body": "News now and then",
+      "button_label": "Sign up"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "newsletter: everything"
+  },
+  {
+    "type": "newsletter",
+    "fields": {
+      "button_label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "newsletter: button_label over 120"
+  },
+  {
+    "type": "newsletter",
+    "fields": {
+      "button": {
+        "label": "Sign up",
+        "link": "/"
+      }
+    },
+    "valid": false,
+    "note": "newsletter: unknown key button"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "heading": "Press",
+      "body": "In the paper"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "text: heading and body"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "body": "Only words"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "text: body alone"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "heading": "Press"
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text: body missing is unfinished"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "body": ""
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text: empty body is unfinished"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "body": "   "
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text: spaces only is unfinished"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "body": "\n\t "
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text: line breaks and tabs only is unfinished"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "body": null
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text: null body is unfinished"
+  },
+  {
+    "type": "text",
+    "fields": {
+      "photo_id": "$PHOTO",
+      "body": "x"
+    },
+    "valid": false,
+    "note": "text: unknown key photo_id"
+  },
+  {
+    "type": "text",
+    "fields": [],
+    "valid": false,
+    "note": "text: fields that aren't an object"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "heading": "Studio",
+      "body": "Come by",
+      "photo_id": "$PHOTO",
+      "alt": "The studio",
+      "photo_side": "left"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "text_photo: everything, photo on the left"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "body": "Come by",
+      "photo_id": "$PHOTO",
+      "photo_side": "right"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "text_photo: photo on the right"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "body": "Come by"
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text_photo: no photo is unfinished"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "photo_id": "$PHOTO"
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text_photo: no body is unfinished"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "body": "x",
+      "photo_id": "$PHOTO",
+      "photo_side": "middle"
+    },
+    "valid": false,
+    "note": "text_photo: photo_side neither left nor right"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "body": "x",
+      "photo_id": "$PHOTO",
+      "button": {
+        "label": "Visit",
+        "link": "https://example.com/visit"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "text_photo: with a whole button"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "body": "x",
+      "photo_id": "$PHOTO",
+      "button": {
+        "label": "Visit",
+        "link": ""
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "text_photo: half a button is unfinished"
+  },
+  {
+    "type": "text_photo",
+    "fields": {
+      "body": "x",
+      "photo_id": "nope"
+    },
+    "valid": false,
+    "note": "text_photo: a photo id that isn't an id"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "heading": "Rugs",
+      "photos": [
+        {
+          "photo_id": "$PHOTO",
+          "alt": "A rug",
+          "caption": "Wool, 2025"
+        }
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "gallery: one photo"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": []
+    },
+    "valid": true,
+    "finished": false,
+    "note": "gallery: no photos is unfinished"
+  },
+  {
+    "type": "gallery",
+    "fields": {},
+    "valid": true,
+    "finished": false,
+    "note": "gallery: photos missing is unfinished"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": [
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 0",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 1",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 2",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 3",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 4",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 5",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 6",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 7",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 8",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 9",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 10",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 11",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 12",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 13",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 14",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 15",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 16",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 17",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 18",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 19",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 20",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 21",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 22",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 23",
+          "caption": null
+        }
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "gallery: 24 photos (the most)"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": [
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 0",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 1",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 2",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 3",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 4",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 5",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 6",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 7",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 8",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 9",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 10",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 11",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 12",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 13",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 14",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 15",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 16",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 17",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 18",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 19",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 20",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 21",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 22",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 23",
+          "caption": null
+        },
+        {
+          "photo_id": "$PHOTO",
+          "alt": "Rug 24",
+          "caption": null
+        }
+      ]
+    },
+    "valid": false,
+    "note": "gallery: 25 photos"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": [
+        {
+          "photo_id": "$PHOTO",
+          "link": "/"
+        }
+      ]
+    },
+    "valid": false,
+    "note": "gallery: a photo with an unknown key"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": [
+        {
+          "alt": "No photo yet"
+        }
+      ]
+    },
+    "valid": true,
+    "finished": false,
+    "note": "gallery: a place with no photo is unfinished"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": [
+        {
+          "photo_id": "$PHOTO"
+        },
+        {
+          "photo_id": null,
+          "caption": "x"
+        }
+      ]
+    },
+    "valid": true,
+    "finished": false,
+    "note": "gallery: one of two places empty is unfinished"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": "$PHOTO"
+    },
+    "valid": false,
+    "note": "gallery: photos not a list"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": ["$PHOTO"]
+    },
+    "valid": false,
+    "note": "gallery: a photo that isn't {photo_id, alt, caption}"
+  },
+  {
+    "type": "gallery",
+    "fields": {
+      "photos": [
+        {
+          "photo_id": "$PHOTO",
+          "caption": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "valid": false,
+    "note": "gallery: caption over 300"
+  },
+  {
+    "type": "quote",
+    "fields": {
+      "text": "The best class I've taken",
+      "attribution": "Sam, Philadelphia"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "quote: words and who said them"
+  },
+  {
+    "type": "quote",
+    "fields": {
+      "attribution": "Sam"
+    },
+    "valid": true,
+    "finished": false,
+    "note": "quote: no words is unfinished"
+  },
+  {
+    "type": "quote",
+    "fields": {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "quote: text at its cap of 1000"
+  },
+  {
+    "type": "quote",
+    "fields": {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "quote: text over 1000"
+  },
+  {
+    "type": "quote",
+    "fields": {
+      "text": "x",
+      "attribution": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false,
+    "note": "quote: attribution over 300"
+  },
+  {
+    "type": "quote",
+    "fields": {
+      "text": "x",
+      "heading": "Kind words"
+    },
+    "valid": false,
+    "note": "quote: unknown key heading"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "heading": "Questions",
+      "items": [
+        {
+          "question": "Question 1?",
+          "answer": "Answer 1."
+        }
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "faq: one question"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": []
+    },
+    "valid": true,
+    "finished": false,
+    "note": "faq: no questions is unfinished"
+  },
+  {
+    "type": "faq",
+    "fields": {},
+    "valid": true,
+    "finished": false,
+    "note": "faq: items missing is unfinished"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "Parking?",
+          "answer": ""
+        }
+      ]
+    },
+    "valid": true,
+    "finished": false,
+    "note": "faq: a question without an answer is unfinished"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "answer": "Yes"
+        }
+      ]
+    },
+    "valid": true,
+    "finished": false,
+    "note": "faq: an answer without a question is unfinished"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "Question 0?",
+          "answer": "Answer 0."
+        },
+        {
+          "question": "Question 1?",
+          "answer": "Answer 1."
+        },
+        {
+          "question": "Question 2?",
+          "answer": "Answer 2."
+        },
+        {
+          "question": "Question 3?",
+          "answer": "Answer 3."
+        },
+        {
+          "question": "Question 4?",
+          "answer": "Answer 4."
+        },
+        {
+          "question": "Question 5?",
+          "answer": "Answer 5."
+        },
+        {
+          "question": "Question 6?",
+          "answer": "Answer 6."
+        },
+        {
+          "question": "Question 7?",
+          "answer": "Answer 7."
+        },
+        {
+          "question": "Question 8?",
+          "answer": "Answer 8."
+        },
+        {
+          "question": "Question 9?",
+          "answer": "Answer 9."
+        },
+        {
+          "question": "Question 10?",
+          "answer": "Answer 10."
+        },
+        {
+          "question": "Question 11?",
+          "answer": "Answer 11."
+        },
+        {
+          "question": "Question 12?",
+          "answer": "Answer 12."
+        },
+        {
+          "question": "Question 13?",
+          "answer": "Answer 13."
+        },
+        {
+          "question": "Question 14?",
+          "answer": "Answer 14."
+        },
+        {
+          "question": "Question 15?",
+          "answer": "Answer 15."
+        },
+        {
+          "question": "Question 16?",
+          "answer": "Answer 16."
+        },
+        {
+          "question": "Question 17?",
+          "answer": "Answer 17."
+        },
+        {
+          "question": "Question 18?",
+          "answer": "Answer 18."
+        },
+        {
+          "question": "Question 19?",
+          "answer": "Answer 19."
+        },
+        {
+          "question": "Question 20?",
+          "answer": "Answer 20."
+        },
+        {
+          "question": "Question 21?",
+          "answer": "Answer 21."
+        },
+        {
+          "question": "Question 22?",
+          "answer": "Answer 22."
+        },
+        {
+          "question": "Question 23?",
+          "answer": "Answer 23."
+        },
+        {
+          "question": "Question 24?",
+          "answer": "Answer 24."
+        },
+        {
+          "question": "Question 25?",
+          "answer": "Answer 25."
+        },
+        {
+          "question": "Question 26?",
+          "answer": "Answer 26."
+        },
+        {
+          "question": "Question 27?",
+          "answer": "Answer 27."
+        },
+        {
+          "question": "Question 28?",
+          "answer": "Answer 28."
+        },
+        {
+          "question": "Question 29?",
+          "answer": "Answer 29."
+        }
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "faq: 30 questions (the most)"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "Question 0?",
+          "answer": "Answer 0."
+        },
+        {
+          "question": "Question 1?",
+          "answer": "Answer 1."
+        },
+        {
+          "question": "Question 2?",
+          "answer": "Answer 2."
+        },
+        {
+          "question": "Question 3?",
+          "answer": "Answer 3."
+        },
+        {
+          "question": "Question 4?",
+          "answer": "Answer 4."
+        },
+        {
+          "question": "Question 5?",
+          "answer": "Answer 5."
+        },
+        {
+          "question": "Question 6?",
+          "answer": "Answer 6."
+        },
+        {
+          "question": "Question 7?",
+          "answer": "Answer 7."
+        },
+        {
+          "question": "Question 8?",
+          "answer": "Answer 8."
+        },
+        {
+          "question": "Question 9?",
+          "answer": "Answer 9."
+        },
+        {
+          "question": "Question 10?",
+          "answer": "Answer 10."
+        },
+        {
+          "question": "Question 11?",
+          "answer": "Answer 11."
+        },
+        {
+          "question": "Question 12?",
+          "answer": "Answer 12."
+        },
+        {
+          "question": "Question 13?",
+          "answer": "Answer 13."
+        },
+        {
+          "question": "Question 14?",
+          "answer": "Answer 14."
+        },
+        {
+          "question": "Question 15?",
+          "answer": "Answer 15."
+        },
+        {
+          "question": "Question 16?",
+          "answer": "Answer 16."
+        },
+        {
+          "question": "Question 17?",
+          "answer": "Answer 17."
+        },
+        {
+          "question": "Question 18?",
+          "answer": "Answer 18."
+        },
+        {
+          "question": "Question 19?",
+          "answer": "Answer 19."
+        },
+        {
+          "question": "Question 20?",
+          "answer": "Answer 20."
+        },
+        {
+          "question": "Question 21?",
+          "answer": "Answer 21."
+        },
+        {
+          "question": "Question 22?",
+          "answer": "Answer 22."
+        },
+        {
+          "question": "Question 23?",
+          "answer": "Answer 23."
+        },
+        {
+          "question": "Question 24?",
+          "answer": "Answer 24."
+        },
+        {
+          "question": "Question 25?",
+          "answer": "Answer 25."
+        },
+        {
+          "question": "Question 26?",
+          "answer": "Answer 26."
+        },
+        {
+          "question": "Question 27?",
+          "answer": "Answer 27."
+        },
+        {
+          "question": "Question 28?",
+          "answer": "Answer 28."
+        },
+        {
+          "question": "Question 29?",
+          "answer": "Answer 29."
+        },
+        {
+          "question": "Question 30?",
+          "answer": "Answer 30."
+        }
+      ]
+    },
+    "valid": false,
+    "note": "faq: 31 questions"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "Q?",
+          "answer": "A",
+          "note": "x"
+        }
+      ]
+    },
+    "valid": false,
+    "note": "faq: an item with an unknown key"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "answer": "A"
+        }
+      ]
+    },
+    "valid": false,
+    "note": "faq: question over 300"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "Q?",
+          "answer": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "valid": false,
+    "note": "faq: answer over 5000"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": [
+        {
+          "question": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "answer": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "faq: question and answer at their caps"
+  },
+  {
+    "type": "faq",
+    "fields": {
+      "items": "Q?"
+    },
+    "valid": false,
+    "note": "faq: items not a list"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "heading": "Say hello",
+      "body": "I'd love to hear from you",
+      "button": {
+        "label": "Email me",
+        "link": "mailto:hi@example.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "button: everything"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "heading": "Say hello"
+    },
+    "valid": true,
+    "finished": false,
+    "note": "button: no button is unfinished"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": null
+    },
+    "valid": true,
+    "finished": false,
+    "note": "button: a null button is unfinished"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Email me",
+        "link": ""
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "button: a button with no link is unfinished"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: https"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/shop/rugs?colour=blue#top"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: https with a path, query and fragment"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://shop.example.co.uk:8443/x"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: https with a port"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@example.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@example.com?subject=Hello"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: mailto with a subject"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: home"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a page"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press-and-shows"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a page with dashes"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/2025"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a page of digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "#faq"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an anchor on this page"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/#classes"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an anchor on home"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press#opening-hours"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an anchor on a page"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/classes"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: the classes page"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a page address of 60 characters (the most)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a link of 500 characters (the most)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "http://example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: plain http"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "javascript:alert(1)"
+      }
+    },
+    "valid": false,
+    "note": "link refused: javascript"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "//example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: no scheme"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "ftp://example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: ftp"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://"
+      }
+    },
+    "valid": false,
+    "note": "link refused: https with no host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://exa mple.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a space in a web address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:nobody"
+      }
+    },
+    "valid": false,
+    "note": "link refused: mailto without an address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "press"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page without the slash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/Press"
+      }
+    },
+    "valid": false,
+    "note": "link refused: capitals in a page address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a trailing slash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press/2025"
+      }
+    },
+    "valid": false,
+    "note": "link refused: two levels"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/-press"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page address starting with a dash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press-"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page address ending with a dash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page address of 61 characters"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "#"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an empty anchor"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "#Bad"
+      }
+    },
+    "valid": false,
+    "note": "link refused: capitals in an anchor"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "#1abc"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an anchor starting with a digit"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an anchor of 41 characters"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press#"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page with an empty anchor"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/classes#x"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an anchor on the classes address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/press#faq#more"
+      }
+    },
+    "valid": false,
+    "note": "link refused: two anchors"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a link of 501 characters"
+  },
+  {
+    "type": "video",
+    "fields": {},
+    "valid": false,
+    "note": "an unknown kind"
+  },
+  {
+    "type": "Text",
+    "fields": {
+      "body": "x"
+    },
+    "valid": false,
+    "note": "a kind in capitals"
+  },
+  {
+    "type": "text",
+    "fields": { "body": "\u00a0" },
+    "valid": true,
+    "finished": false,
+    "note": "text: a body of only a no-break space is blank"
+  },
+  {
+    "type": "text",
+    "fields": { "body": "\u2003\u3000\ufeff\u2028\u202f\u205f\u1680\u00a0" },
+    "valid": true,
+    "finished": false,
+    "note": "text: a body of only other Unicode spaces is blank"
+  },
+  {
+    "type": "quote",
+    "fields": { "text": "\u00a0Kind words\u00a0" },
+    "valid": true,
+    "finished": true,
+    "note": "quote: words inside no-break spaces are there"
+  },
+  {
+    "type": "faq",
+    "fields": { "items": [{ "question": "\u00a0", "answer": "Yes" }] },
+    "valid": true,
+    "finished": false,
+    "note": "faq: a question of only a no-break space is blank"
+  },
+  {
+    "type": "hero",
+    "fields": { "button": { "label": " ", "link": "" } },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a button of only a space and no link is no button"
+  },
+  {
+    "type": "hero",
+    "fields": { "button": { "label": "\u00a0", "link": "" } },
+    "valid": true,
+    "finished": true,
+    "note": "hero: a button of only a no-break space and no link is no button"
+  },
+  {
+    "type": "button",
+    "fields": { "button": { "label": " ", "link": "" } },
+    "valid": true,
+    "finished": false,
+    "note": "button: a button of only a space and no link isn't finished"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://Example.COM/Shop"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: capitals in the host (the scheme small)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://1.2.3.4"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an IPv4 address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://0.0.0.0:443/x"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an IPv4 address of zeros, with a port"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://255.255.255.255"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an IPv4 address at its highest"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:1"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: port 1"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:65535/"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: port 65535"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://studio-2.example.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: digits and a dash in a label"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://123abc.com"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a label starting with digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.0x1g"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a last label like 0x but not hex is a name"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://localhost"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: one label"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com?q=1"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a query straight after the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com#top"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a fragment straight after the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@b.co"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a short mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@example.com?subject=Hello&body=Hi%20there"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: mailto with a subject and body"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "HTTPS://example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: HTTPS in capitals"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "Https://example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: Https in mixed case"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "MAILTO:hi@example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: MAILTO in capitals"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "Mailto:hi@example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: Mailto in mixed case"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\u00a0b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a no-break space in the path"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://exa\u00a0mple.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a no-break space in the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\u2003b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an em space in the path"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/\u3000"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an ideographic space at the end"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\u200ab"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a hair space"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\ufeffb"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a byte-order mark"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\tb"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a tab"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/a\nb"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a line break"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com/\u2028"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a line separator"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@exam\u00a0ple.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a no-break space in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:hi@example.com?subject=Hi there"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a space after the ? in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:99999/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: port 99999"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:65536"
+      }
+    },
+    "valid": false,
+    "note": "link refused: port 65536"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:0"
+      }
+    },
+    "valid": false,
+    "note": "link refused: port 0"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:080"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a port with a leading zero"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com:"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a colon with no port"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.123"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a last label of digits that isn't an IPv4 address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://1.2.3.4.5"
+      }
+    },
+    "valid": false,
+    "note": "link refused: five parts of digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://1.2.3"
+      }
+    },
+    "valid": false,
+    "note": "link refused: three parts of digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://999.1.1.1"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv4 part over 255"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://256.1.1.1"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv4 part of 256"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://01.2.3.4"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv4 part with a leading zero"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://12"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a host of only digits"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.0x1f"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a last label of 0x and hex (read as a number)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://a..b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an empty label"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://.example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a host starting with a dot"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com."
+      }
+    },
+    "valid": false,
+    "note": "link refused: a host ending with a dot"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://a_b.example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an underscore in the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://xn--a.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a punycode label (bad punycode)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://xn--mnchen-3ya.de"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a punycode label (we can't check punycode)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://[::1]/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an IPv6 address"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://user@example.com"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a name before the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "https://example.com\\path"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a backslash straight after the host"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:?x@b.co"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a ? before the @ in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@?b.co"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a ? straight after the @ in a mailto"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@b?.co"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a ? inside a mailto's domain"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "mailto:a@b"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a mailto without a dot in its domain"
+  }
+]

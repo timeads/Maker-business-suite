@@ -157,6 +157,24 @@ export default async function WebsiteSettingsPage({
               <code className="bg-sunken rounded px-1 text-sm">/site-version.json</code>, which is
               how we can tell you when a preview is ready and when your changes are live.
             </li>
+            <li>
+              If your site runs a live preview server (LIVE_PREVIEW=true), put its address in
+              Preview address. It draws every page from your draft as it&apos;s asked, so your site
+              shows beside the page editor and changes a moment after each edit saves, with no build
+              to wait for. It has to allow this app to show it: set its FRAME_ANCESTORS to this
+              app&apos;s address
+              {process.env.NEXT_PUBLIC_SITE_URL ? (
+                <>
+                  {" "}
+                  (
+                  <code className="bg-sunken rounded px-1 text-sm break-all">
+                    {process.env.NEXT_PUBLIC_SITE_URL}
+                  </code>
+                  )
+                </>
+              ) : null}
+              .
+            </li>
           </ol>
         </CardContent>
       </Card>

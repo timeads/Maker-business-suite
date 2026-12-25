@@ -1,0 +1,278 @@
+/**
+ * Pure. The contract's whole answer for `GET /api/site/content` as a strict
+ * Zod schema: §3.1 (schema 1, docs/website-tool.md) and §4.1 (schema 2,
+ * docs/website-v2.md), published and draft, and `{found: false}`. The tests
+ * hold every answer `toPublicContent` makes to it, and the site's repo can
+ * check `tests/fixtures/site-content-schema2.json` against the same rules.
+ *
+ * Strict everywhere: a key the contract doesn't name fails, as the site's
+ * build does. Empty strings are never sent (null instead), except the
+ * business's name, which is always a string.
+ */
+
+import { z } from "zod";
+import {
+  LABEL_KEYS,
+  MAX_FAQ_ITEMS,
+  MAX_GALLERY_PHOTOS,
+  MAX_PAGES,
+  MAX_SECTIONS_PER_PAGE,
+  anchorOk,
+  effectiveAnchor,
+  linkOk,
+  slugOk,
+  type LabelKey,
+} from "./sections";
+
+const words = z.string().min(1);
+const maybe = words.nullable();
+const uuid = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "not a uuid");
+
+export const photoContract = z.strictObject({
+  url: z.string().regex(/^https:\/\/\S+$/, "a photo's address is https"),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+const siteV1 = {
+  display_name: z.string(),
+  tagline: maybe,
+  intro: maybe,
+  bio: maybe,
+  about_photo: photoContract.nullable(),
+  instagram_url: maybe,
+  contact_email: maybe,
+  cancellation_policy: maybe,
+  seo_title: maybe,
+  seo_description: maybe,
+};
+
+const piece = z.strictObject({
+  id: words,
+  title: words,
+  photo: photoContract,
+  alt: maybe,
+  year: z.number().int().nullable(),
+  size: z.number().finite().nullable(),
+  size_label: z.enum(["tall", "across", "wide"]),
+  materials: maybe,
+  hero: z.boolean(),
+});
+
+const classExtra = z.strictObject({
+  service: words,
+  photo: photoContract.nullable(),
+  summary: maybe,
+  whats_included: maybe,
+  what_to_bring: maybe,
+});
+
+const buttonContract = z.strictObject({
+  label: words,
+  link: words.refine(linkOk, "a link outside the contract's forms"),
+});
+
+const base = {
+  id: words,
+  theme: z.enum(["indigo", "marigold", "bone"]).nullable(),
+  anchor: z.string().refine(anchorOk, "an anchor breaks its pattern").nullable(),
+  nav_label: maybe,
+};
+
+export const sectionContract = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...base,
+    type: z.literal("hero"),
+    heading: maybe,
+    body: maybe,
+    button: buttonContract.nullable(),
+    piece_id: uuid.nullable(),
+    photo: photoContract.nullable(),
+    alt: maybe,
+    caption: maybe,
+  }),
+  z.strictObject({ ...base, type: z.literal("classes"), heading: maybe, empty_text: maybe }),
+  z.strictObject({
+    ...base,
+    type: z.literal("work"),
+    heading: maybe,
+    piece_ids: z.array(uuid).nullable(),
+    show_count: z.boolean(),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("about"),
+    heading: maybe,
+    body: maybe,
+    photo: photoContract.nullable(),
+    alt: maybe,
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("newsletter"),
+    heading: maybe,
+    body: maybe,
+    button_label: maybe,
+  }),
+  z.strictObject({ ...base, type: z.literal("text"), heading: maybe, body: words }),
+  z.strictObject({
+    ...base,
+    type: z.literal("text_photo"),
+    heading: maybe,
+    body: words,
+    photo: photoContract,
+    alt: maybe,
+    photo_side: z.enum(["left", "right"]),
+    button: buttonContract.nullable(),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("gallery"),
+    heading: maybe,
+    photos: z
+      .array(z.strictObject({ photo: photoContract, alt: maybe, caption: maybe }))
+      .min(1)
+      .max(MAX_GALLERY_PHOTOS),
+  }),
+  z.strictObject({ ...base, type: z.literal("quote"), text: words, attribution: maybe }),
+  z.strictObject({
+    ...base,
+    type: z.literal("faq"),
+    heading: maybe,
+    items: z
+      .array(z.strictObject({ question: words, answer: words }))
+      .min(1)
+      .max(MAX_FAQ_ITEMS),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("button"),
+    heading: maybe,
+    body: maybe,
+    button: buttonContract,
+  }),
+]);
+
+export const pageContract = z
+  .strictObject({
+    id: words,
+    slug: z
+      .string()
+      .refine((slug) => slug === "" || slugOk(slug), "a page address breaks its rule"),
+    title: words,
+    in_nav: z.boolean(),
+    nav_label: maybe,
+    seo_title: maybe,
+    seo_description: maybe,
+    sections: z.array(sectionContract).max(MAX_SECTIONS_PER_PAGE),
+  })
+  .superRefine((page, ctx) => {
+    page.sections.forEach((section, i) => {
+      if (section.type === "hero" && i > 0) {
+        ctx.addIssue({ code: "custom", message: "a hero only as the first section" });
+      }
+    });
+    const anchors = page.sections.map((s) => s.anchor).filter((a): a is string => a !== null);
+    if (new Set(anchors).size !== anchors.length) {
+      ctx.addIssue({ code: "custom", message: "an anchor repeats on its page" });
+    }
+  });
+
+const pagesContract = z
+  .array(pageContract)
+  .min(1)
+  .max(MAX_PAGES)
+  .superRefine((pages, ctx) => {
+    if (pages[0]?.slug !== "" || pages.filter((p) => p.slug === "").length !== 1) {
+      ctx.addIssue({ code: "custom", message: "exactly one home page, first" });
+    }
+    for (const page of pages) {
+      if (page.slug === "" && page.in_nav) {
+        ctx.addIssue({ code: "custom", message: "home is never listed (in_nav false)" });
+      }
+      if (page.slug !== "" && page.sections.some((s) => s.nav_label !== null)) {
+        ctx.addIssue({ code: "custom", message: "a menu name only on home's sections" });
+      }
+    }
+    if (new Set(pages.map((p) => p.slug)).size !== pages.length) {
+      ctx.addIssue({ code: "custom", message: "a page address repeats" });
+    }
+    for (const kind of ["classes", "newsletter"] as const) {
+      const count = pages.flatMap((p) => p.sections).filter((s) => s.type === kind).length;
+      if (count > 1) ctx.addIssue({ code: "custom", message: `more than one ${kind} section` });
+    }
+  });
+
+const labelsContract = z.strictObject(
+  Object.fromEntries(LABEL_KEYS.map((key) => [key, maybe])) as Record<LabelKey, typeof maybe>,
+);
+
+const published = {
+  found: z.literal(true),
+  version: z.number().int().positive(),
+  published_at: words,
+  draft: z.literal(false),
+};
+const draft = {
+  found: z.literal(true),
+  version: z.number().int().nonnegative(),
+  published_at: maybe,
+  draft: z.literal(true),
+  draft_revision: z.number().int().nonnegative(),
+};
+const bodyV1 = {
+  site: z.strictObject(siteV1),
+  pieces: z.array(piece),
+  class_extras: z.array(classExtra),
+};
+const bodyV2 = {
+  schema: z.literal(2),
+  site: z.strictObject({ ...siteV1, footer_note: maybe }),
+  labels: labelsContract,
+  pieces: z.array(piece),
+  class_extras: z.array(classExtra),
+  pages: pagesContract,
+};
+
+/** At most one piece is the hero. */
+const oneHeroPiece = <T extends { pieces: { hero: boolean }[] }>(
+  answer: T,
+  ctx: z.RefinementCtx,
+) => {
+  if (answer.pieces.filter((p) => p.hero).length > 1) {
+    ctx.addIssue({ code: "custom", message: "more than one piece at the top" });
+  }
+};
+
+export const publishedV1Contract = z
+  .strictObject({ ...published, ...bodyV1 })
+  .superRefine(oneHeroPiece);
+export const draftV1Contract = z.strictObject({ ...draft, ...bodyV1 }).superRefine(oneHeroPiece);
+export const publishedV2Contract = z
+  .strictObject({ ...published, ...bodyV2 })
+  .superRefine(oneHeroPiece);
+export const draftV2Contract = z.strictObject({ ...draft, ...bodyV2 }).superRefine(oneHeroPiece);
+export const notFoundContract = z.strictObject({ found: z.literal(false) });
+
+/** Every answer the endpoint may give with a 200. */
+export const siteContentContract = z.union([
+  notFoundContract,
+  publishedV1Contract,
+  draftV1Contract,
+  publishedV2Contract,
+  draftV2Contract,
+]);
+
+export type SiteContentContract = z.infer<typeof siteContentContract>;
+
+/**
+ * Two sections with no anchor of their own can still answer to the same
+ * default one (two work sections are both `#work`). The contract leaves that
+ * to the site; the editor refuses it. For tests that want the stricter rule.
+ */
+export function anchorsClash(sections: { type: string; anchor: string | null }[]): boolean {
+  const anchors = sections.map((s) => effectiveAnchor(s)).filter((a): a is string => a !== null);
+  return new Set(anchors).size !== anchors.length;
+}

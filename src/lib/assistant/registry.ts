@@ -27,6 +27,11 @@ import {
 } from "../texts/config";
 import { DEFAULT_UPCOMING, UPCOMING_KEY, upcomingSchema } from "../bookings/upcoming";
 import {
+  DEFAULT_ONLINE_CUTOFF,
+  ONLINE_CUTOFF_KEY,
+  onlineCutoffSchema,
+} from "../bookings/online-cutoff";
+import {
   DEFAULT_EMAIL_WORDS,
   WORDS_KEY,
   emailWordsSchema,
@@ -578,6 +583,16 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       "The list of open workshop dates a business can put on its shop's own workshops page: whether it shows at all (on, off by default; while off the list shows its plain message), its heading (title), how many dates at most (max_dates, 1 to 50), whether it says how many places are left (show_seats_left), the button words (button_words) and what it says when nothing is open (empty_message). Only workshops sold through the shop are listed, and only public, open, future dates with a place left. Changes show within a minute or two; the snippet itself never needs pasting again.",
     schema: upcomingSchema,
     defaultBody: () => DEFAULT_UPCOMING,
+  },
+  {
+    module: BOOKINGS_MODULE,
+    key: ONLINE_CUTOFF_KEY,
+    feature: "bookings",
+    name: "When online booking closes",
+    description:
+      "How long before a workshop date starts online booking stops (minutes, 0 to 10080, a week; 0 by default, which takes bookings until the start). Inside that time the date takes no booking or waitlist place from the booking pages or the business's own website's forms, can't be moved into from a customer's booking page, and shows as closed in the website's class list. The business can still add people by hand; shop orders and Eventbrite close their own sales (the shop product page has its own cut-off), and appointments are not affected. Takes effect at once.",
+    schema: onlineCutoffSchema,
+    defaultBody: () => DEFAULT_ONLINE_CUTOFF,
   },
   {
     module: BOOKINGS_MODULE,

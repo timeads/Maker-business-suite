@@ -520,7 +520,7 @@ export async function getShopBookingDates(
 
 export type ReserveResult =
   | { ok: true; redirectTo: string }
-  | { ok: false; reason: "full" | "taken" | "gone" | "payments_off" | "failed" };
+  | { ok: false; reason: "full" | "taken" | "gone" | "closed" | "payments_off" | "failed" };
 
 /**
  * Takes a booking from the public form: holds the seats, then either confirms
@@ -561,6 +561,8 @@ export async function reserve(input: ReserveInput): Promise<ReserveResult> {
   if (error) {
     if (error.message.includes("full")) return { ok: false, reason: "full" };
     if (error.message.includes("taken")) return { ok: false, reason: "taken" };
+    // Inside the workspace's "stop taking online bookings" time (the database's rule).
+    if (error.message.includes("online_closed")) return { ok: false, reason: "closed" };
     if (error.code === "P0001" || error.code === "P0002") return { ok: false, reason: "gone" };
     console.error(`hold_booking failed: ${error.message}`);
     return { ok: false, reason: "failed" };
@@ -719,13 +721,17 @@ export async function moveByToken(
   return "moved";
 }
 
+/**
+ * Puts someone on a date's waitlist: true when it went through, "closed" when
+ * online booking for the date has closed (the workspace's cut-off), else false.
+ */
 export async function joinWaitlist(input: {
   tenantId: string;
   sessionId: string;
   name: string;
   email: string;
   seats: number;
-}): Promise<boolean> {
+}): Promise<boolean | "closed"> {
   const { error } = await getAdminClient().rpc("join_waitlist", {
     p_tenant_id: input.tenantId,
     p_session_id: input.sessionId,
@@ -733,5 +739,6 @@ export async function joinWaitlist(input: {
     p_email: input.email,
     p_seats: input.seats,
   });
+  if (error?.message.includes("online_closed")) return "closed";
   return !error;
 }

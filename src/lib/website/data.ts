@@ -1,6 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import type { SizeLabel } from "@/lib/website/limits";
 import { websitePhotoUrl } from "@/lib/website/photo-url";
+import {
+  LABEL_KEYS,
+  isTheme,
+  sectionFinished,
+  type LabelKey,
+  type SectionTheme,
+} from "@/lib/website/sections";
 
 /**
  * What the Website tool's pages read, as the signed-in member under RLS
@@ -311,4 +318,238 @@ export async function loadHookDates(
     preview_hook_set_at: string | null;
   } | null;
   return { publish: row?.publish_hook_set_at ?? null, preview: row?.preview_hook_set_at ?? null };
+}
+
+/* -------------------------------------------------- pages and sections -- */
+
+/**
+ * A section of the draft as the editor reads it. `fields` are the stored
+ * fields as they are (photos as `photo_id`, gallery `photos[].photo_id`), so
+ * they can go straight back to `saveSection`; beside each `photo_id` whose
+ * photo is found sits `photo: {id, url, width, height}` for drawing it (a
+ * photo that can't be found has no `photo`). `finished` is `sectionFinished`
+ * on the stored fields.
+ */
+export type DraftSection = {
+  id: string;
+  pageId: string;
+  position: number;
+  type: string;
+  theme: SectionTheme | null;
+  anchor: string | null;
+  nav_label: string | null;
+  hidden: boolean;
+  fields: Record<string, unknown>;
+  finished: boolean;
+};
+
+export type DraftPage = {
+  id: string;
+  position: number;
+  /** '' is home. */
+  slug: string;
+  title: string;
+  in_nav: boolean;
+  nav_label: string | null;
+  seo_title: string;
+  seo_description: string;
+  /** Every section, hidden ones too, in page order. */
+  sections: DraftSection[];
+};
+
+type PageRow = {
+  id: string;
+  position: number;
+  slug: string;
+  title: string | null;
+  in_nav: boolean;
+  nav_label: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+};
+
+type SectionRow = {
+  id: string;
+  page_id: string;
+  position: number;
+  type: string;
+  theme: string | null;
+  anchor: string | null;
+  nav_label: string | null;
+  hidden: boolean;
+  fields: unknown;
+};
+
+const PAGE_COLUMNS = "id, position, slug, title, in_nav, nav_label, seo_title, seo_description";
+const SECTION_COLUMNS = "id, page_id, position, type, theme, anchor, nav_label, hidden, fields";
+
+const plain = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/** Every photo id a section's stored fields name. */
+function photoIdsOf(fields: Record<string, unknown>): string[] {
+  const ids: string[] = [];
+  if (typeof fields.photo_id === "string") ids.push(fields.photo_id);
+  if (Array.isArray(fields.photos)) {
+    for (const item of fields.photos) {
+      const id = plain(item).photo_id;
+      if (typeof id === "string") ids.push(id);
+    }
+  }
+  return ids;
+}
+
+/** The stored fields with `photo` set beside each `photo_id` that was found. */
+function withPhotos(
+  fields: Record<string, unknown>,
+  photos: Map<string, DraftPhoto>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...fields };
+  const found = (id: unknown) => (typeof id === "string" ? photos.get(id) : undefined);
+  const own = found(fields.photo_id);
+  if (own) out.photo = own;
+  if (Array.isArray(fields.photos)) {
+    out.photos = fields.photos.map((item) => {
+      const one = plain(item);
+      const photo = found(one.photo_id);
+      return photo ? { ...one, photo } : one;
+    });
+  }
+  return out;
+}
+
+function toDraftSection(row: SectionRow, photos: Map<string, DraftPhoto>): DraftSection {
+  const fields = plain(row.fields);
+  return {
+    id: row.id,
+    pageId: row.page_id,
+    position: row.position,
+    type: row.type,
+    theme: isTheme(row.theme) ? row.theme : null,
+    anchor: row.anchor || null,
+    nav_label: row.nav_label || null,
+    hidden: row.hidden === true,
+    fields: withPhotos(fields, photos),
+    finished: sectionFinished(row.type, fields),
+  };
+}
+
+const byPosition = (a: { position: number; id: string }, b: { position: number; id: string }) =>
+  a.position - b.position || a.id.localeCompare(b.id);
+
+/** Pages with their sections, in order, photos found once for all of them. */
+async function pagesWithSections(
+  supabase: Client,
+  tenantId: string,
+  pageRows: PageRow[],
+  sectionRows: SectionRow[],
+): Promise<DraftPage[]> {
+  const photos = await loadPhotos(
+    supabase,
+    tenantId,
+    sectionRows.flatMap((row) => photoIdsOf(plain(row.fields))),
+  );
+  const sectionsOf = new Map<string, DraftSection[]>();
+  for (const row of [...sectionRows].sort(byPosition)) {
+    const list = sectionsOf.get(row.page_id) ?? [];
+    list.push(toDraftSection(row, photos));
+    sectionsOf.set(row.page_id, list);
+  }
+  const pages = [...pageRows].sort(byPosition).map((row) => ({
+    id: row.id,
+    position: row.position,
+    slug: row.slug ?? "",
+    title: row.title ?? "",
+    in_nav: row.in_nav !== false,
+    nav_label: row.nav_label || null,
+    seo_title: row.seo_title ?? "",
+    seo_description: row.seo_description ?? "",
+    sections: sectionsOf.get(row.id) ?? [],
+  }));
+  // Home is always first, as the header has it.
+  return [...pages.filter((p) => p.slug === ""), ...pages.filter((p) => p.slug !== "")];
+}
+
+/** Every page of the draft (home first, then header order), each with every section. */
+export async function loadPages(supabase: Client, tenantId: string): Promise<DraftPage[]> {
+  const [pages, sections] = await Promise.all([
+    supabase
+      .from("website_pages")
+      .select(PAGE_COLUMNS)
+      .eq("tenant_id", tenantId)
+      .order("position", { ascending: true })
+      .limit(200),
+    supabase
+      .from("website_sections")
+      .select(SECTION_COLUMNS)
+      .eq("tenant_id", tenantId)
+      .order("position", { ascending: true })
+      .limit(5000),
+  ]);
+  if (pages.error) throw new Error(`Could not read your pages: ${pages.error.message}`);
+  if (sections.error) throw new Error(`Could not read your sections: ${sections.error.message}`);
+  return pagesWithSections(
+    supabase,
+    tenantId,
+    (pages.data ?? []) as PageRow[],
+    (sections.data ?? []) as SectionRow[],
+  );
+}
+
+/** One page of the draft with every section; null when it isn't the workspace's. */
+export async function loadPage(
+  supabase: Client,
+  tenantId: string,
+  pageId: string,
+): Promise<DraftPage | null> {
+  const [page, sections] = await Promise.all([
+    supabase
+      .from("website_pages")
+      .select(PAGE_COLUMNS)
+      .eq("tenant_id", tenantId)
+      .eq("id", pageId)
+      .maybeSingle(),
+    supabase
+      .from("website_sections")
+      .select(SECTION_COLUMNS)
+      .eq("tenant_id", tenantId)
+      .eq("page_id", pageId)
+      .order("position", { ascending: true })
+      .limit(500),
+  ]);
+  if (page.error) throw new Error(`Could not read your page: ${page.error.message}`);
+  if (sections.error) throw new Error(`Could not read your sections: ${sections.error.message}`);
+  if (!page.data) return null;
+  const [one] = await pagesWithSections(
+    supabase,
+    tenantId,
+    [page.data as PageRow],
+    (sections.data ?? []) as SectionRow[],
+  );
+  return one ?? null;
+}
+
+/** The schema-2 site-wide words: the footer note and the words on class pages ('' where unset). */
+export type DraftSiteExtras = {
+  footer_note: string;
+  labels: Record<LabelKey, string>;
+};
+
+export async function loadSiteExtras(supabase: Client, tenantId: string): Promise<DraftSiteExtras> {
+  const { data, error } = await supabase
+    .from("website_text")
+    .select("footer_note, labels")
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not read your site text: ${error.message}`);
+  const row = (data ?? {}) as { footer_note?: string | null; labels?: unknown };
+  const labels = plain(row.labels);
+  return {
+    footer_note: row.footer_note ?? "",
+    labels: Object.fromEntries(
+      LABEL_KEYS.map((key) => [key, typeof labels[key] === "string" ? labels[key] : ""]),
+    ) as Record<LabelKey, string>,
+  };
 }
