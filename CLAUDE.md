@@ -1147,7 +1147,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   count of places or stock level is handed over. The member's drafts read
   as the member; the monthly run reads through `withTenant` only for the
   tools the plan includes, and `factsForPost` suggests a different one per
-  draft. `BUSINESS_RULE` says how Claude may use them.
+  draft. `BUSINESS_RULE` says how Claude may use them. Only the main brand's
+  posts are told (`tellsBusinessFacts`): nothing says which brand a class or
+  a product belongs to. Brands never mix in a draft: the name, voice, earlier
+  captions and lessons are the picked brand's (`writingContext`), and a new
+  brand's kit copies colours and fonts but no words (`newBrandKit`).
   Post results (Social → Results, `lib/social/post-stats.ts`,
   `results.ts`): the worker asks `social_stats_due` which Facebook and
   Instagram targets are due a read (often in the first days, then less, to a

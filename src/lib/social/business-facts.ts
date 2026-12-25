@@ -141,6 +141,13 @@ type Query = PromiseLike<{ data: unknown; error: unknown }> & {
   order(column: string, options?: { ascending?: boolean }): Query;
   limit(n: number): Query;
 };
+/**
+ * Whose posts may mention them. Classes, stock and sales are the workspace's,
+ * and nothing says which brand they belong to, so only the main brand is told.
+ */
+export const tellsBusinessFacts = (brand: { is_default: boolean } | null) =>
+  !brand || brand.is_default;
+
 /** A read already narrowed to one workspace: `withTenant`'s `select`, or the member's own. */
 export type TenantSelect = (table: string, columns: string) => Query;
 
