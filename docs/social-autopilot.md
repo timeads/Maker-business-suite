@@ -1,7 +1,7 @@
 # Social autopilot: videos that make, check and post themselves
 
-Plan, 24 Dec 2026. Steps 1 to 3 are built, and step 4 on "Ask me first"; "Automatic"
-and step 5 are not. It was asked for by the owner, for
+Plan, 24 Dec 2026. Steps 1 to 3 and 5 are built, and step 4 on "Ask me first";
+"Automatic" is not. It was asked for by the owner, for
 three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
 that share **one brand** with one TikTok and one Instagram account. It
 is built as part of Social, for any workspace, with nothing about those apps
@@ -19,7 +19,7 @@ a second way in, off until an owner switches it on.
 | Sending once, and never guessing           | Built (`begin_social_target`, `pending`, `unsure`)                                                                                 |
 | Drafts, review, calendar                   | Built                                                                                                                              |
 | A render service                           | Built for project reels (`render/`). Photos and clips only, and the sound track is silent                                          |
-| Learning from results                      | Partly. Facebook and Instagram only; opening line, kind and topic (`post-stats.ts`, `results.ts`)                                  |
+| Learning from results                      | Built (step 5), beside Results. TikTok's numbers wait for its permission                                                           |
 | Videos made from an app, with its sound    | Built for all three apps (steps 1 and 3)                                                                                           |
 | Checks on a finished video                 | All three, shown to a person (steps 1 and 2)                                                                                       |
 | Videos made and checked by themselves      | Built on "Ask me first" (step 4): each waits in Review                                                                             |
@@ -101,7 +101,7 @@ Extends Results; it doesn't replace it.
 - **More facts per post:** source, preset, scene, length, opening and posting
   time, straight from the recipe.
 - **More results:** TikTok views, likes, comments and shares. This needs one
-  more TikTok permission, to be confirmed and asked for in the same review.
+  more TikTok permission (`video.list`), asked for in the same review.
 - **A fair comparison:** each post against that account's own usual, on that
   network, at the same age (2 days, then 7). Views, saves and shares count for
   more than likes.
@@ -139,7 +139,8 @@ video and caption are handed over to post from the phone.
 3. **The other two apps.** **Built**, below.
 4. **Autopilot**: first "Ask me first" (**built**, below), then "Automatic" for
    a series, on Instagram. A suggested start is three posts a week.
-5. **TikTok results and the learner**, once there are posts to learn from.
+5. **TikTok results and the learner.** **Built**, below. It waits for posts to
+   learn from.
 
 Each step has its own migration, cross-tenant tests and pull request.
 
@@ -282,6 +283,50 @@ connecting again.
 
 To go live: apply `20270408000100_social_autopilot.sql`, then deploy the web and
 worker. The render service doesn't change. Then an owner switches it on.
+
+## Step 5, as built
+
+It changes what is filmed and how it opens. It can't change the checks, the
+limits, the days, the time, the length or the accounts. No model decides any of
+it or writes the note; there is nothing to bill.
+
+- **Results at the same age.** `social_post_stats` keeps each post's figures as
+  first read after two days (`day2`) and after seven (`day7`), and a post is
+  read as it passes each mark.
+- **Against the account's own usual** (`timesByPost` in
+  `src/lib/social/reel/learn.ts`): the median of every feed post on that
+  account at that age, once there are four. Views, saves and shares weigh 3,
+  comments 2, likes 1. Small counts are damped, and no figure counts for more
+  than five times the usual.
+- **What a video was made from** is read off its `reel_renders` row and its
+  run: app, sound, scene, length and the kind of opening asked for. An opening
+  a person rewrote isn't counted.
+- **Nothing before eight videos** with results, or from fewer than three of a
+  kind, and a few of a kind count for less than many (`leanings`).
+- **The next one** (`pickRecipe`): 7 in 10 take the most promising sound and
+  scene that is fresh, never the same app three times running; the rest take
+  turns as before. An owner can have a sound used often (about every other
+  video while one is fresh) or never, and can switch learning off.
+- **The opening** (`pickOpening`): 7 in 10 use the best kind while one beats the
+  usual. The words are now asked for with the kind recorded when filming
+  started; step 4 could record one kind and ask for the next.
+- **The captions** also see how the brand's posts did (`resultsLearning`),
+  while the content plan's "learn from results" is on.
+- **Shown** on Social → Videos under "What works", and as a note to the team
+  each Monday from 9 (`social_learning_notes`, one per brand and week). It names
+  the day and the length too, for the owner to act on: changing the time by
+  itself was in the plan and was left out, since those are the owner's settings.
+- **TikTok's numbers** (`src/lib/social/tiktok-stats.ts`): views, likes,
+  comments and shares of public videos. TikTok gives no saves. It needs the
+  `video.list` permission, asked for only where `TIKTOK_VIDEO_STATS=true`, and
+  each account connected again afterwards.
+
+What it can't do: prove a cause. With three posts a week it sees small numbers,
+and a good week for the account can flatter whatever went out in it.
+
+To go live: apply `20270409000100_social_learner.sql`, then deploy the web and
+worker. The render service doesn't change. TikTok's part waits for its keys and
+the permission.
 
 ## For the owner
 

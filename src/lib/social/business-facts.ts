@@ -138,6 +138,7 @@ type Query = PromiseLike<{ data: unknown; error: unknown }> & {
   not(column: string, op: string, value: unknown): Query;
   in(column: string, values: unknown[]): Query;
   gt(column: string, value: unknown): Query;
+  order(column: string, options?: { ascending?: boolean }): Query;
   limit(n: number): Query;
 };
 /** A read already narrowed to one workspace: `withTenant`'s `select`, or the member's own. */

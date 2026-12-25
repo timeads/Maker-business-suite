@@ -101,6 +101,17 @@ describe("posting never asks a model", () => {
     expect(run).not.toMatch(/approve_social|save_social_post|claim_due_social/);
   });
 
+  it("the learner can only keep a note", () => {
+    const learn = readFileSync(join(SRC, "lib/social/reel/learn.ts"), "utf8");
+    expect(learn).not.toMatch(/rpc\(|anthropic|\.(insert|update|upsert|delete)\(/i);
+    const notes = readFileSync(join(SRC, "lib/social/reel/learning-notes.ts"), "utf8");
+    expect([...notes.matchAll(/rpc\("([a-z_]+)"/g)].map((m) => m[1]).sort()).toEqual([
+      "file_social_learning_note",
+      "social_learning_notes_due",
+    ]);
+    expect(notes).not.toMatch(/anthropic|\.(insert|update|upsert|delete)\(/i);
+  });
+
   it("the autopilot can only make a draft, word it and leave it for a person", () => {
     const run = readFileSync(join(SRC, "lib/social/reel/autopilot-worker.ts"), "utf8");
     const rpcs = [...run.matchAll(/(?:rpc|call)\(\s*"([a-z_]+)"/g)].map((m) => m[1]);

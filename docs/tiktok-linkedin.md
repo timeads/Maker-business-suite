@@ -122,7 +122,11 @@ these steps.
 6. **Content Posting API:** switch on **Direct Post**. You do not need
    "Upload to inbox". You do not need URL ownership verification for videos
    (we send the file); you would for photo posts (see above).
-7. **Scopes:** add `user.info.basic` and `video.publish`.
+7. **Scopes:** add `user.info.basic` and `video.publish`. For TikTok's numbers in
+   Results, also `video.list` (it comes with the **Display API** product). Once
+   the app has it, set `TIKTOK_VIDEO_STATS=true` and connect each TikTok account
+   again. Never set it before: asking for a permission the app doesn't have
+   fails the whole sign-in.
 8. Copy the **Client key** and **Client secret** (shown on the app's page)
    into the Railway variables below. Never paste them into a chat.
 9. **Sandbox / before review:** while the app is in development, add the
@@ -131,7 +135,8 @@ these steps.
 10. **Submit for review** when ready. TikTok asks for: what the app does,
     each scope and why (`user.info.basic`: show which account is connected;
     `video.publish`: publish the business's own videos when a person
-    schedules them), and a **screen recording** of the whole flow on the
+    schedules them; `video.list`: show the business how its own videos
+    did), and a **screen recording** of the whole flow on the
     domain you registered: connecting a TikTok account, the composer with
     TikTok ticked (the creator's name shown, "Who can see it" with no choice
     made, comments/duet/stitch off, the brand-disclosure switch, the Music
@@ -172,16 +177,17 @@ these steps.
 Set them in Railway → the project → each service → Variables. Never commit
 them or paste them into a chat. `.env.example` lists them for local use.
 
-| Variable                 | What                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| `TIKTOK_CLIENT_KEY`      | The TikTok app's client key. With the secret, TikTok is offered.                         |
-| `TIKTOK_CLIENT_SECRET`   | The TikTok app's client secret.                                                          |
-| `TIKTOK_APP_AUDITED`     | `true` once TikTok has audited the app for direct post. Until then, posts are private.   |
-| `TIKTOK_PKCE_ENCODING`   | Optional. `base64url` if TikTok's sign-in refuses our PKCE challenge (default `hex`).    |
-| `LINKEDIN_CLIENT_ID`     | The LinkedIn app's client id. With the secret, LinkedIn is offered.                      |
-| `LINKEDIN_CLIENT_SECRET` | The LinkedIn app's client secret.                                                        |
-| `LINKEDIN_COMPANY_PAGES` | `true` once the app has the Community Management API: sign-in then asks for page access. |
-| `LINKEDIN_API_VERSION`   | Optional. The `LinkedIn-Version` to send, YYYYMM (default `202610`).                     |
+| Variable                 | What                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `TIKTOK_CLIENT_KEY`      | The TikTok app's client key. With the secret, TikTok is offered.                          |
+| `TIKTOK_CLIENT_SECRET`   | The TikTok app's client secret.                                                           |
+| `TIKTOK_APP_AUDITED`     | `true` once TikTok has audited the app for direct post. Until then, posts are private.    |
+| `TIKTOK_PKCE_ENCODING`   | Optional. `base64url` if TikTok's sign-in refuses our PKCE challenge (default `hex`).     |
+| `TIKTOK_VIDEO_STATS`     | `true` once the app has `video.list`: sign-in then asks for it, and Results shows TikTok. |
+| `LINKEDIN_CLIENT_ID`     | The LinkedIn app's client id. With the secret, LinkedIn is offered.                       |
+| `LINKEDIN_CLIENT_SECRET` | The LinkedIn app's client secret.                                                         |
+| `LINKEDIN_COMPANY_PAGES` | `true` once the app has the Community Management API: sign-in then asks for page access.  |
+| `LINKEDIN_API_VERSION`   | Optional. The `LinkedIn-Version` to send, YYYYMM (default `202610`).                      |
 
 ## Written from memory, check before going live
 
@@ -238,6 +244,11 @@ it differs. Each item names where it lives.
   `SEND_TO_USER_INBOX`, `PUBLISH_COMPLETE`, `FAILED`), `fail_reason`,
   `publicaly_available_post_id` (spelled so; a list of large integers, kept
   as text).
+- Results: `POST https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count`
+  with `{filters: {video_ids: [...]}}`, up to 20 ids, scope `video.list` (a
+  search listing of TikTok's pages agreed, Dec 2026; the page itself couldn't
+  be opened). The answer is taken to be `data.videos[]`, with private or deleted
+  videos left out, and the id to be the one `publicaly_available_post_id` gave.
 - That nothing is published when a file upload never completes (so a failed
   upload can be started again safely).
 - Unaudited apps: posts must be `SELF_ONLY`, and the number of accounts that

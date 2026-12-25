@@ -110,7 +110,7 @@ export default async function VideoSourcesSettings({
                   <AutopilotForm
                     slug={tenant.slug}
                     brand={{ id: brand.id, name: brand.name }}
-                    sources={on.map(({ id, name }) => ({ id, name }))}
+                    sources={on.map(({ id, name, presets }) => ({ id, name, presets }))}
                     value={autopilotFor(autopilot, brand.id)}
                   />
                 </div>

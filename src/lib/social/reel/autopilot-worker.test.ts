@@ -41,6 +41,7 @@ const context: Context = {
   site: null,
   missed: ["Muddy colors"],
   made: [],
+  steer: {},
   render: {
     problem: "",
     source: app.id,
@@ -115,6 +116,25 @@ describe("choosing what to film", () => {
     expect(asked).toMatchObject({ p_run_id: "run-1", p_source: app.id, p_monthly_limit: 30 });
     expect(app.presets.map((p) => p.id)).toContain(asked.p_preset);
     expect(asked.p_opening).not.toBe("");
+  });
+
+  it("films and opens with what an owner left and what did well", async () => {
+    const { admin, called } = fakeAdmin();
+    const only = app.presets[1].id;
+    const steer = {
+      never: app.presets.filter((p) => p.id !== only).map((p) => `${app.id}/${p.id}`),
+      learned: {
+        sources: new Map<string, number>(),
+        sounds: new Map<string, number>(),
+        scenes: new Map<string, number>(),
+        openings: new Map([["mistake", 0.4]]),
+      },
+    };
+    await runStep(admin, step, deps({ context: { steer } }));
+    expect(called("start_social_autopilot_video")[0]).toMatchObject({
+      p_preset: only,
+      p_opening: "mistake",
+    });
   });
 
   it("skips the day, once told, when there is nothing left to use", async () => {

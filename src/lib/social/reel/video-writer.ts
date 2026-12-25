@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { buildMonthPrompt, tidyCaption, type MonthPostInput } from "../month-writer";
+import { RESULTS_RULE } from "../results";
 import { LEARNING_RULE, inert } from "../style-notes";
 import type { ReviewInput, Still } from "./reviewer";
 
@@ -39,6 +40,8 @@ Say only what you were told or can see in the stills. You can't hear the video, 
 Never say or hint that the sound or the app helps with sleep, focus, stress, anxiety, pain, mood, healing or any other part of health, or that it changes the brain. That includes hashtags. Saying what it sounds or looks like is fine.
 
 If <earlier_captions> are provided, match their voice but never reuse a sentence or an opening line. If a <brand> description is provided, write in that voice, use the words it likes and never the words it avoids. If <house_style> notes are provided, follow them over your own habits. ${LEARNING_RULE}
+
+${RESULTS_RULE}
 
 If <last_try> is provided, those words were turned down for the reason given. Write new ones that put it right. If <turned_down> is provided, it is what people at the business said was wrong with earlier videos; don't repeat it.
 

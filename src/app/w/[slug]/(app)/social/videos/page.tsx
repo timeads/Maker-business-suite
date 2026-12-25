@@ -18,6 +18,8 @@ import {
   parseAutopilot,
   type AutopilotRun,
 } from "@/lib/social/reel/autopilot";
+import type { TenantSelect } from "@/lib/social/business-facts";
+import { loadVideoResults, whatWorks } from "@/lib/social/reel/learn";
 import { loadVideoChecks } from "@/lib/social/reel/checks";
 import { REELS_OFF } from "@/lib/social/reel/words";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
@@ -25,6 +27,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../gate";
 import { AutopilotCard } from "../autopilot-card";
+import { LearnedCard } from "../learned-card";
 import { MakeVideoForm } from "../reel-forms";
 import { REEL_STATUS } from "../shared";
 import { checksInShort } from "../video-checks";
@@ -99,6 +102,33 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
     month: "short",
     day: "numeric",
   });
+  const select = ((table: string, columns: string) =>
+    supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
+  const learned = (
+    await Promise.all(
+      brands
+        .filter((b) => !b.archived_at)
+        .map(async (b) => {
+          const setting = autopilotFor(autopilot, b.id);
+          const videos = await loadVideoResults(
+            select,
+            { id: b.id, isDefault: Boolean(b.is_default) },
+            new Date(),
+          ).catch(() => null);
+          // Not shown at all, rather than as if nothing had results.
+          if (!videos) return null;
+          return {
+            id: b.id,
+            name: b.name,
+            on: setting.on,
+            learn: setting.learn,
+            works: whatWorks(videos, tenant.timezone),
+          };
+        }),
+    )
+  )
+    .filter((b) => b !== null && (b.on || b.works.videos > 0))
+    .map((b) => b!);
   const ready = sources.length > 0 && reelService() !== null;
 
   return (
@@ -155,6 +185,7 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
           runs={runs}
         />
       )}
+      {learned.length > 0 && <LearnedCard brands={learned} />}
       <Card>
         <CardHeader>
           <CardTitle>Made so far</CardTitle>

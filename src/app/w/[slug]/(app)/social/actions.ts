@@ -22,7 +22,14 @@ import { takenAtFrom } from "@/lib/social/taken-at";
 import { ASSET_TYPES, MAX_FILES_PER_UPLOAD } from "@/lib/social/asset-limits";
 import type { LibraryFiling } from "@/lib/social/import/plan";
 import { REVIEW_KEY, reviewError, reviewSettingsSchema } from "@/lib/social/review";
-import { AUTOPILOT_KEY, autopilotSchema, parseAutopilot } from "@/lib/social/reel/autopilot";
+import {
+  AUTOPILOT_KEY,
+  autopilotFor,
+  autopilotSchema,
+  parseAutopilot,
+  type BrandAutopilot,
+} from "@/lib/social/reel/autopilot";
+import { soundKey } from "@/lib/social/reel/learn";
 import {
   VIDEO_SOURCES,
   VIDEO_SOURCES_KEY,
@@ -635,6 +642,26 @@ export async function saveVideoSources(
 }
 
 /**
+ * The sounds pinned or banned: fields named "sound:<app>/<sound>". An app that
+ * wasn't on the form keeps what was saved.
+ */
+function soundChoices(formData: FormData, before: BrandAutopilot) {
+  const offered = VIDEO_SOURCES.flatMap((s) => s.presets.map((p) => soundKey(s.id, p.id)));
+  const said = (choice: "often" | "never") =>
+    offered.filter((key) => {
+      const now = formData.get(`sound:${key}`);
+      return now === null ? before[choice].includes(key) : now === choice;
+    });
+  return { often: said("often"), never: said("never") };
+}
+
+/** Whether every sound of an app is banned. */
+const silenced = (id: string, never: string[]) =>
+  VIDEO_SOURCES.find((s) => s.id === id)?.presets.every((p) =>
+    never.includes(soundKey(id, p.id)),
+  ) ?? true;
+
+/**
  * One brand's autopilot, on "Ask me first" (docs/social-autopilot.md, step 4).
  * An owner only, which the database holds as well.
  */
@@ -659,6 +686,7 @@ export async function saveAutopilot(
   if (!brands.some((b) => b.id === brandId && !b.archived_at)) {
     return { error: "That brand isn't here any more." };
   }
+  const settings = parseAutopilot(body(AUTOPILOT_KEY));
   const ticked = formData.getAll("sources").map(String);
   const entry = {
     brand_id: brandId,
@@ -669,15 +697,21 @@ export async function saveAutopilot(
       .map((s) => s.id)
       .filter((id) => ticked.includes(id)),
     length: formData.get("length") === "30" ? 30 : 15,
+    learn: formData.get("learn") === "on",
+    ...soundChoices(formData, autopilotFor(settings, brandId)),
   };
+  if (
+    entry.on &&
+    entry.sources.length > 0 &&
+    entry.sources.every((id) => silenced(id, entry.never))
+  ) {
+    return { error: "Leave at least one sound that can be used." };
+  }
   if (entry.on && entry.days.length === 0) return { error: "Pick at least one day." };
   if (entry.on && entry.sources.length === 0) return { error: "Pick at least one app." };
   const parsed = autopilotSchema.safeParse({
     version: 1,
-    brands: [
-      ...parseAutopilot(body(AUTOPILOT_KEY)).brands.filter((b) => b.brand_id !== brandId),
-      entry,
-    ],
+    brands: [...settings.brands.filter((b) => b.brand_id !== brandId), entry],
   });
   if (!parsed.success) return { error: "Check the days and the time, then save again." };
   if (!(await saveSocialConfig(ctx, AUTOPILOT_KEY, parsed.data))) return { error: OOPS };
