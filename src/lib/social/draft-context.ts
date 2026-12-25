@@ -11,7 +11,13 @@ import { brandLogoAssets, type KitLogos } from "./photo-match";
 import { PLAN_KEY, SOCIAL_MODULE, parsePlan, type SocialPlan } from "./plan";
 import { writeSlides } from "./slide-writer";
 import { publicAssetUrl } from "./worker";
-import { EMPTY_FACTS, factsForPost, loadBusinessFacts, type TenantSelect } from "./business-facts";
+import {
+  EMPTY_FACTS,
+  factsForPost,
+  loadBusinessFacts,
+  tellsBusinessFacts,
+  type TenantSelect,
+} from "./business-facts";
 import { LEARN_DAYS, loadPostResults, resultsLearning } from "./results";
 import type { WriteDraftDeps } from "./write-draft";
 
@@ -149,6 +155,7 @@ export async function writingContext(
   // Read as the member: a tool they can't open reads as nothing.
   const select = ((table: string, columns: string) =>
     supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
+  const wantsFacts = at !== null && tellsBusinessFacts(picked.brand);
   const [{ data: planRow }, { data: recent }, learning, facts, results] = await Promise.all([
     supabase
       .from("configs")
@@ -168,11 +175,11 @@ export async function writingContext(
         .limit(5);
     })(),
     loadLearning(supabase, tenant.id, picked.brand),
-    at === null
-      ? Promise.resolve(EMPTY_FACTS)
-      : loadBusinessFacts(select, { bookings: true, stock: true, sales: true }, now).catch(
+    wantsFacts
+      ? loadBusinessFacts(select, { bookings: true, stock: true, sales: true }, now).catch(
           () => EMPTY_FACTS,
-        ),
+        )
+      : EMPTY_FACTS,
     loadPostResults(
       select,
       new Date(now.getTime() - LEARN_DAYS * 86_400_000),
@@ -194,7 +201,7 @@ export async function writingContext(
       houseStyle: plan.style_notes,
       opening: plan.hooks ? openingGuide() : "",
       businessNow:
-        plan.business_facts && at !== null
+        plan.business_facts && wantsFacts
           ? factsForPost(facts, at, now, 0, tenant.timezone ?? "UTC")
           : "",
       howPostsDid: plan.learn_from_results ? resultsLearning(results, now) : "",

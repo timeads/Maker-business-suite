@@ -11,6 +11,7 @@ import {
   BRAND_MODULE,
   FEELS,
   brandKitSchema,
+  newBrandKit,
   tidyColorName,
   tidyHex,
   type BrandKitConfig,
@@ -368,22 +369,7 @@ export async function addBrand(
     };
   }
   const { kit } = await loadBrandKit(ctx.supabase, ctx.tenant.id);
-  const start = brandKitSchema.safeParse({
-    ...(kit ?? {
-      version: 1,
-      colors: [
-        { name: "ink", hex: "#1f2a2e" },
-        { name: "paper", hex: "#f7f3ea" },
-        { name: "accent", hex: "#c8742a" },
-      ],
-    }),
-    name,
-    // A new brand's site, words and logos are its own to fill in.
-    site: "",
-    tagline: "",
-    logo_on_light: null,
-    logo_on_dark: null,
-  });
+  const start = newBrandKit(name, kit);
   if (!start.success) return { error: "We couldn't start that brand. Please try again." };
   const { data, error } = await ctx.supabase.rpc("add_brand", {
     p_tenant_id: ctx.tenant.id,

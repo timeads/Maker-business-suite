@@ -92,6 +92,27 @@ export const brandKitSchema = z.object({
 });
 export type BrandKitConfig = z.infer<typeof brandKitSchema>;
 
+/**
+ * What a new brand starts with: the main brand's colours, fonts and feel, so
+ * its page isn't blank, and nothing the main brand says about itself. Claude
+ * reads those words as fact, so a copy would make it write for the wrong
+ * business.
+ */
+export function newBrandKit(name: string, main: BrandKitConfig | null) {
+  return brandKitSchema.safeParse({
+    version: 1,
+    name,
+    colors: main?.colors ?? [
+      { name: "ink", hex: "#1f2a2e" },
+      { name: "paper", hex: "#f7f3ea" },
+      { name: "accent", hex: "#c8742a" },
+    ],
+    ...(main ? { fonts: main.fonts, feel: main.feel } : {}),
+    logo_on_light: null,
+    logo_on_dark: null,
+  });
+}
+
 export function parseBrandKit(body: unknown): BrandKitConfig | null {
   const parsed = brandKitSchema.safeParse(body);
   return parsed.success ? parsed.data : null;

@@ -20,6 +20,7 @@ import {
   EMPTY_FACTS,
   factsForPost,
   loadBusinessFacts,
+  tellsBusinessFacts,
   type BusinessFacts,
   type TenantSelect,
 } from "./business-facts";
@@ -194,17 +195,18 @@ async function load(run: ClaimedMonthRun, deps: MonthRunDeps): Promise<Loaded> {
         0,
       );
       const plan = parsePlan(config(SOCIAL_MODULE, PLAN_KEY));
-      const facts = plan.business_facts
-        ? await loadBusinessFacts(
-            scope.select as unknown as TenantSelect,
-            {
-              bookings: entitlements.can("module.bookings"),
-              stock: entitlements.can("module.stock"),
-              sales: entitlements.can("module.stock") || entitlements.can("module.dashboard"),
-            },
-            deps.now(),
-          ).catch(() => EMPTY_FACTS)
-        : EMPTY_FACTS;
+      const facts =
+        plan.business_facts && tellsBusinessFacts(brand)
+          ? await loadBusinessFacts(
+              scope.select as unknown as TenantSelect,
+              {
+                bookings: entitlements.can("module.bookings"),
+                stock: entitlements.can("module.stock"),
+                sales: entitlements.can("module.stock") || entitlements.can("module.dashboard"),
+              },
+              deps.now(),
+            ).catch(() => EMPTY_FACTS)
+          : EMPTY_FACTS;
       const howPostsDid = plan.learn_from_results
         ? await loadPostResults(
             scope.select as unknown as TenantSelect,

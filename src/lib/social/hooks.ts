@@ -108,7 +108,7 @@ export const HOOK_KINDS: readonly HookKind[] = [
       "Here's what I wish I knew before I started [craft].",
       "This took longer than you'd think. Here's why.",
     ],
-    example: "Here's what nobody tells you about hand-dyed yarn.",
+    example: "Here's what nobody tells you about drying your own flowers.",
   },
   {
     id: "list",
@@ -156,7 +156,7 @@ export const HOOK_KINDS: readonly HookKind[] = [
       "Are you still [common action]?",
       "What would you [do with this]?",
     ],
-    example: "Ever wondered how many hours go into one rug?",
+    example: "Ever wondered how many hours go into one spoon?",
   },
   {
     id: "story",
@@ -277,6 +277,7 @@ ${kinds}
 
 Rules for the opening line:
 - Only use a number, name, result, date, opinion or admission that the brief, topic, project, photos or brand gave you. Never invent one to make a hook work; pick a kind that needs none instead. Never leave a [bracket] or a gap in the first line.
+- The examples above are other businesses'. Borrow the shape, never the subject: what the post is about comes only from what you were given.
 - Lead with the most specific, surprising true thing. The strongest word goes first; cut warm-up words like "so", "okay" and "today I want to talk about".
 - It should make sense on its own, read before anything else.
 - One idea. Don't stack two hooks.

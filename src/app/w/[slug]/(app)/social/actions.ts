@@ -6,16 +6,14 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
 import { getEntitlements } from "@/lib/entitlements";
-import { loadBrandKit, loadBrands } from "@/lib/brand/brands";
-import { brandBrief } from "@/lib/brand/kit";
+import { loadBrands } from "@/lib/brand/brands";
 import { BANNER_TAG, MAX_DESIGN_SLIDES, ownDesign } from "@/lib/brand/slides";
 import type { SlideDesign } from "@/lib/design/slide-design";
 import { draftCaption } from "@/lib/social/caption";
-import { openingGuide } from "@/lib/social/hooks";
-import { loadLearning } from "@/lib/social/learning";
+import { writingContext } from "@/lib/social/draft-context";
 import { productPhotoTags, productSourceRef, shopPhotoAddress } from "@/lib/social/product-photos";
 import { LOGO_LIGHT_TAG, LOGO_TAG, pickPhoto, type TaggedAsset } from "@/lib/social/photo-match";
-import { PLAN_KEY, SOCIAL_MODULE, parsePlan } from "@/lib/social/plan";
+import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { FIT_PLACES, needsCopy, type FitPlace } from "@/lib/social/fit";
 import { imageSize, type ImageSize } from "@/lib/social/image-size";
 import { takenAtFrom } from "@/lib/social/taken-at";
@@ -837,27 +835,16 @@ export async function draftPostCaption(
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
-  const [{ data: usage }, { data: recent }, { data: planRow }, photos] = await Promise.all([
+  const wanted = String(formData.get("brand_id") ?? "");
+  const [{ data: usage }, writing, photos] = await Promise.all([
     ctx.supabase
       .from("usage_events")
       .select("quantity")
       .eq("tenant_id", ctx.tenant.id)
       .eq("type", "ai_tokens")
       .gte("occurred_at", monthStart.toISOString()),
-    ctx.supabase
-      .from("social_posts")
-      .select("caption")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("status", "published")
-      .order("published_at", { ascending: false })
-      .limit(5),
-    ctx.supabase
-      .from("configs")
-      .select("body")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("module", SOCIAL_MODULE)
-      .eq("key", PLAN_KEY)
-      .maybeSingle(),
+    // The brand's own name, voice and earlier captions: never another brand's.
+    writingContext(ctx.supabase, ctx.tenant, UUID.test(wanted) ? wanted : null, null),
     taggedPhotos(ctx),
   ]);
   const used = (usage ?? []).reduce((sum, row) => sum + Number(row.quantity), 0);
@@ -869,7 +856,7 @@ export async function draftPostCaption(
   }
   // A photo is suggested from the tags alone: the brief and the post's topic against the
   // workspace's own tags and names. Claude isn't asked, and nothing is looked up anywhere.
-  const plan = parsePlan(planRow?.body);
+  const { plan, voice } = writing;
   const topic = plan.topics.find((t) => t.id === String(formData.get("topic") ?? ""));
   const match = pickPhoto(photos, `${brief} ${topic ? `${topic.name} ${topic.about}` : ""}`);
   const photo: SuggestedPhoto | undefined = match
@@ -881,23 +868,19 @@ export async function draftPostCaption(
       }
     : undefined;
 
-  const picked = await loadBrandKit(
-    ctx.supabase,
-    ctx.tenant.id,
-    UUID.test(String(formData.get("brand_id") ?? "")) ? String(formData.get("brand_id")) : null,
-  );
   try {
     const draft = await draftCaption({
-      workspaceName: ctx.tenant.name,
+      workspaceName: voice.business,
       brief,
       channels: CAPTION_CHANNELS.filter((c) => formData.get(`channel_${c}`) === "on").map((c) =>
         c === "facebook" ? "Facebook" : "Instagram",
       ),
-      recent: (recent ?? []).map((row) => String(row.caption).slice(0, 600)).filter(Boolean),
-      styleNotes: plan.style_notes,
-      ...(plan.hooks ? { opening: openingGuide() } : {}),
-      brand: brandBrief(picked.kit),
-      ...(await loadLearning(ctx.supabase, ctx.tenant.id, picked.brand)),
+      recent: voice.recent,
+      styleNotes: voice.houseStyle,
+      opening: voice.opening,
+      brand: voice.brand,
+      learned: voice.learned,
+      lessons: voice.lessons,
     });
     // Metered whether or not a draft came back: the tokens were spent.
     const { error: usageError } = await getAdminClient().rpc("record_usage", {

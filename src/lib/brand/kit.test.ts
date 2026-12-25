@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildSlide } from "../design/slide-layouts";
 import { kitFor, schemeFor } from "../design/brands";
-import { brandBrief, brandKitSchema, contrast, tidyColorName, tidyHex, toDesignKit } from "./kit";
+import {
+  brandBrief,
+  brandKitSchema,
+  contrast,
+  newBrandKit,
+  tidyColorName,
+  tidyHex,
+  toDesignKit,
+} from "./kit";
 
 const config = brandKitSchema.parse({
   version: 1,
@@ -85,5 +93,35 @@ describe("a workspace's brand kit", () => {
     expect(tidyHex("teal")).toBeNull();
     expect(tidyColorName("Deep Teal!", 0)).toBe("deep-teal");
     expect(tidyColorName("123", 2)).toBe("colour-3");
+  });
+});
+
+describe("a new brand", () => {
+  const main = brandKitSchema.parse({
+    version: 1,
+    name: "Main Studio",
+    site: "main.example",
+    tagline: "Rugs for all",
+    about: "A rug studio that teaches workshops.",
+    look: "Bright yarn colours",
+    voice: "Rug puns welcome",
+    words_to_use: ["yarn"],
+    words_to_avoid: ["carpet"],
+    feel: "playful",
+    colors: [
+      { name: "royal", hex: "#0051ff" },
+      { name: "canary", hex: "#ffe813" },
+    ],
+  });
+
+  it("starts with the main brand's colours and nothing it says about itself", () => {
+    const kit = newBrandKit("Night Music", main).data!;
+    expect(kit).toMatchObject({ colors: main.colors, feel: "playful", fonts: main.fonts });
+    expect(brandBrief(kit)).toBe("Brand: Night Music");
+    expect(kit.look).toBe("");
+  });
+
+  it("starts on its own when the main brand has no kit", () => {
+    expect(newBrandKit("Night Music", null).data?.colors).toHaveLength(3);
   });
 });
