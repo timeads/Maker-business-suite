@@ -1226,6 +1226,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   schedules, posts or changes a post. Keep
   `tests/db/social-video-reviews.test.ts` and the three `reel/*.test.ts`
   beside them passing.
+  Step 4, the autopilot on "Ask me first": the config `social` / `autopilot`
+  is an OWNER's alone and never in the assistant's registry (triggers on
+  `configs` and `config_proposals` hold both). `social_autopilot_runs` has one
+  row per brand and day; the worker (`reel/autopilot-worker.ts`) takes one step
+  at a time and code picks (`pickRecipe`) and decides (`nextMove`), three tries
+  at most. A pass waits in Review for a person; `finish_social_autopilot_run`
+  checks the pass again. It never schedules, approves or posts, and never
+  changes a draft a person touched. Posting by itself ("Automatic") is not
+  built and needs the owner's yes to a change of rule 6. Keep
+  `tests/db/social-autopilot.test.ts`, `reel/autopilot*.test.ts` and
+  `send-guard.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

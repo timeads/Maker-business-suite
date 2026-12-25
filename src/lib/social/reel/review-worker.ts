@@ -5,6 +5,7 @@ import { postAlert } from "../../messages/alerts";
 import { readEntitlements } from "../../module-access";
 import { withTenant } from "../../supabase/admin";
 import { NETWORK_LABELS, PLACE_RULES, isPlace } from "../networks";
+import { madeByAutopilot } from "./autopilot-mark";
 import { reviewVideo, type ReviewInput, type Still } from "./reviewer";
 import { reelService, type ReelService } from "./service";
 import { VIDEO_SOURCES, videoRecipeSchema } from "./sources";
@@ -52,8 +53,8 @@ export type ReviewDeps = {
   context?: (look: ClaimedReview) => Promise<Context>;
 };
 
-class ReviewFailure extends Error {}
-class Busy extends Error {}
+export class ReviewFailure extends Error {}
+export class Busy extends Error {}
 
 async function loadContext(admin: SupabaseClient, look: ClaimedReview): Promise<Context> {
   const monthStart = new Date();
@@ -99,10 +100,11 @@ async function loadContext(admin: SupabaseClient, look: ClaimedReview): Promise<
   );
 }
 
-async function takeStills(
+/** Stills from the very file a post carries. `Busy` when the service is on something else. */
+export async function takeStills(
   admin: SupabaseClient,
-  look: ClaimedReview,
-  deps: ReviewDeps,
+  look: Pick<ClaimedReview, "tenant_id" | "storage_path">,
+  deps: Pick<ReviewDeps, "service" | "fetch">,
 ): Promise<Still[]> {
   if (!look.storage_path.startsWith(`${look.tenant_id}/`)) {
     throw new Error("A file outside the workspace");
@@ -190,7 +192,10 @@ export async function runReview(
 
     if (verdict.status === "broken") throw new ReviewFailure(COULD_NOT);
     await finish(verdict.status, verdict.findings);
-    if (verdict.status === "failed") {
+    if (
+      verdict.status === "failed" &&
+      !(await madeByAutopilot(admin, look.tenant_id, "post_id", look.post_id))
+    ) {
       await postAlert(
         admin,
         look.tenant_id,

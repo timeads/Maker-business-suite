@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
 import { getEntitlements } from "@/lib/entitlements";
-import { loadBrandKit } from "@/lib/brand/brands";
+import { loadBrandKit, loadBrands } from "@/lib/brand/brands";
 import { brandBrief } from "@/lib/brand/kit";
 import { BANNER_TAG, MAX_DESIGN_SLIDES, ownDesign } from "@/lib/brand/slides";
 import type { SlideDesign } from "@/lib/design/slide-design";
@@ -22,7 +22,13 @@ import { takenAtFrom } from "@/lib/social/taken-at";
 import { ASSET_TYPES, MAX_FILES_PER_UPLOAD } from "@/lib/social/asset-limits";
 import type { LibraryFiling } from "@/lib/social/import/plan";
 import { REVIEW_KEY, reviewError, reviewSettingsSchema } from "@/lib/social/review";
-import { VIDEO_SOURCES, VIDEO_SOURCES_KEY, videoSourcesSchema } from "@/lib/social/reel/sources";
+import { AUTOPILOT_KEY, autopilotSchema, parseAutopilot } from "@/lib/social/reel/autopilot";
+import {
+  VIDEO_SOURCES,
+  VIDEO_SOURCES_KEY,
+  sourcesOn,
+  videoSourcesSchema,
+} from "@/lib/social/reel/sources";
 import { placeRuleError } from "@/lib/social/networks";
 import { tiktokOptionsSchema, type TikTokOptions } from "@/lib/social/tiktok-options";
 import { publicAssetUrl } from "@/lib/social/worker";
@@ -626,6 +632,62 @@ export async function saveVideoSources(
   done(slug);
   revalidatePath(`/w/${slug}/settings`, "layout");
   return { message: "Saved." };
+}
+
+/**
+ * One brand's autopilot, on "Ask me first" (docs/social-autopilot.md, step 4).
+ * An owner only, which the database holds as well.
+ */
+export async function saveAutopilot(
+  slug: string,
+  brandId: string,
+  _prev: SocialState,
+  formData: FormData,
+): Promise<SocialState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (ctx.role !== "owner") return { error: "Only an owner can change this." };
+  const { data: saved, error: readError } = await ctx.supabase
+    .from("configs")
+    .select("key, body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", SOCIAL_MODULE)
+    .in("key", [AUTOPILOT_KEY, VIDEO_SOURCES_KEY]);
+  if (readError) return { error: OOPS };
+  const body = (key: string) => saved?.find((row) => row.key === key)?.body;
+  const brands = await loadBrands(ctx.supabase, ctx.tenant.id);
+  if (!brands.some((b) => b.id === brandId && !b.archived_at)) {
+    return { error: "That brand isn't here any more." };
+  }
+  const ticked = formData.getAll("sources").map(String);
+  const entry = {
+    brand_id: brandId,
+    on: formData.get("on") === "on",
+    days: formData.getAll("days").map(Number),
+    time: String(formData.get("time") ?? "").slice(0, 5),
+    sources: sourcesOn(body(VIDEO_SOURCES_KEY))
+      .map((s) => s.id)
+      .filter((id) => ticked.includes(id)),
+    length: formData.get("length") === "30" ? 30 : 15,
+  };
+  if (entry.on && entry.days.length === 0) return { error: "Pick at least one day." };
+  if (entry.on && entry.sources.length === 0) return { error: "Pick at least one app." };
+  const parsed = autopilotSchema.safeParse({
+    version: 1,
+    brands: [
+      ...parseAutopilot(body(AUTOPILOT_KEY)).brands.filter((b) => b.brand_id !== brandId),
+      entry,
+    ],
+  });
+  if (!parsed.success) return { error: "Check the days and the time, then save again." };
+  if (!(await saveSocialConfig(ctx, AUTOPILOT_KEY, parsed.data))) return { error: OOPS };
+  done(slug);
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return {
+    message: entry.on
+      ? "Saved. The first one will be started within a few minutes of being due."
+      : "Saved.",
+  };
 }
 
 /** Tries a post that didn't fully go out again, for the accounts it didn't reach. */

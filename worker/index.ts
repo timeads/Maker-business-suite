@@ -117,6 +117,7 @@ import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
 import { drainBillsCalendars } from "../src/lib/stock/balance/calendar-worker";
 import { drainStitchDesigns } from "../src/lib/stitch/worker";
 import { drainReelRenders } from "../src/lib/social/reel/worker";
+import { drainAutopilot } from "../src/lib/social/reel/autopilot-worker";
 import { drainVideoReviews } from "../src/lib/social/reel/review-worker";
 
 const POLL_MS = 5_000;
@@ -660,6 +661,13 @@ const startReelRenders = () => drainReelRenders(getAdminClient());
  * since both need the render service.
  */
 const startVideoReviews = () => drainVideoReviews(getAdminClient());
+
+/**
+ * The autopilot's next step (docs/social-autopilot.md, step 4), for brands an
+ * owner switched on: chooses, writes and waits for the checks, then leaves the
+ * draft in Review. It never schedules or posts.
+ */
+const startAutopilot = () => drainAutopilot(getAdminClient());
 
 /**
  * Adds deliveries that were checked in to the shop's own count, for
@@ -1471,6 +1479,7 @@ async function main() {
       (await attempt(syncBillsCalendars, 0)) +
       (await attempt(startStitchDesigns, 0)) +
       (await attempt(startVideoReviews, 0)) +
+      (await attempt(startAutopilot, 0)) +
       (await attempt(startReelRenders, 0));
 
     if (Date.now() - lastPostStats > POST_STATS_EVERY_MS) {
