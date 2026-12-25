@@ -9,6 +9,7 @@ import {
   pickRecipe,
   type Made,
 } from "./autopilot";
+import type { Leanings } from "./learn";
 import type { VideoSource } from "./sources";
 
 const BRAND = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -93,6 +94,61 @@ describe("what to film next", () => {
       expect(Number.isInteger(seed) && seed >= 1 && seed <= 2147483646).toBe(true);
     }
     expect(pick([], [])).toBeNull();
+  });
+});
+
+describe("leaning toward what works", () => {
+  const all = [source("a"), source("b")];
+  const learned = (more: Partial<Leanings> = {}): Leanings => ({
+    sources: new Map(),
+    sounds: new Map(),
+    scenes: new Map(),
+    openings: new Map(),
+    ...more,
+  });
+  /** The first draw decides whether to follow; the rest settle ties. */
+  const draws =
+    (...values: number[]) =>
+    () =>
+      values.shift() ?? 0;
+  const pick = (past: Made[], random: () => number, steer: Parameters<typeof pickRecipe>[5]) =>
+    pickRecipe(all, past, 15, now, random, steer);
+
+  it("follows 7 in 10 times, and takes turns the rest", () => {
+    const steer = { learned: learned({ sounds: new Map([["b/p2", 0.5]]) }) };
+    // It would be a's turn.
+    const past = [made("b", "p1", "s1", 2)];
+    expect(pick(past, draws(0.69), steer)).toMatchObject({ source: "b", preset: "p2" });
+    expect(pick(past, draws(0.7), steer)?.source).toBe("a");
+  });
+
+  it("keeps off what did badly, but never repeats what did well too soon", () => {
+    const bad = { learned: learned({ sources: new Map([["a", -0.5]]) }) };
+    expect(pick([], draws(0), bad)?.source).toBe("b");
+    const good = { learned: learned({ sounds: new Map([["b/p2", 0.5]]) }) };
+    const past = [made("b", "p2", "s1", 3), made("b", "p2", "s2", 5)];
+    const next = pick(past, draws(0), good)!;
+    expect(`${next.source}/${next.preset}`).not.toBe("b/p2");
+  });
+
+  it("never films the same app three times running", () => {
+    const steer = { learned: learned({ sources: new Map([["b", 1]]) }) };
+    expect(pick([made("b", "p1", "s1", 2)], draws(0), steer)?.source).toBe("b");
+    const past = [made("b", "p1", "s1", 2), made("b", "p2", "s1", 4)];
+    expect(pick(past, draws(0), steer)?.source).toBe("a");
+  });
+
+  it("uses a pinned sound often and a banned one never", () => {
+    const pinned = { often: ["b/p2"] };
+    expect(pick([], draws(0.49), pinned)).toMatchObject({ source: "b", preset: "p2" });
+    const never = ["a/p1", "a/p2", "b/p1"];
+    for (const r of [0, 0.3, 0.6, 0.99]) {
+      expect(pick([], () => r, { never, often: ["a/p1"] })).toMatchObject({
+        source: "b",
+        preset: "p2",
+      });
+    }
+    expect(pick([], () => 0, { never: [...never, "b/p2"] })).toBeNull();
   });
 });
 

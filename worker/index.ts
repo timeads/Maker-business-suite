@@ -94,6 +94,8 @@ import { tiktokConfigured } from "../src/lib/connections/providers/tiktok";
 import { linkedinConfigured } from "../src/lib/connections/providers/linkedin";
 import { publishDuePosts } from "../src/lib/social/worker";
 import { readDuePostStats } from "../src/lib/social/post-stats";
+import { readDueTikTokStats } from "../src/lib/social/tiktok-stats";
+import { sendLearningNotes } from "../src/lib/social/reel/learning-notes";
 import {
   billsTokenOf,
   processForwardedBill,
@@ -1387,6 +1389,17 @@ async function readPostStats(): Promise<number> {
   });
 }
 
+/** Reads how public TikTok videos are doing, for the logins that allowed it. */
+async function readTikTokStats(): Promise<number> {
+  if (!tiktokConfigured()) return 0;
+  const admin = getAdminClient();
+  return readDueTikTokStats({
+    admin,
+    moduleOpen: (tenantId) => moduleOpen(tenantId, "social", admin),
+    accessToken: loginAccess("tiktok"),
+  });
+}
+
 async function queueScheduledSyncs() {
   const admin = getAdminClient();
   for (const key of PROVIDER_ORDER) {
@@ -1485,6 +1498,8 @@ async function main() {
     if (Date.now() - lastPostStats > POST_STATS_EVERY_MS) {
       lastPostStats = Date.now();
       await attempt(readPostStats, 0);
+      await attempt(readTikTokStats, 0);
+      await attempt(() => sendLearningNotes(getAdminClient()), 0);
     }
 
     if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {

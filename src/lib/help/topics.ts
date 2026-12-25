@@ -1175,6 +1175,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Change the draft yourself and Claude leaves it alone.",
       "Each try can use one of your month's reels and videos, and a little of your AI allowance.",
       "If two in a row need a person, it pauses until an owner saves the settings again.",
+      "It learns as it goes: once 8 videos have results, about 7 in 10 lean toward what did well and the rest try something else. Social → Videos shows what stands out, and the team gets a note each Monday.",
+      "Under “Choose sounds yourself” an owner can have a sound used often, or never.",
       "TikTok asks a person to choose who can see each post, so open the draft and pick that before approving.",
     ],
   },

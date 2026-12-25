@@ -268,7 +268,7 @@ export function AutopilotForm({
   slug: string;
   brand: { id: string; name: string };
   /** The apps switched on for this workspace. */
-  sources: { id: string; name: string }[];
+  sources: { id: string; name: string; presets: { id: string; name: string }[] }[];
   value: BrandAutopilot;
 }) {
   const [state, action] = useActionState(saveAutopilot.bind(null, slug, brand.id), {});
@@ -336,6 +336,52 @@ export function AutopilotForm({
           </label>
         ))}
       </fieldset>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="learn" defaultChecked={value.learn} className="mt-1" />
+        <span>
+          <span className="font-semibold">Learn from how videos do</span>
+          <span className="text-muted-foreground block text-xs">
+            Once 8 videos have results, about 7 in 10 lean toward what did well and the rest try
+            something else.
+          </span>
+        </span>
+      </label>
+      <details>
+        <summary className="text-link w-fit cursor-pointer text-sm">Choose sounds yourself</summary>
+        <div className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          {sources.map((source) => (
+            <fieldset key={source.id} className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-semibold">{source.name}</legend>
+              {source.presets.map((preset) => {
+                const key = `${source.id}/${preset.id}`;
+                return (
+                  <div key={key} className="flex items-center justify-between gap-3">
+                    <Label htmlFor={id(key)} className="font-normal">
+                      {preset.name}
+                    </Label>
+                    <Select
+                      id={id(key)}
+                      name={`sound:${key}`}
+                      className="w-36"
+                      defaultValue={
+                        value.often.includes(key)
+                          ? "often"
+                          : value.never.includes(key)
+                            ? "never"
+                            : ""
+                      }
+                    >
+                      <option value="">In turn</option>
+                      <option value="often">Often</option>
+                      <option value="never">Never</option>
+                    </Select>
+                  </div>
+                );
+              })}
+            </fieldset>
+          ))}
+        </div>
+      </details>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
       <SaveButton pendingText="Saving…" className="w-fit">

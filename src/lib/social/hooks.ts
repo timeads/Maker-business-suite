@@ -254,19 +254,21 @@ export const FILLER_OPENERS = [
 
 /**
  * The guide a drafting prompt carries while hooks are on. `turn` (the
- * draft's place in a batch) adds a suggested kind; without it Claude picks.
+ * draft's place in a batch) or `kind` (one by id) adds a suggested kind;
+ * without either Claude picks.
  * Our own words, not the business's, so nothing here needs marking as data.
  */
-export function openingGuide(options: { turn?: number } = {}): string {
+export function openingGuide(options: { turn?: number; kind?: string } = {}): string {
   const kinds = HOOK_KINDS.map(
     (kind) =>
       `- ${kind.name} (${kind.when}${kind.needsFacts ? "; only with that fact given" : ""}): ${kind.patterns.join(" / ")} e.g. "${kind.example}"`,
   ).join("\n");
+  const named = HOOK_KINDS.find((kind) => kind.id === options.kind);
   const suggested =
-    options.turn === undefined
+    !named && options.turn === undefined
       ? ""
       : (() => {
-          const kind = hookForTurn(options.turn);
+          const kind = named ?? hookForTurn(options.turn ?? 0);
           return `\nFor this draft, lean toward "${kind.name}" if what you were given supports it; otherwise pick the kind that fits best.`;
         })();
   return `<opening_line_guide>

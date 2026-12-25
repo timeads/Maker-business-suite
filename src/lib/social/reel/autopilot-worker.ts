@@ -5,11 +5,22 @@ import { BRAND_MODULE, brandBrief, parseBrandKit } from "../../brand/kit";
 import { postAlert } from "../../messages/alerts";
 import { readEntitlements } from "../../module-access";
 import { withTenant } from "../../supabase/admin";
-import { hookForTurn, openingGuide } from "../hooks";
+import type { TenantSelect } from "../business-facts";
+import { openingGuide } from "../hooks";
+import { LEARN_DAYS, loadPostResults, resultsLearning } from "../results";
 import { PLAN_KEY, SOCIAL_MODULE, parsePlan } from "../plan";
 import { editLessons, parseStyleNotes, styleNotesKey } from "../style-notes";
-import { nextMove, pickRecipe, type Made } from "./autopilot";
+import {
+  AUTOPILOT_KEY,
+  autopilotFor,
+  nextMove,
+  parseAutopilot,
+  pickRecipe,
+  type Made,
+  type Steer,
+} from "./autopilot";
 import { loadRepeats, reviewState } from "./checks";
+import { leanings, loadVideoResults, pickOpening } from "./learn";
 import { Busy, takeStills } from "./review-worker";
 import { reelService, type ReelService } from "./service";
 import { VIDEO_SOURCES, videoRecipeSchema } from "./sources";
@@ -58,6 +69,8 @@ type Context = {
   site: string | null;
   missed: string[];
   made: Made[];
+  /** What did well, and what an owner pinned or banned. */
+  steer: Steer;
   render: Rendered | null;
   post: { caption: string; captions: Record<string, string>; storage_path: string | null } | null;
 };
@@ -135,10 +148,11 @@ async function loadContext(admin: SupabaseClient, step: ClaimedStep, now: Date):
         scope
           .select("social_posts", "caption, captions, asset_ids")
           .eq("id", step.post_id ?? step.id),
+        scope.select("social_autopilot_runs", "opening").eq("id", step.id),
       ]);
       const failed = reads.find((r) => r.error);
       if (failed) throw new Error(`Could not read the workspace: ${failed.error!.message}`);
-      const [usage, brands, configs, renders, recent, edits, missed, posts] = reads;
+      const [usage, brands, configs, renders, recent, edits, missed, posts, runs] = reads;
 
       const post = rows<{
         caption: string;
@@ -165,6 +179,28 @@ async function loadContext(admin: SupabaseClient, step: ClaimedStep, now: Date):
         0,
       );
       const name = brand && !brand.is_default && brand.name ? brand.name : (tenant.name as string);
+      const setting = autopilotFor(
+        parseAutopilot(config(SOCIAL_MODULE, AUTOPILOT_KEY)),
+        step.brand_id,
+      );
+      const whose = { id: step.brand_id, isDefault: Boolean(brand?.is_default) };
+      const select = scope.select as unknown as TenantSelect;
+      // Learning is a help, never a need: without it everything takes turns.
+      const without = (err: unknown) => {
+        console.error(`autopilot ${step.id}: ${err instanceof Error ? err.message : "no results"}`);
+        return null;
+      };
+      const filming = step.step !== "words";
+      const [videos, results] = await Promise.all([
+        filming && setting.learn ? loadVideoResults(select, whose, now).catch(without) : null,
+        plan.learn_from_results
+          ? loadPostResults(select, new Date(now.getTime() - LEARN_DAYS * DAY), whose).catch(
+              without,
+            )
+          : null,
+      ]);
+      // The kind its film was started with, so what was asked for is what gets learned from.
+      const asked = rows<{ opening: string }>(runs.data)[0]?.opening;
       return {
         open: entitlements.canWrite && entitlements.can("module.social"),
         allowance: entitlements.limit("ai_credits") - used,
@@ -182,9 +218,15 @@ async function loadContext(admin: SupabaseClient, step: ClaimedStep, now: Date):
             .map((p) => p.caption.slice(0, 600))
             .filter(Boolean)
             .slice(0, 5),
-          opening: plan.hooks ? openingGuide({ turn: step.turn }) : "",
+          opening: plan.hooks ? openingGuide({ turn: step.turn, kind: asked }) : "",
+          howPostsDid: results ? resultsLearning(results, now) : "",
         },
         missed: rows<{ missed: string }>(missed.data).map((m) => m.missed),
+        steer: {
+          learned: videos ? leanings(videos) : null,
+          often: setting.often,
+          never: setting.never,
+        },
         // One that failed was still a try: something else gets its turn.
         made: all.flatMap((r) => {
           const recipe = videoRecipeSchema.safeParse(r.recipe);
@@ -283,15 +325,18 @@ export async function runStep(
         step.length_s,
         now,
         deps.random,
+        context.steer,
       );
-      if (!recipe) throw new Stop("skipped", "None of its apps are switched on.");
+      if (!recipe) throw new Stop("skipped", "None of its apps and sounds are switched on.");
       await call("start_social_autopilot_video", {
         p_source: recipe.source,
         p_preset: recipe.preset,
         p_scene: recipe.scene,
         p_length: recipe.length,
         p_seed: recipe.seed,
-        p_opening: context.about.opening ? hookForTurn(step.turn).id : "",
+        p_opening: context.about.opening
+          ? pickOpening(step.turn, context.steer.learned ?? null, deps.random)
+          : "",
         p_monthly_limit: context.monthlyLimit,
         p_reason: reason,
       });

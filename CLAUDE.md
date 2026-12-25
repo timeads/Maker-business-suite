@@ -1237,6 +1237,16 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   built and needs the owner's yes to a change of rule 6. Keep
   `tests/db/social-autopilot.test.ts`, `reel/autopilot*.test.ts` and
   `send-guard.test.ts` passing.
+  Step 5, the learner (`reel/learn.ts`, pure, no model): each result keeps its
+  figures at two and seven days (`day2`, `day7`), a video is set against its
+  account's usual at the same age (`timesByPost`), nothing is concluded before
+  eight videos or from fewer than three of a kind, and it may only steer
+  `pickRecipe` and `pickOpening`, never the checks, limits, days, time, length
+  or accounts. An owner pins or bans sounds in the autopilot's config (`often`,
+  `never`, `learn`). One note a week per brand (`social_learning_notes`,
+  `reel/learning-notes.ts`). TikTok's numbers (`social/tiktok-stats.ts`) only
+  for logins with `video.list`, asked for only with `TIKTOK_VIDEO_STATS=true`.
+  Keep `tests/db/social-learner.test.ts` and `reel/learn.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

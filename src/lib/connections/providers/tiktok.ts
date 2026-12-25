@@ -1,5 +1,6 @@
 import {
   TIKTOK_SCOPES,
+  TIKTOK_STATS_SCOPE,
   TikTokError,
   createTikTokClient,
   createTikTokOAuth,
@@ -114,7 +115,9 @@ export function createTikTokAdapter(
           ? { refresh_expires_at: started + tokens.refresh_expires_in * 1000 }
           : {}),
       };
-      const scopes = TIKTOK_SCOPES.filter((scope) => granted.includes(scope));
+      const scopes = [...TIKTOK_SCOPES, TIKTOK_STATS_SCOPE].filter((scope) =>
+        granted.includes(scope),
+      );
       const name = user.username ? `@${user.username}` : user.displayName;
       const info: LoginInfo = {
         id: openId,
