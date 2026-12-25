@@ -1116,8 +1116,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   Keep `tests/db/social-drafts-again.test.ts` passing.
   Previews (read only, nothing stored): the calendar's posts show their pictures and
   open a preview of the whole post (`post-peek.tsx`); Social → Instagram grid
-  (`social/grid`) lays an Instagram account's posts out as its grid will look, newest
-  first (posted, scheduled, and drafts pencilled in unless hidden). Which pictures a
+  (`social/grid`) shows an Instagram account's page in a phone, as it will look: its
+  photo, counts and posts read live from Instagram (`lib/social/instagram-page.ts`,
+  never stored), with what's scheduled and drafts pencilled in on top. When Instagram
+  can't be read it is the posts made here. Which pictures a
   post shows is ONE rule, `lib/social/post-pictures.ts` (Instagram's own fitted copies
   first; slides not yet drawn have none); addresses come from `loadPictureUrls`.
   Your month (Social → Your month, `social/month`): the month's posts on a
