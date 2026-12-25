@@ -11,12 +11,20 @@ import {
   videoRecipeSchema,
   videoWords,
 } from "@/lib/social/reel/sources";
+import {
+  AUTOPILOT_KEY,
+  autopilotFor,
+  isPaused,
+  parseAutopilot,
+  type AutopilotRun,
+} from "@/lib/social/reel/autopilot";
 import { loadVideoChecks } from "@/lib/social/reel/checks";
 import { REELS_OFF } from "@/lib/social/reel/words";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../gate";
+import { AutopilotCard } from "../autopilot-card";
 import { MakeVideoForm } from "../reel-forms";
 import { REEL_STATUS } from "../shared";
 import { checksInShort } from "../video-checks";
@@ -46,25 +54,38 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
   const { tenant, role, entitlements } = access;
   const base = `/w/${tenant.slug}`;
   const supabase = await createClient();
-  const [{ data: config }, { data: rows }, { data: used }, brands] = await Promise.all([
-    supabase
-      .from("configs")
-      .select("body")
-      .eq("tenant_id", tenant.id)
-      .eq("module", SOCIAL_MODULE)
-      .eq("key", VIDEO_SOURCES_KEY)
-      .maybeSingle(),
-    supabase
-      .from("reel_renders")
-      .select("id, status, problem, post_id, length_s, source, recipe, created_at")
-      .eq("tenant_id", tenant.id)
-      .not("source", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    supabase.rpc("reels_this_month", { p_tenant_id: tenant.id }),
-    loadBrands(supabase, tenant.id),
-  ]);
-  const sources = sourcesOn(config?.body);
+  const [{ data: configs }, { data: rows }, { data: used }, brands, { data: runRows }] =
+    await Promise.all([
+      supabase
+        .from("configs")
+        .select("key, body, updated_at")
+        .eq("tenant_id", tenant.id)
+        .eq("module", SOCIAL_MODULE)
+        .in("key", [VIDEO_SOURCES_KEY, AUTOPILOT_KEY]),
+      supabase
+        .from("reel_renders")
+        .select("id, status, problem, post_id, length_s, source, recipe, created_at")
+        .eq("tenant_id", tenant.id)
+        .not("source", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase.rpc("reels_this_month", { p_tenant_id: tenant.id }),
+      loadBrands(supabase, tenant.id),
+      supabase
+        .from("social_autopilot_runs")
+        .select("id, brand_id, slot_at, status, tries, post_id, reasons, problem, finished_at")
+        .eq("tenant_id", tenant.id)
+        .order("slot_at", { ascending: false })
+        .limit(40),
+    ]);
+  const saved = (key: string) => configs?.find((c) => c.key === key);
+  const sources = sourcesOn(saved(VIDEO_SOURCES_KEY)?.body);
+  const runs = (runRows ?? []) as AutopilotRun[];
+  const autopilot = parseAutopilot(saved(AUTOPILOT_KEY)?.body);
+  const going = brands.filter((b) => !b.archived_at && autopilotFor(autopilot, b.id).on);
+  const paused = going.filter((b) =>
+    isPaused(runs, b.id, (saved(AUTOPILOT_KEY)?.updated_at as string | undefined) ?? null),
+  );
   const videos = (rows ?? []) as VideoRow[];
   const checks = await loadVideoChecks(
     supabase,
@@ -122,6 +143,17 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
             </CardContent>
           )}
         </Card>
+      )}
+      {sources.length > 0 && (going.length > 0 || runs.length > 0 || role === "owner") && (
+        <AutopilotCard
+          base={base}
+          timezone={tenant.timezone}
+          owner={role === "owner"}
+          brands={brands}
+          going={going}
+          paused={paused}
+          runs={runs}
+        />
       )}
       <Card>
         <CardHeader>

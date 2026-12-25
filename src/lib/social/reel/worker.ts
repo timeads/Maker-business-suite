@@ -4,6 +4,7 @@ import { loadBrandKit } from "../../brand/brands";
 import { postAlert } from "../../messages/alerts";
 import { moduleOpen } from "../../module-access";
 import { withTenant } from "../../supabase/admin";
+import { madeByAutopilot } from "./autopilot-mark";
 import { mp4Info, reelProblem } from "./mp4";
 import { planReel, type ReelLength, type ReelMedia } from "./template";
 import { reelService, type ReelService } from "./service";
@@ -151,7 +152,7 @@ type Job = {
   refused: (code: string | null) => string;
   file: (assetId: string) => PromiseLike<{ error: { message: string } | null }>;
   title: string;
-  ready: string;
+  ready: string | null;
 };
 
 async function makeVideo(
@@ -218,7 +219,7 @@ async function makeVideo(
     if (filed.error) throw new Error(`Could not file the draft: ${filed.error.message}`);
 
     await finish(admin, row.id, true);
-    await postAlert(admin, row.tenant_id, "social", job.ready);
+    if (job.ready) await postAlert(admin, row.tenant_id, "social", job.ready);
     return "done";
   } catch (err) {
     const words =
@@ -313,9 +314,13 @@ export async function runVideo(
       throw new ReelFailure("That kind of video isn't offered any more.");
     }
     const recipe: VideoRecipe = parsed.data;
+    // The autopilot's own videos still need their words and checks.
+    const quiet = await madeByAutopilot(admin, video.tenant_id, "id", video.id);
     return {
       title: words.title,
-      ready: `Your ${words.source} video is ready to look at. It's a draft in Social, waiting for you.`,
+      ready: quiet
+        ? null
+        : `Your ${words.source} video is ready to look at. It's a draft in Social, waiting for you.`,
       refused: videoProblem,
       ask: async (_bucket, uploadUrl) => ({
         path: "/film",

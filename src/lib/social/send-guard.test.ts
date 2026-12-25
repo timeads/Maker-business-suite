@@ -100,4 +100,19 @@ describe("posting never asks a model", () => {
     expect(run).not.toMatch(/\.(insert|update|upsert|delete)\(/);
     expect(run).not.toMatch(/approve_social|save_social_post|claim_due_social/);
   });
+
+  it("the autopilot can only make a draft, word it and leave it for a person", () => {
+    const run = readFileSync(join(SRC, "lib/social/reel/autopilot-worker.ts"), "utf8");
+    const rpcs = [...run.matchAll(/(?:rpc|call)\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
+    expect([...new Set(rpcs)].sort()).toEqual([
+      "claim_social_autopilot_steps",
+      "file_social_autopilot_words",
+      "finish_social_autopilot_run",
+      "record_usage",
+      "release_social_autopilot_step",
+      "start_social_autopilot_video",
+    ]);
+    expect(run).not.toMatch(/\.(insert|update|upsert|delete)\(\s*["{]/);
+    expect(run).not.toMatch(/approve_social|save_social_post|claim_due_social|scheduled_for/);
+  });
 });

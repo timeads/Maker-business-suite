@@ -1,6 +1,7 @@
 # Social autopilot: videos that make, check and post themselves
 
-Plan, 24 Dec 2026. Steps 1 to 3 are built; the rest is not. It was asked for by the owner, for
+Plan, 24 Dec 2026. Steps 1 to 3 are built, and step 4 on "Ask me first"; "Automatic"
+and step 5 are not. It was asked for by the owner, for
 three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
 that share **one brand** with one TikTok and one Instagram account. It
 is built as part of Social, for any workspace, with nothing about those apps
@@ -21,12 +22,14 @@ a second way in, off until an owner switches it on.
 | Learning from results                      | Partly. Facebook and Instagram only; opening line, kind and topic (`post-stats.ts`, `results.ts`)                                  |
 | Videos made from an app, with its sound    | Built for all three apps (steps 1 and 3)                                                                                           |
 | Checks on a finished video                 | All three, shown to a person (steps 1 and 2)                                                                                       |
+| Videos made and checked by themselves      | Built on "Ask me first" (step 4): each waits in Review                                                                             |
 | Posting with nobody pressing               | Not built, and refused on purpose today                                                                                            |
 
 ## The rule this changes
 
 CLAUDE.md rule 6 says AI drafts never send themselves, with one exception.
-This would be the second, and needs the owner's yes before step 4 is built:
+This would be the second, and needs the owner's yes before "Automatic" is built
+("Ask me first" doesn't change the rule):
 
 > Social's autopilot may schedule a post nobody pressed, for a brand and series
 > an owner switched to Automatic, only when every check passed on exactly that
@@ -134,8 +137,8 @@ video and caption are handed over to post from the phone.
    hand: it arrives as a draft. Technical check included. **Built**, below.
 2. **Reviewer and repeat check**, shown on every made video. **Built**, below.
 3. **The other two apps.** **Built**, below.
-4. **Autopilot**: first "Ask me first", then "Automatic" for a series, on
-   Instagram. A suggested start is three posts a week.
+4. **Autopilot**: first "Ask me first" (**built**, below), then "Automatic" for
+   a series, on Instagram. A suggested start is three posts a week.
 5. **TikTok results and the learner**, once there are posts to learn from.
 
 Each step has its own migration, cross-tenant tests and pull request.
@@ -231,6 +234,54 @@ To go live: deploy the render service from this code **first**, then the web
 and worker, then switch the apps on under Settings → Social & emails → Videos
 from apps. An older render service refuses a source it doesn't have, which
 becomes a failed video, never a draft.
+
+## Step 4, as built ("Ask me first")
+
+Nothing here posts, schedules or approves. "Automatic" isn't built, and rule 6
+is unchanged.
+
+- **The setting** is the config `social` / `autopilot`: for each brand, on or
+  off, the weekdays, the time, the apps to take turns with and the length. One
+  video a day at most, so the days ticked are the weekly limit. The suggested
+  start is Monday, Wednesday and Friday, switched off. Only an owner can save
+  it, and it can't be proposed by the assistant: triggers on `configs` and
+  `config_proposals` hold both, and it isn't in the assistant's list.
+- **A run** (`social_autopilot_runs`) is made once per brand and day, two days
+  ahead, for a brand with an account in use. The worker
+  (`src/lib/social/reel/autopilot-worker.ts`) is handed one step at a time and
+  shares the video maker's one-at-a-time line.
+- **What to film** is picked by code (`pickRecipe`): the app longest without a
+  video, then a sound and scene it hasn't had for 17 days.
+- **The words** (`src/lib/social/reel/video-writer.ts`) are written after the
+  film, from stills of the finished file, with the brand's voice, style notes,
+  lessons, recent captions and `openingGuide()`: one caption for Instagram and
+  Facebook and one for TikTok. It doesn't go through `writeDraft`, whose prompt
+  is about photos and leaves gaps for the owner to fill in. The check is asked
+  for once the words are on, not when the video is filed.
+- **After the checks** code decides (`nextMove`): nothing found is ready;
+  something about the words is written again on the same video; anything else
+  is filmed again, and the draft it replaces is taken away; a look that broke is
+  asked for once more. Three tries in all. What only a person can put right
+  (the wrong brand, no place to post) stops at once.
+- **Ready** means the draft waits in Review, pencilled in for its time, even
+  where approval isn't required. `finish_social_autopilot_run` checks for
+  itself that the last look passed on exactly this file and these words.
+- **Anything else** stays a plain draft, not in Review, so "Approve all" can't
+  take it along. The reasons are on Social → Videos and the team is told once.
+- **A draft a person touched is theirs.** If its words, files, time or review
+  changed since the autopilot left it, the run ends as "Taken over".
+- **Two in a row that needed a person** pause that brand until an owner saves
+  the setting again. Running out of an allowance skips a day and doesn't pause.
+- **Turning one down teaches it.** "Send back" with a note on a video whose
+  check passed keeps the note on that check, like "It missed something". The
+  reviewer and the writer are both shown the last ten.
+
+Left for "Automatic": the posting itself, the 12 hours to stop it, asking the
+network afterwards whether it is there, and pausing when an account needs
+connecting again.
+
+To go live: apply `20270408000100_social_autopilot.sql`, then deploy the web and
+worker. The render service doesn't change. Then an owner switches it on.
 
 ## For the owner
 

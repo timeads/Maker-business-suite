@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
+import { loadBrands } from "@/lib/brand/brands";
+import { AUTOPILOT_KEY, autopilotFor, parseAutopilot } from "@/lib/social/reel/autopilot";
 import { VIDEO_SOURCES, VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../../../social/gate";
-import { VideoSourcesForm } from "../../../social/reel-forms";
+import { AutopilotForm, VideoSourcesForm } from "../../../social/reel-forms";
 
 export const metadata: Metadata = { title: "Videos from apps" };
 
 /**
  * Settings → Social & emails → Videos from apps: which apps this workspace
- * can make videos from. Owners and admins change it; everyone can see it.
+ * can make videos from (owners and admins change it), and whether Claude makes
+ * them by itself for a brand (an owner only). Everyone can see how it is set.
  */
 export default async function VideoSourcesSettings({
   params,
@@ -24,14 +28,27 @@ export default async function VideoSourcesSettings({
   if (!access.ok) return access.upsell;
   const { tenant, role, entitlements } = access;
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("configs")
-    .select("body")
-    .eq("tenant_id", tenant.id)
-    .eq("module", SOCIAL_MODULE)
-    .eq("key", VIDEO_SOURCES_KEY)
-    .maybeSingle();
-  const on = sourcesOn(data?.body);
+  const [{ data: configs }, brands, { data: accounts }] = await Promise.all([
+    supabase
+      .from("configs")
+      .select("key, body")
+      .eq("tenant_id", tenant.id)
+      .eq("module", SOCIAL_MODULE)
+      .in("key", [VIDEO_SOURCES_KEY, AUTOPILOT_KEY]),
+    loadBrands(supabase, tenant.id),
+    supabase
+      .from("social_accounts")
+      .select("brand_id")
+      .eq("tenant_id", tenant.id)
+      .eq("active", true)
+      .in("network", ["instagram", "facebook", "tiktok"]),
+  ]);
+  const saved = (key: string) => configs?.find((c) => c.key === key)?.body;
+  const on = sourcesOn(saved(VIDEO_SOURCES_KEY));
+  const autopilot = parseAutopilot(saved(AUTOPILOT_KEY));
+  const live = brands.filter((b) => !b.archived_at);
+  const connected = new Set((accounts ?? []).map((a) => a.brand_id as string));
+  const going = live.filter((b) => autopilotFor(autopilot, b.id).on);
 
   return (
     <>
@@ -63,6 +80,52 @@ export default async function VideoSourcesSettings({
           )}
         </CardContent>
       </Card>
+      {on.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Videos Claude makes for you</CardTitle>
+            <CardDescription>
+              Claude picks the app, the sound and the scene, films it, writes the words and has it
+              checked. If a check finds something, it tries again up to twice. Then it waits for
+              you.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="divide-border flex flex-col divide-y">
+            {role === "owner" && entitlements.canWrite ? (
+              live.map((brand) => (
+                <div key={brand.id} className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
+                  {!connected.has(brand.id) && (
+                    <p className="bg-note rounded-sm px-3 py-2 text-sm">
+                      {brand.name} has no Instagram, Facebook or TikTok account in use yet, so
+                      nothing will be made for it until you{" "}
+                      <Link
+                        href={`/w/${tenant.slug}/settings/social/accounts`}
+                        className="text-link"
+                      >
+                        connect one
+                      </Link>
+                      .
+                    </p>
+                  )}
+                  <AutopilotForm
+                    slug={tenant.slug}
+                    brand={{ id: brand.id, name: brand.name }}
+                    sources={on.map(({ id, name }) => ({ id, name }))}
+                    value={autopilotFor(autopilot, brand.id)}
+                  />
+                </div>
+              ))
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                {going.length > 0
+                  ? `Switched on for ${going.map((b) => b.name).join(", ")}.`
+                  : "Switched off."}{" "}
+                Only an owner can change this.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }

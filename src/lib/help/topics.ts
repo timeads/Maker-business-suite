@@ -1158,6 +1158,27 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    slug: "videos-claude-makes",
+    group: "social",
+    title: "Have Claude make videos for you",
+    summary: "Claude picks, films, writes and checks; you say yes or no.",
+    steps: [
+      "An owner opens Settings → Social & emails → Videos from apps and switches on “Let Claude make videos”.",
+      "Pick the days, the time and the apps to take turns with, then press Save.",
+      "Two days before each day, Claude picks a sound and a scene, films it, writes the words and has it checked.",
+      "One that passes waits in Social → Review. Watch it with the sound on, then approve it or send it back with a note.",
+    ],
+    notes: [
+      "Nothing is posted unless a person approves it.",
+      "If a check finds something, Claude tries again up to twice. After that it leaves it for you, with the reason, under Social → Videos.",
+      "A note you send back with is shown to Claude on every video it writes for and checks from then on.",
+      "Change the draft yourself and Claude leaves it alone.",
+      "Each try can use one of your month's reels and videos, and a little of your AI allowance.",
+      "If two in a row need a person, it pauses until an owner saves the settings again.",
+      "TikTok asks a person to choose who can see each post, so open the draft and pick that before approving.",
+    ],
+  },
+  {
     slug: "design-an-image",
     group: "social",
     title: "Design a picture in your brand",

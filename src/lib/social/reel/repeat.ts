@@ -45,16 +45,20 @@ export function likeness(a: string, b: string): number {
   return shared / (x.size + y.size - shared);
 }
 
+/** One thing against a post, and what would put it right: another video, other words, or a person. */
+export type RepeatFinding = { fix: "video" | "words" | "person"; text: string };
+
 /**
  * What stands against this post, in plain words; empty when nothing does.
  * `others` are the same workspace's posts that went out or are scheduled.
  */
-export function repeatProblems(
+export function repeatFindings(
   post: CheckedPost & { madeForBrand: string | null; startingCaption: string | null },
   others: CheckedPost[],
   words: { now: Date; day: (iso: string) => string },
-): string[] {
-  const problems: string[] = [];
+): RepeatFinding[] {
+  const problems: RepeatFinding[] = [];
+  const add = (fix: RepeatFinding["fix"], text: string) => problems.push({ fix, text });
   const at = post.when ? Date.parse(post.when) : words.now.getTime();
   // Nearest first, so the one named is the one people will have just seen.
   const near = others
@@ -70,28 +74,32 @@ export function repeatProblems(
       o.recipe?.preset === post.recipe?.preset &&
       o.recipe?.scene === post.recipe?.scene,
   );
-  if (same) problems.push(`It has the same sound and scene as your post on ${same.on}.`);
+  if (same) add("video", `It has the same sound and scene as your post on ${same.on}.`);
 
-  if (!plain(post.caption)) problems.push("It has no caption yet.");
+  if (!plain(post.caption)) add("words", "It has no caption yet.");
   else if (post.startingCaption !== null && plain(post.caption) === plain(post.startingCaption)) {
-    problems.push("The caption is still only the app's and the sound's names.");
+    add("words", "The caption is still only the app's and the sound's names.");
   } else {
     const lately = near.filter((o) => o.apart < SAME_WORDS_DAYS);
     const alike = lately.find((o) => likeness(o.caption, post.caption) >= TOO_ALIKE);
     const opens = lately.find((o) => opening(o.caption) === opening(post.caption));
-    if (alike) problems.push(`The caption is nearly the same as your post on ${alike.on}.`);
-    else if (opens) problems.push(`It opens with the same line as your post on ${opens.on}.`);
+    if (alike) add("words", `The caption is nearly the same as your post on ${alike.on}.`);
+    else if (opens) add("words", `It opens with the same line as your post on ${opens.on}.`);
   }
 
   if (post.madeForBrand && post.brandId && post.madeForBrand !== post.brandId) {
-    problems.push("It was made for another brand than the one it's set to post as.");
+    add("person", "It was made for another brand than the one it's set to post as.");
   }
-  if (post.channels.length === 0) problems.push("No place to post it is picked yet.");
+  if (post.channels.length === 0) add("person", "No place to post it is picked yet.");
   for (const place of post.channels.filter(isPlace)) {
     const said = post.captions[place] ?? post.caption;
     for (const p of checkPlace(place, { words: said, photos: 0, video: true })) {
-      problems.push(problemWords(p));
+      add(p.kind === "caption_long" || p.kind === "hashtags" ? "words" : "person", problemWords(p));
     }
   }
   return problems;
 }
+
+/** The same, in words only. */
+export const repeatProblems = (...args: Parameters<typeof repeatFindings>): string[] =>
+  repeatFindings(...args).map((f) => f.text);

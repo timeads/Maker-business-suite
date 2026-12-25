@@ -2,11 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/ui/form-message";
-import { Label, Select, Textarea } from "@/components/ui/input";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { SaveButton } from "@/components/ui/save-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { VideoSource } from "@/lib/social/reel/sources";
-import { saveVideoSources } from "./actions";
+import type { BrandAutopilot } from "@/lib/social/reel/autopilot";
+import { saveAutopilot, saveVideoSources } from "./actions";
 import { checkVideoAgain, makeReel, makeVideo, noteMissed, type ReelState } from "./reel-actions";
 
 /** "Make a reel": a short video from the project's photos and clips, filed as a draft. */
@@ -246,6 +247,95 @@ export function VideoSourcesForm({
           </span>
         </label>
       ))}
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+      <SaveButton pendingText="Saving…" className="w-fit">
+        Save
+      </SaveButton>
+    </form>
+  );
+}
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Settings → Social & emails → Videos from apps: one brand's autopilot. Owners only. */
+export function AutopilotForm({
+  slug,
+  brand,
+  sources,
+  value,
+}: {
+  slug: string;
+  brand: { id: string; name: string };
+  /** The apps switched on for this workspace. */
+  sources: { id: string; name: string }[];
+  value: BrandAutopilot;
+}) {
+  const [state, action] = useActionState(saveAutopilot.bind(null, slug, brand.id), {});
+  // Never set up yet: every app is offered ticked.
+  const fresh = value.sources.length === 0;
+  const id = (name: string) => `autopilot-${brand.id}-${name}`;
+  return (
+    <form
+      action={action}
+      className="flex flex-col gap-5"
+      aria-label={`Autopilot for ${brand.name}`}
+    >
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="on" defaultChecked={value.on} className="mt-1" />
+        <span>
+          <span className="font-semibold">Let Claude make videos for {brand.name}</span>
+          <span className="text-muted-foreground block text-xs">
+            Each one waits in Review for your OK. Nothing is posted unless a person approves it.
+          </span>
+        </span>
+      </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">Days</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {DAYS.map((day, n) => (
+            <label key={day} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="days"
+                value={n}
+                defaultChecked={value.days.includes(n)}
+              />
+              {day}
+            </label>
+          ))}
+        </div>
+        <p className="text-muted-foreground text-xs">
+          One video for each day you tick, started two days before.
+        </p>
+      </fieldset>
+      <div className="flex flex-wrap gap-4">
+        <div className="flex flex-col gap-1.5 sm:w-40">
+          <Label htmlFor={id("time")}>Time to post</Label>
+          <Input id={id("time")} name="time" type="time" defaultValue={value.time} required />
+        </div>
+        <div className="flex flex-col gap-1.5 sm:w-40">
+          <Label htmlFor={id("length")}>Length</Label>
+          <Select id={id("length")} name="length" defaultValue={String(value.length)}>
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+          </Select>
+        </div>
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">Apps to take turns with</legend>
+        {sources.map((source) => (
+          <label key={source.id} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="sources"
+              value={source.id}
+              defaultChecked={fresh || value.sources.includes(source.id)}
+            />
+            {source.name}
+          </label>
+        ))}
+      </fieldset>
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
       <SaveButton pendingText="Saving…" className="w-fit">

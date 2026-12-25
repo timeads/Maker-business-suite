@@ -518,7 +518,17 @@ const TOOLS: Def[] = [
         id: "social.videos",
         name: "Videos from apps",
         path: "social/videos",
-        keywords: ["video", "make a video", "app", "music", "sound", "tiktok", "reel"],
+        keywords: [
+          "video",
+          "make a video",
+          "app",
+          "music",
+          "sound",
+          "tiktok",
+          "reel",
+          "autopilot",
+          "by itself",
+        ],
       },
       {
         id: "social.style",

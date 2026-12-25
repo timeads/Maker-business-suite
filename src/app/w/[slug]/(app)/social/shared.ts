@@ -186,6 +186,17 @@ export async function reviewFor(supabase: Supabase, tenantId: string, role: Role
   };
 }
 
+/** Words for where a video Claude is making has got to. */
+export const RUN_STATUS = {
+  waiting: { words: "Starting soon", tone: "waiting" },
+  filming: { words: "Being made", tone: "open" },
+  checking: { words: "Being checked", tone: "open" },
+  ready: { words: "Passed its checks", tone: "good" },
+  stuck: { words: "Needs a person", tone: "bad" },
+  skipped: { words: "Not made", tone: "closed" },
+  handed: { words: "Taken over", tone: "closed" },
+} as const;
+
 /** Words for where a draft is in review. */
 export const REVIEW_LABELS: Record<string, string> = {
   waiting: "Waiting for review",
