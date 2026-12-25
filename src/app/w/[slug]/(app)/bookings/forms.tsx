@@ -6,12 +6,14 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SaveButton } from "@/components/ui/save-button";
 import { PAUSED_WORDS } from "@/lib/bookings/config";
+import { cutoffBoxes } from "@/lib/bookings/online-cutoff";
 import {
   addSession,
   cancelSession,
   saveAvailability,
   saveBookingForm,
   saveService,
+  saveOnlineCutoff,
   saveWebsite,
   type BookingsState,
 } from "./actions";
@@ -449,6 +451,58 @@ export function WebsiteForm({ slug, origins }: { slug: string; origins: string[]
       <Result state={state} />
       <SaveButton pendingText="Saving…" className="sm:w-fit">
         Save website
+      </SaveButton>
+    </form>
+  );
+}
+
+/** "Stop taking online bookings … before a class starts": hours and minutes. */
+export function OnlineCutoffForm({ slug, minutes }: { slug: string; minutes: number }) {
+  const [state, action] = useActionState(saveOnlineCutoff.bind(null, slug), {});
+  const start = cutoffBoxes(minutes);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">
+          Stop taking online bookings this long before a class starts
+        </legend>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Input
+              id="cutoff-hours"
+              name="cutoff_hours"
+              type="number"
+              min={0}
+              max={168}
+              step={1}
+              defaultValue={start.hours}
+              className="w-24"
+            />
+            <Label htmlFor="cutoff-hours">hours</Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              id="cutoff-minutes"
+              name="cutoff_minutes"
+              type="number"
+              min={0}
+              max={59}
+              step={1}
+              defaultValue={start.minutes}
+              className="w-24"
+            />
+            <Label htmlFor="cutoff-minutes">minutes</Label>
+          </div>
+        </div>
+      </fieldset>
+      <p className="text-muted-foreground text-xs">
+        Leave both at 0 to take bookings right up until the start. Up to a week. You can still add
+        people yourself from a class&apos;s list. Your Eventbrite listings close their own sales,
+        and classes sold in your shop use the cut-off under Shop product page.
+      </p>
+      <Result state={state} />
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
+        Save
       </SaveButton>
     </form>
   );

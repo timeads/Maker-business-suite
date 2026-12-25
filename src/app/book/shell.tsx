@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatMoney } from "@/lib/dashboard/format";
+import { ONLINE_CLOSED_WORDS } from "@/lib/bookings/online-cutoff";
 
 /** The frame around every public booking page. Quiet, so it sits well inside someone else's site. */
 export function BookingShell({
@@ -61,6 +62,7 @@ export const NOTICES: Record<string, string> = {
   full: "Sorry, those places were just taken. Pick another time, or fewer places.",
   taken: "Sorry, that time was just taken. Pick another one.",
   gone: "That time is no longer available. Pick another one.",
+  closed: ONLINE_CLOSED_WORDS,
   payments_off: "Online payment isn't set up for this yet. Please get in touch to book.",
   failed: "Something went wrong on our side and you haven't been charged. Please try again.",
   details: "Please fill in your name and a valid email address.",

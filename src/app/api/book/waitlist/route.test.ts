@@ -5,7 +5,7 @@ const PAGE = "https://tiernanalexander.com/classes/intro-to-clay-2027-01-16";
 const SESSION = "6f1b8d6e-4a54-4bb4-9b1e-2c2b7d5b0c11";
 
 let origins: string[] = [];
-let joins = true;
+let joins: boolean | "closed" = true;
 const joined: unknown[] = [];
 
 vi.mock("@/lib/site-url", () => ({ getSiteUrl: async () => SITE }));
@@ -91,6 +91,20 @@ describe("joining a waitlist from the business's own website", () => {
     origins = [];
     expect(await post({ website: "bot", return_to: PAGE })).toMatchObject({
       location: `${ours}?error=failed`,
+    });
+  });
+
+  it("says plainly when online booking for the class has closed", async () => {
+    joins = "closed";
+    expect(await post({ return_to: PAGE })).toEqual({
+      status: 303,
+      location: `${PAGE}?error=closed`,
+    });
+    expect(await post({})).toMatchObject({
+      location: `${SITE}/book/tiernan/intro-to-clay?error=closed`,
+    });
+    expect(await post({ embed: "1" })).toMatchObject({
+      location: `${SITE}/book/tiernan/intro-to-clay?error=closed&embed=1`,
     });
   });
 });
