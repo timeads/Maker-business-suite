@@ -1,0 +1,122 @@
+import { createHash } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import schema2 from "../../../../../tests/fixtures/site-content-schema2.json";
+import {
+  draftV1Contract,
+  draftV2Contract,
+  publishedV1Contract,
+  publishedV2Contract,
+  siteContentContract,
+} from "@/lib/website/contract";
+
+// The whole road: route → getSiteContent → toPublicContent, with only the
+// database and the plan check stood in for. Every answer is held to the
+// contract (§3.1 and §4.1).
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const TOKEN = "b".repeat(43);
+const PREFIX = "https://example.supabase.co/storage/v1/object/public/website/";
+
+vi.mock("@/lib/module-access", () => ({ moduleOpen: async () => true }));
+vi.mock("@/lib/website/photo-url", () => ({
+  websitePhotoUrl: (path: string) => `${PREFIX}${path}`,
+}));
+
+/** The fixture back in storage terms (photos as paths), as the snapshot holds it. */
+function toStorage(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toStorage);
+  if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    if (typeof o.url === "string" && typeof o.width === "number") {
+      return { path: o.url.slice(PREFIX.length), width: o.width, height: o.height };
+    }
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toStorage(v)]));
+  }
+  return value;
+}
+
+const { found: _f, version: _v, published_at: _p, draft: _d, ...body } = schema2;
+const snapshot2 = toStorage(body) as Record<string, unknown>;
+const { schema: _s, labels: _l, pages: _pages, ...snapshot1 } = snapshot2;
+
+let snapshots: { published: unknown; draft: unknown };
+
+vi.mock("@/lib/supabase/admin", () => ({
+  getAdminClient: () => ({
+    from: () => ({
+      select: () => ({
+        eq: (_column: string, slug: string) => ({
+          maybeSingle: async () => ({ data: slug === "ada" ? { id: TENANT } : null, error: null }),
+        }),
+      }),
+    }),
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      if (fn === "website_draft_content") {
+        const right =
+          args.p_token_hash === createHash("sha256").update(TOKEN, "utf8").digest("hex");
+        return {
+          data: right
+            ? {
+                version: 9,
+                draft_revision: 41,
+                published_at: "2027-04-10T15:30:00.000Z",
+                content: snapshots.draft,
+              }
+            : null,
+          error: null,
+        };
+      }
+      return {
+        data: {
+          version: 9,
+          published_at: "2027-04-10T15:30:00.000Z",
+          content: snapshots.published,
+        },
+        error: null,
+      };
+    },
+  }),
+}));
+
+process.env.SUPABASE_SECRET_KEY ??= "test-secret";
+const { GET } = await import("./route");
+const { forgetSiteContentMemo } = await import("@/lib/website/server");
+
+const get = async (query: string) =>
+  (await GET(new Request(`https://suite.example/api/site/content${query}`))).json();
+
+beforeEach(() => {
+  forgetSiteContentMemo();
+  snapshots = { published: snapshot2, draft: snapshot2 };
+});
+
+describe("the endpoint's schema-2 answers", () => {
+  it("publishes the fixture exactly", async () => {
+    const answer = await get("?workspace=ada");
+    expect(answer).toEqual(schema2);
+    expect(publishedV2Contract.safeParse(answer).success).toBe(true);
+  });
+
+  it("answers the draft as schema 2", async () => {
+    const answer = await get(`?workspace=ada&draft=${TOKEN}`);
+    expect(draftV2Contract.safeParse(answer).success).toBe(true);
+    expect(answer).toMatchObject({ draft: true, draft_revision: 41, version: 9, schema: 2 });
+    expect(answer.pages).toEqual(schema2.pages);
+  });
+
+  it("keeps a snapshot without pages a schema-1 answer, published and draft", async () => {
+    snapshots = { published: snapshot1, draft: snapshot1 };
+    const published = await get("?workspace=ada");
+    expect(publishedV1Contract.safeParse(published).success).toBe(true);
+    expect(published).not.toHaveProperty("schema");
+    expect(published).not.toHaveProperty("labels");
+    const draft = await get(`?workspace=ada&draft=${TOKEN}`);
+    expect(draftV1Contract.safeParse(draft).success).toBe(true);
+  });
+
+  it("answers found: false within the contract", async () => {
+    const answer = await get("?workspace=nobody");
+    expect(answer).toEqual({ found: false });
+    expect(siteContentContract.safeParse(answer).success).toBe(true);
+  });
+});

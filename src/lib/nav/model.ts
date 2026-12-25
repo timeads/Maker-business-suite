@@ -540,11 +540,25 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
         {
           id: "website.main",
           items: [
+            // Every page of the site and its sections, home first.
+            place("website.pages", "Pages", "website/pages", {
+              keywords: ["pages", "sections", "home", "header", "menu", "faq", "preview"],
+            }),
             first("website.pieces", "Pieces", "website", {
               keywords: ["pieces", "work", "gallery", "portfolio", "photos", "publish"],
             }),
-            place("website.about", "About and site text", "website/about", {
-              keywords: ["about", "bio", "tagline", "intro", "contact", "seo", "search"],
+            place("website.about", "Site-wide", "website/about", {
+              keywords: [
+                "about",
+                "name",
+                "tagline",
+                "contact",
+                "seo",
+                "search",
+                "footer",
+                "labels",
+                "words",
+              ],
             }),
             place("website.classes", "Class extras", "website/classes", {
               keywords: ["classes", "workshops", "what to bring", "included"],

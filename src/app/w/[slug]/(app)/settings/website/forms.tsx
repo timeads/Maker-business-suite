@@ -81,7 +81,10 @@ export function AddressesForm({
             aria-describedby={`${id}-preview-help ${id}-address-help`}
           />
           <p id={`${id}-preview-help`} className="text-muted-foreground text-meta">
-            Where your host puts the preview of your draft.
+            Where your host puts the preview of your draft. If your site runs a live preview server,
+            put its address here: your site then shows beside the editor and changes as you work.
+            Your site has to allow this app to show it (its FRAME_ANCESTORS setting names this
+            app&apos;s address).
           </p>
         </div>
       </div>

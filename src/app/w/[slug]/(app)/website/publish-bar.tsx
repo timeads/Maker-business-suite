@@ -22,14 +22,38 @@ const POLL_MS = 10_000;
 
 type Said = { kind: "error" | "hook"; text: string; retry?: "publish" | "preview" } | null;
 
+/** The preview address at one page of the site ("/" or "/press"); null when it can't be read. */
+export function previewAt(previewUrl: string | null, pagePath?: string): string | null {
+  if (!previewUrl) return null;
+  if (!pagePath) return previewUrl;
+  try {
+    return new URL(pagePath, previewUrl).toString();
+  } catch {
+    return previewUrl;
+  }
+}
+
 /**
  * The one bar on every Website page: Preview, Publish, and where the site
  * stands. The status is the server's (`siteStatus`), asked again every ten
  * seconds while a build is on its way, when the window comes back into view
  * and shortly after the draft changes. Preview and Publish save what is
  * waiting first. On a phone the bar sits above the tab bar.
+ *
+ * When the preview address is a live preview server (`livePreview`: it draws
+ * the draft on request), Preview just opens it, at `pagePath` when the bar is
+ * on a page's editor, in a new tab: no hook is called and nothing builds.
  */
-export function PublishBar({ slug, canManage }: { slug: string; canManage: boolean }) {
+export function PublishBar({
+  slug,
+  canManage,
+  pagePath,
+}: {
+  slug: string;
+  canManage: boolean;
+  /** The site page being edited ("/" or "/press"), so Preview opens there. */
+  pagePath?: string;
+}) {
   const [view, setView] = useState<StatusView | null>(null);
   const [said, setSaid] = useState<Said>(null);
   const [checkFailed, setCheckFailed] = useState(false);
@@ -145,7 +169,13 @@ export function PublishBar({ slug, canManage }: { slug: string; canManage: boole
   };
 
   const connected = Boolean(view?.liveUrl && view.publishHookSet);
-  const previewConnected = Boolean(view?.previewUrl && view.previewHookSet);
+  const live = Boolean(view?.livePreview && view.previewUrl);
+  const previewConnected = live || Boolean(view?.previewUrl && view.previewHookSet);
+  const previewHref = previewAt(view?.previewUrl ?? null, pagePath);
+  // Nothing waiting to go out: say so, and still offer the preview.
+  const allPublished = Boolean(
+    view && !view.unpublished && (view.key === "published" || view.key === "live"),
+  );
   const settingsHref = `/w/${slug}/settings/website`;
   // The last build call failed and nothing newer has been said.
   const lastHookFailed = Boolean(view?.lastHook && !view.lastHook.ok) && !said;
@@ -169,10 +199,12 @@ export function PublishBar({ slug, canManage }: { slug: string; canManage: boole
           >
             {view ? (
               <>
-                <Badge tone={TONE[view.key]}>{view.words}</Badge>
-                {view.key === "preview_ready" && view.previewUrl && (
+                <Badge tone={TONE[view.key]}>
+                  {allPublished ? "All changes published" : view.words}
+                </Badge>
+                {view.key === "preview_ready" && previewHref && (
                   <a
-                    href={view.previewUrl}
+                    href={previewHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-link font-semibold hover:underline"
@@ -182,6 +214,16 @@ export function PublishBar({ slug, canManage }: { slug: string; canManage: boole
                 )}
                 {view.key === "preview_building" && (
                   <span className="text-muted-foreground text-meta">About 2 minutes</span>
+                )}
+                {allPublished && view.canOpenPreview && previewHref && (
+                  <a
+                    href={previewHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-link font-semibold hover:underline"
+                  >
+                    Open preview<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
                 )}
                 {view.key === "live" && view.liveUrl && (
                   <a
@@ -201,17 +243,31 @@ export function PublishBar({ slug, canManage }: { slug: string; canManage: boole
             )}
           </p>
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={pending || !view || !previewConnected}
-              aria-disabled={pending || !view || !previewConnected}
-              title={view && !previewConnected ? "Your preview isn't connected yet" : undefined}
-              onClick={() => run("preview")}
-            >
-              {doing === "preview" ? "Starting…" : "Preview"}
-            </Button>
+            {live && previewHref ? (
+              // A live preview server already shows the draft: open it, save what's waiting.
+              <Button asChild variant="outline" size="sm">
+                <a
+                  href={previewHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => void flushAllSaves()}
+                >
+                  Preview<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending || !view || !previewConnected}
+                aria-disabled={pending || !view || !previewConnected}
+                title={view && !previewConnected ? "Your preview isn't connected yet" : undefined}
+                onClick={() => run("preview")}
+              >
+                {doing === "preview" ? "Starting…" : "Preview"}
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"

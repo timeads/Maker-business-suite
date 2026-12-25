@@ -5,6 +5,7 @@
  */
 
 import type { SizeLabel } from "./limits";
+import type { LabelKey, SectionKind, SectionTheme } from "./sections";
 
 /** The six things the publish bar can say. */
 export type StatusKey =
@@ -21,6 +22,13 @@ export type StatusView = {
   note: string | null;
   liveUrl: string | null;
   previewUrl: string | null;
+  /**
+   * The preview address is a live preview server: its `/site-version.json`
+   * reports the current draft revision right now, so it needs no build.
+   */
+  livePreview: boolean;
+  /** A preview address is saved, so "Open preview" has somewhere to go. */
+  canOpenPreview: boolean;
   /** The draft has changes the last publish didn't take. */
   unpublished: boolean;
   publishedVersion: number;
@@ -50,9 +58,13 @@ export type PublishResult =
   | { ok: true; version: number; hookFailed: true; message: string }
   | ActionError;
 
+/**
+ * `url` is the preview address (null when none is saved); `live` says it is a
+ * live preview server already showing this revision, so no build was asked for.
+ */
 export type PreviewResult =
-  | { ok: true; revision: number; hookFailed?: false }
-  | { ok: true; revision: number; hookFailed: true; message: string }
+  | { ok: true; revision: number; url: string | null; live?: boolean; hookFailed?: false }
+  | { ok: true; revision: number; url: string | null; hookFailed: true; message: string }
   | ActionError;
 
 export type StatusResult = StatusView | ActionError;
@@ -72,7 +84,49 @@ export type SiteTextPatch = Partial<{
   cancellation_policy: string;
   seo_title: string;
   seo_description: string;
+  /** A short line at the foot of every page (schema 2). */
+  footer_note: string;
+  /**
+   * The words on class pages (§4.3), sent whole: a key left out, null or
+   * blank goes back to the site's own words.
+   */
+  labels: Partial<Record<LabelKey, string | null>>;
 }>;
+
+/** A page or section change: the draft's new revision and the row's id. */
+export type IdResult = { ok: true; revision: number; id: string } | ActionError;
+export type PageResult = IdResult;
+export type SectionResult = IdResult;
+
+/** What `savePage` takes: only the keys given change. */
+export type PagePatch = Partial<{
+  title: string;
+  /** Made from the title for a new page when not given. Home's stays ''. */
+  slug: string;
+  in_nav: boolean;
+  nav_label: string | null;
+  /** Null or blank: the site's own. */
+  seo_title: string | null;
+  seo_description: string | null;
+}>;
+
+/**
+ * What `saveSection` takes. `id` null adds a section to `pageId`, below
+ * `after` (at the top when null), and then `type` is needed. On an existing
+ * section only the keys given change; `type` can't change, and `fields`, when
+ * given, replaces all of them (checked by `validateSection` first).
+ */
+export type SectionInput = {
+  id: string | null;
+  pageId: string;
+  after?: string | null;
+  type?: SectionKind;
+  theme?: SectionTheme | null;
+  anchor?: string | null;
+  nav_label?: string | null;
+  hidden?: boolean;
+  fields?: Record<string, unknown>;
+};
 
 /** What `savePiece` takes: only the keys given change (all of them for a new piece). */
 export type PiecePatch = Partial<{

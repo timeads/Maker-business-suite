@@ -33,6 +33,8 @@ for (const path of [
   "/w/some-workspace/assistant",
   "/w/some-workspace/messages",
   "/w/some-workspace/website",
+  "/w/some-workspace/website/pages",
+  "/w/some-workspace/website/pages/3f0e8a52-6f0b-4c53-9d0e-0a8b1a9d2c11",
   "/w/some-workspace/settings/website",
   "/invite/abc",
   "/admin",

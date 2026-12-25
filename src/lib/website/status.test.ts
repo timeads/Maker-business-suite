@@ -6,6 +6,7 @@ import {
   readStatusFacts,
   statusLine,
   statusView,
+  isLivePreview,
   type SiteVersion,
   type StatusFacts,
 } from "./status";
@@ -219,5 +220,54 @@ describe("readStatusFacts", () => {
       preview_revision: null,
     });
     expect(readStatusFacts(null)).toMatchObject({ draft_revision: 0, live_url: null });
+  });
+});
+
+describe("a live preview server", () => {
+  it("is one when the preview reports the current draft right now", () => {
+    const f = facts({ draft_revision: 12, published_revision: 10, has_unpublished: true });
+    expect(isLivePreview(f, preview(12))).toBe(true);
+    expect(isLivePreview(f, preview(11))).toBe(false);
+    expect(isLivePreview(f, live(3))).toBe(false);
+    expect(isLivePreview(f, null)).toBe(false);
+    expect(isLivePreview({ ...f, preview_url: null }, preview(12))).toBe(false);
+    expect(statusView(f, live(3), preview(12), NOW)).toMatchObject({
+      livePreview: true,
+      canOpenPreview: true,
+      key: "unpublished",
+    });
+  });
+
+  it("never reads as building, even right after Preview was pressed", () => {
+    const f = facts({
+      draft_revision: 12,
+      published_revision: 10,
+      has_unpublished: true,
+      preview_revision: 12,
+      preview_requested_at: ago(MIN),
+    });
+    expect(statusLine(f, live(3), preview(12), NOW).key).toBe("preview_ready");
+    // An older press, and edits since: the live preview still shows them.
+    const later = { ...f, draft_revision: 15, preview_revision: 12 };
+    expect(statusLine(later, live(3), preview(15), NOW)).toMatchObject({
+      key: "unpublished",
+      note: null,
+    });
+  });
+
+  it("with nothing unpublished still says all changes are published", () => {
+    const f = facts({ publish_requested_at: ago(2 * LIVE_FOR_MS) });
+    const view = statusView(f, live(3), preview(10), NOW);
+    expect(view).toMatchObject({
+      key: "published",
+      words: "All changes published",
+      livePreview: true,
+      canOpenPreview: true,
+    });
+  });
+
+  it("can't be opened without a preview address", () => {
+    const view = statusView(facts({ preview_url: null }), live(3), null, NOW);
+    expect(view).toMatchObject({ livePreview: false, canOpenPreview: false });
   });
 });
