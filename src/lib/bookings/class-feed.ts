@@ -38,7 +38,14 @@ export type FeedClass = {
   eventbrite_url: string | null;
 };
 
-export type ClassFeedAnswer = { found: false } | { found: true; classes: FeedClass[] };
+export type ClassFeedAnswer =
+  | { found: false }
+  | {
+      found: true;
+      classes: FeedClass[];
+      /** Whether booking through the site puts the person on the list ("Add people who book to my list"). */
+      joins_list: boolean;
+    };
 
 /** "2027-01-16T15:00:00Z": UTC, whole seconds unless the date has more. */
 export function feedInstant(value: string): string {
@@ -64,10 +71,15 @@ export function eventbriteUrl(eventId: string | null): string | null {
     : null;
 }
 
-export function classFeedAnswer(rows: ClassFeedRow[], currency: string): ClassFeedAnswer {
+export function classFeedAnswer(
+  rows: ClassFeedRow[],
+  currency: string,
+  joinsList = false,
+): ClassFeedAnswer {
   const code = currency.trim().toLowerCase();
   return {
     found: true,
+    joins_list: joinsList,
     classes: rows.map((row) => ({
       session_id: row.session_id,
       service_slug: row.service_slug,

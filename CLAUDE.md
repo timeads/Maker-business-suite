@@ -1919,6 +1919,27 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   email stays), so templates and looks work on it. Keep
   `tests/db/stitch-designs.test.ts`, `style.test.ts`,
   `export-file.test.ts` and `to-builder.test.ts` passing.
+- Your list (docs/email-list.md; Social → Emails → Your list / Campaigns,
+  Settings → Social → Sending email): a workspace emails its own list.
+  `subscribers` (pending / subscribed / unsubscribed / bounced / complained),
+  `email_campaigns`, `email_campaign_sends` (unique per campaign and
+  address: the once-only record) and `email_list_settings`, all `social`
+  tool tables, written only through checked functions in
+  `20270412000100_email_list.sql`. Someone who unsubscribed, bounced or
+  complained is NEVER put back by anything automatic (bookings, backfill,
+  import, adding by hand, Postmark); only their own confirm click does.
+  Website sign-ups (`/api/site/subscribe`, a contract with the business's
+  site) are double opt-in; "Add people who book to my list" is off by
+  default (`bookings_join_list`). Class news (one date's bookings) reaches
+  people who unsubscribed from marketing, never a bounce or complaint.
+  Campaigns go out from the workspace's own verified domain (Postmark
+  Domains API, Return-Path on `pm-bounces.<domain>`, one workspace per
+  domain) on the Broadcast stream, built only by `campaignMessage`
+  (List-Unsubscribe one-click, footer with the postal address, plain text);
+  ALL its Postmark HTTP is `lib/email-list/postmark.ts`. The worker claims
+  each send once; a send never heard back about is unsure and never resent.
+  Links are HMAC-signed (`tokens.ts`, `EMAIL_LINK_SECRET`). Keep
+  `tests/db/email-list.test.ts` and `email-list-sending.test.ts` passing.
 - Platform admin: `/admin` is for the people who run the suite, apart from
   any workspace role (docs/admin.md). Who is one is a hand-kept list
   (`private.platform_admins`; no screen adds to it). The pages call
