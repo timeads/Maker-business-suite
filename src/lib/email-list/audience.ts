@@ -26,6 +26,17 @@ export const SENDING_PROBLEMS: Record<string, string> = {
   no_address: "Add your postal mailing address. The law asks for one in every marketing email.",
 };
 
+/**
+ * A campaign's `problem` in words: the database's codes (it went back to
+ * draft) or the mail service's own sentence (it is waiting to try again).
+ */
+export function campaignProblemWords(problem: string): string {
+  if (problem === "class_date_gone") {
+    return "That class date was cancelled or is long past, so this class news wasn't sent.";
+  }
+  return SENDING_PROBLEMS[problem] ?? problem;
+}
+
 export const SUBSCRIBER_STATUSES = [
   "pending",
   "subscribed",

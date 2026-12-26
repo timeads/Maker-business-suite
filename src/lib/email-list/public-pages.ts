@@ -98,32 +98,45 @@ export const SIGNUP_LIMITS = {
 export const limitKey = (tenantId: string, value: string) =>
   createHash("sha256").update(`${tenantId}|${value.trim().toLowerCase()}`).digest("hex");
 
+/** One rate-limit counter; false when over, or when the count can't be kept. */
+async function within(
+  admin: SupabaseClient,
+  tenantId: string,
+  rule: { kind: string; limit: number; seconds: number },
+  value: string,
+): Promise<boolean> {
+  const { data, error } = await admin.rpc("help_centre_allow", {
+    p_tenant_id: tenantId,
+    p_kind: rule.kind,
+    p_key: limitKey(tenantId, value),
+    p_limit: rule.limit,
+    p_seconds: rule.seconds,
+  });
+  return !error && data === true;
+}
+
 /**
  * Whether this sign-up is within the limits, per visitor address (when the
  * proxy in front of us told us one) and per email. If the count can't be
- * kept the answer is no: a public form never runs unmetered.
+ * kept the answer is no: a public form never runs unmetered. The
+ * workspace's daily cap is NOT counted here, so one busy visitor can't use
+ * it up for everyone: see `confirmationAllowed`.
  */
 export async function signupAllowed(
   tenantId: string,
   who: { ip: string; email: string },
   admin: SupabaseClient = getAdminClient(),
 ): Promise<boolean> {
-  const checks: [keyof typeof SIGNUP_LIMITS, string][] = [];
-  checks.push(["workspace", "all"]);
-  if (who.ip) checks.push(["ip", who.ip]);
-  checks.push(["email", who.email]);
-  for (const [which, value] of checks) {
-    const rule = SIGNUP_LIMITS[which];
-    const { data, error } = await admin.rpc("help_centre_allow", {
-      p_tenant_id: tenantId,
-      p_kind: rule.kind,
-      p_key: limitKey(tenantId, value),
-      p_limit: rule.limit,
-      p_seconds: rule.seconds,
-    });
-    if (error || data !== true) return false;
-  }
-  return true;
+  if (who.ip && !(await within(admin, tenantId, SIGNUP_LIMITS.ip, who.ip))) return false;
+  return within(admin, tenantId, SIGNUP_LIMITS.email, who.email);
+}
+
+/** The workspace's daily cap, counted only when a confirmation email is really about to go. */
+export function confirmationAllowed(
+  tenantId: string,
+  admin: SupabaseClient = getAdminClient(),
+): Promise<boolean> {
+  return within(admin, tenantId, SIGNUP_LIMITS.workspace, "all");
 }
 
 export type SignupResult =

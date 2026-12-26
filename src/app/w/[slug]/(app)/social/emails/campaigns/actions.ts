@@ -31,6 +31,8 @@ const REFUSALS: Record<string, string> = {
   needs_subject: "Give it a subject line.",
   bad_html: "This email is too big to send. Try taking some of it out.",
   too_many_campaigns: "This workspace has made a great many campaigns. Ask us to make room.",
+  request_changed:
+    "This was changed after you first pressed send. Close this and press Send… again to start fresh.",
 };
 
 function refusal(message: string | undefined): string {

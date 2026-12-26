@@ -84,12 +84,19 @@ function toPostmark(message: OutgoingMessage) {
  *  - `sent`: Postmark took it (its MessageID is kept to match bounces later).
  *  - `failed`: Postmark said no to this one (inactive or bad address, ...).
  *  - `unsure`: we asked and never heard back; it may have gone.
- *  - `retry`: Postmark plainly took nothing from the whole request, or we
- *    never reached it; safe to try again later.
+ *  - `retry`: Postmark plainly took nothing from the whole request for now
+ *    (too fast, down for maintenance), or we never reached it; safe to try
+ *    again later.
+ *  - `refused`: Postmark took nothing from the whole request and isn't
+ *    likely to change its mind (a bad token, a stream that isn't there, a
+ *    request it won't read): tried again a few times at most, then failed.
  */
 export type BatchOutcome =
   | { outcome: "sent"; messageId: string }
-  | { outcome: "failed" | "unsure" | "retry"; detail: string };
+  | { outcome: "failed" | "unsure" | "retry" | "refused"; detail: string };
+
+/** Whole-request answers that only mean "not now". */
+const NOT_NOW = new Set([429, 503]);
 
 /** Sends up to 500 messages in one request. The answer is in the same order as `messages`. */
 export async function sendBatch(
@@ -124,9 +131,15 @@ export async function sendBatch(
     if (MAYBE_TAKEN.has(res.status)) {
       return all({ outcome: "unsure", detail: "The mail service had a problem part way through." });
     }
-    // An error for the whole request (bad token, too fast, bad request,
-    // Postmark down for maintenance): none of it was taken.
-    return all({ outcome: "retry", detail: `The mail service refused the batch (${res.status}).` });
+    // An error for the whole request: none of it was taken. Too fast or
+    // down for maintenance passes; anything else (bad token, missing stream,
+    // a request it won't read) won't by itself.
+    return NOT_NOW.has(res.status)
+      ? all({ outcome: "retry", detail: `The mail service asked us to wait (${res.status}).` })
+      : all({
+          outcome: "refused",
+          detail: `The mail service refused to send this campaign (${res.status}). We'll try again a couple of times; if it keeps refusing, ask the person who runs your workspace to check the mail settings.`,
+        });
   }
   let body: unknown;
   try {

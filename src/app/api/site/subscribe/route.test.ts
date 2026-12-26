@@ -13,6 +13,7 @@ const SECRET = "s".repeat(40);
 let origins: string[] = [];
 let open = true;
 let allowed = true;
+let dayAllowed = true;
 let signup: SignupResult = {
   ok: true,
   status: "check_email",
@@ -46,6 +47,7 @@ vi.mock("@/lib/email-list/public-pages", async (importOriginal) => {
     listConfigured: () => true,
     findListWorkspace: async (slug: string) =>
       slug === "tiernan" && open ? { id: TENANT, name: "Tiernan", slug: "tiernan" } : null,
+    confirmationAllowed: async () => dayAllowed,
     signupAllowed: async (_tenant: string, who: { ip: string; email: string }) => {
       limits.push(who);
       return allowed;
@@ -97,6 +99,7 @@ beforeEach(() => {
   origins = [ORIGIN];
   open = true;
   allowed = true;
+  dayAllowed = true;
   signup = { ok: true, status: "check_email", subscriberId: SUBSCRIBER, send: true };
   sendOutcome = "sent";
   signups.length = 0;
@@ -127,10 +130,17 @@ describe("the website's form, without JavaScript", () => {
     });
   });
 
-  it("says subscribed for someone already on the list, and sends nothing", async () => {
+  it("answers the same for someone already on the list, and sends nothing", async () => {
     signup = { ok: true, status: "subscribed", subscriberId: SUBSCRIBER, send: false };
     const res = await post({ return_to: PAGE });
-    expect(res.headers.get("location")).toBe(`${PAGE}?notice=subscribed`);
+    expect(res.headers.get("location")).toBe(`${PAGE}?notice=subscribe_check`);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing past the workspace's daily cap, which only real sends count", async () => {
+    dayAllowed = false;
+    const res = await post({ return_to: PAGE });
+    expect(res.headers.get("location")).toBe(`${PAGE}?error=failed`);
     expect(sent).toHaveLength(0);
   });
 
@@ -222,7 +232,7 @@ describe("the website's form, with fetch", () => {
     expect(res.headers.get("vary")).toBe("Origin");
 
     signup = { ok: true, status: "subscribed", subscriberId: SUBSCRIBER, send: false };
-    expect(await (await json({})).json()).toEqual({ ok: true, status: "subscribed" });
+    expect(await (await json({})).json()).toEqual({ ok: true, status: "check_email" });
   });
 
   it("gives no CORS headers to another origin", async () => {

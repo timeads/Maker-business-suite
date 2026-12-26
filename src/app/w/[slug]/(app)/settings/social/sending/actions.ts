@@ -13,6 +13,8 @@ const OOPS = "Something went wrong. Try again in a moment.";
 const SAVE_ERRORS: Record<string, string> = {
   bad_sender: "The sender address doesn't look like an email address. Check it and try again.",
   bad_reply_to: "The reply-to address doesn't look like an email address. Check it and try again.",
+  campaign_waiting:
+    "A campaign is scheduled or on its way, and it needs your postal address and this sending address. Cancel it first, or wait until it has gone.",
 };
 
 /** The signed-in owner or admin of a workspace with Social, ready to change its sending. */

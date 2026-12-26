@@ -12,6 +12,7 @@ import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../../gate";
 import { loadSending, loadSessionNames } from "./load";
 import { audienceWords, readFigures, statusBadge, type Figures } from "./shared";
+import { campaignProblemWords } from "@/lib/email-list/audience";
 
 export const metadata: Metadata = { title: "Campaigns" };
 
@@ -132,7 +133,11 @@ export default async function CampaignsPage({ params }: { params: Promise<{ slug
                         <Td>
                           <span className="flex flex-col items-start gap-1">
                             <Badge tone={badge.tone}>{badge.words}</Badge>
-                            {c.problem && <span className="text-brick text-meta">{c.problem}</span>}
+                            {c.problem && (
+                              <span className="text-brick text-meta">
+                                {campaignProblemWords(c.problem)}
+                              </span>
+                            )}
                           </span>
                         </Td>
                         <Td numeric>{f ? f.delivered.toLocaleString("en-US") : "—"}</Td>

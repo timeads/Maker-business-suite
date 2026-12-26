@@ -39,6 +39,7 @@ function fakeDb(people: number, opts: { finishFails?: boolean; audience?: object
     from_email: "",
     reply_to: "",
     held: false,
+    problem: "",
   };
   const settings = {
     mailing_address: "1 Mill Lane, Leeds",
@@ -104,10 +105,18 @@ function fakeDb(people: number, opts: { finishFails?: boolean; audience?: object
           if (!s || s.status !== "sending") continue;
           // As the database does: a refused batch costs no try, and the
           // campaign is set aside for five minutes.
-          s.status = r.outcome;
+          // As the database does: held up for a moment costs no try;
+          // refused for good counts, failing after three.
           if (r.outcome === "queued") {
+            s.status = "queued";
             s.tries = Math.max(s.tries - 1, 0);
             campaign.held = true;
+          } else if (r.outcome === "refused") {
+            s.status = s.tries >= 3 ? "failed" : "queued";
+            campaign.held = true;
+            campaign.problem = r.detail;
+          } else {
+            s.status = r.outcome;
           }
           s.message_id = r.message_id;
           s.detail = r.detail;
@@ -248,21 +257,23 @@ describe("sending list campaigns", () => {
     expect(db.sends[1].detail).toContain("Inactive recipient");
   });
 
-  it("puts a whole refused batch back for later, and stops for this tick", async () => {
+  it("puts a batch held up for a moment back without costing a try", async () => {
     const db = fakeDb(5);
-    const pm = fakePostmark(() => new Response('{"ErrorCode":10}', { status: 401 }));
+    const pm = fakePostmark(() => new Response('{"ErrorCode":0}', { status: 429 }));
     expect(await drainEmailCampaigns(db.admin, deps({ fetcher: pm.fetcher, chunk: 2 }))).toBe(0);
     expect(pm.posted).toHaveLength(1);
-    expect(db.sends.map((s) => s.status)).toEqual([
-      "queued",
-      "queued",
-      "queued",
-      "queued",
-      "queued",
-    ]);
-    // A refusal costs nobody a try, and the campaign is set aside to wait.
-    expect(db.sends.every((s) => s.tries === 0)).toBe(true);
+    expect(db.sends.every((s) => s.status === "queued" && s.tries === 0)).toBe(true);
     expect(db.campaign.held).toBe(true);
+  });
+
+  it("gives up on a batch refused for good after three tries, saying why", async () => {
+    const db = fakeDb(2);
+    const pm = fakePostmark(() => new Response('{"ErrorCode":10}', { status: 401 }));
+    for (let i = 0; i < 3; i++) {
+      await drainEmailCampaigns(db.admin, deps({ fetcher: pm.fetcher }));
+    }
+    expect(db.sends.map((s) => s.status)).toEqual(["failed", "failed"]);
+    expect(db.campaign.problem).toContain("refused");
   });
 
   it("marks a batch unsure when we never heard back, and never sends it again", async () => {

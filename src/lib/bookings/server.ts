@@ -44,6 +44,7 @@ import {
 import { WEBSITE_KEY, parseWebsite, returnToWith, type Website } from "./website";
 import { WORDS_KEY, bookingEmail, parseEmailWords, type EmailWords } from "./words";
 import { classFeedAnswer, type ClassFeedAnswer, type ClassFeedRow } from "./class-feed";
+import { bookersJoinList } from "../email-list/public";
 
 /**
  * Server-only. The public booking pages have no database access of their
@@ -471,7 +472,11 @@ export async function getClassFeed(
   if (tenant) {
     const { data, error } = await admin.rpc("public_class_feed", { p_tenant_id: tenant.id });
     if (error) throw new Error(`Could not load classes: ${error.message}`);
-    answer = classFeedAnswer((data ?? []) as ClassFeedRow[], tenant.currency);
+    answer = classFeedAnswer(
+      (data ?? []) as ClassFeedRow[],
+      tenant.currency,
+      await bookersJoinList(tenant.id, admin),
+    );
   }
   if (classFeedMemo.size > 500) classFeedMemo.clear();
   classFeedMemo.set(slug, { at: now, answer });

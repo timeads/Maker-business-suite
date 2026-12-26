@@ -13,6 +13,7 @@ import { socialAccess } from "../../../gate";
 import { loadSending, loadSessionNames } from "../load";
 import { audienceWords, people, readFigures, statusBadge } from "../shared";
 import { CancelCampaign } from "./cancel-button";
+import { campaignProblemWords } from "@/lib/email-list/audience";
 
 export const metadata: Metadata = { title: "Campaign" };
 
@@ -120,7 +121,9 @@ export default async function CampaignPage({
             <Badge tone={badge.tone}>{badge.words}</Badge>
             {whenLine && <span className="text-muted-foreground text-sm">{whenLine}</span>}
           </div>
-          {campaign.problem && <p className="text-brick text-sm">{campaign.problem}</p>}
+          {campaign.problem && (
+            <p className="text-brick text-sm">{campaignProblemWords(campaign.problem)}</p>
+          )}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted-foreground">Who it goes to</dt>
             <dd>

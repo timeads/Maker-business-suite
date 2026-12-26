@@ -7,6 +7,7 @@ import {
   listConfigured,
   returnToKeepingFragment,
   senderSettings,
+  confirmationAllowed,
   signupAllowed,
   trustedVisitor,
   websiteSignup,
@@ -24,21 +25,23 @@ import { emailSchema } from "@/lib/validation";
  * Without JavaScript the answer is a 303 back to `return_to` (only when its
  * origin is one the business listed under Settings → Bookings → Your
  * website, the same list booking forms use) with `?notice=subscribe_check`,
- * `?notice=subscribed`, `?error=email` or `?error=failed`, keeping its
- * `#fragment`; otherwise to our own /subscribe/thanks.
+ * `?error=email` or `?error=failed`, keeping its `#fragment`; otherwise to
+ * our own /subscribe/thanks. (`?notice=subscribed` is part of the contract
+ * but never sent: see below.)
  *
  * With `Accept: application/json` the answer is
- * `{ ok: true, status: "check_email" | "subscribed" }` or
+ * `{ ok: true, status: "check_email" }` or
  * `{ ok: false, error: "email" | "failed" | "busy" }`, with CORS headers only
  * for the business's own origins.
  *
- * Never says more than check_email / subscribed about an address: someone
- * pending or who stopped gets check_email, and a confirmation email.
+ * Always "check_email", whoever it is: the form never says whether an
+ * address is on the list. A new or pending person (or one who stopped) gets
+ * a confirmation email, at most three in all; someone already subscribed
+ * gets nothing.
  */
 
 type Outcome =
-  | { ok: true; status: "check_email" | "subscribed" }
-  | { ok: false; error: "email" | "failed" | "busy" };
+  { ok: true; status: "check_email" } | { ok: false; error: "email" | "failed" | "busy" };
 
 const ERROR_STATUS = { email: 400, busy: 429, failed: 503 } as const;
 
@@ -107,7 +110,7 @@ export async function POST(request: Request) {
       });
     }
     const query: Record<string, string> = outcome.ok
-      ? { notice: outcome.status === "subscribed" ? "subscribed" : "subscribe_check" }
+      ? { notice: "subscribe_check" }
       : { error: outcome.error === "email" ? "email" : "failed" };
     const to = returnTo
       ? returnToKeepingFragment(returnTo, query, rawReturnTo)
@@ -158,6 +161,7 @@ export async function POST(request: Request) {
     if (!result.ok) return answer(result);
 
     if (result.send) {
+      if (!(await confirmationAllowed(tenant.id))) return answer({ ok: false, error: "busy" });
       const sent = await sendConfirmEmail({
         workspaceName: tenant.name,
         sender: await senderSettings(tenant.id),
@@ -169,7 +173,9 @@ export async function POST(request: Request) {
         return answer({ ok: false, error: "failed" });
       }
     }
-    return answer({ ok: true, status: result.status });
+    // Always the same answer, whether or not they were on the list already:
+    // the form never tells anyone who is on it.
+    return answer({ ok: true, status: "check_email" });
   } catch (error) {
     console.error("List sign-up failed", error instanceof Error ? error.message : error);
     return answer({ ok: false, error: "failed" });

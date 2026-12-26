@@ -54,8 +54,14 @@ draft → scheduled → sending → sent (or canceled). Audiences
 - **booked**: subscribed people with a confirmed booking
 - **tag**: subscribed people with a tag
 - **session**: one class date's confirmed bookings, for news about that class
-  only. It goes even to people who unsubscribed from marketing, never to a
-  bounced or complained address. The dialog offers no sales prompt for it.
+  only, and only for a date that isn't cancelled, from two weeks back to
+  three months ahead (checked when it's saved and again when it starts). It
+  goes even to people who unsubscribed from marketing, but never to a
+  booking that said no to emails, a bounced or complained address, or
+  someone who unsubscribed from an earlier class-news email
+  (`subscribers.no_class_news`: the unsubscribe link in class news is
+  honoured for class news too, until they sign up again themselves). The
+  dialog offers no sales prompt for it.
 
 A campaign can't be scheduled until the sender's domain is verified (DKIM
 and Return-Path) and a postal address is set (`email_sending_problem`); the
@@ -69,8 +75,11 @@ problem if not. Times are picked on the workspace's own clock
 `start_email_campaign` (writes one `email_campaign_sends` row per address,
 unique per campaign and address) → `claim_email_campaign_sends` hands each
 out ONCE → Postmark batch API on the Broadcast stream → `finish_email_campaign_sends`.
-A send we never heard back about is "unsure" and never sent again; a batch
-Postmark plainly refused as a whole goes back to the queue (three tries).
+A send we never heard back about is "unsure" and never sent again. A batch
+Postmark plainly took none of goes back to the queue: held up for a moment
+(429, 503, unreachable) costs nobody a try and the campaign waits five
+minutes; refused for good (a bad key, a missing stream) counts a try, fails
+after three, and the campaign waits half an hour with the reason shown.
 Batches of up to 100, a pause between them and a cap per loop.
 
 Each email (`campaignMessage`, `lib/email-list/message.ts`): the reader's own
@@ -90,7 +99,10 @@ and expire after seven days.
   Domains API (`POSTMARK_ACCOUNT_TOKEN`, `lib/email-list/domain.ts`) with its
   Return-Path on `pm-bounces.<domain>`, so the domain's MX (and any email
   forwarding) is untouched. Settings shows the DKIM TXT and Return-Path CNAME
-  and "Check again". One workspace per domain.
+  and "Check again". One workspace per domain (`private.email_sending_domains`):
+  a verified domain stays with its workspace for good; an unverified one is
+  held for seven days, then whoever sets it up next takes it, so nobody can
+  sit on someone else's domain.
 - The Broadcast stream's webhook (`/api/webhooks/postmark/broadcast`, HTTP
   Basic `postmark:POSTMARK_LIST_WEBHOOK_SECRET`) queues Bounce, SpamComplaint,
   SubscriptionChange, Delivery, Open and Click; the worker applies them
@@ -103,14 +115,24 @@ and expire after seven days.
 (optional), `return_to` (only to the workspace's website origins, the same
 list as bookings), honeypot `website` (must be empty).
 
-- Without JS: 303 to `{return_to}?notice=subscribe_check` |
-  `?notice=subscribed` | `?error=email` | `?error=failed`, keeping any
-  `#fragment`.
-- With `Accept: application/json`: `{ok: true, status: "check_email" | "subscribed"}`
-  or `{ok: false, error}`, CORS for the allowed origins only.
-- Rate-limited per visitor, per address and per workspace per day. Only
-  "check_email" or "subscribed" is ever told.
+- Without JS: 303 to `{return_to}?notice=subscribe_check` | `?error=email` |
+  `?error=failed`, keeping any `#fragment`. (`?notice=subscribed` is in the
+  contract but never sent.)
+- With `Accept: application/json`: `{ok: true, status: "check_email"}` or
+  `{ok: false, error: "email" | "busy" | "failed"}` (400 / 429 / 503), CORS
+  for the allowed origins only.
+- Always "check_email", whoever it is: the form never says whether an address
+  is on the list. Someone already subscribed gets nothing; anyone else gets a
+  confirmation email, at most three ever, ten minutes apart.
+- Rate-limited per visitor and per address; the workspace's daily cap counts
+  only confirmation emails really sent, so one visitor can't use it up.
 - Sign-ups are refused ("failed") until the workspace's own domain is
   verified and its postal address set: the confirmation email only ever
   comes from the workspace's own domain, and carries nothing the visitor
   typed.
+
+## Class feed
+
+`GET /api/book/classes` also carries `joins_list`: true exactly when "Add
+people who book to my list" is on, so the business's website shows the same
+notice line on its booking forms.

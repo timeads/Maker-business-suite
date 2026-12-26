@@ -60,7 +60,7 @@ type Campaign = {
 type Settings = { mailing_address: string; track_opens: boolean; track_clicks: boolean };
 type Result = {
   id: string;
-  outcome: "sent" | "failed" | "unsure" | "queued";
+  outcome: "sent" | "failed" | "unsure" | "queued" | "refused";
   message_id?: string;
   detail: string;
 };
@@ -283,11 +283,16 @@ export async function drainEmailCampaigns(
       sentCount += sent;
       console.log(
         `campaign ${campaign.id}: ${sent} sent, ${count("failed")} failed, ` +
-          `${count("unsure")} unsure, ${count("queued")} put back`,
+          `${count("unsure")} unsure, ${count("queued") + count("refused")} put back`,
       );
       // Postmark took nothing from the whole batch: leave the rest for a
       // later tick rather than hammering it.
-      if (ready.length > 0 && outcomes.every((o) => o.outcome === "retry")) return sentCount;
+      if (
+        ready.length > 0 &&
+        outcomes.every((o) => o.outcome === "retry" || o.outcome === "refused")
+      ) {
+        return sentCount;
+      }
     }
   }
   return sentCount;

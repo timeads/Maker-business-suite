@@ -1092,3 +1092,177 @@ describe("what the review asked for", () => {
     ).rejects.toMatchObject(DENIED);
   });
 });
+
+describe("what the second review asked for", () => {
+  let tenantC: string;
+  let serviceC: string;
+
+  beforeAll(async () => {
+    tenantC = await tenantFor(alice, "C Studio");
+    serviceC = await workshop(alice, tenantC);
+    await saveSettings(tenantC, alice, "hi@c-review.com", "3 Main St");
+    await noteDomain(tenantC, "c-review.com");
+  });
+
+  const saveClassNews = (sessionId: string) =>
+    as<{ id: string }>(
+      alice,
+      "select public.save_email_campaign($1, null, null, 'Parking', '', $2::jsonb, '<p>Hi</p>') as id",
+      [tenantC, JSON.stringify({ kind: "session", session_id: sessionId })],
+    ).then((r) => r[0].id);
+
+  it("class news is only for a class date that's on, and to bookers who take emails", async () => {
+    const soonDate = await date(alice, serviceC, 24);
+    await booking(tenantC, soonDate, "takes@example.com");
+    await booking(tenantC, soonDate, "no-emails@example.com", { optIn: false });
+    expect(await audienceCount({ kind: "session", session_id: soonDate }, alice, tenantC)).toBe(1);
+    const farDate = await date(alice, serviceC, 24 * 200);
+    await expect(saveClassNews(farDate)).rejects.toThrow(/bad_audience/);
+    const old = await date(alice, serviceC, 24);
+    await owner("update public.sessions set starts_at = now() - interval '60 days' where id = $1", [
+      old,
+    ]);
+    await expect(saveClassNews(old)).rejects.toThrow(/bad_audience/);
+    // A date cancelled after scheduling sends nothing.
+    const later = await date(alice, serviceC, 48);
+    await booking(tenantC, later, "later@example.com");
+    const id = await saveClassNews(later);
+    await as(alice, "select public.schedule_email_campaign($1, $2, null)", [tenantC, id]);
+    await owner("update public.sessions set cancelled_at = now() where id = $1", [later]);
+    const [{ s }] = await service<{ s: string }>("select public.start_email_campaign($1) as s", [
+      id,
+    ]);
+    expect(s).toBe("draft");
+    const [{ problem: why }] = await owner<{ problem: string }>(
+      "select problem from public.email_campaigns where id = $1",
+      [id],
+    );
+    expect(why).toBe("class_date_gone");
+  });
+
+  it("unsubscribing from a class-news email stops class news too", async () => {
+    const d = await date(alice, serviceC, 30);
+    await booking(tenantC, d, "classonly@example.com");
+    const id = await saveClassNews(d);
+    await as(alice, "select public.schedule_email_campaign($1, $2, null)", [tenantC, id]);
+    await service("select public.start_email_campaign($1)", [id]);
+    const [{ id: sendId }] = await owner<{ id: string }>(
+      "select id from public.email_campaign_sends where campaign_id = $1",
+      [id],
+    );
+    await service("select public.list_unsubscribe_send($1)", [sendId]);
+    expect((await subOf(tenantC, "classonly@example.com"))!.status).toBe("unsubscribed");
+    expect(await audienceCount({ kind: "session", session_id: d }, alice, tenantC)).toBe(0);
+    // Signing up again and confirming brings class news back.
+    const [{ r }] = await service<{ r: { subscriber_id: string } }>(
+      "select public.list_website_signup($1, 'classonly@example.com', '', 'web') as r",
+      [tenantC],
+    );
+    await service("select public.list_confirm_subscriber($1, $2)", [tenantC, r.subscriber_id]);
+    expect(await audienceCount({ kind: "session", session_id: d }, alice, tenantC)).toBe(1);
+  });
+
+  it("sends at most three confirmation emails to one person", async () => {
+    const sends: boolean[] = [];
+    for (let i = 0; i < 5; i++) {
+      await owner(
+        "update public.subscribers set confirm_sent_at = now() - interval '1 hour' where tenant_id = $1 and email = 'often@example.com'",
+        [tenantC],
+      );
+      const [{ r }] = await service<{ r: { send: boolean; status: string } }>(
+        "select public.list_website_signup($1, 'often@example.com', '', 'web') as r",
+        [tenantC],
+      );
+      sends.push(r.send);
+      expect(r.status).toBe("check_email");
+    }
+    expect(sends).toEqual([true, true, true, false, false]);
+  });
+
+  it("won't take the postal address or sending domain away from a waiting campaign", async () => {
+    // Earlier tests' campaigns here are done with.
+    await owner(
+      "update public.email_campaigns set status = 'sent' where tenant_id = $1 and status in ('scheduled', 'sending')",
+      [tenantC],
+    );
+    const id = await as<{ id: string }>(
+      alice,
+      "select public.save_email_campaign($1, null, null, 'News', '', '{\"kind\":\"all\"}'::jsonb, '<p>Hi</p>') as id",
+      [tenantC],
+    ).then((r) => r[0].id);
+    await as(alice, "select public.schedule_email_campaign($1, $2, $3)", [tenantC, id, soon(5)]);
+    await expect(saveSettings(tenantC, alice, "hi@c-review.com", "")).rejects.toThrow(
+      /campaign_waiting/,
+    );
+    await expect(saveSettings(tenantC, alice, "hi@other-domain.com", "3 Main St")).rejects.toThrow(
+      /campaign_waiting/,
+    );
+    await saveSettings(tenantC, alice, "hi@c-review.com", "4 Main St");
+    await as(alice, "select public.cancel_email_campaign($1, $2)", [tenantC, id]);
+    await saveSettings(tenantC, alice, "hi@c-review.com", "");
+    await saveSettings(tenantC, alice, "hi@c-review.com", "3 Main St");
+  });
+
+  it("refuses the same press with a different email, subject or audience", async () => {
+    const key = "7b2c3d4e-5f60-4a71-8b92-a3b4c5d6e7f8";
+    const save = (subject: string) =>
+      as<{ id: string }>(
+        alice,
+        "select public.save_email_campaign($1, null, null, $2, '', '{\"kind\":\"all\"}'::jsonb, '<p>Hi</p>', $3) as id",
+        [tenantC, subject, key],
+      );
+    await save("Spring");
+    await expect(save("Summer")).rejects.toThrow(/request_changed/);
+  });
+
+  it("nobody can sit on an unverified domain, and a verified one stays put", async () => {
+    // B sets up a domain it doesn't own and never verifies it.
+    await noteDomain(tenantB, "squatted.com", false, false);
+    await expect(noteDomain(tenantA, "squatted.com", false, false)).rejects.toThrow(/domain_taken/);
+    // A week on, the real owner takes it over, and once verified keeps it.
+    await db.query(
+      "update private.email_sending_domains set claimed_at = now() - interval '8 days' where domain = 'squatted.com'",
+    );
+    await noteDomain(tenantA, "squatted.com", true, true);
+    await db.query(
+      "update private.email_sending_domains set claimed_at = now() - interval '30 days' where domain = 'squatted.com'",
+    );
+    await expect(noteDomain(tenantB, "squatted.com", true, true)).rejects.toThrow(/domain_taken/);
+    const [{ who }] = await service<{ who: string }>(
+      "select public.email_domain_claimant('squatted.com', -1) as who",
+    );
+    expect(who).toBe(tenantA);
+  });
+
+  it("matches a Postmark event by our own send id when the message id was never written", async () => {
+    const d = await date(alice, serviceC, 36);
+    await booking(tenantC, d, "lost@example.com");
+    const id = await saveClassNews(d);
+    await as(alice, "select public.schedule_email_campaign($1, $2, null)", [tenantC, id]);
+    await service("select public.start_email_campaign($1)", [id]);
+    const [{ id: sendId }] = await service<{ id: string }>(
+      "select id from public.claim_email_campaign_sends($1, 10)",
+      [id],
+    );
+    // The send's answer was lost, so it has no message id.
+    const event = (email: string) => ({
+      RecordType: "Bounce",
+      Type: "HardBounce",
+      MessageID: "never-written",
+      Email: email,
+      Metadata: { campaign: id, send: sendId },
+    });
+    await service("select public.enqueue_postmark_list_event('meta-1', $1::jsonb)", [
+      JSON.stringify(event("someone-else@example.com")),
+    ]);
+    await service("select public.enqueue_postmark_list_event('meta-2', $1::jsonb)", [
+      JSON.stringify(event("lost@example.com")),
+    ]);
+    await service("select public.apply_postmark_list_events(10)");
+    const outcomes = await db.query<{ id: string; outcome: string }>(
+      "select id, outcome from private.postmark_list_events where id in ('meta-1', 'meta-2') order by id",
+    );
+    expect(outcomes.rows.map((r) => r.outcome)).toEqual(["not ours", "bounced"]);
+    expect((await subOf(tenantC, "lost@example.com"))!.status).toBe("bounced");
+  });
+});

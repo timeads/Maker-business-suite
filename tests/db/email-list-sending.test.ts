@@ -297,6 +297,28 @@ describe("sends we lose track of", () => {
     expect(f).toMatchObject({ total: 4, sent: 3, unsure: 1, failed: 0, waiting: 0 });
   });
 
+  it("a batch refused for good fails after three tries and says why", async () => {
+    const other = await due({ kind: "all" });
+    await start(other);
+    let rows = await claim(other, 1);
+    expect(rows).toHaveLength(1);
+    const target = rows[0].id;
+    for (let i = 1; i <= 3; i++) {
+      await finish([{ id: target, outcome: "refused", detail: "The mail service refused (401)." }]);
+      const row = (await sends(other)).find((r) => r.id === target)!;
+      expect(row.status).toBe(i < 3 ? "queued" : "failed");
+      const c = await campaign(other);
+      expect(c.problem).toContain("refused");
+      const listed = await service<{ id: string }>("select id from public.due_email_campaigns(50)");
+      expect(listed.map((r) => r.id)).not.toContain(other);
+      if (i < 3) {
+        rows = await claim(other, 1);
+        expect(rows[0].id).toBe(target);
+      }
+    }
+    await db.query("update public.email_campaigns set status = 'canceled' where id = $1", [other]);
+  });
+
   it("a campaign set aside by the worker isn't due until its time comes", async () => {
     const other = await due({ kind: "all" });
     await service("select public.hold_email_campaign($1, 3600)", [other]);

@@ -97,11 +97,14 @@ describe("sendBatch", () => {
     });
   });
 
-  it("retries a batch Postmark refused as a whole, before taking any of it", async () => {
-    for (const status of [401, 422, 429, 503]) {
+  it("tells a batch refused for now from one refused for good, before taking any of it", async () => {
+    for (const status of [429, 503]) {
       const { fetcher } = fakeFetch([new Response("{}", { status })]);
-      const out = await sendBatch([message("a@x.com")], fetcher);
-      expect(out[0].outcome).toBe("retry");
+      expect((await sendBatch([message("a@x.com")], fetcher))[0].outcome).toBe("retry");
+    }
+    for (const status of [400, 401, 403, 422]) {
+      const { fetcher } = fakeFetch([new Response("{}", { status })]);
+      expect((await sendBatch([message("a@x.com")], fetcher))[0].outcome).toBe("refused");
     }
   });
 
