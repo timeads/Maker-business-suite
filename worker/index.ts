@@ -12,6 +12,8 @@
  *  - send booking texts through each workspace's own Twilio, and take STOPs off
  *  - keep places on Eventbrite in step, and book the orders Eventbrite tells us about
  *  - publish scheduled social posts
+ *  - send "Your list" email campaigns through Postmark's Broadcast stream, a few
+ *    batches a tick, and apply Postmark's bounces, complaints and unsubscribes
  *  - ask UPS where incoming stock orders are, a few parcels at a time
  *  - look at Michaels for workspaces that sell there (sends stock and prices only once live)
  *  - read supplier emails into supplier balances (Gmail looks, and bills forwarded in)
@@ -113,6 +115,7 @@ import { carrierResult } from "../src/lib/stock/tracking";
 import { getAdminClient, withTenant } from "../src/lib/supabase/admin";
 import { drainTextOptOuts } from "../src/lib/texts/opt-out";
 import { drainBookingTexts } from "../src/lib/texts/sends";
+import { drainEmailCampaigns } from "../src/lib/email-list/sender";
 import { drainEventbriteMoves, drainEventbriteNewEvents } from "../src/lib/eventbrite/new-events";
 import { drainEventbriteOrders, drainEventbritePushes } from "../src/lib/eventbrite/worker";
 import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
@@ -1435,6 +1438,18 @@ async function purgeExpiredTenants() {
   if (data) console.log(`purged ${data} expired workspace(s)`);
 }
 
+/**
+ * Postmark's word on list emails (bounces, complaints, unsubscribes, opens):
+ * applied before campaigns are sent, so someone who just left isn't sent to.
+ */
+async function applyListEvents(): Promise<number> {
+  const { data, error } = await getAdminClient().rpc("apply_postmark_list_events", {
+    p_limit: 200,
+  });
+  if (error) throw new Error(`Could not apply list events: ${error.message}`);
+  return typeof data === "number" ? data : 0;
+}
+
 /** Runs a task so that one failing job never stops the others. */
 async function attempt<T>(task: () => Promise<T>, fallback: T): Promise<T> {
   try {
@@ -1470,6 +1485,8 @@ async function main() {
       (await attempt(() => removeQueuedFiles(getAdminClient()), 0)) +
       (await attempt(() => removeQueuedHelpPictures(getAdminClient()), 0)) +
       (await attempt(drainSocialPosts, 0)) +
+      (await attempt(applyListEvents, 0)) +
+      (await attempt(() => drainEmailCampaigns(getAdminClient()), 0)) +
       (await attempt(drainStockReceipts, 0)) +
       (await attempt(drainShipmentUndos, 0)) +
       (await attempt(drainShipments, 0)) +

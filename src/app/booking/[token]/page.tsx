@@ -12,6 +12,7 @@ import {
   getSessionAvailability,
 } from "@/lib/bookings/server";
 import { formatWhen, isUpcoming } from "@/lib/bookings/slots";
+import { getListNotice } from "@/lib/email-list/public";
 
 export const metadata: Metadata = {
   title: "Your booking",
@@ -54,6 +55,8 @@ export default async function ManageBookingPage({
         )
       : [];
   const note = NOTES[query.note ?? ""];
+  // Just booked: say again that they'll hear news, when the business adds people who book.
+  const listNotice = query.new === "1" && confirmed ? await getListNotice(booking.tenant_id) : null;
   const when = formatWhen(booking.starts_at, booking.ends_at, booking.timezone);
 
   const heading = booking.session_cancelled
@@ -84,6 +87,7 @@ export default async function ManageBookingPage({
           you might need to change or cancel.
         </p>
       )}
+      {listNotice && <p className="text-muted-foreground text-xs">{listNotice}</p>}
 
       <Card>
         <CardHeader>

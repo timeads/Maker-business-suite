@@ -15,6 +15,7 @@ import {
   getTextOffer,
 } from "@/lib/bookings/server";
 import { formatDay, formatTime, formatWhen } from "@/lib/bookings/slots";
+import { getListNotice } from "@/lib/email-list/public";
 import { BookingShell, NOTICES, durationLabel, priceWords } from "../../shell";
 
 export const metadata: Metadata = { title: "Book", robots: { index: false } };
@@ -50,10 +51,11 @@ export default async function ServicePage({
     return q ? `${base}?${q}` : base;
   };
 
-  const [form, payout, texts] = await Promise.all([
+  const [form, payout, texts, listNotice] = await Promise.all([
     getBookingForm(tenant.id),
     service.price_cents > 0 ? getLivePayoutAccount(tenant.id) : null,
     getTextOffer(tenant.id),
+    getListNotice(tenant.id),
   ]);
   const canPay = service.price_cents === 0 || Boolean(payout?.ready);
   const message = NOTICES[query.error ?? ""] ?? NOTICES[query.notice ?? ""];
@@ -269,6 +271,7 @@ export default async function ServicePage({
           <Button type="submit" className="sm:w-fit">
             {service.price_cents > 0 ? "Continue to payment" : "Book now"}
           </Button>
+          {listNotice && <p className="text-muted-foreground -mt-3 text-xs">{listNotice}</p>}
         </form>
       )}
     </BookingShell>

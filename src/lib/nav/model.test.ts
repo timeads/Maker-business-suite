@@ -297,6 +297,8 @@ describe("buildNav: each tool's menu", () => {
       "Instagram grid",
       "Assets",
       "Emails",
+      "Your list",
+      "Campaigns",
       "Projects",
       "Results",
       "Plan",
@@ -310,6 +312,10 @@ describe("buildNav: each tool's menu", () => {
       "Workshops & dates",
     );
     expect(placeName(tool(tools, "social"), at("social/setup"))).toBe("Set up");
+    // The list and its campaigns light their own rows, not "Emails".
+    expect(placeName(tool(tools, "social"), at("social/emails"))).toBe("Emails");
+    expect(placeName(tool(tools, "social"), at("social/emails/list"))).toBe("Your list");
+    expect(placeName(tool(tools, "social"), at("social/emails/campaigns/abc"))).toBe("Campaigns");
     // Everyone with the tool walks it; what only owners and admins can do says so.
     const member = buildNav(viewer({ manager: false }));
     expect(labels(tool(member, "bookings"))).toContain("Set up");

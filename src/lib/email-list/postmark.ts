@@ -15,7 +15,20 @@ const API = "https://api.postmarkapp.com";
 /** Postmark takes at most 500 messages in one batch. */
 export const BATCH_LIMIT = 500;
 /** Failures that happen before a byte leaves, so nothing can have been sent. */
-const NEVER_LEFT = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"]);
+const NEVER_LEFT = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"]);
+/**
+ * How long we wait for Postmark. A request still open after this is given up
+ * on and counts as "unsure" (it may have gone), so a hung connection can't
+ * stall the worker.
+ */
+const SEND_TIMEOUT_MS = 60_000;
+const ACCOUNT_TIMEOUT_MS = 20_000;
+/**
+ * Whole-request answers that can come after Postmark had already started on
+ * the batch (its own error, or a gateway giving up on it): we can't know
+ * nothing went, so these are "unsure", never tried again.
+ */
+const MAYBE_TAKEN = new Set([500, 502, 504]);
 
 export type Fetcher = typeof fetch;
 
@@ -98,6 +111,7 @@ export async function sendBatch(
         "X-Postmark-Server-Token": token,
       },
       body: JSON.stringify(messages.map(toPostmark)),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
   } catch (error) {
     const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
@@ -106,9 +120,12 @@ export async function sendBatch(
       : all({ outcome: "unsure", detail: "We never heard back from the mail service." });
   }
   if (!res.ok) {
-    // An error for the whole request (bad token, too fast, Postmark down):
-    // none of it was taken.
     console.error(`List batch refused: Postmark responded ${res.status}`);
+    if (MAYBE_TAKEN.has(res.status)) {
+      return all({ outcome: "unsure", detail: "The mail service had a problem part way through." });
+    }
+    // An error for the whole request (bad token, too fast, bad request,
+    // Postmark down for maintenance): none of it was taken.
     return all({ outcome: "retry", detail: `The mail service refused the batch (${res.status}).` });
   }
   let body: unknown;
@@ -150,6 +167,7 @@ export async function sendOne(
         "X-Postmark-Server-Token": token,
       },
       body: JSON.stringify(toPostmark(message)),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
   } catch (error) {
     const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
@@ -238,6 +256,7 @@ async function account(
         "X-Postmark-Account-Token": token,
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
     });
   } catch {
     throw new PostmarkAccountError(0, "We couldn't reach Postmark. Try again in a moment.");
@@ -290,6 +309,21 @@ export async function createDomain(
     await account(
       "/domains",
       { method: "POST", body: { Name: name, ReturnPathDomain: returnPath } },
+      fetcher,
+    ),
+  );
+}
+
+/** Sets a domain's Return-Path (for a domain added earlier without one). */
+export async function setReturnPath(
+  id: number,
+  returnPath: string,
+  fetcher: Fetcher = fetch,
+): Promise<PostmarkDomain> {
+  return readDomain(
+    await account(
+      `/domains/${id}`,
+      { method: "PUT", body: { ReturnPathDomain: returnPath } },
       fetcher,
     ),
   );

@@ -60,6 +60,11 @@ create policy "only people with the tool read it" on public.email_list_settings 
   using (tenant_id in (select private.tool_tenant_ids(array['social']::text[])));
 create trigger tool_write_guard before insert or update or delete on public.email_list_settings
   for each row execute function private.tool_write_guard('social');
+-- One workspace per sending domain: nobody can send as another workspace's domain.
+create unique index email_list_settings_domain_idx on public.email_list_settings (domain)
+  where domain <> '';
+create unique index email_list_settings_postmark_domain_idx
+  on public.email_list_settings (postmark_domain_id) where postmark_domain_id is not null;
 revoke all on public.email_list_settings from public, anon, authenticated, service_role;
 grant select on public.email_list_settings to authenticated, service_role;
 
@@ -234,6 +239,8 @@ create table public.subscribers (
   confirm_sent_at timestamptz,
   unsubscribed_at timestamptz,
   tags text[] not null default '{}' check (cardinality(tags) <= 30),
+  -- A line from the business about this person (e.g. from a spreadsheet).
+  notes text not null default '' check (char_length(notes) <= 500),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (tenant_id, email)
@@ -454,25 +461,35 @@ $$;
 revoke all on function public.add_list_subscriber(uuid, text, text, text[], boolean) from public, anon;
 grant execute on function public.add_list_subscriber(uuid, text, text, text[], boolean) to authenticated;
 
--- Brings people across from a spreadsheet: p_rows is [{email, name?, tags?}].
--- With p_dry_run nothing is written and the same counts come back, for the
--- preview. Needs the same tick as adding by hand. People who unsubscribed,
--- bounced or complained are left alone and counted.
+-- Brings people across from a spreadsheet: p_rows is
+-- [{email, name?, tags?: [text], notes?}]. Needs the same tick as adding by
+-- hand AND where they agreed (p_consent_text, e.g. "Sign-up sheet at
+-- classes, 2025"), kept as each new person's consent_text. Only NEW people
+-- are written: someone already on the list is left exactly as they are, and
+-- someone who unsubscribed, bounced or complained is never re-added. So the
+-- same file again changes nothing. Nothing is ever sent. With p_dry_run
+-- nothing is written and the same answer comes back, for the preview:
+--   {added, unchanged, stopped: [{row, email, status}], bad: [{row, reason}], twice}
+-- where row is the 1-based position in p_rows.
 create function public.import_list_subscribers(
-  p_tenant_id uuid, p_rows jsonb, p_tags text[], p_consent boolean, p_dry_run boolean)
+  p_tenant_id uuid, p_rows jsonb, p_tags text[], p_consent boolean, p_consent_text text,
+  p_dry_run boolean)
 returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_row jsonb;
+  v_at int := 0;
+  v_raw text;
   v_email text;
   v_status text;
   v_seen text[] := '{}';
   v_added int := 0;
-  v_updated int := 0;
-  v_stopped int := 0;
-  v_bad int := 0;
+  v_unchanged int := 0;
+  v_stopped jsonb := '[]'::jsonb;
+  v_bad jsonb := '[]'::jsonb;
   v_twice int := 0;
+  v_where text := left(btrim(regexp_replace(coalesce(p_consent_text, ''), '\s+', ' ', 'g')), 300);
   v_who text := (select u.email from auth.users u where u.id = (select auth.uid()));
   v_tags text[];
 begin
@@ -481,13 +498,22 @@ begin
   if not coalesce(p_consent, false) then
     raise exception 'needs_consent' using errcode = '22023';
   end if;
+  if v_where = '' then
+    raise exception 'needs_consent_text' using errcode = '22023';
+  end if;
   if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 5000 then
     raise exception 'too_many_rows' using errcode = '22023';
   end if;
   for v_row in select * from jsonb_array_elements(p_rows) loop
-    v_email := private.plain_email(v_row ->> 'email');
+    v_at := v_at + 1;
+    v_raw := btrim(coalesce(v_row ->> 'email', ''));
+    if v_raw = '' then
+      v_bad := v_bad || jsonb_build_object('row', v_at, 'reason', 'empty');
+      continue;
+    end if;
+    v_email := private.plain_email(v_raw);
     if v_email is null then
-      v_bad := v_bad + 1;
+      v_bad := v_bad || jsonb_build_object('row', v_at, 'reason', 'not_an_email');
       continue;
     end if;
     if v_email = any (v_seen) then
@@ -495,46 +521,42 @@ begin
       continue;
     end if;
     v_seen := v_seen || v_email;
+    select s.status into v_status from public.subscribers s
+    where s.tenant_id = p_tenant_id and s.email = v_email;
+    if found and private.list_stopped(v_status) then
+      v_stopped := v_stopped || jsonb_build_object('row', v_at, 'email', v_email, 'status', v_status);
+      continue;
+    elsif found then
+      v_unchanged := v_unchanged + 1;
+      continue;
+    end if;
+    v_added := v_added + 1;
+    if coalesce(p_dry_run, true) then
+      continue;
+    end if;
     v_tags := private.clean_tags(coalesce(p_tags, '{}') || coalesce(
       (select array_agg(x) from jsonb_array_elements_text(
          case when jsonb_typeof(v_row -> 'tags') = 'array' then v_row -> 'tags' else '[]'::jsonb end) x),
       '{}'));
-    select s.status into v_status from public.subscribers s
-    where s.tenant_id = p_tenant_id and s.email = v_email;
-    if found and private.list_stopped(v_status) then
-      v_stopped := v_stopped + 1;
-      continue;
-    end if;
-    if found then v_updated := v_updated + 1; else v_added := v_added + 1; end if;
-    if coalesce(p_dry_run, true) then
-      continue;
-    end if;
-    insert into public.subscribers as s
-      (tenant_id, email, name, status, source, consent_at, consent_text, tags)
+    insert into public.subscribers
+      (tenant_id, email, name, status, source, consent_at, consent_text, tags, notes)
     values (p_tenant_id, v_email, left(btrim(coalesce(v_row ->> 'name', '')), 120), 'subscribed',
             'import', now(),
-            left('Brought across from a spreadsheet by ' || coalesce(v_who, 'a teammate')
-                 || ', who ticked "They agreed to hear from you".', 500),
-            v_tags)
-    on conflict (tenant_id, email) do update
-      set name = case when s.name = '' then excluded.name else s.name end,
-          tags = private.clean_tags(s.tags || excluded.tags),
-          status = 'subscribed',
-          consent_at = case when s.status = 'pending' then excluded.consent_at else s.consent_at end,
-          consent_text = case when s.status = 'pending' then excluded.consent_text else s.consent_text end,
-          updated_at = now()
-      where not private.list_stopped(s.status);
+            left(v_where || ' (brought across from a spreadsheet by ' || coalesce(v_who, 'a teammate')
+                 || ', who ticked "They agreed to hear from you")', 500),
+            v_tags, left(btrim(coalesce(v_row ->> 'notes', '')), 500))
+    on conflict (tenant_id, email) do nothing;
   end loop;
   if not coalesce(p_dry_run, true)
      and (select count(*) from public.subscribers s where s.tenant_id = p_tenant_id) > 100000 then
     raise exception 'list_full' using errcode = 'P0001';
   end if;
-  return jsonb_build_object('added', v_added, 'updated', v_updated, 'stopped', v_stopped,
+  return jsonb_build_object('added', v_added, 'unchanged', v_unchanged, 'stopped', v_stopped,
                             'bad', v_bad, 'twice', v_twice);
 end;
 $$;
-revoke all on function public.import_list_subscribers(uuid, jsonb, text[], boolean, boolean) from public, anon;
-grant execute on function public.import_list_subscribers(uuid, jsonb, text[], boolean, boolean) to authenticated;
+revoke all on function public.import_list_subscribers(uuid, jsonb, text[], boolean, text, boolean) from public, anon;
+grant execute on function public.import_list_subscribers(uuid, jsonb, text[], boolean, text, boolean) to authenticated;
 
 -- Adds and takes off tags for several people at once.
 create function public.tag_list_subscribers(
@@ -963,7 +985,10 @@ returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
-  perform private.require_tool(p_tenant_id, 'social');
+  -- The server (service role, no signed-in person) reads any campaign's figures.
+  if (select auth.uid()) is not null then
+    perform private.require_tool(p_tenant_id, 'social');
+  end if;
   return (
     select jsonb_build_object(
       'total', count(*),
@@ -1072,13 +1097,18 @@ begin
   update public.email_campaign_sends x
   set status = 'unsure', detail = 'We never heard back from the mail service, so we won''t send it again.'
   where x.campaign_id = v_c.id and x.status = 'sending' and x.claimed_at < now() - interval '15 minutes';
+  -- Matched by address, not subscriber_id: someone taken off the list
+  -- altogether (their row deleted) is skipped too.
   update public.email_campaign_sends x
   set status = 'skipped', detail = 'They came off the list before it was their turn.'
-  from public.subscribers s
-  where x.campaign_id = v_c.id and x.status = 'queued' and s.id = x.subscriber_id
+  where x.campaign_id = v_c.id and x.status = 'queued'
     and (case when v_c.audience ->> 'kind' = 'session'
-              then s.status in ('bounced', 'complained')
-              else s.status <> 'subscribed' end);
+              then exists (select 1 from public.subscribers s
+                           where s.tenant_id = x.tenant_id and s.email = x.email
+                             and s.status in ('bounced', 'complained'))
+              else not exists (select 1 from public.subscribers s
+                               where s.tenant_id = x.tenant_id and s.email = x.email
+                                 and s.status = 'subscribed') end);
   return query
   with next as (
     select x.id from public.email_campaign_sends x
@@ -1250,7 +1280,7 @@ begin
     update public.email_campaign_sends x set bounced_at = coalesce(x.bounced_at, now()) where x.id = v_x.id;
     -- Only an address that will never work comes off the list; a full
     -- mailbox or a delay doesn't.
-    if (p_payload ->> 'Type') not in ('HardBounce', 'BadEmailAddress', 'ManuallyDeactivated',
+    if coalesce(p_payload ->> 'Type', '') not in ('HardBounce', 'BadEmailAddress', 'ManuallyDeactivated',
                                       'SpamNotification', 'Blocked') then
       return 'soft bounce';
     end if;
