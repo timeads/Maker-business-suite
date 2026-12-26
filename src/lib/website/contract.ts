@@ -11,6 +11,7 @@
  */
 
 import { z } from "zod";
+import { MENU_LIMITS } from "./menu";
 import {
   LABEL_KEYS,
   MAX_FAQ_ITEMS,
@@ -205,6 +206,55 @@ const pagesContract = z
     }
   });
 
+/** A menu label (§4.6): not blank, at most 30 code points once trimmed. */
+const menuLabel = z
+  .string()
+  .refine((label) => label.trim() !== "", "a menu label is never blank")
+  .refine(
+    (label) => [...label.trim()].length <= MENU_LIMITS.label,
+    "a menu label is up to 30 characters (code points, trimmed)",
+  );
+const menuLink = z.string().refine(linkOk, "a link outside the contract's forms");
+
+/** A submenu item: no submenu of its own (`children` absent, null or empty; we send none). */
+const menuChild = z.strictObject({
+  id: uuid,
+  label: menuLabel,
+  link: menuLink,
+  children: z.array(z.never()).max(0).nullable().optional(),
+});
+
+const menuItem = z
+  .strictObject({
+    id: uuid,
+    label: menuLabel,
+    link: menuLink.nullable(),
+    children: z.array(menuChild).max(MENU_LIMITS.perParent),
+  })
+  .superRefine((item, ctx) => {
+    if (item.link === null && item.children.length === 0) {
+      ctx.addIssue({ code: "custom", message: "no link only on an item with a submenu" });
+    }
+  });
+
+/**
+ * The header menu (§4.6): two levels, within the limits, each id once. The
+ * suite never sends an empty one (no `menu` key instead), so at least one item.
+ */
+export const menuContract = z
+  .array(menuItem)
+  .min(1)
+  .max(MENU_LIMITS.top)
+  .superRefine((menu, ctx) => {
+    const ids = menu.flatMap((item) => [item.id, ...item.children.map((child) => child.id)]);
+    if (ids.length > MENU_LIMITS.total) {
+      ctx.addIssue({ code: "custom", message: "more than 40 menu items in all" });
+    }
+    if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) {
+      ctx.addIssue({ code: "custom", message: "a menu item's id repeats" });
+    }
+  });
+
 const labelsContract = z.strictObject(
   Object.fromEntries(LABEL_KEYS.map((key) => [key, maybe])) as Record<LabelKey, typeof maybe>,
 );
@@ -234,6 +284,7 @@ const bodyV2 = {
   pieces: z.array(piece),
   class_extras: z.array(classExtra),
   pages: pagesContract,
+  menu: menuContract.optional(),
 };
 
 /** At most one piece is the hero. */

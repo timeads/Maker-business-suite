@@ -1,0 +1,513 @@
+[
+  {
+    "parentIsTop": true,
+    "label": "Classes",
+    "link": "/#classes",
+    "ok": true,
+    "note": "top: a name and a home anchor"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Her story",
+    "link": "/#about",
+    "ok": true,
+    "note": "submenu: a name and a home anchor"
+  },
+  {
+    "parentIsTop": true,
+    "label": "",
+    "link": "/press",
+    "ok": true,
+    "note": "top: an empty name is unfinished, not refused"
+  },
+  {
+    "parentIsTop": false,
+    "label": "",
+    "link": "/press",
+    "ok": true,
+    "note": "submenu: an empty name is unfinished, not refused"
+  },
+  {
+    "parentIsTop": true,
+    "label": "   ",
+    "link": "/press",
+    "ok": true,
+    "note": "top: a name of only spaces is unfinished, not refused"
+  },
+  {
+    "parentIsTop": true,
+    "label": " 　",
+    "link": "/press",
+    "ok": true,
+    "note": "top: a name of only Unicode spaces is unfinished, not refused"
+  },
+  {
+    "parentIsTop": true,
+    "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "link": "/",
+    "ok": true,
+    "note": "name: 30 characters (the most)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "link": "/",
+    "ok": false,
+    "note": "name: 31 characters"
+  },
+  {
+    "parentIsTop": false,
+    "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "link": "/press",
+    "ok": false,
+    "note": "submenu name: 31 characters"
+  },
+  {
+    "parentIsTop": true,
+    "label": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+    "link": "/",
+    "ok": true,
+    "note": "name: 30 characters with spaces around (counted after trim)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "  x  ",
+    "link": "/",
+    "ok": true,
+    "note": "name: '  x  ' is one character after trim"
+  },
+  {
+    "parentIsTop": true,
+    "label": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa　",
+    "link": "/",
+    "ok": true,
+    "note": "name: 30 characters inside Unicode spaces (counted after trim)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "aaaaaaaaaaaaaaa aaaaaaaaaaaaaaa",
+    "link": "/",
+    "ok": false,
+    "note": "name: 31 characters with a space inside (inner spaces count)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+    "link": "/",
+    "ok": true,
+    "note": "name: 30 emoji (code points, not UTF-16 units)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+    "link": "/",
+    "ok": false,
+    "note": "name: 31 emoji"
+  },
+  {
+    "parentIsTop": true,
+    "label": "éééééééééééééééééééééééééééééé",
+    "link": "/",
+    "ok": true,
+    "note": "name: 30 accented letters"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Café & Shop",
+    "link": "/shop",
+    "ok": true,
+    "note": "name: punctuation and accents"
+  },
+  {
+    "parentIsTop": true,
+    "label": "About",
+    "link": null,
+    "ok": true,
+    "note": "top: no link (opens its submenu)"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Press",
+    "link": null,
+    "ok": false,
+    "note": "submenu: no link is refused"
+  },
+  {
+    "parentIsTop": true,
+    "label": "About",
+    "link": "",
+    "ok": true,
+    "note": "top: an empty link counts as no link"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Press",
+    "link": "",
+    "ok": false,
+    "note": "submenu: an empty link counts as no link, refused"
+  },
+  {
+    "parentIsTop": true,
+    "label": "",
+    "link": "",
+    "ok": true,
+    "note": "top: empty name and empty link is unfinished, not refused"
+  },
+  {
+    "parentIsTop": false,
+    "label": "",
+    "link": null,
+    "ok": false,
+    "note": "submenu: empty name and no link is refused for the link"
+  },
+  {
+    "parentIsTop": false,
+    "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "link": null,
+    "ok": false,
+    "note": "submenu: too long and no link"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.com",
+    "ok": true,
+    "note": "link ok: https"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.com/shop/rugs?colour=blue#top",
+    "ok": true,
+    "note": "link ok: https with path, query and fragment"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://shop.example.co.uk:8443/x",
+    "ok": true,
+    "note": "link ok: https with a port"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "mailto:hi@example.com",
+    "ok": true,
+    "note": "link ok: mailto"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "mailto:hi@example.com?subject=Hello",
+    "ok": true,
+    "note": "link ok: mailto with a subject"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/",
+    "ok": true,
+    "note": "link ok: home"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/press",
+    "ok": true,
+    "note": "link ok: a page"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/press-and-shows",
+    "ok": true,
+    "note": "link ok: a page with dashes"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "#faq",
+    "ok": true,
+    "note": "link ok: #anchor (home's section, like /#anchor)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/#classes",
+    "ok": true,
+    "note": "link ok: an anchor on home"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/press#opening-hours",
+    "ok": true,
+    "note": "link ok: an anchor on a page"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/classes",
+    "ok": true,
+    "note": "link ok: the classes page"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://1.2.3.4",
+    "ok": true,
+    "note": "link ok: an IPv4 address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://Example.COM/Shop",
+    "ok": true,
+    "note": "link ok: capitals in the host"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/2025",
+    "ok": true,
+    "note": "link ok: a page of digits"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "#faq",
+    "ok": true,
+    "note": "submenu link ok: #anchor means home's section"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "https://example.com/shop",
+    "ok": true,
+    "note": "submenu link ok: https"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "http://example.com",
+    "ok": false,
+    "note": "link refused (top): plain http"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "javascript:alert(1)",
+    "ok": false,
+    "note": "link refused (top): javascript"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "//example.com",
+    "ok": false,
+    "note": "link refused (top): no scheme"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://",
+    "ok": false,
+    "note": "link refused (top): https with no host"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://exa mple.com",
+    "ok": false,
+    "note": "link refused (top): a space in a web address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "mailto:nobody",
+    "ok": false,
+    "note": "link refused (top): mailto without an address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "press",
+    "ok": false,
+    "note": "link refused (top): a page without the slash"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/Press",
+    "ok": false,
+    "note": "link refused (top): capitals in a page address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/press/",
+    "ok": false,
+    "note": "link refused (top): a trailing slash"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/press/2025",
+    "ok": false,
+    "note": "link refused (top): two levels"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "#",
+    "ok": false,
+    "note": "link refused (top): an empty anchor"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "#Bad",
+    "ok": false,
+    "note": "link refused (top): capitals in an anchor"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/classes#x",
+    "ok": false,
+    "note": "link refused (top): an anchor on the classes address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "HTTPS://example.com",
+    "ok": false,
+    "note": "link refused (top): HTTPS in capitals"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.com/a b",
+    "ok": false,
+    "note": "link refused (top): a no-break space"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.com:65536",
+    "ok": false,
+    "note": "link refused (top): port 65536"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.123",
+    "ok": false,
+    "note": "link refused (top): digits as the last label"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://xn--mnchen-3ya.de",
+    "ok": false,
+    "note": "link refused (top): punycode"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://[::1]/",
+    "ok": false,
+    "note": "link refused (top): IPv6"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://user@example.com",
+    "ok": false,
+    "note": "link refused (top): a name before the host"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/admin",
+    "ok": false,
+    "note": "link refused (top): a reserved page address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": " ",
+    "ok": false,
+    "note": "link refused (top): a single space"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ok": false,
+    "note": "link refused (top): a link of 501 characters"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "http://example.com",
+    "ok": false,
+    "note": "link refused (submenu): plain http"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "javascript:alert(1)",
+    "ok": false,
+    "note": "link refused (submenu): javascript"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "//example.com",
+    "ok": false,
+    "note": "link refused (submenu): no scheme"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "https://",
+    "ok": false,
+    "note": "link refused (submenu): https with no host"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "https://exa mple.com",
+    "ok": false,
+    "note": "link refused (submenu): a space in a web address"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "mailto:nobody",
+    "ok": false,
+    "note": "link refused (submenu): mailto without an address"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ok": true,
+    "note": "link ok: 500 characters (the most)"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "   ",
+    "ok": false,
+    "note": "link refused (submenu): only spaces is a bad link, not no link"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": " ",
+    "ok": false,
+    "note": "link refused (top): only a no-break space is a bad link, not no link"
+  }
+]

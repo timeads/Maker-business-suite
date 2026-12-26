@@ -65,10 +65,11 @@ describe("buildNav: the rail", () => {
     ]);
   });
 
-  it("gives Website its five places and its settings, for owners and admins", () => {
+  it("gives Website its six places and its settings, for owners and admins", () => {
     const site = tool(buildNav(viewer()), "website");
     expect(site.menu.flatMap((group) => group.items.map((i) => [i.label, i.to]))).toEqual([
       ["Pages", "website/pages"],
+      ["Menu", "website/menu"],
       ["Pieces", "website"],
       ["Site-wide", "website/about"],
       ["Class extras", "website/classes"],
@@ -437,6 +438,7 @@ describe("activeIn", () => {
     expect(lit("stock", "stock/balances/invoice/9").item).toBe("stock.balances");
     expect(lit("website", "website/pages/abc").item).toBe("website.pages");
     expect(lit("website", "website").item).toBe("website.pieces");
+    expect(lit("website", "website/menu").item).toBe("website.menu");
   });
 
   it("lights the tool's first screen for a page no row owns", () => {

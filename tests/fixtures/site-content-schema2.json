@@ -305,5 +305,36 @@
         }
       ]
     }
+  ],
+  "menu": [
+    {
+      "id": "3e000000-0000-4000-8000-000000000001",
+      "label": "Classes",
+      "link": "/#classes",
+      "children": []
+    },
+    {
+      "id": "3e000000-0000-4000-8000-000000000002",
+      "label": "About",
+      "link": null,
+      "children": [
+        { "id": "3e000000-0000-4000-8000-000000000003", "label": "Her story", "link": "/#about" },
+        { "id": "3e000000-0000-4000-8000-000000000004", "label": "Press", "link": "/press" }
+      ]
+    },
+    {
+      "id": "3e000000-0000-4000-8000-000000000005",
+      "label": "Studio",
+      "link": "/studio",
+      "children": [
+        { "id": "3e000000-0000-4000-8000-000000000006", "label": "Questions", "link": "/faq" }
+      ]
+    },
+    {
+      "id": "3e000000-0000-4000-8000-000000000007",
+      "label": "Shop",
+      "link": "https://shop.example.com",
+      "children": []
+    }
   ]
 }

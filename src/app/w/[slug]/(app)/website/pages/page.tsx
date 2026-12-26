@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { loadPages, loadSiteFacts } from "@/lib/website/data";
+import { loadMenu, loadPages, loadSiteFacts } from "@/lib/website/data";
 import { websiteAccess } from "../gate";
 import { PublishBar } from "../publish-bar";
 import { PagesList } from "./pages-list";
@@ -33,9 +33,10 @@ export default async function WebsitePagesPage({ params }: { params: Promise<{ s
   if (!access.ok) return access.upsell;
   const { tenant, role, entitlements } = access;
   const supabase = await createClient();
-  const [facts, pages] = await Promise.all([
+  const [facts, pages, menu] = await Promise.all([
     loadSiteFacts(supabase, tenant.id),
     loadPages(supabase, tenant.id),
+    loadMenu(supabase, tenant.id),
   ]);
   const settingUp = pages.length === 0 && entitlements.canWrite;
 
@@ -43,13 +44,22 @@ export default async function WebsitePagesPage({ params }: { params: Promise<{ s
     <>
       <PageHeader
         title="Pages"
-        description="Every page of your site, in the order they show in the header. Home is always first."
+        description={
+          menu.ownMenu
+            ? "Every page of your site. Home is always first."
+            : "Every page of your site, in the order they show in the header. Home is always first."
+        }
       />
       <PublishBar slug={tenant.slug} canManage={canManage(role)} />
       {settingUp ? (
         <SetUpPages slug={tenant.slug} />
       ) : (
-        <PagesList slug={tenant.slug} host={siteHost(facts.live_url)} initial={pages} />
+        <PagesList
+          slug={tenant.slug}
+          host={siteHost(facts.live_url)}
+          initial={pages}
+          ownMenu={menu.ownMenu}
+        />
       )}
     </>
   );
