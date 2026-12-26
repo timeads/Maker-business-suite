@@ -553,3 +553,132 @@ describe("the contract schema", () => {
     expect(siteContentContract.safeParse({ found: false, why: "x" }).success).toBe(false);
   });
 });
+
+/* ---------------------------------------------------------------- menu -- */
+
+describe("the header menu (§4.6)", () => {
+  const meta = { draft: false as const, version: 9, published_at: "2027-04-10T15:30:00.000Z" };
+  const home = { id: "h", slug: "", title: "Home", sections: [] };
+  const mid = (n: number) => `3e000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+  it("sends the snapshot's menu, submenu items with no children key", () => {
+    const answer = toPublicContent(toStorage(schema2Fixture), meta, fixtureUrl);
+    expect(answer.menu).toEqual(schema2Fixture.menu);
+    for (const item of answer.menu ?? []) {
+      for (const child of item.children) expect(child).not.toHaveProperty("children");
+    }
+  });
+
+  it("has no menu key when there is none or nothing of it shows", () => {
+    for (const menu of [undefined, null, [], [{ id: mid(1), label: "", link: "/" }]]) {
+      const answer = toPublicContent({ site: {}, pages: [home], menu }, meta, url);
+      expect(answer.schema).toBe(2);
+      expect(answer).not.toHaveProperty("menu");
+      expect(publishedV2Contract.safeParse(answer).success).toBe(true);
+    }
+  });
+
+  it("never puts a menu in a schema-1 answer (e)", () => {
+    const answer = toPublicContent(
+      { ...snapshot, menu: [{ id: mid(1), label: "Classes", link: "/#classes", children: [] }] },
+      meta,
+      url,
+    );
+    expect(answer).not.toHaveProperty("menu");
+    expect(answer).not.toHaveProperty("schema");
+    expect(publishedV1Contract.safeParse(answer).success).toBe(true);
+  });
+
+  it("never sends the draft's own menu rows (`_draft.menu_items`, `_draft.own_menu`)", () => {
+    const answer = toPublicContent(
+      {
+        site: {},
+        pages: [home],
+        _draft: {
+          own_menu: true,
+          menu_items: [
+            { id: mid(9), parent_id: null, position: 0, label: "Secret", link: "/", hidden: false },
+          ],
+        },
+      },
+      meta,
+      url,
+    );
+    expect(answer).not.toHaveProperty("menu");
+    expect(JSON.stringify(answer)).not.toMatch(/_draft|menu_items|own_menu|Secret/);
+  });
+
+  it("checks every item again, leaving out what §4.6 forbids", () => {
+    const menu = [
+      { id: mid(1), label: "  ", link: "/" }, // blank label
+      { id: mid(2), label: "x".repeat(31), link: "/" }, // too long
+      { id: mid(3), label: "Bad", link: "javascript:alert(1)", children: [] },
+      { id: mid(4), label: "Nowhere", link: null, children: [] }, // no link, no submenu
+      {
+        id: mid(5),
+        label: "About",
+        link: "", // empty: no link (a)
+        children: [
+          { id: mid(6), label: "No link", link: null },
+          {
+            id: mid(7),
+            label: "Deep",
+            link: "/press",
+            children: [{ id: mid(8), label: "x", link: "/" }],
+          },
+          { id: mid(10), label: "Press", link: "/press", extra: "dropped" },
+          { id: mid(5), label: "Same id", link: "/" },
+        ],
+      },
+      { id: "not-a-uuid", label: "Odd", link: "/" },
+      ...Array.from({ length: 10 }, (_, i) => ({ id: mid(100 + i), label: `P${i}`, link: "/" })),
+    ];
+    const answer = toPublicContent({ site: {}, pages: [home], menu }, meta, url);
+    expect(answer.menu?.[0]).toEqual({
+      id: mid(5),
+      label: "About",
+      link: null,
+      children: [
+        { id: mid(7), label: "Deep", link: "/press" },
+        { id: mid(10), label: "Press", link: "/press" },
+      ],
+    });
+    expect(answer.menu).toHaveLength(8);
+    expect(publishedV2Contract.safeParse(answer).success).toBe(true);
+  });
+
+  it("holds the contract's menu rules (b, d)", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any part may be changed
+    type Loose = Record<string, any>;
+    const passes = (change: (a: Loose) => void) => {
+      const copy = structuredClone(schema2Fixture) as Loose;
+      change(copy);
+      return siteContentContract.safeParse(copy).success;
+    };
+    expect(passes(() => {})).toBe(true);
+    expect(passes((a) => delete a.menu)).toBe(true);
+    // (d) a submenu item's children: absent, null or [] only.
+    expect(passes((a) => (a.menu[1].children[0].children = null))).toBe(true);
+    expect(passes((a) => (a.menu[1].children[0].children = []))).toBe(true);
+    expect(passes((a) => (a.menu[1].children[0].children = [a.menu[0]]))).toBe(false);
+    expect(passes((a) => (a.menu[1].children[0].children = "x"))).toBe(false);
+    // (b) labels: code points after trimming, never blank.
+    expect(passes((a) => (a.menu[0].label = ` ${"x".repeat(30)} `))).toBe(true);
+    expect(passes((a) => (a.menu[0].label = "🧶".repeat(30)))).toBe(true);
+    expect(passes((a) => (a.menu[0].label = "x".repeat(31)))).toBe(false);
+    expect(passes((a) => (a.menu[0].label = "  "))).toBe(false);
+    expect(passes((a) => (a.menu[0].label = ""))).toBe(false);
+    expect(passes((a) => (a.menu = []))).toBe(false);
+    expect(passes((a) => (a.menu[0].link = null))).toBe(false);
+    expect(passes((a) => (a.menu[1].children[0].link = null))).toBe(false);
+    expect(passes((a) => (a.menu[0].link = "http://x.example"))).toBe(false);
+    expect(passes((a) => (a.menu[0].id = "classes"))).toBe(false);
+    expect(passes((a) => (a.menu[3].id = a.menu[0].id))).toBe(false);
+    expect(passes((a) => (a.menu[0].colour = "red"))).toBe(false);
+    expect(passes((a) => delete a.menu[0].children)).toBe(false);
+    expect(passes((a) => (a.menu[0].children = new Array(11).fill(a.menu[1].children[0])))).toBe(
+      false,
+    );
+    expect(passes((a) => (a.menu = new Array(9).fill(a.menu[0])))).toBe(false);
+  });
+});

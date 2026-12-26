@@ -151,3 +151,20 @@ export type ClassExtraPatch = Partial<{
   whats_included: string;
   what_to_bring: string;
 }>;
+
+/**
+ * What `saveMenuItem` takes (docs/website-menu.md): only the keys given
+ * change. `parent_id` null makes it a top-level item (at the end); an item's
+ * id puts it last under that item. `link` null or '' is no link (a top-level
+ * item that only opens its submenu). A new item needs nothing: it starts
+ * unfinished at the end of its level.
+ */
+export type MenuItemPatch = Partial<{
+  parent_id: string | null;
+  label: string;
+  link: string | null;
+  hidden: boolean;
+}>;
+
+/** A saved menu item: its id and the draft's new revision. */
+export type MenuItemResult = IdResult;

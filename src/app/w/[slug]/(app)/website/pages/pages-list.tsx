@@ -27,6 +27,7 @@ import { Input, Label } from "@/components/ui/input";
 import { MAX_PAGES, PAGE_LIMITS, slugFrom, slugOk } from "@/lib/website/sections";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "../confirm-dialog";
+import { OwnMenuNote } from "../menu/own-menu-note";
 import { deletePage, orderPages, savePage } from "../page-actions";
 import { noteDraftChanged } from "../use-autosave";
 import { moveTo, pagePath, slugProblem } from "./section-spots";
@@ -38,16 +39,20 @@ const NETWORK = "We couldn't reach the server. Check your connection, then try a
  * The site's pages in header order. Home is first and stays there: it can't
  * be moved or deleted. Every other page moves by its handle (drag or
  * keyboard) or its up and down buttons; each can be renamed, shown in the
- * header or not, opened, and deleted. Changes save at once.
+ * header or not, opened, and deleted. Changes save at once. While the
+ * workspace arranges its header itself (`ownMenu`), the header ticks and
+ * badges give way to one line pointing at Website → Menu.
  */
 export function PagesList({
   slug,
   host,
   initial,
+  ownMenu = false,
 }: {
   slug: string;
   host: string;
   initial: EditorPage[];
+  ownMenu?: boolean;
 }) {
   const router = useRouter();
   const [list, setList] = useState(initial);
@@ -169,6 +174,7 @@ export function PagesList({
 
   return (
     <div className="flex flex-col gap-4">
+      {ownMenu && <OwnMenuNote slug={slug} />}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -196,6 +202,7 @@ export function PagesList({
                 host={host}
                 href={`${base}/${home.id}`}
                 busy={pending}
+                ownMenu={ownMenu}
                 onRename={(title) => change(home, { title })}
               />
             )}
@@ -208,6 +215,7 @@ export function PagesList({
                 index={index}
                 count={others.length}
                 busy={pending}
+                ownMenu={ownMenu}
                 onMove={(to) => {
                   pressed.current = { id: page.id, dir: to < index ? "up" : "down" };
                   move(index, to);
@@ -232,6 +240,7 @@ export function PagesList({
         host={host}
         taken={list.map((page) => page.slug)}
         full={list.length >= MAX_PAGES}
+        ownMenu={ownMenu}
         onAdded={(id) => {
           noteDraftChanged();
           router.push(`${base}/${id}`);
@@ -257,6 +266,8 @@ type RowProps = {
   host: string;
   href: string;
   busy: boolean;
+  /** The header is the workspace's own menu: no header ticks or badges here. */
+  ownMenu: boolean;
   onRename: (title: string) => void;
 };
 
@@ -331,16 +342,18 @@ function SortablePageRow({
         }
         extra={
           <>
-            <label className="text-meta flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={props.page.in_nav}
-                disabled={props.busy}
-                onChange={(event) => onInNav(event.target.checked)}
-              />
-              Show in the header
-            </label>
+            {!props.ownMenu && (
+              <label className="text-meta flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={props.page.in_nav}
+                  disabled={props.busy}
+                  onChange={(event) => onInNav(event.target.checked)}
+                />
+                Show in the header
+              </label>
+            )}
             <Button
               type="button"
               variant="danger"
@@ -392,6 +405,7 @@ function RowBody({
   host,
   href,
   busy,
+  ownMenu,
   onRename,
   lead,
   extra,
@@ -458,7 +472,7 @@ function RowBody({
           {isHome ? (
             <Badge tone="closed">Home page</Badge>
           ) : (
-            page.in_nav && <Badge tone="open">In the header</Badge>
+            page.in_nav && !ownMenu && <Badge tone="open">In the header</Badge>
           )}
         </span>
       </div>
@@ -487,18 +501,20 @@ function RowBody({
   );
 }
 
-/** "Add a page": a title, its address (made from the title until changed) and the header tick. */
+/** "Add a page": a title, its address (made from the title until changed) and the header tick (unticked to start). */
 function AddPage({
   slug,
   host,
   taken,
   full,
+  ownMenu,
   onAdded,
 }: {
   slug: string;
   host: string;
   taken: string[];
   full: boolean;
+  ownMenu: boolean;
   onAdded: (id: string) => void;
 }) {
   const id = useId();
@@ -506,7 +522,8 @@ function AddPage({
   const [title, setTitle] = useState("");
   const [address, setAddress] = useState("");
   const [ownAddress, setOwnAddress] = useState(false);
-  const [inNav, setInNav] = useState(true);
+  // Off until ticked (docs/website-menu.md): a new page joins the header only when asked.
+  const [inNav, setInNav] = useState(false);
   const [tried, setTried] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -545,7 +562,7 @@ function AddPage({
         const done = await savePage(slug, null, {
           title: title.trim(),
           slug: shown,
-          in_nav: inNav,
+          in_nav: ownMenu ? false : inNav,
         });
         if ("error" in done) setSaid(done.error);
         else if (done.id) onAdded(done.id);
@@ -614,15 +631,19 @@ function AddPage({
                 : `The page will be at ${host}/${shown || "…"}. Made from the title; change it if you like.`}
             </p>
           </div>
-          <label className="text-body flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-4"
-              checked={inNav}
-              onChange={(event) => setInNav(event.target.checked)}
-            />
-            Show in the header
-          </label>
+          {ownMenu ? (
+            <OwnMenuNote slug={slug} />
+          ) : (
+            <label className="text-body flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={inNav}
+                onChange={(event) => setInNav(event.target.checked)}
+              />
+              Show in the header
+            </label>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={pending}>
               {pending ? "Adding…" : "Add the page"}

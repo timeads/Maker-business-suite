@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import type { SizeLabel } from "@/lib/website/limits";
+import type { MenuRow } from "@/lib/website/menu";
 import { websitePhotoUrl } from "@/lib/website/photo-url";
 import {
   LABEL_KEYS,
@@ -551,5 +552,53 @@ export async function loadSiteExtras(supabase: Client, tenantId: string): Promis
     labels: Object.fromEntries(
       LABEL_KEYS.map((key) => [key, typeof labels[key] === "string" ? labels[key] : ""]),
     ) as Record<LabelKey, string>,
+  };
+}
+
+/**
+ * The header menu of the draft (docs/website-menu.md): whether the business's
+ * own menu is on (`website_text.own_menu`, off when there is no row yet) and
+ * every item, hidden ones too, along the top in order, each top-level item
+ * followed by its submenu items in order (`parent_id` says which is which).
+ */
+export type DraftMenu = { ownMenu: boolean; items: MenuRow[] };
+
+const MENU_COLUMNS = "id, parent_id, position, label, link, hidden";
+
+export async function loadMenu(supabase: Client, tenantId: string): Promise<DraftMenu> {
+  const [text, items] = await Promise.all([
+    supabase.from("website_text").select("own_menu").eq("tenant_id", tenantId).maybeSingle(),
+    supabase
+      .from("website_menu_items")
+      .select(MENU_COLUMNS)
+      .eq("tenant_id", tenantId)
+      .order("position", { ascending: true })
+      .limit(1000),
+  ]);
+  if (text.error) throw new Error(`Could not read your menu: ${text.error.message}`);
+  if (items.error) throw new Error(`Could not read your menu: ${items.error.message}`);
+  const rows = ((items.data ?? []) as Partial<MenuRow>[]).map((row): MenuRow => ({
+    id: String(row.id),
+    parent_id: typeof row.parent_id === "string" ? row.parent_id : null,
+    position: Number(row.position ?? 0),
+    label: row.label ?? "",
+    link: typeof row.link === "string" && row.link !== "" ? row.link : null,
+    hidden: row.hidden === true,
+  }));
+  const byPlace = (a: MenuRow, b: MenuRow) => a.position - b.position || a.id.localeCompare(b.id);
+  const ordered: MenuRow[] = [];
+  const tops = rows.filter((row) => row.parent_id === null).sort(byPlace);
+  const topIds = new Set(tops.map((row) => row.id));
+  for (const top of tops) {
+    ordered.push(top, ...rows.filter((row) => row.parent_id === top.id).sort(byPlace));
+  }
+  // Anything under an item that isn't along the top (which the database
+  // refuses) is still listed, last, so nothing a person made goes missing.
+  ordered.push(
+    ...rows.filter((row) => row.parent_id !== null && !topIds.has(row.parent_id)).sort(byPlace),
+  );
+  return {
+    ownMenu: (text.data as { own_menu?: unknown } | null)?.own_menu === true,
+    items: ordered,
   };
 }

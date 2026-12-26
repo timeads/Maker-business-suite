@@ -542,7 +542,11 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
           items: [
             // Every page of the site and its sections, home first.
             place("website.pages", "Pages", "website/pages", {
-              keywords: ["pages", "sections", "home", "header", "menu", "faq", "preview"],
+              keywords: ["pages", "sections", "home", "faq", "preview"],
+            }),
+            // The header menu, made automatically or arranged by hand.
+            place("website.menu", "Menu", "website/menu", {
+              keywords: ["menu", "header", "navigation", "nav", "submenu", "links"],
             }),
             first("website.pieces", "Pieces", "website", {
               keywords: ["pieces", "work", "gallery", "portfolio", "photos", "publish"],
