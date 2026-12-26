@@ -352,9 +352,9 @@
   {
     "parentIsTop": true,
     "label": "Go",
-    "link": "/press/2025",
+    "link": "/press/2025/june",
     "ok": false,
-    "note": "link refused (top): two levels"
+    "note": "link refused (top): three levels (a category link has two)"
   },
   {
     "parentIsTop": true,
@@ -374,8 +374,8 @@
     "parentIsTop": true,
     "label": "Go",
     "link": "/classes#x",
-    "ok": false,
-    "note": "link refused (top): an anchor on the classes address"
+    "ok": true,
+    "note": "link ok (top): an anchor on the classes page (§4.7: classes is a page address like any other)"
   },
   {
     "parentIsTop": true,
@@ -509,5 +509,124 @@
     "link": " ",
     "ok": false,
     "note": "link refused (top): only a no-break space is a bad link, not no link"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Vases",
+    "link": "/work/vases",
+    "ok": true,
+    "note": "link ok (top): a category of the work page (§4.7)"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Classes",
+    "link": "/classes",
+    "ok": true,
+    "note": "link ok (top): the classes page"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/work/vases#top",
+    "ok": false,
+    "note": "link refused (top): an anchor after a category"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/work/Vases",
+    "ok": false,
+    "note": "link refused (top): a category in capitals"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/work/admin",
+    "ok": false,
+    "note": "link refused (top): a kept address as the category"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/api/vases",
+    "ok": false,
+    "note": "link refused (top): a kept page address before a category"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/work/vases/",
+    "ok": false,
+    "note": "link refused (top): a slash after a category"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Vases",
+    "link": "/work/vases",
+    "ok": true,
+    "note": "link ok (submenu): a category of the work page (§4.7)"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Classes",
+    "link": "/classes",
+    "ok": true,
+    "note": "link ok (submenu): the classes page"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "/work/vases#top",
+    "ok": false,
+    "note": "link refused (submenu): an anchor after a category"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "/work/Vases",
+    "ok": false,
+    "note": "link refused (submenu): a category in capitals"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "/work/admin",
+    "ok": false,
+    "note": "link refused (submenu): a kept address as the category"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "/api/vases",
+    "ok": false,
+    "note": "link refused (submenu): a kept page address before a category"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "/work/vases/",
+    "ok": false,
+    "note": "link refused (submenu): a slash after a category"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "/classes/vases",
+    "ok": true,
+    "note": "link ok (top): a category under the classes address"
+  },
+  {
+    "parentIsTop": false,
+    "label": "Go",
+    "link": "/work/",
+    "ok": false,
+    "note": "link refused (submenu): a page with an empty category"
+  },
+  {
+    "parentIsTop": true,
+    "label": "Go",
+    "link": "//vases",
+    "ok": false,
+    "note": "link refused (top): a category with no page"
   }
 ]

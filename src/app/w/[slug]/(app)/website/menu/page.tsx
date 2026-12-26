@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { loadMenu, loadPages, loadSiteFacts } from "@/lib/website/data";
+import { loadCategories, loadMenu, loadPages, loadPieces, loadSiteFacts } from "@/lib/website/data";
 import { websiteAccess } from "../gate";
 import { PublishBar } from "../publish-bar";
 import { MenuScreen } from "./menu-editor";
@@ -24,10 +24,12 @@ export default async function WebsiteMenuPage({ params }: { params: Promise<{ sl
   if (!access.ok) return access.upsell;
   const { tenant, role, entitlements } = access;
   const supabase = await createClient();
-  const [facts, pages, menu] = await Promise.all([
+  const [facts, pages, menu, categories, pieces] = await Promise.all([
     loadSiteFacts(supabase, tenant.id),
     loadPages(supabase, tenant.id),
     loadMenu(supabase, tenant.id),
+    loadCategories(supabase, tenant.id),
+    loadPieces(supabase, tenant.id),
   ]);
 
   if (pages.length === 0) {
@@ -67,6 +69,8 @@ export default async function WebsiteMenuPage({ params }: { params: Promise<{ sl
         ownMenu={menu.ownMenu}
         items={menu.items}
         pages={pages}
+        categories={categories}
+        pieces={pieces}
         canWrite={entitlements.canWrite}
         previewUrl={facts.preview_url}
         settingsHref={`/w/${tenant.slug}/settings/website`}

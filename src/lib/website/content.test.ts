@@ -261,6 +261,134 @@ function toStorage(value: unknown, key = ""): unknown {
 }
 
 describe("schema 2", () => {
+  it("sends §4.7 only in schema 2: categories, piece categories, class photos", () => {
+    const snapshot = toStorage(schema2Fixture) as Record<string, unknown>;
+    const { schema: _s, labels: _l, pages: _p, ...v1 } = snapshot;
+    const answer = toPublicContent(
+      v1,
+      { draft: false, version: 9, published_at: "2027-04-10T15:30:00.000Z" },
+      fixtureUrl,
+    );
+    expect(publishedV1Contract.safeParse(answer).success).toBe(true);
+    expect(answer).not.toHaveProperty("piece_categories");
+    expect(Object.keys(answer.pieces[0]!)).not.toContain("category_ids");
+    expect(Object.keys(answer.class_extras[0]!)).not.toContain("photos");
+    expect(JSON.stringify(answer)).not.toMatch(/category_ids|piece_categories|"photos"/);
+  });
+
+  it("never sends what §4.7 forbids, whatever the snapshot holds", () => {
+    const C1 = "ca7e0000-0000-4000-8000-000000000001";
+    const C2 = "ca7e0000-0000-4000-8000-000000000002";
+    const GONE = "ca7e0000-0000-4000-8000-0000000000ff";
+    const work = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      type: "work",
+      anchor: id,
+      ...extra,
+    });
+    const answer = toPublicContent(
+      {
+        site: { display_name: "S" },
+        piece_categories: [
+          { id: C1, slug: "vases", name: "  Vases  ", description: "" },
+          { id: C1, slug: "again", name: "Same id" },
+          { id: C2, slug: "vases", name: "Same address" },
+          { id: C2, slug: "Bowls", name: "Bad address" },
+          { id: C2, slug: "bowls", name: "b".repeat(41) },
+          { id: "nope", slug: "mugs", name: "Mugs" },
+          { id: C2, slug: "bowls", name: "Bowls", description: "Round ones" },
+          ...Array.from({ length: 25 }, (_, i) => ({
+            id: `ca7e0000-0000-4000-8000-1000000000${String(i).padStart(2, "0")}`,
+            slug: `c${i}`,
+            name: `C${i}`,
+          })),
+        ],
+        pieces: [
+          {
+            id: "p1",
+            title: "Moss",
+            photo: photo("moss"),
+            category_ids: [C2, GONE, "nope", C1.toUpperCase(), C1],
+          },
+          { id: "p2", title: "Sea", photo: photo("sea"), category_ids: "vases" },
+        ],
+        class_extras: [
+          {
+            service: "beginners",
+            photo: null,
+            photos: [
+              { photo: photo("a"), alt: "" },
+              { photo: null, alt: "lost" },
+              ...Array.from({ length: 14 }, () => ({ photo: photo("b"), alt: "B" })),
+            ],
+          },
+          { service: "advanced", photos: "nope" },
+        ],
+        pages: [
+          {
+            id: "h",
+            slug: "",
+            title: "Home",
+            sections: [
+              { id: "c1", type: "classes", layout: "grid", limit: 51, button: { label: "Go" } },
+              { id: "c2", type: "classes" },
+              work("w-home", { show_filter: true, limit: "6", category_id: GONE }),
+            ],
+          },
+          {
+            id: "k",
+            slug: "classes",
+            title: "Classes",
+            sections: [
+              { id: "c3", type: "classes", layout: "cards", limit: "3" },
+              work("w-classes", { show_filter: true }),
+            ],
+          },
+          {
+            id: "w",
+            slug: "work",
+            title: "Work",
+            sections: [
+              work("w1", { show_filter: true, category_id: C2.toUpperCase(), limit: 0 }),
+              work("w2", { show_filter: true, limit: 200 }),
+            ],
+          },
+          { id: "o", slug: "other", title: "Other", sections: [work("w3", { show_filter: true })] },
+        ],
+      },
+      { draft: true, version: 0, draft_revision: 3 },
+      url,
+    );
+    expect(siteContentContract.safeParse(answer).success).toBe(true);
+    const cats = answer.piece_categories!;
+    expect(cats.slice(0, 2)).toEqual([
+      { id: C1, slug: "vases", name: "Vases", description: null },
+      { id: C2, slug: "bowls", name: "Bowls", description: "Round ones" },
+    ]);
+    expect(cats).toHaveLength(20);
+    // Only ids of categories sent, each once, in her order of the categories.
+    expect(answer.pieces.map((p) => p.category_ids)).toEqual([[C1, C2], []]);
+    expect(answer.class_extras[0]!.photos).toHaveLength(12);
+    expect(answer.class_extras[0]!.photos![0]).toEqual({
+      photo: { url: url("t1/a.jpg"), width: 2400, height: 3200 },
+      alt: null,
+    });
+    expect(answer.class_extras[1]!.photos).toEqual([]);
+    const [home, classes, workPage, other] = answer.pages!;
+    expect(home!.sections.map((s) => s.id)).toEqual(["c1", "w-home"]);
+    expect(home!.sections[0]).toMatchObject({ layout: null, limit: null, button: null });
+    expect(home!.sections[1]).toMatchObject({ show_filter: false, limit: 6, category_id: null });
+    expect(classes!.sections[0]).toMatchObject({ layout: "cards", limit: 3 });
+    expect(classes!.sections[1]).toMatchObject({ show_filter: false });
+    expect(workPage!.sections[0]).toMatchObject({
+      show_filter: true,
+      category_id: C2,
+      limit: null,
+    });
+    expect(workPage!.sections[1]).toMatchObject({ show_filter: false, limit: 200 });
+    expect(other!.sections[0]).toMatchObject({ show_filter: false });
+  });
+
   it("makes the fixture from its snapshot, key for key, and it meets the contract", () => {
     const snapshot = toStorage(schema2Fixture) as Record<string, unknown>;
     const answer = toPublicContent(
@@ -535,7 +663,8 @@ describe("the contract schema", () => {
     expect(passes((a) => (a.pages[0].sections[1].heading = ""))).toBe(false);
     expect(passes((a) => (a.pages[0].sections[1].colour = "red"))).toBe(false);
     expect(passes((a) => a.pages.reverse())).toBe(false);
-    expect(passes((a) => (a.pages[1].slug = "classes"))).toBe(false);
+    expect(passes((a) => (a.pages[1].slug = "api"))).toBe(false);
+    expect(passes((a) => (a.pages[1].slug = "classes"))).toBe(false); // a repeat now
     expect(passes((a) => (a.pages[1].slug = "faq"))).toBe(false);
     expect(passes((a) => (a.pages[0].sections[0].button.link = "http://x.example"))).toBe(false);
     expect(passes((a) => a.pages[0].sections.push(a.pages[0].sections[0]))).toBe(false);
@@ -551,6 +680,58 @@ describe("the contract schema", () => {
     expect(passes((a) => (a.pages[0].sections[0].button.link = "HTTPS://example.com"))).toBe(false);
     expect(siteContentContract.safeParse({ found: false }).success).toBe(true);
     expect(siteContentContract.safeParse({ found: false, why: "x" }).success).toBe(false);
+  });
+
+  it("holds §4.7: categories, class photos and the new section fields", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any part may be changed
+    type Loose = Record<string, any>;
+    const passes = (change: (a: Loose) => void) => {
+      const copy = structuredClone(schema2Fixture) as Loose;
+      change(copy);
+      return siteContentContract.safeParse(copy).success;
+    };
+    const page = (a: Loose, slug: string) => a.pages.find((p: Loose) => p.slug === slug);
+    const work = (a: Loose) => page(a, "work").sections[0];
+    const homeClasses = (a: Loose) => a.pages[0].sections[1];
+    expect(passes((a) => (a.piece_categories = []))).toBe(false); // pieces still name them
+    expect(passes((a) => delete a.piece_categories)).toBe(false);
+    expect(passes((a) => delete a.pieces[0].category_ids)).toBe(false);
+    expect(
+      passes((a) => (a.pieces[0].category_ids = ["ca7e0000-0000-4000-8000-0000000000ff"])),
+    ).toBe(false);
+    expect(passes((a) => a.pieces[0].category_ids.push(a.pieces[0].category_ids[0]))).toBe(false);
+    expect(passes((a) => (a.piece_categories[1].slug = "vases"))).toBe(false);
+    expect(passes((a) => (a.piece_categories[1].slug = "Bowls"))).toBe(false);
+    expect(passes((a) => (a.piece_categories[1].name = "b".repeat(41)))).toBe(false);
+    expect(passes((a) => (a.piece_categories[1].name = "b".repeat(40)))).toBe(true);
+    expect(passes((a) => (a.piece_categories[1].name = ""))).toBe(false);
+    expect(passes((a) => (a.piece_categories[1].colour = "red"))).toBe(false);
+    expect(passes((a) => delete a.class_extras[0].photos)).toBe(false);
+    expect(passes((a) => (a.class_extras[0].photos[0].caption = "x"))).toBe(false);
+    expect(
+      passes((a) => (a.class_extras[0].photos = Array(13).fill(a.class_extras[0].photos[0]))),
+    ).toBe(false);
+    expect(passes((a) => (homeClasses(a).layout = "grid"))).toBe(false);
+    expect(passes((a) => (homeClasses(a).limit = 51))).toBe(false);
+    expect(passes((a) => (homeClasses(a).limit = 0))).toBe(false);
+    expect(passes((a) => (homeClasses(a).button.link = "/work/vases#x"))).toBe(false);
+    expect(passes((a) => (work(a).limit = 201))).toBe(false);
+    expect(passes((a) => (work(a).limit = 200))).toBe(true);
+    expect(passes((a) => (work(a).category_id = "ca7e0000-0000-4000-8000-0000000000ff"))).toBe(
+      false,
+    );
+    expect(passes((a) => delete work(a).show_filter)).toBe(false);
+    // The filter: never on home or the classes page, once a site.
+    expect(passes((a) => (a.pages[0].sections[2].show_filter = true))).toBe(false);
+    expect(passes((a) => (a.pages[1].sections[3].show_filter = true))).toBe(false);
+    expect(
+      passes((a) => page(a, "classes").sections.push({ ...work(a), id: "x", anchor: "w" })),
+    ).toBe(false);
+    // One classes section a page, any number of pages.
+    expect(passes((a) => page(a, "classes").sections.push({ ...homeClasses(a), id: "y" }))).toBe(
+      false,
+    );
+    expect(passes((a) => (homeClasses(a).limit = 50))).toBe(true);
   });
 });
 

@@ -32,7 +32,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import type { DraftPiece } from "@/lib/website/data";
+import type { DraftCategory, DraftPiece } from "@/lib/website/data";
 import { previewBus } from "@/lib/website/preview-bus";
 import {
   PAGE_LIMITS,
@@ -47,6 +47,7 @@ import {
   sectionMissing,
   slugOk,
   validateSectionChange,
+  type FilterSection,
   type SectionKind,
   type SectionTheme,
 } from "@/lib/website/sections";
@@ -65,6 +66,8 @@ import {
 import { SaveStatus } from "../../save-status";
 import { flushAllSaves, noteDraftChanged, usePatchAutosave } from "../../use-autosave";
 import type { LinkPage } from "../button-editor";
+import { GivePageButton } from "../give-page";
+import { giveFacts, hasPage, type GiveFacts, type GiveKind } from "../give-page-words";
 import { toLocal, type Fields, type LocalSection } from "../local-section";
 import { SectionForm } from "../section-form";
 import { SectionPicker, Sketch } from "../section-picker";
@@ -134,22 +137,28 @@ export function PageEditor({
   pageId,
   initialPages,
   pieces,
+  categories = [],
   previewUrl,
   settingsHref,
   canSetUp,
   openSection,
   ownMenu = false,
+  canWrite = false,
 }: {
   slug: string;
   pageId: string;
   initialPages: EditorPage[];
   pieces: DraftPiece[];
+  /** The work's categories (Website → Pieces), for the work section and category links. */
+  categories?: DraftCategory[];
   previewUrl: string | null;
   settingsHref: string;
   canSetUp: boolean;
   openSection: string | null;
   /** The header is the workspace's own menu (Website → Menu): no header fields here. */
   ownMenu?: boolean;
+  /** The workspace can write (the plan, as the Pages screen asks): the helpers are offered only then. */
+  canWrite?: boolean;
 }) {
   const router = useRouter();
   const [pictures, setPictures] = useState(() => {
@@ -215,10 +224,33 @@ export function PageEditor({
           type: s.type,
           anchor: s.anchor,
           heading: text(s.fields.heading),
+          fields: s.fields,
+          hidden: s.hidden,
         })),
       })),
     [pages],
   );
+  // Every section on the site with its page, for the one-a-site rules in the forms.
+  const sitePlaces = useMemo(
+    () =>
+      pages.flatMap((one) =>
+        one.sections.map((s) => ({
+          id: s.id,
+          type: s.type,
+          fields: s.fields,
+          hidden: s.hidden,
+          pageSlug: one.slug,
+          pageTitle: one.title,
+        })),
+      ),
+    [pages],
+  );
+  // "Give classes / your work their own page", offered on the home section's card.
+  const give = useMemo(() => giveFacts(pages, ownMenu), [pages, ownMenu]);
+  const canGive = (type: string): GiveKind | null =>
+    canWrite && isHome && (type === "classes" || type === "work") && !hasPage(pages, type)
+      ? type
+      : null;
 
   // Open a card: the preview shows that section, and the card comes into view.
   const listRef = useRef<HTMLOListElement>(null);
@@ -463,7 +495,8 @@ export function PageEditor({
             {isHome && !ownMenu
               ? "Top to bottom, as they show on your home page. The header follows the order of sections on the home page: those shown in the header come first, then your other pages."
               : "Top to bottom, as they show on this page."}{" "}
-            A button that goes to /classes takes people to your upcoming classes section.
+            A button that goes to /classes takes people to your Classes page if you have one, else
+            to your upcoming classes section.
           </p>
         </div>
 
@@ -516,6 +549,10 @@ export function PageEditor({
                       pictures={pictures}
                       addPicture={addPicture}
                       pieces={pieces}
+                      categories={categories}
+                      siteSections={sitePlaces}
+                      give={canGive(section.type)}
+                      giveFacts={give}
                       linkPages={linkPages}
                       onToggle={() => toggle(section.id)}
                       onMove={(to) => {
@@ -880,6 +917,10 @@ function SectionCard({
   pictures,
   addPicture,
   pieces,
+  categories,
+  siteSections,
+  give,
+  giveFacts: facts,
   linkPages,
   onToggle,
   onMove,
@@ -900,6 +941,11 @@ function SectionCard({
   pictures: Map<string, string>;
   addPicture: (photo: { id: string; url: string }) => void;
   pieces: DraftPiece[];
+  categories: DraftCategory[];
+  siteSections: FilterSection[];
+  /** A helper to offer on this card (home's classes or work section, with no such page yet). */
+  give: GiveKind | null;
+  giveFacts: Record<GiveKind, GiveFacts>;
   linkPages: LinkPage[];
   onToggle: () => void;
   onMove: (to: number) => void;
@@ -1068,10 +1114,22 @@ function SectionCard({
             pictures={pictures}
             addPicture={addPicture}
             pieces={pieces}
+            categories={categories}
+            siteSections={siteSections}
             linkPages={linkPages}
             fromSlug={pageSlug}
             blur={blur}
           />
+          {give && (
+            <div className="border-border flex flex-col gap-2 rounded-xl border p-3">
+              <p className="text-meta text-muted-foreground">
+                {give === "classes"
+                  ? "Want a page just for your classes, with a card for each one? This section then shows the next few dates and links to it."
+                  : "Want a page just for your work, with your categories above it? This section then shows a few pieces and links to it."}
+              </p>
+              <GivePageButton slug={slug} kind={give} facts={facts[give]} size="sm" />
+            </div>
+          )}
           {refused && (
             <p role="alert" className="text-brick text-meta">
               {refused}
