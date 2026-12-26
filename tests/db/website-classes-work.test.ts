@@ -1145,7 +1145,7 @@ describe("the snapshot", () => {
 
   it("leaves a schema-1 answer exactly as it was, byte for byte", async () => {
     // A database as it stood before this change, with a schema-1 site.
-    const before = await createTestDbUntil("20270412000100_website_menu.sql");
+    const before = await createTestDbUntil("20270412000200_website_menu.sql");
     const owner = { id: await createUser(before, "old@old.test"), email: "old@old.test" };
     const run = <T>(sql: string, params: unknown[] = []) =>
       asUser(before, owner, async (tx) => (await tx.query<T>(sql, params)).rows);
@@ -1204,7 +1204,7 @@ describe("the snapshot", () => {
     );
 
     // This change applied: the same answer.
-    await applyMigrationsAfter(before, "20270412000100_website_menu.sql");
+    await applyMigrationsAfter(before, "20270412000200_website_menu.sql");
     expect(await snapText()).toBe(old);
 
     // And with categories, a piece in one and class photos: still the same
