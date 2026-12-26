@@ -7,11 +7,16 @@
 -- `_draft`, so a restore brings them back and never deletes one.
 --
 -- One rule for an item (`private.website_menu_item_ok`), whose TypeScript twin
--- is `menuItemProblem` in src/lib/website/menu.ts (held equal by
--- tests/db/website-menu-twin.test.ts over tests/fixtures/website-menu-cases.json).
+-- is `menuItemProblem` in src/lib/website/menu.ts (held equal, words included,
+-- by tests/db/website-menu-twin.test.ts over tests/fixtures/website-menu-cases.json).
 -- The limits (8 along the top, 10 under one item, 40 in all, hidden ones
 -- counted) are `private.website_menu_counts_ok`, checked under the site row's
--- lock.
+-- lock when an item is added or moved to another level; showing a hidden item
+-- again is held to them over the shown items only
+-- (`private.website_menu_shown_ok`), so a menu a restore left over them can
+-- still be renamed, relinked, hidden and shown. The answer's `menu`
+-- (`private.website_menu_json`) has its twin in `publicMenu`, held equal by
+-- the same test over tests/fixtures/website-menu-answer-cases.json.
 --
 -- Same rules as v1 and v2: tenant_id, RLS, the members' policy, the tool's
 -- RESTRICTIVE policy and write guard, no client insert, update or delete,
@@ -86,16 +91,16 @@ language plpgsql immutable set search_path = ''
 as $$
 begin
   if char_length(private.website_trim(p_label)) > 30 then
-    return 'A menu item''s name can be at most 30 characters';
+    return 'A menu label can be up to 30 characters.';
   end if;
   if p_link is null or p_link = '' then
     if not coalesce(p_parent_is_top, false) then
-      return 'An item in a submenu needs a link';
+      return 'An item in a submenu needs a link.';
     end if;
     return null;
   end if;
   if not private.website_link_ok(p_link) then
-    return 'A menu item''s link should be a web address (https://…), an email (mailto:…), one of your pages (/press) or a part of a page (/#classes)';
+    return 'That link won''t work on your site. Use a page of your site (like /press), a part of a page (like /#classes), an https:// address or a mailto: email address.';
   end if;
   return null;
 end;
@@ -116,9 +121,10 @@ as $$
   where w.id = o.id and w.position <> o.n;
 $$;
 
--- The limits, after a change, under the site row's lock: at most 8 items
--- along the top, 10 under one item and 40 in all. Hidden items count, so
--- what is shown can never pass them.
+-- The limits, after an item is added or moved to another level, under the
+-- site row's lock: at most 8 items along the top, 10 under one item and 40 in
+-- all. Hidden items count, so what is shown can never pass them. The words
+-- are MENU_WORDS.top / perParent / total in src/lib/website/menu.ts.
 create function private.website_menu_counts_ok(p_tenant_id uuid)
 returns void
 language plpgsql security definer set search_path = ''
@@ -127,62 +133,113 @@ begin
   perform private.website_lock(p_tenant_id);
   if (select count(*) from public.website_menu_items m
       where m.tenant_id = p_tenant_id and m.parent_id is null) > 8 then
-    raise exception 'Your menu can have at most 8 items along the top (hidden ones count too)'
+    raise exception 'Your menu can have up to 8 items along the top, hidden ones counted.'
       using errcode = '22023';
   end if;
   if exists (select 1 from public.website_menu_items m
              where m.tenant_id = p_tenant_id and m.parent_id is not null
              group by m.parent_id having count(*) > 10) then
-    raise exception 'An item can have at most 10 items in its submenu (hidden ones count too)'
+    raise exception 'A submenu can have up to 10 items, hidden ones counted.'
       using errcode = '22023';
   end if;
   if (select count(*) from public.website_menu_items m where m.tenant_id = p_tenant_id) > 40 then
-    raise exception 'Your menu can have at most 40 items in all (hidden ones count too)'
+    raise exception 'Your menu can have up to 40 items in all, hidden ones counted.'
+      using errcode = '22023';
+  end if;
+end;
+$$;
+
+-- The limits over the items not hidden, after a hidden item is shown again
+-- (a restore can leave more items than the limits, the extra ones hidden):
+-- refused only when the shown ones would pass them. The words are
+-- MENU_WORDS.shownTop / shownPerParent / shownTotal.
+create function private.website_menu_shown_ok(p_tenant_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.website_lock(p_tenant_id);
+  if (select count(*) from public.website_menu_items m
+      where m.tenant_id = p_tenant_id and m.parent_id is null and not m.hidden) > 8 then
+    raise exception 'Your menu can show up to 8 items along the top. Hide or delete one first.'
+      using errcode = '22023';
+  end if;
+  if exists (select 1 from public.website_menu_items m
+             where m.tenant_id = p_tenant_id and m.parent_id is not null and not m.hidden
+             group by m.parent_id having count(*) > 10) then
+    raise exception 'A submenu can show up to 10 items. Hide or delete one first.'
+      using errcode = '22023';
+  end if;
+  if (select count(*) from public.website_menu_items m
+      where m.tenant_id = p_tenant_id and not m.hidden) > 40 then
+    raise exception 'Your menu can show up to 40 items in all. Hide or delete one first.'
       using errcode = '22023';
   end if;
 end;
 $$;
 
 -- The menu as the answer carries it (§4.6), or null for the automatic
--- header: only while own_menu is on and at least one item survives. Items
--- along the top in order, each with `children` (always an array) of its
--- shown, finished submenu items. Left out: hidden items, items with a blank
--- name (website_has_text), submenu items without a link, the children of an
--- item left out, and an item along the top with no link and no child left.
--- Names are sent without their outer blanks.
+-- header: only while own_menu is on and at least one item survives. The twin
+-- of `publicMenu` in src/lib/website/menu.ts, step for step (held equal by
+-- tests/db/website-menu-twin.test.ts over
+-- tests/fixtures/website-menu-answer-cases.json). Items along the top in
+-- order, each with `children` (always an array) of its shown, finished
+-- submenu items in order. Left out: hidden items, items with a blank name
+-- (website_has_text) or one over 30 characters, links outside the Button
+-- rule, submenu items without a link, the children of an item left out, and
+-- an item along the top with no link and no child left. Within the limits:
+-- at most 8 along the top, 10 under one and 40 in all, the first ones in
+-- order kept. Names are sent without their outer blanks.
 create function private.website_menu_json(p_tenant_id uuid)
 returns jsonb
-language sql stable security definer set search_path = ''
+language plpgsql stable security definer set search_path = ''
 as $$
-  select case when coalesce((select w.own_menu from public.website_text w
-                             where w.tenant_id = p_tenant_id), false)
-    then (
-      select jsonb_agg(
-               jsonb_build_object(
-                 'id', t.id,
-                 'label', private.website_trim(t.label),
-                 'link', t.link,
-                 'children', t.children)
-               order by t.position, t.created_at, t.id)
-      from (
-        select m.id, m.label, m.link, m.position, m.created_at,
-               coalesce((
-                 select jsonb_agg(
-                          jsonb_build_object(
-                            'id', c.id,
-                            'label', private.website_trim(c.label),
-                            'link', c.link)
-                          order by c.position, c.created_at, c.id)
-                 from public.website_menu_items c
-                 where c.tenant_id = p_tenant_id and c.parent_id = m.id and not c.hidden
-                   and private.website_has_text(c.label) and c.link is not null
-               ), '[]'::jsonb) as children
-        from public.website_menu_items m
-        where m.tenant_id = p_tenant_id and m.parent_id is null and not m.hidden
-          and private.website_has_text(m.label)
-      ) t
-      where t.link is not null or jsonb_array_length(t.children) > 0)
-  end;
+declare
+  v_top record;
+  v_children jsonb;
+  v_link text;
+  v_menu jsonb := '[]'::jsonb;
+  v_used int := 0;
+  v_room int;
+begin
+  if not coalesce((select w.own_menu from public.website_text w
+                   where w.tenant_id = p_tenant_id), false) then
+    return null;
+  end if;
+  for v_top in
+    select m.id, m.label, m.link, m.hidden from public.website_menu_items m
+    where m.tenant_id = p_tenant_id and m.parent_id is null
+    order by m.position, m.created_at, m.id
+  loop
+    exit when jsonb_array_length(v_menu) >= 8 or v_used >= 40;
+    v_link := nullif(v_top.link, '');
+    continue when v_top.hidden or not private.website_has_text(v_top.label)
+               or char_length(private.website_trim(v_top.label)) > 30;
+    continue when v_link is not null and not private.website_link_ok(v_link);
+    v_room := least(10, 40 - v_used - 1);
+    select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'label', c.label, 'link', c.link)
+                              order by c.n), '[]'::jsonb)
+    into v_children
+    from (
+      select x.id, private.website_trim(x.label) as label, x.link,
+             row_number() over (order by x.position, x.created_at, x.id) as n
+      from public.website_menu_items x
+      where x.tenant_id = p_tenant_id and x.parent_id = v_top.id and not x.hidden
+        and private.website_has_text(x.label)
+        and char_length(private.website_trim(x.label)) <= 30
+        and nullif(x.link, '') is not null and private.website_link_ok(x.link)
+    ) c
+    where c.n <= v_room;
+    continue when v_link is null and jsonb_array_length(v_children) = 0;
+    v_menu := v_menu || jsonb_build_array(jsonb_build_object(
+      'id', v_top.id,
+      'label', private.website_trim(v_top.label),
+      'link', v_link,
+      'children', v_children));
+    v_used := v_used + 1 + jsonb_array_length(v_children);
+  end loop;
+  return case when jsonb_array_length(v_menu) > 0 then v_menu end;
+end;
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -263,8 +320,10 @@ $$;
 -- keys of p_item given change (parent_id, label, link, hidden). A new
 -- parent_id moves it: null to the end of the top, an item along the top to
 -- the end of that item's submenu. An item with a submenu can't go inside
--- another. The whole item is then checked (website_menu_item_ok), and the
--- limits (website_menu_counts_ok).
+-- another. The whole item is then checked (website_menu_item_ok); an item
+-- added or moved to another level is held to the limits
+-- (website_menu_counts_ok), one shown again to them over the shown items
+-- (website_menu_shown_ok), and nothing else is.
 create function public.website_save_menu_item(p_tenant_id uuid, p_id uuid, p_item jsonb)
 returns uuid
 language plpgsql security definer set search_path = ''
@@ -317,8 +376,9 @@ begin
           using errcode = '22023';
       end if;
     end if;
-    v_moved := v_id is null or v_parent is distinct from v_item.parent_id;
   end if;
+  -- Added, or moved to another level: held to the limits after the change.
+  v_moved := v_id is null or v_parent is distinct from v_item.parent_id;
   if p ? 'label' then
     v_label := private.website_words(p -> 'label', 1000, 'The menu item''s name');
   end if;
@@ -358,7 +418,15 @@ begin
       perform private.website_menu_renumber(p_tenant_id);
     end if;
   end if;
-  perform private.website_menu_counts_ok(p_tenant_id);
+  -- Only an item added or moved is held to the limits over every item,
+  -- hidden ones counted; a hidden one shown again, over the shown ones. A
+  -- name, a link or hiding never is, so a menu a restore left over the
+  -- limits can still be worked on.
+  if v_moved then
+    perform private.website_menu_counts_ok(p_tenant_id);
+  elsif coalesce(v_item.hidden, false) and not v_hidden then
+    perform private.website_menu_shown_ok(p_tenant_id);
+  end if;
   return v_id;
 end;
 $$;
@@ -423,9 +491,10 @@ $$;
 -- 2, `pages` (home first, then header order; each with its visible,
 -- finished sections in order), `labels` (every §4.3 key, null where unset),
 -- `site.footer_note`, and `site.intro` / `bio` / `about_photo` copied from
--- home's first hero and about section that the answer carries. Either way,
--- `menu` while the workspace's own menu is on and has an item to show
--- (website_menu_json).
+-- home's first hero and about section that the answer carries, and `menu`
+-- while the workspace's own menu is on and has an item to show
+-- (website_menu_json). A schema-1 answer never has `menu`: the menu's links
+-- point at pages, so it needs pages first.
 create or replace function private.website_snapshot(p_tenant_id uuid)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -490,14 +559,14 @@ begin
     ), '[]'::jsonb)
   );
 
-  -- The menu (§4.6), in either schema; none: the automatic header.
-  v_menu := case when private.website_menu_json(p_tenant_id) is not null
-                 then jsonb_build_object('menu', private.website_menu_json(p_tenant_id))
-                 else '{}'::jsonb end;
-
   if not exists (select 1 from public.website_pages p where p.tenant_id = p_tenant_id) then
-    return v_out || v_menu;
+    return v_out;
   end if;
+
+  -- The menu (§4.6), schema 2 only; none: the automatic header.
+  v_menu := private.website_menu_json(p_tenant_id);
+  v_menu := case when v_menu is not null then jsonb_build_object('menu', v_menu)
+                 else '{}'::jsonb end;
 
   select jsonb_agg(
            jsonb_build_object(
@@ -931,6 +1000,7 @@ begin
     'private.website_menu_item_ok(boolean, text, text)',
     'private.website_menu_renumber(uuid)',
     'private.website_menu_counts_ok(uuid)',
+    'private.website_menu_shown_ok(uuid)',
     'private.website_menu_json(uuid)',
     'private.website_snapshot(uuid)',
     'private.website_draft_copy(uuid)'

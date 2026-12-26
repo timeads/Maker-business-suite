@@ -647,6 +647,23 @@ describe("the header menu (§4.6)", () => {
     expect(publishedV2Contract.safeParse(answer).success).toBe(true);
   });
 
+  it("drops an item whose link isn't words, never turning it into a heading; sends labels trimmed", () => {
+    const menu = [
+      {
+        id: mid(1),
+        label: "Odd link",
+        link: 5,
+        children: [{ id: mid(2), label: "Under", link: "/press" }],
+      },
+      { id: mid(3), label: "Object", link: { href: "/" }, children: [] },
+      { id: mid(4), label: "  Classes  ", link: "/#classes", children: [] },
+    ];
+    const answer = toPublicContent({ site: {}, pages: [home], menu }, meta, url);
+    expect(answer.menu).toEqual([
+      { id: mid(4), label: "Classes", link: "/#classes", children: [] },
+    ]);
+  });
+
   it("holds the contract's menu rules (b, d)", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any part may be changed
     type Loose = Record<string, any>;

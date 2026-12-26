@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, type Role, type Tenant } from "@/lib/tenants";
-import { countsProblem, menuItemProblem } from "@/lib/website/menu";
+import { countsProblem, menuItemProblem, shownCountsProblem } from "@/lib/website/menu";
 import type { EditResult, MenuItemPatch, MenuItemResult } from "@/lib/website/types";
 
 // The header menu a maker arranges herself (docs/website-menu.md). The same
@@ -96,13 +96,19 @@ const patchSchema = z
   )
   .partial();
 
-type ItemRow = { id: string; parent_id: string | null; label: string; link: string | null };
+type ItemRow = {
+  id: string;
+  parent_id: string | null;
+  label: string;
+  link: string | null;
+  hidden: boolean;
+};
 
 /** Every item of the menu (hidden ones too), as the member reads them. */
 async function itemsOf(ctx: Ctx): Promise<ItemRow[] | null> {
   const { data, error } = await ctx.supabase
     .from("website_menu_items")
-    .select("id, parent_id, label, link")
+    .select("id, parent_id, label, link, hidden")
     .eq("tenant_id", ctx.tenant.id)
     .limit(1000);
   if (error) return null;
@@ -141,7 +147,10 @@ export async function setOwnMenu(slug: string, on: boolean): Promise<EditResult>
  * Changes an item (only the keys given), or adds one at the end of its level
  * when `id` is null. A link that is empty is no link. The words and link are
  * checked here first, with the item as it would be after the change; a new
- * item or a move is held to the menu's limits too.
+ * item or a move to another level is held to the menu's limits (hidden items
+ * counted), and a hidden item shown again to them over the shown items only.
+ * Nothing else is: a menu a restore left over the limits can still be
+ * renamed, relinked and hidden, as the database allows.
  */
 export async function saveMenuItem(
   slug: string,
@@ -182,12 +191,16 @@ export async function saveMenuItem(
   if (problem) return { error: problem };
 
   const moved = id === null || (item.parent_id !== undefined && parentId !== stored?.parent_id);
+  const hidden = item.hidden ?? stored?.hidden ?? false;
+  const after = [
+    ...items.filter((row) => row.id !== id),
+    { id: id ?? "new", parent_id: parentId, hidden },
+  ];
   if (moved) {
-    const after = [
-      ...items.filter((row) => row.id !== id),
-      { id: id ?? "new", parent_id: parentId },
-    ];
     const over = countsProblem(after);
+    if (over) return { error: over };
+  } else if (stored?.hidden === true && !hidden) {
+    const over = shownCountsProblem(after);
     if (over) return { error: over };
   }
 

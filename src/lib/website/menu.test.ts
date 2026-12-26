@@ -9,6 +9,7 @@ import {
   menuItemProblem,
   menuLinkTarget,
   publicMenu,
+  shownCountsProblem,
   type MenuRow,
 } from "./menu";
 
@@ -116,6 +117,39 @@ describe("countsProblem", () => {
       parent_id: id(i % 4),
     }));
     expect(countsProblem([...tops, ...kids])).toBe(MENU_WORDS.total);
+  });
+});
+
+describe("shownCountsProblem", () => {
+  it("counts only the items not hidden", () => {
+    const tops = Array.from({ length: 13 }, (_, i) => ({
+      id: id(i),
+      parent_id: null,
+      hidden: i >= 8,
+    }));
+    expect(countsProblem(tops)).toBe(MENU_WORDS.top);
+    expect(shownCountsProblem(tops)).toBeNull();
+    const shown = tops.map((one, i) => (i === 8 ? { ...one, hidden: false } : one));
+    expect(shownCountsProblem(shown)).toBe(MENU_WORDS.shownTop);
+  });
+
+  it("holds each submenu and the whole menu too", () => {
+    const kids = Array.from({ length: 11 }, (_, i) => ({
+      id: id(100 + i),
+      parent_id: id(0),
+      hidden: false,
+    }));
+    const top = { id: id(0), parent_id: null, hidden: false };
+    expect(shownCountsProblem([top, ...kids])).toBe(MENU_WORDS.shownPerParent);
+    expect(
+      shownCountsProblem([top, ...kids.map((k, i) => ({ ...k, hidden: i === 0 }))]),
+    ).toBeNull();
+    const many = Array.from({ length: 41 }, (_, i) => ({
+      id: id(200 + i),
+      parent_id: i < 5 ? null : id(200 + (i % 5)),
+      hidden: false,
+    }));
+    expect(shownCountsProblem(many)).toBe(MENU_WORDS.shownTotal);
   });
 });
 
@@ -294,6 +328,10 @@ describe("automaticMenu", () => {
       })),
     ];
     expect(automaticMenu(pages)).toHaveLength(8);
+    // The whole header as it is now, for showing it.
+    const all = automaticMenu(pages, { all: true });
+    expect(all).toHaveLength(12);
+    expect(all.slice(0, 8)).toEqual(automaticMenu(pages));
   });
 });
 

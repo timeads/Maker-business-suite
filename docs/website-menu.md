@@ -17,18 +17,30 @@ checked functions, the SQL/TypeScript twins, `_draft` and restore all hold.
   - a label over 30 characters;
   - a link failing the Button link rule (`private.website_link_ok` / `linkOk`);
   - a null link on a submenu item;
-  - more than 8 top-level items, 10 under one item or 40 in all.
+  - more than 8 top-level items, 10 under one item or 40 in all, when an
+    item is added or moved to another level.
 
   The counts include hidden items, so a published menu can never pass the
-  limits.
+  limits. Only an add or a move is held to them
+  (`private.website_menu_counts_ok` / `countsProblem`): a restore can leave
+  more items than the limits (the extra ones hidden), and a rename, a link
+  change or hiding never fails on counts. Showing a hidden item again is held
+  to the limits over the shown items only (`private.website_menu_shown_ok` /
+  `shownCountsProblem`). The editor explains a menu over the limits: "You
+  have more items than a menu can show (8 along the top, 10 under one, 40 in
+  all, hidden ones counted). Delete some hidden ones to add more." The
+  refusals' words are the same on both sides (`MENU_WORDS`).
 
 - **Allowed in the draft, left out of both answers.** An empty label, a
   top-level item with no link and no shown, finished child, a hidden item,
   and the children of a hidden or left-out parent. The editor marks these
   "Not finished: it won't show on your site or in the preview until it has …"
   or "Hidden", as sections are.
-- **When the answer has a `menu`.** Only when `own_menu` is on AND at least
-  one item survives. Otherwise there is no `menu` key at all, which the
+- **When the answer has a `menu`.** Only in a schema-2 answer (the workspace
+  has pages: the menu's links point at them), only when `own_menu` is on AND
+  at least one item survives, within the limits (the first in order kept).
+  Website → Menu with no pages says the menu needs pages first and links to
+  Website → Pages. Otherwise there is no `menu` key at all, which the
   contract reads as the automatic header. With a menu, `in_nav` and
   `nav_label` keep being sent as today; the site ignores them for the header.
 - **"Arrange it myself".** `website_start_menu(tenant)` copies today's
@@ -95,7 +107,10 @@ p_label text, p_link text) returns text`: null when fine, else the refusal's
     off keeping items, revision bumps, the snapshot shape and what's left out,
     restore both ways.
   - Cases appended to a new `tests/fixtures/website-menu-cases.json`, run
-    through both twins by `tests/db/website-menu-twin.test.ts`.
+    through both twins by `tests/db/website-menu-twin.test.ts`, words
+    included; and `tests/fixtures/website-menu-answer-cases.json` (stored rows
+    and the switch, with the `menu` expected), run through
+    `private.website_menu_json` (via the snapshot) and `publicMenu`.
 
 ## App
 

@@ -1,6 +1,11 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { automaticMenu } from "../../src/lib/website/menu";
+import {
+  MENU_WORDS,
+  automaticMenu,
+  countsProblem,
+  shownCountsProblem,
+} from "../../src/lib/website/menu";
 import { asAnon, asUser, createTestDb, createUser } from "./harness";
 
 /**
@@ -279,18 +284,14 @@ describe("saving an item", () => {
       ],
       [top, { parent_id: other }, refusal(/has a submenu, so it can't go inside another/)],
       [top, { parent_id: top }, refusal("An item can't go under itself")],
-      [null, { label: "a".repeat(31), link: "/" }, refusal(/at most 30 characters/)],
-      [other, { label: "a".repeat(31) }, refusal(/at most 30 characters/)],
-      [null, { parent_id: top, label: "No link" }, refusal("An item in a submenu needs a link")],
-      [
-        null,
-        { parent_id: top, label: "Empty", link: "" },
-        refusal("An item in a submenu needs a link"),
-      ],
-      [sub, { link: null }, refusal("An item in a submenu needs a link")],
-      [null, { label: "Bad", link: "http://example.com" }, refusal(/link should be a web address/)],
-      [null, { label: "Bad", link: "/Press" }, refusal(/link should be a web address/)],
-      [other, { link: "javascript:alert(1)" }, refusal(/link should be a web address/)],
+      [null, { label: "a".repeat(31), link: "/" }, refusal(MENU_WORDS.label)],
+      [other, { label: "a".repeat(31) }, refusal(MENU_WORDS.label)],
+      [null, { parent_id: top, label: "No link" }, refusal(MENU_WORDS.childLink)],
+      [null, { parent_id: top, label: "Empty", link: "" }, refusal(MENU_WORDS.childLink)],
+      [sub, { link: null }, refusal(MENU_WORDS.childLink)],
+      [null, { label: "Bad", link: "http://example.com" }, refusal(MENU_WORDS.link)],
+      [null, { label: "Bad", link: "/Press" }, refusal(MENU_WORDS.link)],
+      [other, { link: "javascript:alert(1)" }, refusal(MENU_WORDS.link)],
       [null, { label: "X", colour: "red" }, refusal(/We don't keep "colour"/)],
       [null, { label: 5 }, refusal(/should be words/)],
       [null, { label: "X", hidden: "yes" }, refusal(/should be yes or no/)],
@@ -309,7 +310,7 @@ describe("saving an item", () => {
     await saveItem(owner, other, { label: ` ${"\u{1F9F6}".repeat(30)} ` }, tenant);
     await expect(
       saveItem(owner, other, { label: "\u{1F9F6}".repeat(31) }, tenant),
-    ).rejects.toMatchObject(refusal(/at most 30 characters/));
+    ).rejects.toMatchObject(refusal(MENU_WORDS.label));
     // Unknown ids.
     await expect(
       saveItem(owner, "00000000-0000-4000-8000-000000000999", { label: "X" }, tenant),
@@ -331,7 +332,7 @@ describe("saving an item", () => {
       tops.push(await saveItem(owner, null, { label: `T${i}`, link: "/", hidden: i > 4 }, tenant));
     }
     await expect(saveItem(owner, null, { label: "T9", link: "/" }, tenant)).rejects.toMatchObject(
-      refusal("Your menu can have at most 8 items along the top (hidden ones count too)"),
+      refusal(MENU_WORDS.top),
     );
     for (let i = 1; i <= 10; i += 1) {
       await saveItem(
@@ -343,9 +344,7 @@ describe("saving an item", () => {
     }
     await expect(
       saveItem(owner, null, { parent_id: tops[0], label: "S11", link: "/" }, tenant),
-    ).rejects.toMatchObject(
-      refusal("An item can have at most 10 items in its submenu (hidden ones count too)"),
-    );
+    ).rejects.toMatchObject(refusal(MENU_WORDS.perParent));
     // A move into a full submenu is refused too.
     const loose = await saveItem(
       owner,
@@ -354,11 +353,11 @@ describe("saving an item", () => {
       tenant,
     );
     await expect(saveItem(owner, loose, { parent_id: tops[0] }, tenant)).rejects.toMatchObject(
-      refusal(/at most 10 items in its submenu/),
+      refusal(MENU_WORDS.perParent),
     );
     // A move out to a full top is refused.
     await expect(saveItem(owner, loose, { parent_id: null }, tenant)).rejects.toMatchObject(
-      refusal(/at most 8 items along the top/),
+      refusal(MENU_WORDS.top),
     );
     // 8 + 10 + 1 = 19; fill to 40 under the others.
     let count = 19;
@@ -372,9 +371,7 @@ describe("saving an item", () => {
     expect((await itemsOf(tenant)).length).toBe(40);
     await expect(
       saveItem(owner, null, { parent_id: tops[7], label: "41", link: "/" }, tenant),
-    ).rejects.toMatchObject(
-      refusal("Your menu can have at most 40 items in all (hidden ones count too)"),
-    );
+    ).rejects.toMatchObject(refusal(MENU_WORDS.total));
   });
 });
 
@@ -679,7 +676,15 @@ describe("the snapshot's menu", () => {
       tenant,
     );
 
-    // Off: no menu key at all.
+    // No pages (a schema-1 answer): never a menu, even switched on; the
+    // menu's links point at pages.
+    await setOwn(owner, true, tenant);
+    const one = await snapshot(tenant);
+    expect(Object.keys(one).sort()).toEqual(["class_extras", "pieces", "site"]);
+    await setOwn(owner, false, tenant);
+
+    // With pages, off: no menu key at all.
+    await ensure(owner, tenant);
     expect(await snapshot(tenant)).not.toHaveProperty("menu");
     await setOwn(owner, true, tenant);
     const snap = await snapshot(tenant);
@@ -696,12 +701,6 @@ describe("the snapshot's menu", () => {
       },
       { id: shop, label: "Shop", link: "https://shop.example.com", children: [] },
     ]);
-    // A schema-1 answer (no pages) still carries it, and nothing else changes.
-    expect(Object.keys(snap).sort()).toEqual(["class_extras", "menu", "pieces", "site"]);
-
-    // With pages too.
-    await ensure(owner, tenant);
-    expect((await snapshot(tenant)).menu).toEqual(snap.menu);
 
     // Nothing left to show: no menu key.
     for (const id of [classes, about, shop]) await saveItem(owner, id, { hidden: true }, tenant);
@@ -881,6 +880,95 @@ describe("restore", () => {
     expect(
       (await db.query("select 1 from public.website_pages where tenant_id = $1", [tenant])).rows,
     ).toEqual([]);
+  });
+});
+
+describe("a menu a restore left over the limits", () => {
+  it("can still be renamed, relinked and hidden; an add or a move is refused; showing one again only while the shown ones fit", async () => {
+    const { owner, tenant } = await freshSite("Over");
+    await saveText(owner, { display_name: "Over" }, tenant);
+    await ensure(owner, tenant);
+    const tops: string[] = [];
+    for (let i = 1; i <= 8; i += 1) {
+      tops.push(await saveItem(owner, null, { label: `A${i}`, link: "/" }, tenant));
+    }
+    await setOwn(owner, true, tenant);
+    const v = await publish(owner, tenant);
+    // Since: five of them deleted and five new ones added in their place.
+    for (const id of tops.slice(3)) await deleteItem(owner, id, tenant);
+    const added: string[] = [];
+    for (let i = 1; i <= 5; i += 1) {
+      added.push(await saveItem(owner, null, { label: `B${i}`, link: "/" }, tenant));
+    }
+    await restore(owner, v, tenant);
+    const rows = await itemsOf(tenant);
+    expect(rows.filter((r) => r.parent_id === null)).toHaveLength(13);
+    expect(rows.filter((r) => !r.hidden).map((r) => r.id)).toEqual(tops);
+    expect(rows.filter((r) => r.hidden).map((r) => r.id)).toEqual(added);
+    expect(countsProblem(rows)).toBe(MENU_WORDS.top);
+
+    // A name, a link, hiding: never refused on the counts.
+    await saveItem(owner, tops[0], { label: "Renamed" }, tenant);
+    await saveItem(owner, tops[1], { link: "/#classes" }, tenant);
+    await saveItem(owner, added[0], { label: "Kept", link: "https://example.com" }, tenant);
+    await saveItem(owner, tops[2], { hidden: true }, tenant);
+    // An add, or a move to another level, is held to every item, hidden ones counted.
+    await expect(saveItem(owner, null, { label: "New", link: "/" }, tenant)).rejects.toMatchObject(
+      refusal(MENU_WORDS.top),
+    );
+    await expect(
+      saveItem(owner, null, { parent_id: tops[0], label: "Sub", link: "/" }, tenant),
+    ).rejects.toMatchObject(refusal(MENU_WORDS.top));
+    await expect(saveItem(owner, added[1], { parent_id: tops[0] }, tenant)).rejects.toMatchObject(
+      refusal(MENU_WORDS.top),
+    );
+    // Shown again: 7 shown now, so one more fits; a ninth doesn't.
+    await saveItem(owner, added[1], { hidden: false }, tenant);
+    await expect(saveItem(owner, added[2], { hidden: false }, tenant)).rejects.toMatchObject(
+      refusal(MENU_WORDS.shownTop),
+    );
+    // Showing it with a new name at once is refused just the same, and changes nothing.
+    await expect(
+      saveItem(owner, added[2], { hidden: false, label: "Changed" }, tenant),
+    ).rejects.toMatchObject(refusal(MENU_WORDS.shownTop));
+    const now = await itemsOf(tenant);
+    expect(now.find((r) => r.id === added[2])).toMatchObject({ label: "B3", hidden: true });
+    expect(now.find((r) => r.id === tops[0])).toMatchObject({ label: "Renamed" });
+    expect(now.find((r) => r.id === tops[1])).toMatchObject({ link: "/#classes" });
+    expect(shownCountsProblem(now)).toBeNull();
+    // The TypeScript twins agree: within the shown limits, over the stored ones.
+    expect(
+      shownCountsProblem(now.map((r) => (r.id === added[2] ? { ...r, hidden: false } : r))),
+    ).toBe(MENU_WORDS.shownTop);
+
+    // Deleting hidden ones brings it back under: then an add goes through.
+    for (const id of [...added.slice(2), tops[1], tops[2], added[0]])
+      await deleteItem(owner, id, tenant);
+    expect((await itemsOf(tenant)).filter((r) => r.parent_id === null)).toHaveLength(7);
+    await saveItem(owner, null, { label: "New", link: "/" }, tenant);
+  });
+
+  it("holds a submenu shown again to the shown items under it", async () => {
+    const { owner, tenant } = await freshSite("OverSub");
+    await saveText(owner, { display_name: "OverSub" }, tenant);
+    await ensure(owner, tenant);
+    const top = await saveItem(owner, null, { label: "Top" }, tenant);
+    const kids: string[] = [];
+    for (let i = 1; i <= 10; i += 1) {
+      kids.push(await saveItem(owner, null, { parent_id: top, label: `K${i}`, link: "/" }, tenant));
+    }
+    const v = await publish(owner, tenant);
+    await deleteItem(owner, kids[9], tenant);
+    const late = await saveItem(owner, null, { parent_id: top, label: "Late", link: "/" }, tenant);
+    await restore(owner, v, tenant);
+    // 11 under it, the new one hidden.
+    expect((await itemsOf(tenant)).filter((r) => r.parent_id === top)).toHaveLength(11);
+    await saveItem(owner, late, { label: "Late, renamed" }, tenant);
+    await expect(saveItem(owner, late, { hidden: false }, tenant)).rejects.toMatchObject(
+      refusal(MENU_WORDS.shownPerParent),
+    );
+    await saveItem(owner, kids[0], { hidden: true }, tenant);
+    await saveItem(owner, late, { hidden: false }, tenant);
   });
 });
 

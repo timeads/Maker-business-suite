@@ -46,8 +46,10 @@ import {
   MENU_LIMITS,
   MENU_WORDS,
   automaticMenu,
+  countsProblem,
   itemMissing,
   menuLinkTarget,
+  shownCountsProblem,
   type MenuRow,
 } from "@/lib/website/menu";
 import { previewBus } from "@/lib/website/preview-bus";
@@ -70,11 +72,12 @@ import {
   linkWords,
   menuTree,
   outdentOrder,
-  outdented,
   withOrder,
 } from "./menu-tree";
 
 const NETWORK = "We couldn't reach the server. Check your connection, then try again.";
+const SAVE_FIRST =
+  "A change you made didn't save, so nothing moved. Save it again (Try again beside it), then move it.";
 
 type Result = { ok: true; revision?: number; id?: string } | { error: string };
 type ItemPatch = {
@@ -99,7 +102,10 @@ const notFinished = (missing: string[]) =>
  * the right on a desktop (resizable or hidden), or as a "Preview" tab on a
  * phone, exactly as the page editor lays it out. The editor below is drawn
  * again from the server whenever the switch flips (its `key`), so "Arrange
- * it myself" and "Go back" always show what the database now holds.
+ * it myself" and "Go back" always show what the database now holds, and
+ * whenever a change went only part of the way or we lost touch with the
+ * server (`reread`: the page is read again, then the editor starts afresh
+ * from it, keeping the words it had to say and the button to focus).
  */
 export function MenuScreen({
   slug,
@@ -125,6 +131,27 @@ export function MenuScreen({
   const [previewShown, setPreviewShown] = useState(true);
   const [previewWidth, setPreviewWidth] = useState(45);
 
+  // Reading the menu again: once the refresh has landed, the editor is drawn
+  // anew (a new `key`), so its `useState(initial)` takes what the server holds.
+  const [refreshing, startRefresh] = useTransition();
+  const [generation, setGeneration] = useState(0);
+  const [carried, setCarried] = useState<Said | null>(null);
+  const rereading = useRef(false);
+  const pressedRef = useRef<Pressed | null>(null);
+  const reread = useCallback(
+    (said: Said | null) => {
+      setCarried(said);
+      rereading.current = true;
+      startRefresh(() => router.refresh());
+    },
+    [router],
+  );
+  useEffect(() => {
+    if (refreshing || !rereading.current) return;
+    rereading.current = false;
+    setGeneration((n) => n + 1);
+  }, [refreshing]);
+
   // A section clicked in the preview opens its card on its page.
   useEffect(
     () =>
@@ -141,7 +168,16 @@ export function MenuScreen({
   );
 
   const editor = ownMenu ? (
-    <OwnMenuEditor key="own" slug={slug} initial={items} pages={pages} canWrite={canWrite} />
+    <OwnMenuEditor
+      key={`own-${generation}`}
+      slug={slug}
+      initial={items}
+      initialSaid={carried}
+      pages={pages}
+      canWrite={canWrite}
+      pressedRef={pressedRef}
+      reread={reread}
+    />
   ) : (
     <AutomaticMenu
       key="automatic"
@@ -225,7 +261,7 @@ function AutomaticMenu({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [said, setSaid] = useState<string | null>(null);
-  const now = automaticMenu(pages);
+  const now = automaticMenu(pages, { all: true });
   const choices = linkChoices(toLinkPages(pages));
 
   const arrange = () => {
@@ -277,7 +313,9 @@ function AutomaticMenu({
         <p className="text-meta text-muted-foreground">
           {hasItems
             ? "You arranged a menu before. It's kept just as you left it."
-            : "Arrange it yourself to change the words, the order, add submenus or links to other websites. We'll start you off with what's there now."}
+            : now.length > MENU_LIMITS.top
+              ? `Arrange it yourself to change the words, the order, add submenus or links to other websites. A menu can have ${MENU_LIMITS.top} items along the top, so the first ${MENU_LIMITS.top} are copied to start you off.`
+              : "Arrange it yourself to change the words, the order, add submenus or links to other websites. We'll start you off with what's there now."}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="dark" onClick={arrange} disabled={pending || !canWrite}>
@@ -305,29 +343,41 @@ const toLinkPages = (pages: DraftPage[]): LinkPage[] =>
     })),
   }));
 
+/** The move button pressed, and the ones to give focus back to, first choice first. */
 type Pressed = { id: string; want: string[] };
+type Said = { id: string | null; words: string };
+/** One call to the server, and what the editor then shows (what the server now holds). */
+type Step = { call: () => Promise<Result>; then?: () => void };
 
 /**
  * On: the items along the top, each with its submenu items indented
  * beneath. Items move by their handle (drag or keyboard, within their own
  * level) or their buttons, go into the submenu above or out of their
  * submenu, are hidden, shown or deleted, and are opened to change their
- * label and link (saved as typed). Every change tells the preview.
+ * label and link (saved as typed). Every change tells the preview. A change
+ * that went only part of the way, or a lost connection, reads the menu again
+ * (`reread`), so what's on screen is always what the server holds.
  */
 function OwnMenuEditor({
   slug,
   initial,
+  initialSaid,
   pages,
   canWrite,
+  pressedRef,
+  reread,
 }: {
   slug: string;
   initial: MenuRow[];
+  initialSaid: Said | null;
   pages: DraftPage[];
   canWrite: boolean;
+  pressedRef: React.RefObject<Pressed | null>;
+  reread: (said: Said | null) => void;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
-  const [said, setSaid] = useState<{ id: string | null; words: string } | null>(null);
+  const [said, setSaid] = useState<Said | null>(initialSaid);
   const [pending, start] = useTransition();
   const [open, setOpen] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<MenuRow | null>(null);
@@ -339,68 +389,113 @@ function OwnMenuEditor({
   const linkPages = useMemo(() => toLinkPages(pages), [pages]);
   const choices = useMemo(() => linkChoices(linkPages), [linkPages]);
 
-  // Focus goes back to the button pressed (or the one that now does the
-  // opposite) once the list draws again: up/down, into/out of a submenu.
+  // Focus goes back to the button pressed, or the one that now does the
+  // opposite when it can't be pressed again, once the list draws again:
+  // up/down, into/out of a submenu. Kept until the move is over (a move can
+  // be two calls), then let go; let go at once if focus went elsewhere.
   const listRef = useRef<HTMLOListElement>(null);
-  const pressed = useRef<Pressed | null>(null);
   useLayoutEffect(() => {
-    const want = pressed.current;
+    const want = pressedRef.current;
     const root = listRef.current;
     if (!want || !root) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && root.contains(active)) {
-      const same = active.getAttribute("data-item") === want.id;
-      if (!same) return;
-    }
-    for (const move of want.want) {
-      const button = root.querySelector<HTMLButtonElement>(
+    const buttons = want.want.map((move) =>
+      root.querySelector<HTMLButtonElement>(
         `button[data-move="${move}"][data-item="${CSS.escape(want.id)}"]`,
-      );
-      if (button && !button.disabled) {
-        if (document.activeElement !== button) button.focus();
-        return;
-      }
+      ),
+    );
+    const active = document.activeElement;
+    if (active && active !== document.body && !buttons.includes(active as HTMLButtonElement)) {
+      pressedRef.current = null;
+      return;
     }
-  }, [items]);
+    const target = buttons.find((button) => button && !button.disabled);
+    if (target && active !== target) target.focus();
+    if (!pending) pressedRef.current = null;
+  }, [items, pending, pressedRef]);
 
-  /** Shows the change at once, runs the server's, and puts things back if it was refused. */
+  // After adding or cancelling, focus goes back to the Add button it came from.
+  const addsRef = useRef<HTMLDivElement>(null);
+  const backTo = useRef<string | null>(null);
+  useEffect(() => {
+    const where = backTo.current;
+    if (adding !== null || where === null) return;
+    backTo.current = null;
+    addsRef.current
+      ?.querySelector<HTMLButtonElement>(`button[data-add="${CSS.escape(where)}"]`)
+      ?.focus();
+  }, [adding]);
+  const closeAdd = () => {
+    backTo.current = adding?.parent ?? "top";
+    setAdding(null);
+  };
+
+  /**
+   * Shows the change (`next`, if any) and runs the server's steps in turn,
+   * each followed by what the server then holds. Refused at the first step:
+   * put back as it was. Refused later, or the server out of reach: the menu
+   * is read again. With `flush`, every unsaved change is saved first, and
+   * nothing moves if one won't save.
+   */
   const act = (
     next: MenuRow[] | null,
-    calls: (() => Promise<Result>)[],
+    steps: Step[],
     at: string | null,
-    then?: (results: Result[]) => void,
+    options: { flush?: boolean } = {},
   ) => {
     const before = items;
-    if (next) setItems(next);
     setSaid(null);
+    // Shown at once; after saving first, once that's done.
+    if (next && !options.flush) setItems(next);
     start(async () => {
-      const results: Result[] = [];
+      let landed = 0;
       try {
-        for (const call of calls) {
-          const done = await call();
-          results.push(done);
-          if ("error" in done) {
-            if (results.length === 1) setItems(before);
-            setSaid({ id: at, words: done.error });
-            if (results.length > 1) noteDraftChanged();
+        if (options.flush) {
+          if (!(await flushAllSaves())) {
+            setSaid({ id: at, words: SAVE_FIRST });
             return;
           }
+          if (next) setItems(next);
         }
-        then?.(results);
+        for (const step of steps) {
+          const done = await step.call();
+          if ("error" in done) {
+            const words = { id: at, words: done.error };
+            if (landed === 0) {
+              setItems(before);
+              setSaid(words);
+            } else {
+              noteDraftChanged();
+              reread(words);
+            }
+            return;
+          }
+          landed += 1;
+          step.then?.();
+        }
         noteDraftChanged();
       } catch {
-        setItems(before);
-        setSaid({ id: at, words: NETWORK });
+        if (landed > 0) noteDraftChanged();
+        else setItems(before);
+        reread({ id: at, words: NETWORK });
       }
     });
   };
 
-  const order = (parentId: string | null, from: number, to: number, id: string) => {
+  const order = (
+    parentId: string | null,
+    from: number,
+    to: number,
+    id: string,
+    want: string[] | null = null,
+  ) => {
     if (pending || locked) return;
     const ids = levelIds(items, parentId);
     if (to < 0 || to >= ids.length || from === to) return;
+    if (want) pressedRef.current = { id, want };
     const next = moveTo(ids, from, to);
-    act(withOrder(items, parentId, next), [() => orderMenu(slug, parentId, next)], id);
+    act(withOrder(items, parentId, next), [{ call: () => orderMenu(slug, parentId, next) }], id, {
+      flush: true,
+    });
   };
 
   const indent = (id: string) => {
@@ -410,11 +505,12 @@ function OwnMenuEditor({
       setSaid({ id, words: check.why });
       return;
     }
-    pressed.current = { id, want: ["out", "in"] };
+    pressedRef.current = { id, want: ["out", "in"] };
     act(
       indented(items, id, check.parentId),
-      [() => saveMenuItem(slug, id, { parent_id: check.parentId })],
+      [{ call: () => saveMenuItem(slug, id, { parent_id: check.parentId }) }],
       id,
+      { flush: true },
     );
   };
 
@@ -425,31 +521,64 @@ function OwnMenuEditor({
       setSaid({ id, words: check.why });
       return;
     }
-    pressed.current = { id, want: ["in", "out"] };
+    pressedRef.current = { id, want: ["in", "out"] };
     const ids = outdentOrder(items, id);
+    // The server puts it last along the top, then in its place after the
+    // item it was under: each shown as it lands.
+    const lastAlongTop = items
+      .filter((row) => row.parent_id === null)
+      .reduce((max, row) => Math.max(max, row.position), -1);
     act(
-      outdented(items, id),
-      [() => saveMenuItem(slug, id, { parent_id: null }), () => orderMenu(slug, null, ids)],
+      null,
+      [
+        {
+          call: () => saveMenuItem(slug, id, { parent_id: null }),
+          then: () =>
+            setItems((current) =>
+              current.map((row) =>
+                row.id === id ? { ...row, parent_id: null, position: lastAlongTop + 1 } : row,
+              ),
+            ),
+        },
+        {
+          call: () => orderMenu(slug, null, ids),
+          then: () => setItems((current) => withOrder(current, null, ids)),
+        },
+      ],
       id,
+      { flush: true },
     );
   };
 
   const hide = (item: MenuRow) => {
-    if (locked) return;
-    act(
-      items.map((row) => (row.id === item.id ? { ...row, hidden: !item.hidden } : row)),
-      [() => saveMenuItem(slug, item.id, { hidden: !item.hidden })],
-      item.id,
-    );
+    if (pending || locked) return;
+    const next = items.map((row) => (row.id === item.id ? { ...row, hidden: !item.hidden } : row));
+    // Shown again: only the items shown are held to the limits.
+    const over = item.hidden ? shownCountsProblem(next) : null;
+    if (over) {
+      setSaid({ id: item.id, words: over });
+      return;
+    }
+    act(next, [{ call: () => saveMenuItem(slug, item.id, { hidden: !item.hidden }) }], item.id);
   };
 
   const remove = (item: MenuRow) => {
-    act(null, [() => deleteMenuItem(slug, item.id)], null, () => {
-      setItems((current) =>
-        current.filter((row) => row.id !== item.id && row.parent_id !== item.id),
-      );
-      if (open === item.id) setOpen(null);
-    });
+    if (pending) return;
+    act(
+      null,
+      [
+        {
+          call: () => deleteMenuItem(slug, item.id),
+          then: () => {
+            setItems((current) =>
+              current.filter((row) => row.id !== item.id && row.parent_id !== item.id),
+            );
+            if (open === item.id) setOpen(null);
+          },
+        },
+      ],
+      null,
+    );
     setDeleting(null);
   };
 
@@ -473,7 +602,7 @@ function OwnMenuEditor({
             });
           } else router.refresh();
           noteDraftChanged();
-          setAdding(null);
+          closeAdd();
           resolve(null);
         } catch {
           resolve(NETWORK);
@@ -535,6 +664,8 @@ function OwnMenuEditor({
   };
 
   const topProblem = addProblem(items, null);
+  // A restore can leave more items than the limits (the extra ones hidden).
+  const overLimits = countsProblem(items) !== null;
   const deletingChildren = deleting
     ? items.filter((row) => row.parent_id === deleting.id).sort((a, b) => a.position - b.position)
     : [];
@@ -549,6 +680,7 @@ function OwnMenuEditor({
     linkPages,
     busy: pending || locked,
     locked,
+    pending,
     open: open === item.id,
     said: said && said.id === item.id ? said.words : null,
     onToggle: () => setOpen((now) => (now === item.id ? null : item.id)),
@@ -556,10 +688,8 @@ function OwnMenuEditor({
       setItems((current) =>
         current.map((row) => (row.id === item.id ? { ...row, ...patch } : row)),
       ),
-    onMove: (to: number) => {
-      pressed.current = { id: item.id, want: to < index ? ["up", "down"] : ["down", "up"] };
-      order(item.parent_id, index, to, item.id);
-    },
+    onMove: (to: number) =>
+      order(item.parent_id, index, to, item.id, to < index ? ["up", "down"] : ["down", "up"]),
     onIndent: () => indent(item.id),
     onOutdent: () => outdent(item.id),
     onHide: () => hide(item),
@@ -567,7 +697,7 @@ function OwnMenuEditor({
   });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={addsRef} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-title-sm">Your menu</h2>
         <p className="text-meta text-muted-foreground">
@@ -575,6 +705,12 @@ function OwnMenuEditor({
           {MENU_LIMITS.perParent} more. Changes save by themselves and go live when you publish.
         </p>
       </div>
+
+      {overLimits && (
+        <p className="text-ochre-text text-meta" role="status">
+          {MENU_WORDS.over}
+        </p>
+      )}
 
       {tree.length === 0 ? (
         <p className="bg-card border-border text-muted-foreground font-read rounded-xl border px-4 py-8 text-center text-sm">
@@ -585,7 +721,7 @@ function OwnMenuEditor({
           sensors={sensors}
           collisionDetection={collision}
           onDragStart={() => {
-            pressed.current = null;
+            pressedRef.current = null;
           }}
           onDragEnd={end}
           accessibility={{
@@ -640,7 +776,7 @@ function OwnMenuEditor({
                           linkPages={linkPages}
                           busy={pending}
                           onAdd={(label, link) => add(level.item.id, label, link)}
-                          onCancel={() => setAdding(null)}
+                          onCancel={closeAdd}
                         />
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">
@@ -648,6 +784,7 @@ function OwnMenuEditor({
                             type="button"
                             variant="ghost"
                             size="sm"
+                            data-add={level.item.id}
                             disabled={pending || locked || underProblem !== null}
                             onClick={() => setAdding({ parent: level.item.id })}
                           >
@@ -683,20 +820,23 @@ function OwnMenuEditor({
           linkPages={linkPages}
           busy={pending}
           onAdd={(label, link) => add(null, label, link)}
-          onCancel={() => setAdding(null)}
+          onCancel={closeAdd}
         />
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
+            data-add="top"
             disabled={pending || locked || topProblem !== null}
             onClick={() => setAdding({ parent: null })}
           >
             <Plus aria-hidden />
             Add an item
           </Button>
-          {topProblem && <span className="text-meta text-muted-foreground">{topProblem}</span>}
+          {topProblem && !overLimits && (
+            <span className="text-meta text-muted-foreground">{topProblem}</span>
+          )}
         </div>
       )}
 
@@ -761,6 +901,7 @@ type RowProps = {
   pages: DraftPage[];
   busy: boolean;
   locked: boolean;
+  pending: boolean;
   open: boolean;
   said: string | null;
   missing: string[];
@@ -786,6 +927,7 @@ function MenuItemRow({
   pages,
   busy,
   locked,
+  pending,
   open,
   said,
   missing,
@@ -891,7 +1033,8 @@ function MenuItemRow({
                 title="Move into the submenu above"
                 data-move="in"
                 data-item={item.id}
-                disabled={busy || index === 0}
+                aria-disabled={pending || undefined}
+                disabled={locked || index === 0}
                 onClick={onIndent}
               >
                 <IndentIncrease aria-hidden />
@@ -906,7 +1049,8 @@ function MenuItemRow({
                 title="Move out of the submenu"
                 data-move="out"
                 data-item={item.id}
-                disabled={busy}
+                aria-disabled={pending || undefined}
+                disabled={locked}
                 onClick={onOutdent}
               >
                 <IndentDecrease aria-hidden />
@@ -920,7 +1064,8 @@ function MenuItemRow({
               aria-label={`Move ${name} up`}
               data-move="up"
               data-item={item.id}
-              disabled={busy || index === 0}
+              aria-disabled={pending || undefined}
+              disabled={locked || index === 0}
               onClick={() => onMove(index - 1)}
             >
               <ArrowUp aria-hidden />
@@ -933,7 +1078,8 @@ function MenuItemRow({
               aria-label={`Move ${name} down`}
               data-move="down"
               data-item={item.id}
-              disabled={busy || index === count - 1}
+              aria-disabled={pending || undefined}
+              disabled={locked || index === count - 1}
               onClick={() => onMove(index + 1)}
             >
               <ArrowDown aria-hidden />
@@ -946,7 +1092,10 @@ function MenuItemRow({
             {item.hidden ? " It's hidden for now, so publishing isn't held up by it." : ""}
           </p>
         )}
-        {nowhere && <p className="text-ochre-text text-meta px-3 pb-2 sm:px-4">{nowhere}</p>}
+        {/* Open, the link picker says it beside the link. */}
+        {nowhere && !open && (
+          <p className="text-ochre-text text-meta px-3 pb-2 sm:px-4">{nowhere}</p>
+        )}
         {said && (
           <p role="alert" className="text-brick text-meta px-3 pb-2 sm:px-4">
             {said}
@@ -1079,8 +1228,11 @@ const homeAnchor = (link: string | null) =>
  * Where an item goes: a page or a section of one (the button editor's
  * choices), Classes, a web address, an email address, or, along the top
  * only, nowhere (it opens its submenu). A link is handed over only once the
- * site can use it; an emptied box is no link (null) along the top, and
- * waits in a submenu, where an item needs one.
+ * site can use it. Switching to a kind whose box is still empty never leaves
+ * the old link quietly in place: along the top it becomes no link (null); in
+ * a submenu, where an item needs one, the old link stays and the picker says
+ * so until the new one is typed or picked. The kind follows the link when it
+ * changes from elsewhere.
  */
 function MenuLinkPicker({
   value,
@@ -1104,15 +1256,32 @@ function MenuLinkPicker({
   const [kind, setKind] = useState<Kind>(() => kindOf(value, isTop));
   const [email, setEmail] = useState(link?.startsWith("mailto:") ? link.slice(7) : "");
   const [web, setWeb] = useState(link?.startsWith("https://") ? link : "");
+  // The link as this picker last handed it over (or was given it): a new
+  // value from anywhere else sets the kind and boxes from it.
+  const [known, setKnown] = useState(value);
+  if (value !== known) {
+    setKnown(value);
+    const next = kindOf(value, isTop);
+    if (next !== kind) setKind(next);
+    if (value?.startsWith("mailto:") && value.slice(7) !== email.trim()) setEmail(value.slice(7));
+    if (value?.startsWith("https://") && value !== web.trim()) setWeb(value);
+  }
+  const hand = (next: string | null) => {
+    setKnown(next);
+    onChange(next);
+  };
   const kinds = (Object.keys(KIND_WORDS) as Kind[]).filter((one) => isTop || one !== "none");
   const emailReady = EMAIL.test(email.trim());
   const webReady = web.trim().startsWith("https://") && linkOk(web.trim());
   const target = menuLinkTarget(link, linkPages);
-  const known = link !== null && choices.some((one) => one.link === link);
+  const listed = link !== null && choices.some((one) => one.link === link);
+  // The link stored is of another kind than the one chosen (a submenu item
+  // keeps its old link until the new one is there).
+  const stale = link !== null && kindOf(value, isTop) !== kind;
 
-  /** Empty is no link along the top; in a submenu it waits for one. */
+  /** Nothing chosen yet: no link along the top; in a submenu the old one waits. */
   const empty = () => {
-    if (isTop) onChange(null);
+    if (isTop) hand(null);
   };
 
   return (
@@ -1128,15 +1297,18 @@ function MenuLinkPicker({
             onChange={(event) => {
               const next = event.target.value as Kind;
               setKind(next);
-              if (next === "none") onChange(null);
-              else if (next === "classes") onChange("/classes");
+              if (next === "none") hand(null);
+              else if (next === "classes") hand("/classes");
               else if (next === "email") {
-                if (emailReady) onChange(`mailto:${email.trim()}`);
+                if (emailReady) hand(`mailto:${email.trim()}`);
                 else empty();
               } else if (next === "web") {
-                if (webReady) onChange(web.trim());
+                if (webReady) hand(web.trim());
                 else empty();
-              } else onChange(choices[0]?.link ?? "/");
+              } else if (kindOf(value, isTop) !== "page" || value === null) {
+                // Nothing is picked until a page or section is chosen.
+                empty();
+              }
             }}
             onBlur={onBlur}
           >
@@ -1152,15 +1324,17 @@ function MenuLinkPicker({
             <Label htmlFor={`${id}-page`}>Page or section</Label>
             <Select
               id={`${id}-page`}
-              value={known ? (link as string) : ""}
+              value={listed && !stale ? (link as string) : ""}
               disabled={disabled}
               onChange={(event) => {
-                if (event.target.value) onChange(event.target.value);
+                if (event.target.value) hand(event.target.value);
               }}
               onBlur={onBlur}
             >
-              {!known && (
-                <option value="">{link ? `${link} (not on your site)` : "Choose one"}</option>
+              {!(listed && !stale) && (
+                <option value="">
+                  {link && !stale ? `${link} (not on your site)` : "Choose one"}
+                </option>
               )}
               {choices.map((one) => (
                 <option key={one.link} value={one.link}>
@@ -1185,7 +1359,7 @@ function MenuLinkPicker({
               onChange={(event) => {
                 setEmail(event.target.value);
                 const next = event.target.value.trim();
-                if (EMAIL.test(next)) onChange(`mailto:${next}`);
+                if (EMAIL.test(next)) hand(`mailto:${next}`);
                 else if (!next) empty();
               }}
               onBlur={onBlur}
@@ -1212,7 +1386,7 @@ function MenuLinkPicker({
               onChange={(event) => {
                 setWeb(event.target.value);
                 const next = event.target.value.trim();
-                if (next.startsWith("https://") && linkOk(next)) onChange(next);
+                if (next.startsWith("https://") && linkOk(next)) hand(next);
                 else if (!next) empty();
               }}
               onBlur={onBlur}
@@ -1225,6 +1399,14 @@ function MenuLinkPicker({
           </div>
         )}
       </div>
+      {stale && (
+        <p className="text-ochre-text text-meta" role="status">
+          It still goes to {link}.{" "}
+          {kind === "page"
+            ? "Choose the new page or section to change it."
+            : "Type the new address to change it."}
+        </p>
+      )}
       {kind === "classes" && (
         <p className="text-muted-foreground text-meta">
           Goes to your upcoming classes, wherever that section is on your site.
@@ -1235,7 +1417,7 @@ function MenuLinkPicker({
           Tapping it opens its submenu. It shows once it has a submenu item that&apos;s finished.
         </p>
       )}
-      {(target === "missing_page" || target === "missing_anchor") && (
+      {!stale && (target === "missing_page" || target === "missing_anchor") && (
         <p className="text-ochre-text text-meta" role="status">
           That {target === "missing_page" ? "page" : "section"} isn&apos;t on your site, so the item
           won&apos;t go anywhere.

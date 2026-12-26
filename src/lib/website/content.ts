@@ -472,11 +472,22 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
  * non-uuid ids and anything past the limits are left out. Null when nothing
  * is left (then the answer has no `menu`).
  */
+/** Stands in for a link of the wrong type: `linkOk` refuses it, so `publicMenu` drops the item. */
+const NOT_A_LINK = "not a link";
+
 function toMenu(raw: unknown): SiteMenuItem[] | null {
   if (!Array.isArray(raw)) return null;
   const rows: MenuRow[] = [];
+  // A link that isn't words is a link that doesn't work (the item is left
+  // out), never "no link" (which would turn it into a heading).
   const link = (value: unknown): string | null =>
-    typeof value === "string" ? (value.trim() === "" ? null : value) : value == null ? null : "";
+    typeof value === "string"
+      ? value.trim() === ""
+        ? null
+        : value
+      : value == null
+        ? null
+        : NOT_A_LINK;
   raw.forEach((item, i) => {
     const top = obj(item);
     const id = typeof top.id === "string" ? top.id : "";

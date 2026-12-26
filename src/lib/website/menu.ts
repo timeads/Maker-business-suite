@@ -44,13 +44,23 @@ const noEmpty = (link: string | null | undefined): string | null =>
 const blank = (value: string | null | undefined) =>
   typeof value !== "string" || value.trim() === "";
 
+/**
+ * The refusals, word for word the database's (`private.website_menu_item_ok`,
+ * `website_menu_counts_ok`, `website_menu_shown_ok`), held equal by
+ * tests/db/website-menu-twin.test.ts.
+ */
 export const MENU_WORDS = {
   label: `A menu label can be up to ${MENU_LIMITS.label} characters.`,
   link: "That link won't work on your site. Use a page of your site (like /press), a part of a page (like /#classes), an https:// address or a mailto: email address.",
   childLink: "An item in a submenu needs a link.",
-  top: `Your menu can have up to ${MENU_LIMITS.top} items along the top.`,
-  perParent: `A submenu can have up to ${MENU_LIMITS.perParent} items.`,
-  total: `Your menu can have up to ${MENU_LIMITS.total} items in all.`,
+  top: `Your menu can have up to ${MENU_LIMITS.top} items along the top, hidden ones counted.`,
+  perParent: `A submenu can have up to ${MENU_LIMITS.perParent} items, hidden ones counted.`,
+  total: `Your menu can have up to ${MENU_LIMITS.total} items in all, hidden ones counted.`,
+  shownTop: `Your menu can show up to ${MENU_LIMITS.top} items along the top. Hide or delete one first.`,
+  shownPerParent: `A submenu can show up to ${MENU_LIMITS.perParent} items. Hide or delete one first.`,
+  shownTotal: `Your menu can show up to ${MENU_LIMITS.total} items in all. Hide or delete one first.`,
+  /** The editor's note on a menu over the limits (a restore can leave one, the extra items hidden). */
+  over: `You have more items than a menu can show (${MENU_LIMITS.top} along the top, ${MENU_LIMITS.perParent} under one, ${MENU_LIMITS.total} in all, hidden ones counted). Delete some hidden ones to add more.`,
 } as const;
 
 /**
@@ -71,19 +81,48 @@ export function menuItemProblem(
   return null;
 }
 
-/** The limits over every item, hidden ones included: plain words, or null when within them. */
-export function countsProblem(
-  items: readonly { id: string; parent_id: string | null }[],
-): string | null {
+type Counted = { id: string; parent_id: string | null };
+
+/** Which limit the items pass first (top, then under one, then in all), or null. */
+function overLimit(items: readonly Counted[]): "top" | "perParent" | "total" | null {
   const tops = items.filter((item) => item.parent_id === null);
-  if (tops.length > MENU_LIMITS.top) return MENU_WORDS.top;
+  if (tops.length > MENU_LIMITS.top) return "top";
   const under = new Map<string, number>();
   for (const item of items) {
     if (item.parent_id !== null) under.set(item.parent_id, (under.get(item.parent_id) ?? 0) + 1);
   }
-  if ([...under.values()].some((n) => n > MENU_LIMITS.perParent)) return MENU_WORDS.perParent;
-  if (items.length > MENU_LIMITS.total) return MENU_WORDS.total;
+  if ([...under.values()].some((n) => n > MENU_LIMITS.perParent)) return "perParent";
+  if (items.length > MENU_LIMITS.total) return "total";
   return null;
+}
+
+/**
+ * The limits over every item, hidden ones included, after an item is added
+ * or moved to another level: plain words, or null when within them. The twin
+ * of `private.website_menu_counts_ok`.
+ */
+export function countsProblem(items: readonly Counted[]): string | null {
+  const over = overLimit(items);
+  return over ? MENU_WORDS[over] : null;
+}
+
+const SHOWN_WORDS = {
+  top: MENU_WORDS.shownTop,
+  perParent: MENU_WORDS.shownPerParent,
+  total: MENU_WORDS.shownTotal,
+} as const;
+
+/**
+ * The limits over the items not hidden, after a hidden item is shown again:
+ * plain words, or null when the shown ones stay within them. A restore can
+ * leave more items than the limits (the extra ones hidden); this is all that
+ * showing one again is held to. The twin of `private.website_menu_shown_ok`.
+ */
+export function shownCountsProblem(
+  items: readonly (Counted & { hidden: boolean })[],
+): string | null {
+  const over = overLimit(items.filter((item) => !item.hidden));
+  return over ? SHOWN_WORDS[over] : null;
 }
 
 type ItemLike = { parent_id: string | null; label: string; link: string | null; hidden?: boolean };
@@ -131,9 +170,11 @@ const byPosition = (a: MenuRow, b: MenuRow) => a.position - b.position || a.id.l
  * The answer's `menu` (§4.6) from every stored item: only shown, finished
  * items, two levels (a submenu item under a submenu item, or under an item
  * that isn't there, is left out), the children of a hidden or left-out item
- * left out, in order, within the limits and with each id once. Null when
- * nothing is left, which the site reads as the automatic header. The twin of
- * the snapshot's `menu` (sent only while `own_menu` is on).
+ * left out, in order, within the limits and with each id once, labels
+ * without their outer blanks. Null when nothing is left, which the site reads
+ * as the automatic header. The twin of `private.website_menu_json` (sent only
+ * while `own_menu` is on), held equal by tests/db/website-menu-twin.test.ts
+ * over tests/fixtures/website-menu-answer-cases.json.
  */
 export function publicMenu(items: readonly MenuRow[]): MenuItem[] | null {
   const rows = [...items].filter((row) => isUuid(row.id)).sort(byPosition);
@@ -165,9 +206,9 @@ export function publicMenu(items: readonly MenuRow[]): MenuItem[] | null {
     const children: MenuChild[] = (childrenOf.get(top.id) ?? [])
       .filter(childShows)
       .slice(0, Math.min(MENU_LIMITS.perParent, room))
-      .map((child) => ({ id: child.id, label: child.label, link: child.link as string }));
+      .map((child) => ({ id: child.id, label: child.label.trim(), link: child.link as string }));
     if (link === null && children.length === 0) continue;
-    menu.push({ id: top.id, label: top.label, link, children });
+    menu.push({ id: top.id, label: top.label.trim(), link, children });
     used += 1 + children.length;
   }
   return menu.length > 0 ? menu : null;
@@ -203,10 +244,14 @@ type AutoPage = {
  * neither has nowhere to go and is left out), then the other pages listed in
  * the header (`in_nav`), in order, linking to `/<slug>` and named by their
  * menu name, else their title. Labels are cut to 30 characters, and no more
- * than 8 items are made (the menu's own limit). The twin of what
- * `website_start_menu` copies.
+ * than 8 items are made (the menu's own limit): the twin of what
+ * `website_start_menu` copies. With `{ all: true }` every item is kept, for
+ * showing the whole automatic header as it is now.
  */
-export function automaticMenu(pages: readonly AutoPage[]): AutomaticItem[] {
+export function automaticMenu(
+  pages: readonly AutoPage[],
+  options: { all?: boolean } = {},
+): AutomaticItem[] {
   const items: AutomaticItem[] = [];
   const home = pages.find((page) => page.slug === "");
   for (const section of home?.sections ?? []) {
@@ -225,7 +270,7 @@ export function automaticMenu(pages: readonly AutoPage[]): AutomaticItem[] {
         : titleFromSlug(page.slug);
     items.push({ label: cut(name, MENU_LIMITS.label), link: `/${page.slug}` });
   }
-  return items.slice(0, MENU_LIMITS.top);
+  return options.all === true ? items : items.slice(0, MENU_LIMITS.top);
 }
 
 /**

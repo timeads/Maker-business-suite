@@ -1,0 +1,2397 @@
+[
+  {
+    "note": "switched off: no menu, whatever the items",
+    "own_menu": false,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "Classes",
+        "link": "/#classes",
+        "hidden": false
+      }
+    ],
+    "expected": null
+  },
+  {
+    "note": "switched on with no items: no menu",
+    "own_menu": true,
+    "rows": [],
+    "expected": null
+  },
+  {
+    "note": "one item along the top",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "Classes",
+        "link": "/#classes",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "Classes",
+        "link": "/#classes",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "items along the top in their order",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 3,
+        "label": "C",
+        "link": "/c",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 1,
+        "label": "A",
+        "link": "/a",
+        "hidden": false
+      },
+      {
+        "id": "c",
+        "parent_id": null,
+        "position": 2,
+        "label": "B",
+        "link": "/b",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "b",
+        "label": "A",
+        "link": "/a",
+        "children": []
+      },
+      {
+        "id": "c",
+        "label": "B",
+        "link": "/b",
+        "children": []
+      },
+      {
+        "id": "a",
+        "label": "C",
+        "link": "/c",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "submenu items in their order, under their item",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 2,
+        "label": "Press",
+        "link": "/press",
+        "hidden": false
+      },
+      {
+        "id": "y",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Her story",
+        "link": "#about",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "About",
+        "link": null,
+        "children": [
+          {
+            "id": "y",
+            "label": "Her story",
+            "link": "#about"
+          },
+          {
+            "id": "x",
+            "label": "Press",
+            "link": "/press"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "a hidden item along the top goes with its submenu",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "Hidden",
+        "link": "/",
+        "hidden": true
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Under",
+        "link": "/x",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "Shown",
+        "link": "/b",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "b",
+        "label": "Shown",
+        "link": "/b",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "a heading with no link and a shown submenu item stays",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Press",
+        "link": "/press",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "About",
+        "link": null,
+        "children": [
+          {
+            "id": "x",
+            "label": "Press",
+            "link": "/press"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "a heading with no link whose only submenu item is hidden goes",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Press",
+        "link": "/press",
+        "hidden": true
+      }
+    ],
+    "expected": null
+  },
+  {
+    "note": "a heading with no link whose only submenu item has a blank label goes",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "   ",
+        "link": "/press",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "Shop",
+        "link": "https://shop.example.com",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "b",
+        "label": "Shop",
+        "link": "https://shop.example.com",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "a heading with no link whose only submenu item has no link goes",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Press",
+        "link": null,
+        "hidden": false
+      }
+    ],
+    "expected": null
+  },
+  {
+    "note": "a heading whose empty link is no link, with a submenu, stays with a null link",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": "",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Press",
+        "link": "/press",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "About",
+        "link": null,
+        "children": [
+          {
+            "id": "x",
+            "label": "Press",
+            "link": "/press"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "an empty link and no submenu goes",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "About",
+        "link": "",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "Shop",
+        "link": "/shop",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "b",
+        "label": "Shop",
+        "link": "/shop",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "a blank label along the top goes, its submenu too",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "   ",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "Under",
+        "link": "/x",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "Kept",
+        "link": "/k",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "b",
+        "label": "Kept",
+        "link": "/k",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "labels are sent without their outer blanks",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "  Classes  ",
+        "link": "/#classes",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "　Press\t",
+        "link": "/press",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "Classes",
+        "link": "/#classes",
+        "children": [
+          {
+            "id": "x",
+            "label": "Press",
+            "link": "/press"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "a label of 30 characters after trimming stays; 31 goes",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ",
+        "link": "/a",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "link": "/b",
+        "hidden": false
+      },
+      {
+        "id": "c",
+        "parent_id": null,
+        "position": 3,
+        "label": "Ok",
+        "link": "/c",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "c",
+        "position": 1,
+        "label": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "link": "/x",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "link": "/a",
+        "children": []
+      },
+      {
+        "id": "c",
+        "label": "Ok",
+        "link": "/c",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "emoji count as one character each",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+        "link": "/a",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+        "link": "/b",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+        "link": "/a",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "links outside the Button rule go, along the top and in a submenu",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "Bad",
+        "link": "http://example.com",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "Upper",
+        "link": "/Press",
+        "hidden": false
+      },
+      {
+        "id": "c",
+        "parent_id": null,
+        "position": 3,
+        "label": "Fine",
+        "link": "mailto:hi@example.com",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "c",
+        "position": 1,
+        "label": "Script",
+        "link": "javascript:alert(1)",
+        "hidden": false
+      },
+      {
+        "id": "y",
+        "parent_id": "c",
+        "position": 2,
+        "label": "Web",
+        "link": "https://example.com/a",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "c",
+        "label": "Fine",
+        "link": "mailto:hi@example.com",
+        "children": [
+          {
+            "id": "y",
+            "label": "Web",
+            "link": "https://example.com/a"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "a top item with a link keeps showing when its submenu is all hidden",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "Classes",
+        "link": "/#classes",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "One",
+        "link": "/x",
+        "hidden": true
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "Classes",
+        "link": "/#classes",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "a third level is left out",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "A",
+        "link": "/a",
+        "hidden": false
+      },
+      {
+        "id": "x",
+        "parent_id": "a",
+        "position": 1,
+        "label": "X",
+        "link": "/x",
+        "hidden": false
+      },
+      {
+        "id": "g",
+        "parent_id": "x",
+        "position": 1,
+        "label": "Grandchild",
+        "link": "/g",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "A",
+        "link": "/a",
+        "children": [
+          {
+            "id": "x",
+            "label": "X",
+            "link": "/x"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "hidden items along the top don't take a place: the first 8 shown are kept",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "t1",
+        "parent_id": null,
+        "position": 1,
+        "label": "T1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2",
+        "parent_id": null,
+        "position": 2,
+        "label": "T2",
+        "link": "/",
+        "hidden": true
+      },
+      {
+        "id": "t3",
+        "parent_id": null,
+        "position": 3,
+        "label": "T3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4",
+        "parent_id": null,
+        "position": 4,
+        "label": "T4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5",
+        "parent_id": null,
+        "position": 5,
+        "label": "T5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t6",
+        "parent_id": null,
+        "position": 6,
+        "label": "T6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t7",
+        "parent_id": null,
+        "position": 7,
+        "label": "T7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t8",
+        "parent_id": null,
+        "position": 8,
+        "label": "T8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t9",
+        "parent_id": null,
+        "position": 9,
+        "label": "T9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t10",
+        "parent_id": null,
+        "position": 10,
+        "label": "T10",
+        "link": "/",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "t1",
+        "label": "T1",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t3",
+        "label": "T3",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t4",
+        "label": "T4",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t5",
+        "label": "T5",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t6",
+        "label": "T6",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t7",
+        "label": "T7",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t8",
+        "label": "T8",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t9",
+        "label": "T9",
+        "link": "/",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "at most 10 submenu items under one item, the first in order",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "A",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "k1",
+        "parent_id": "a",
+        "position": 1,
+        "label": "K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k2",
+        "parent_id": "a",
+        "position": 2,
+        "label": "K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k3",
+        "parent_id": "a",
+        "position": 3,
+        "label": "K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k4",
+        "parent_id": "a",
+        "position": 4,
+        "label": "K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k5",
+        "parent_id": "a",
+        "position": 5,
+        "label": "K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k6",
+        "parent_id": "a",
+        "position": 6,
+        "label": "K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k7",
+        "parent_id": "a",
+        "position": 7,
+        "label": "K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k8",
+        "parent_id": "a",
+        "position": 8,
+        "label": "K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k9",
+        "parent_id": "a",
+        "position": 9,
+        "label": "K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k10",
+        "parent_id": "a",
+        "position": 10,
+        "label": "K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k11",
+        "parent_id": "a",
+        "position": 11,
+        "label": "K11",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "k12",
+        "parent_id": "a",
+        "position": 12,
+        "label": "K12",
+        "link": "/",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "A",
+        "link": null,
+        "children": [
+          {
+            "id": "k1",
+            "label": "K1",
+            "link": "/"
+          },
+          {
+            "id": "k2",
+            "label": "K2",
+            "link": "/"
+          },
+          {
+            "id": "k3",
+            "label": "K3",
+            "link": "/"
+          },
+          {
+            "id": "k4",
+            "label": "K4",
+            "link": "/"
+          },
+          {
+            "id": "k5",
+            "label": "K5",
+            "link": "/"
+          },
+          {
+            "id": "k6",
+            "label": "K6",
+            "link": "/"
+          },
+          {
+            "id": "k7",
+            "label": "K7",
+            "link": "/"
+          },
+          {
+            "id": "k8",
+            "label": "K8",
+            "link": "/"
+          },
+          {
+            "id": "k9",
+            "label": "K9",
+            "link": "/"
+          },
+          {
+            "id": "k10",
+            "label": "K10",
+            "link": "/"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "at most 40 items in all: the fourth item's submenu is cut, the fifth item left out",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "t1",
+        "parent_id": null,
+        "position": 1,
+        "label": "T1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k1",
+        "parent_id": "t1",
+        "position": 1,
+        "label": "T1K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k2",
+        "parent_id": "t1",
+        "position": 2,
+        "label": "T1K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k3",
+        "parent_id": "t1",
+        "position": 3,
+        "label": "T1K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k4",
+        "parent_id": "t1",
+        "position": 4,
+        "label": "T1K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k5",
+        "parent_id": "t1",
+        "position": 5,
+        "label": "T1K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k6",
+        "parent_id": "t1",
+        "position": 6,
+        "label": "T1K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k7",
+        "parent_id": "t1",
+        "position": 7,
+        "label": "T1K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k8",
+        "parent_id": "t1",
+        "position": 8,
+        "label": "T1K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k9",
+        "parent_id": "t1",
+        "position": 9,
+        "label": "T1K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k10",
+        "parent_id": "t1",
+        "position": 10,
+        "label": "T1K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2",
+        "parent_id": null,
+        "position": 2,
+        "label": "T2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k1",
+        "parent_id": "t2",
+        "position": 1,
+        "label": "T2K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k2",
+        "parent_id": "t2",
+        "position": 2,
+        "label": "T2K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k3",
+        "parent_id": "t2",
+        "position": 3,
+        "label": "T2K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k4",
+        "parent_id": "t2",
+        "position": 4,
+        "label": "T2K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k5",
+        "parent_id": "t2",
+        "position": 5,
+        "label": "T2K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k6",
+        "parent_id": "t2",
+        "position": 6,
+        "label": "T2K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k7",
+        "parent_id": "t2",
+        "position": 7,
+        "label": "T2K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k8",
+        "parent_id": "t2",
+        "position": 8,
+        "label": "T2K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k9",
+        "parent_id": "t2",
+        "position": 9,
+        "label": "T2K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k10",
+        "parent_id": "t2",
+        "position": 10,
+        "label": "T2K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3",
+        "parent_id": null,
+        "position": 3,
+        "label": "T3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k1",
+        "parent_id": "t3",
+        "position": 1,
+        "label": "T3K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k2",
+        "parent_id": "t3",
+        "position": 2,
+        "label": "T3K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k3",
+        "parent_id": "t3",
+        "position": 3,
+        "label": "T3K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k4",
+        "parent_id": "t3",
+        "position": 4,
+        "label": "T3K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k5",
+        "parent_id": "t3",
+        "position": 5,
+        "label": "T3K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k6",
+        "parent_id": "t3",
+        "position": 6,
+        "label": "T3K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k7",
+        "parent_id": "t3",
+        "position": 7,
+        "label": "T3K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k8",
+        "parent_id": "t3",
+        "position": 8,
+        "label": "T3K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k9",
+        "parent_id": "t3",
+        "position": 9,
+        "label": "T3K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k10",
+        "parent_id": "t3",
+        "position": 10,
+        "label": "T3K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4",
+        "parent_id": null,
+        "position": 4,
+        "label": "T4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k1",
+        "parent_id": "t4",
+        "position": 1,
+        "label": "T4K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k2",
+        "parent_id": "t4",
+        "position": 2,
+        "label": "T4K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k3",
+        "parent_id": "t4",
+        "position": 3,
+        "label": "T4K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k4",
+        "parent_id": "t4",
+        "position": 4,
+        "label": "T4K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k5",
+        "parent_id": "t4",
+        "position": 5,
+        "label": "T4K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k6",
+        "parent_id": "t4",
+        "position": 6,
+        "label": "T4K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k7",
+        "parent_id": "t4",
+        "position": 7,
+        "label": "T4K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k8",
+        "parent_id": "t4",
+        "position": 8,
+        "label": "T4K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k9",
+        "parent_id": "t4",
+        "position": 9,
+        "label": "T4K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k10",
+        "parent_id": "t4",
+        "position": 10,
+        "label": "T4K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5",
+        "parent_id": null,
+        "position": 5,
+        "label": "T5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k1",
+        "parent_id": "t5",
+        "position": 1,
+        "label": "T5K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k2",
+        "parent_id": "t5",
+        "position": 2,
+        "label": "T5K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k3",
+        "parent_id": "t5",
+        "position": 3,
+        "label": "T5K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k4",
+        "parent_id": "t5",
+        "position": 4,
+        "label": "T5K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k5",
+        "parent_id": "t5",
+        "position": 5,
+        "label": "T5K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k6",
+        "parent_id": "t5",
+        "position": 6,
+        "label": "T5K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k7",
+        "parent_id": "t5",
+        "position": 7,
+        "label": "T5K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k8",
+        "parent_id": "t5",
+        "position": 8,
+        "label": "T5K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k9",
+        "parent_id": "t5",
+        "position": 9,
+        "label": "T5K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5k10",
+        "parent_id": "t5",
+        "position": 10,
+        "label": "T5K10",
+        "link": "/",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "t1",
+        "label": "T1",
+        "link": "/",
+        "children": [
+          {
+            "id": "t1k1",
+            "label": "T1K1",
+            "link": "/"
+          },
+          {
+            "id": "t1k2",
+            "label": "T1K2",
+            "link": "/"
+          },
+          {
+            "id": "t1k3",
+            "label": "T1K3",
+            "link": "/"
+          },
+          {
+            "id": "t1k4",
+            "label": "T1K4",
+            "link": "/"
+          },
+          {
+            "id": "t1k5",
+            "label": "T1K5",
+            "link": "/"
+          },
+          {
+            "id": "t1k6",
+            "label": "T1K6",
+            "link": "/"
+          },
+          {
+            "id": "t1k7",
+            "label": "T1K7",
+            "link": "/"
+          },
+          {
+            "id": "t1k8",
+            "label": "T1K8",
+            "link": "/"
+          },
+          {
+            "id": "t1k9",
+            "label": "T1K9",
+            "link": "/"
+          },
+          {
+            "id": "t1k10",
+            "label": "T1K10",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "label": "T2",
+        "link": "/",
+        "children": [
+          {
+            "id": "t2k1",
+            "label": "T2K1",
+            "link": "/"
+          },
+          {
+            "id": "t2k2",
+            "label": "T2K2",
+            "link": "/"
+          },
+          {
+            "id": "t2k3",
+            "label": "T2K3",
+            "link": "/"
+          },
+          {
+            "id": "t2k4",
+            "label": "T2K4",
+            "link": "/"
+          },
+          {
+            "id": "t2k5",
+            "label": "T2K5",
+            "link": "/"
+          },
+          {
+            "id": "t2k6",
+            "label": "T2K6",
+            "link": "/"
+          },
+          {
+            "id": "t2k7",
+            "label": "T2K7",
+            "link": "/"
+          },
+          {
+            "id": "t2k8",
+            "label": "T2K8",
+            "link": "/"
+          },
+          {
+            "id": "t2k9",
+            "label": "T2K9",
+            "link": "/"
+          },
+          {
+            "id": "t2k10",
+            "label": "T2K10",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "t3",
+        "label": "T3",
+        "link": "/",
+        "children": [
+          {
+            "id": "t3k1",
+            "label": "T3K1",
+            "link": "/"
+          },
+          {
+            "id": "t3k2",
+            "label": "T3K2",
+            "link": "/"
+          },
+          {
+            "id": "t3k3",
+            "label": "T3K3",
+            "link": "/"
+          },
+          {
+            "id": "t3k4",
+            "label": "T3K4",
+            "link": "/"
+          },
+          {
+            "id": "t3k5",
+            "label": "T3K5",
+            "link": "/"
+          },
+          {
+            "id": "t3k6",
+            "label": "T3K6",
+            "link": "/"
+          },
+          {
+            "id": "t3k7",
+            "label": "T3K7",
+            "link": "/"
+          },
+          {
+            "id": "t3k8",
+            "label": "T3K8",
+            "link": "/"
+          },
+          {
+            "id": "t3k9",
+            "label": "T3K9",
+            "link": "/"
+          },
+          {
+            "id": "t3k10",
+            "label": "T3K10",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "t4",
+        "label": "T4",
+        "link": "/",
+        "children": [
+          {
+            "id": "t4k1",
+            "label": "T4K1",
+            "link": "/"
+          },
+          {
+            "id": "t4k2",
+            "label": "T4K2",
+            "link": "/"
+          },
+          {
+            "id": "t4k3",
+            "label": "T4K3",
+            "link": "/"
+          },
+          {
+            "id": "t4k4",
+            "label": "T4K4",
+            "link": "/"
+          },
+          {
+            "id": "t4k5",
+            "label": "T4K5",
+            "link": "/"
+          },
+          {
+            "id": "t4k6",
+            "label": "T4K6",
+            "link": "/"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "with one place left in all, a heading has no room for its submenu and goes; the next item with a link takes the place",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "t1",
+        "parent_id": null,
+        "position": 1,
+        "label": "T1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k1",
+        "parent_id": "t1",
+        "position": 1,
+        "label": "T1K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k2",
+        "parent_id": "t1",
+        "position": 2,
+        "label": "T1K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k3",
+        "parent_id": "t1",
+        "position": 3,
+        "label": "T1K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k4",
+        "parent_id": "t1",
+        "position": 4,
+        "label": "T1K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k5",
+        "parent_id": "t1",
+        "position": 5,
+        "label": "T1K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k6",
+        "parent_id": "t1",
+        "position": 6,
+        "label": "T1K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k7",
+        "parent_id": "t1",
+        "position": 7,
+        "label": "T1K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k8",
+        "parent_id": "t1",
+        "position": 8,
+        "label": "T1K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k9",
+        "parent_id": "t1",
+        "position": 9,
+        "label": "T1K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t1k10",
+        "parent_id": "t1",
+        "position": 10,
+        "label": "T1K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2",
+        "parent_id": null,
+        "position": 2,
+        "label": "T2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k1",
+        "parent_id": "t2",
+        "position": 1,
+        "label": "T2K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k2",
+        "parent_id": "t2",
+        "position": 2,
+        "label": "T2K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k3",
+        "parent_id": "t2",
+        "position": 3,
+        "label": "T2K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k4",
+        "parent_id": "t2",
+        "position": 4,
+        "label": "T2K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k5",
+        "parent_id": "t2",
+        "position": 5,
+        "label": "T2K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k6",
+        "parent_id": "t2",
+        "position": 6,
+        "label": "T2K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k7",
+        "parent_id": "t2",
+        "position": 7,
+        "label": "T2K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k8",
+        "parent_id": "t2",
+        "position": 8,
+        "label": "T2K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k9",
+        "parent_id": "t2",
+        "position": 9,
+        "label": "T2K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2k10",
+        "parent_id": "t2",
+        "position": 10,
+        "label": "T2K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3",
+        "parent_id": null,
+        "position": 3,
+        "label": "T3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k1",
+        "parent_id": "t3",
+        "position": 1,
+        "label": "T3K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k2",
+        "parent_id": "t3",
+        "position": 2,
+        "label": "T3K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k3",
+        "parent_id": "t3",
+        "position": 3,
+        "label": "T3K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k4",
+        "parent_id": "t3",
+        "position": 4,
+        "label": "T3K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k5",
+        "parent_id": "t3",
+        "position": 5,
+        "label": "T3K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k6",
+        "parent_id": "t3",
+        "position": 6,
+        "label": "T3K6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k7",
+        "parent_id": "t3",
+        "position": 7,
+        "label": "T3K7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k8",
+        "parent_id": "t3",
+        "position": 8,
+        "label": "T3K8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k9",
+        "parent_id": "t3",
+        "position": 9,
+        "label": "T3K9",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3k10",
+        "parent_id": "t3",
+        "position": 10,
+        "label": "T3K10",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4",
+        "parent_id": null,
+        "position": 4,
+        "label": "T4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k1",
+        "parent_id": "t4",
+        "position": 1,
+        "label": "T4K1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k2",
+        "parent_id": "t4",
+        "position": 2,
+        "label": "T4K2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k3",
+        "parent_id": "t4",
+        "position": 3,
+        "label": "T4K3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k4",
+        "parent_id": "t4",
+        "position": 4,
+        "label": "T4K4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4k5",
+        "parent_id": "t4",
+        "position": 5,
+        "label": "T4K5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "h",
+        "parent_id": null,
+        "position": 5,
+        "label": "Heading",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "hk",
+        "parent_id": "h",
+        "position": 1,
+        "label": "Under",
+        "link": "/u",
+        "hidden": false
+      },
+      {
+        "id": "l",
+        "parent_id": null,
+        "position": 6,
+        "label": "Last",
+        "link": "/l",
+        "hidden": false
+      },
+      {
+        "id": "m",
+        "parent_id": null,
+        "position": 7,
+        "label": "Past",
+        "link": "/m",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "t1",
+        "label": "T1",
+        "link": "/",
+        "children": [
+          {
+            "id": "t1k1",
+            "label": "T1K1",
+            "link": "/"
+          },
+          {
+            "id": "t1k2",
+            "label": "T1K2",
+            "link": "/"
+          },
+          {
+            "id": "t1k3",
+            "label": "T1K3",
+            "link": "/"
+          },
+          {
+            "id": "t1k4",
+            "label": "T1K4",
+            "link": "/"
+          },
+          {
+            "id": "t1k5",
+            "label": "T1K5",
+            "link": "/"
+          },
+          {
+            "id": "t1k6",
+            "label": "T1K6",
+            "link": "/"
+          },
+          {
+            "id": "t1k7",
+            "label": "T1K7",
+            "link": "/"
+          },
+          {
+            "id": "t1k8",
+            "label": "T1K8",
+            "link": "/"
+          },
+          {
+            "id": "t1k9",
+            "label": "T1K9",
+            "link": "/"
+          },
+          {
+            "id": "t1k10",
+            "label": "T1K10",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "label": "T2",
+        "link": "/",
+        "children": [
+          {
+            "id": "t2k1",
+            "label": "T2K1",
+            "link": "/"
+          },
+          {
+            "id": "t2k2",
+            "label": "T2K2",
+            "link": "/"
+          },
+          {
+            "id": "t2k3",
+            "label": "T2K3",
+            "link": "/"
+          },
+          {
+            "id": "t2k4",
+            "label": "T2K4",
+            "link": "/"
+          },
+          {
+            "id": "t2k5",
+            "label": "T2K5",
+            "link": "/"
+          },
+          {
+            "id": "t2k6",
+            "label": "T2K6",
+            "link": "/"
+          },
+          {
+            "id": "t2k7",
+            "label": "T2K7",
+            "link": "/"
+          },
+          {
+            "id": "t2k8",
+            "label": "T2K8",
+            "link": "/"
+          },
+          {
+            "id": "t2k9",
+            "label": "T2K9",
+            "link": "/"
+          },
+          {
+            "id": "t2k10",
+            "label": "T2K10",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "t3",
+        "label": "T3",
+        "link": "/",
+        "children": [
+          {
+            "id": "t3k1",
+            "label": "T3K1",
+            "link": "/"
+          },
+          {
+            "id": "t3k2",
+            "label": "T3K2",
+            "link": "/"
+          },
+          {
+            "id": "t3k3",
+            "label": "T3K3",
+            "link": "/"
+          },
+          {
+            "id": "t3k4",
+            "label": "T3K4",
+            "link": "/"
+          },
+          {
+            "id": "t3k5",
+            "label": "T3K5",
+            "link": "/"
+          },
+          {
+            "id": "t3k6",
+            "label": "T3K6",
+            "link": "/"
+          },
+          {
+            "id": "t3k7",
+            "label": "T3K7",
+            "link": "/"
+          },
+          {
+            "id": "t3k8",
+            "label": "T3K8",
+            "link": "/"
+          },
+          {
+            "id": "t3k9",
+            "label": "T3K9",
+            "link": "/"
+          },
+          {
+            "id": "t3k10",
+            "label": "T3K10",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "t4",
+        "label": "T4",
+        "link": "/",
+        "children": [
+          {
+            "id": "t4k1",
+            "label": "T4K1",
+            "link": "/"
+          },
+          {
+            "id": "t4k2",
+            "label": "T4K2",
+            "link": "/"
+          },
+          {
+            "id": "t4k3",
+            "label": "T4K3",
+            "link": "/"
+          },
+          {
+            "id": "t4k4",
+            "label": "T4K4",
+            "link": "/"
+          },
+          {
+            "id": "t4k5",
+            "label": "T4K5",
+            "link": "/"
+          }
+        ]
+      },
+      {
+        "id": "l",
+        "label": "Last",
+        "link": "/l",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "a heading left out takes no place along the top",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "h",
+        "parent_id": null,
+        "position": 1,
+        "label": "Heading",
+        "link": null,
+        "hidden": false
+      },
+      {
+        "id": "t1",
+        "parent_id": null,
+        "position": 2,
+        "label": "T1",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t2",
+        "parent_id": null,
+        "position": 3,
+        "label": "T2",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t3",
+        "parent_id": null,
+        "position": 4,
+        "label": "T3",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t4",
+        "parent_id": null,
+        "position": 5,
+        "label": "T4",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t5",
+        "parent_id": null,
+        "position": 6,
+        "label": "T5",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t6",
+        "parent_id": null,
+        "position": 7,
+        "label": "T6",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t7",
+        "parent_id": null,
+        "position": 8,
+        "label": "T7",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t8",
+        "parent_id": null,
+        "position": 9,
+        "label": "T8",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "t9",
+        "parent_id": null,
+        "position": 10,
+        "label": "T9",
+        "link": "/",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "t1",
+        "label": "T1",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t2",
+        "label": "T2",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t3",
+        "label": "T3",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t4",
+        "label": "T4",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t5",
+        "label": "T5",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t6",
+        "label": "T6",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t7",
+        "label": "T7",
+        "link": "/",
+        "children": []
+      },
+      {
+        "id": "t8",
+        "label": "T8",
+        "link": "/",
+        "children": []
+      }
+    ]
+  },
+  {
+    "note": "everything hidden or unfinished: no menu",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "",
+        "link": "/",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "B",
+        "link": "/",
+        "hidden": true
+      },
+      {
+        "id": "c",
+        "parent_id": null,
+        "position": 3,
+        "label": "C",
+        "link": null,
+        "hidden": false
+      }
+    ],
+    "expected": null
+  },
+  {
+    "note": "Classes, a bare anchor and a page are all links",
+    "own_menu": true,
+    "rows": [
+      {
+        "id": "a",
+        "parent_id": null,
+        "position": 1,
+        "label": "Classes",
+        "link": "/classes",
+        "hidden": false
+      },
+      {
+        "id": "b",
+        "parent_id": null,
+        "position": 2,
+        "label": "About",
+        "link": "#about",
+        "hidden": false
+      },
+      {
+        "id": "c",
+        "parent_id": null,
+        "position": 3,
+        "label": "Press",
+        "link": "/press-kit",
+        "hidden": false
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "label": "Classes",
+        "link": "/classes",
+        "children": []
+      },
+      {
+        "id": "b",
+        "label": "About",
+        "link": "#about",
+        "children": []
+      },
+      {
+        "id": "c",
+        "label": "Press",
+        "link": "/press-kit",
+        "children": []
+      }
+    ]
+  }
+]
