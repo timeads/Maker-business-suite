@@ -21,6 +21,22 @@ export type PaymentDeps = {
   details(tenantId: string, bookingId: string): Promise<BookingDetails | null>;
   /** Emails the customer and the workspace's owners. */
   announce(details: BookingDetails, manageToken: string): Promise<void>;
+  /** Reads a charge's refunds from Stripe, on the connected account. */
+  retrieveChargeRefund(chargeId: string, account: string): Promise<ChargeRefund>;
+  /** Writes a refund down on the booking with that payment (`record_stripe_refund`). */
+  recordStripeRefund(
+    account: string,
+    paymentIntent: string,
+    refundId: string | null,
+    refundedCents: number,
+  ): Promise<string>;
+};
+
+/** What a refunded charge says, re-read from Stripe. */
+export type ChargeRefund = {
+  payment_intent: string | null;
+  amount_refunded: number;
+  latest_refund_id: string | null;
 };
 
 export type CheckoutOutcome =
@@ -115,7 +131,31 @@ export async function processConnectEvent(event: ConnectEvent, deps: PaymentDeps
     case "checkout.session.expired":
     case "checkout.session.async_payment_failed":
       return (await releaseCheckout(checkoutId, account, deps)).result;
+    case "charge.refunded":
+      // Here the object is a charge. A refund made in the Stripe dashboard (or
+      // ours, heard about again) marks the booking with that payment refunded.
+      return recordChargeRefund(checkoutId, account, deps);
     default:
       return "ignored";
   }
+}
+
+/**
+ * A refund seen on a business's account. The charge is re-read from Stripe on
+ * that account, so a replayed or out-of-order event only writes what is true
+ * now; the booking is found by the account and the payment intent.
+ */
+export async function recordChargeRefund(
+  chargeId: string,
+  account: string,
+  deps: PaymentDeps,
+): Promise<string> {
+  const charge = await deps.retrieveChargeRefund(chargeId, account);
+  if (!charge.payment_intent || charge.amount_refunded <= 0) return "ignored";
+  return deps.recordStripeRefund(
+    account,
+    charge.payment_intent,
+    charge.latest_refund_id,
+    charge.amount_refunded,
+  );
 }

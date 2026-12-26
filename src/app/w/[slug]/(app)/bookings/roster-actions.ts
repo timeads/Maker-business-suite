@@ -16,6 +16,8 @@ import {
   type BookingDetails,
 } from "@/lib/bookings/emails";
 import { readEmailSettings } from "@/lib/bookings/email-settings";
+import { refundBooking, refundMessage, type RefundOutcome } from "@/lib/bookings/refunds";
+import { liveRefundDeps } from "@/lib/bookings/server";
 import { bookingEmail } from "@/lib/bookings/words";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { getEntitlements } from "@/lib/entitlements";
@@ -305,7 +307,13 @@ export async function resendConfirmation(slug: string, bookingId: string): Promi
     : { error: "The email didn't go. Check the address and press again in a minute." };
 }
 
-/** Cancels one person's booking. Refunds stay in the business's own Stripe. */
+/**
+ * Cancels one person's booking. With "Refund their … to their card" ticked
+ * (offered only for a booking paid online through Stripe), the full payment
+ * is refunded on the business's own Stripe account once the cancel has gone
+ * through. If Stripe says no, the cancel still stands and the person is told
+ * why and how to refund it themselves.
+ */
 export async function cancelBooking(
   slug: string,
   bookingId: string,
@@ -320,6 +328,16 @@ export async function cancelBooking(
     p_booking_id: bookingId,
   });
   if (error) return { error: OOPS };
+
+  // The cancel stands whatever Stripe says next.
+  const refund: RefundOutcome | null =
+    formData.get("refund") === "on"
+      ? await refundBooking(ctx.tenant.id, bookingId, liveRefundDeps())
+      : null;
+  const refunded =
+    refund && (refund.result === "refunded" || refund.result === "already") ? refund.cents : null;
+  const refundWords = refund ? refundMessage(refund) : null;
+
   const emailed =
     formData.get("tell") === "on"
       ? await sendEmail(
@@ -327,23 +345,55 @@ export async function cancelBooking(
             "booking_cancelled",
             details,
             (await readEmailSettings(ctx.supabase, ctx.tenant.id)).words,
+            { refunded_cents: refunded },
           ),
         )
       : false;
   const told = await tellWaitlist(data, details, slug);
   done(slug);
-  return {
-    message: [
-      "Canceled.",
-      emailed ? `${details.customer_name} has been emailed.` : "",
-      told
-        ? `${told === 1 ? "1 person" : `${told} people`} on the waitlist ${told === 1 ? "was" : "were"} told a place opened up.`
-        : "",
-      details.amount_cents > 0 ? "If they paid, send the refund from your Stripe account." : "",
-    ]
-      .filter(Boolean)
-      .join(" "),
-  };
+  const message = [
+    "Canceled.",
+    emailed ? `${details.customer_name} has been emailed.` : "",
+    told
+      ? `${told === 1 ? "1 person" : `${told} people`} on the waitlist ${told === 1 ? "was" : "were"} told a place opened up.`
+      : "",
+    refundWords?.ok ? refundWords.words : "",
+    !refund && details.amount_cents > 0
+      ? "If they paid, send the refund from your Stripe account."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return refundWords && !refundWords.ok ? { message, error: refundWords.words } : { message };
+}
+
+/**
+ * "Refund $25.00" on a cancelled booking paid online: for a refund that
+ * didn't go through when it was cancelled, or wasn't ticked then. Asks
+ * Stripe with the same key as any press still on its way, so it never
+ * refunds twice. Owners and admins only.
+ */
+export async function refundCancelledBooking(
+  slug: string,
+  bookingId: string,
+): Promise<BookingsState> {
+  const ctx = await context(slug, true);
+  if ("error" in ctx) return { error: ctx.error };
+  // Read as the member first: the booking must be theirs to see.
+  const { data: seen } = await ctx.supabase
+    .from("bookings")
+    .select("id, status")
+    .eq("id", bookingId)
+    .eq("tenant_id", ctx.tenant.id)
+    .maybeSingle();
+  if (!seen) return { error: "That booking couldn't be found." };
+  if (seen.status !== "cancelled") {
+    return { error: "Cancel the booking first; the refund comes with it." };
+  }
+  const outcome = await refundBooking(ctx.tenant.id, bookingId, liveRefundDeps());
+  const words = refundMessage(outcome);
+  done(slug);
+  return words.ok ? { message: words.words } : { error: words.words };
 }
 
 /** Changes a date's places, and whether it's open, private, or has a note for the team. */

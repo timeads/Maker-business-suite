@@ -4,6 +4,7 @@ import {
   confirmCheckout,
   isConnectEvent,
   processConnectEvent,
+  type ChargeRefund,
   type CheckoutInfo,
   type PaymentDeps,
 } from "./payments";
@@ -11,8 +12,14 @@ import {
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const BOOKING = "22222222-2222-4222-8222-222222222222";
 
-function setup(overrides: Partial<CheckoutInfo> = {}) {
-  const state = { confirmed: 0, released: 0, announced: [] as string[], status: "pending" };
+function setup(overrides: Partial<CheckoutInfo> = {}, charge: Partial<ChargeRefund> = {}) {
+  const state = {
+    confirmed: 0,
+    released: 0,
+    announced: [] as string[],
+    status: "pending",
+    refunds: [] as [string, string, string | null, number][],
+  };
   const checkout: CheckoutInfo = {
     id: "cs_1",
     payment_status: "paid",
@@ -36,6 +43,16 @@ function setup(overrides: Partial<CheckoutInfo> = {}) {
     details: async () => ({ booking_id: BOOKING }) as BookingDetails,
     async announce(_details, token) {
       state.announced.push(token);
+    },
+    retrieveChargeRefund: async () => ({
+      payment_intent: "pi_1",
+      amount_refunded: 2500,
+      latest_refund_id: "re_1",
+      ...charge,
+    }),
+    async recordStripeRefund(account, paymentIntent, refundId, cents) {
+      state.refunds.push([account, paymentIntent, refundId, cents]);
+      return "recorded";
     },
   };
   return { state, deps };
@@ -95,7 +112,21 @@ describe("processConnectEvent", () => {
   it("confirms on completion and ignores everything else", async () => {
     const { deps } = setup();
     expect(await processConnectEvent(event("checkout.session.completed"), deps)).toBe("confirmed");
-    expect(await processConnectEvent(event("charge.refunded"), deps)).toBe("ignored");
+    expect(await processConnectEvent(event("charge.updated"), deps)).toBe("ignored");
+  });
+
+  it("writes down a refund made in the Stripe dashboard, by account and payment intent", async () => {
+    const { state, deps } = setup();
+    expect(await processConnectEvent(event("charge.refunded"), deps)).toBe("recorded");
+    expect(state.refunds).toEqual([["acct_good", "pi_1", "re_1", 2500]]);
+  });
+
+  it("ignores a refunded charge with no payment intent or nothing refunded", async () => {
+    const none = setup({}, { payment_intent: null });
+    expect(await processConnectEvent(event("charge.refunded"), none.deps)).toBe("ignored");
+    const zero = setup({}, { amount_refunded: 0 });
+    expect(await processConnectEvent(event("charge.refunded"), zero.deps)).toBe("ignored");
+    expect([...none.state.refunds, ...zero.state.refunds]).toEqual([]);
   });
 
   it("tells connected-account events from our own", () => {
