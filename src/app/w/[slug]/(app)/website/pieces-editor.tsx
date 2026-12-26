@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -21,7 +21,8 @@ import { ArrowDown, ArrowUp, ChevronDown, GripVertical, ImageIcon, Plus } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
-import type { DraftPhoto, DraftPiece } from "@/lib/website/data";
+import { piecesPerCategory } from "@/lib/website/categories";
+import type { DraftCategory, DraftPhoto, DraftPiece } from "@/lib/website/data";
 import {
   PIECE_LIMITS,
   SIZE_LABELS,
@@ -35,6 +36,8 @@ import { moveItem, setHero } from "@/lib/website/pieces-order";
 import type { PiecePatch } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { deletePiece, duplicatePiece, orderPieces, savePiece } from "./actions";
+import { CategoriesCard } from "./categories-editor";
+import { setPieceCategories } from "./category-actions";
 import { ConfirmDialog } from "./confirm-dialog";
 import { WordsField } from "./fields";
 import { PhotoPicker } from "./photo-upload";
@@ -43,13 +46,34 @@ import { flushAllSaves, noteDraftChanged, usePatchAutosave } from "./use-autosav
 
 const NETWORK = "We couldn't reach the server. Check your connection, then try again.";
 
+/** A piece's categories, as the site reads them: only known ones. */
+const categoryIdsOf = (piece: DraftPiece): string[] => piece.category_ids ?? [];
+
 /**
- * The pieces in site order. Each moves by dragging its handle, by its up and
- * down buttons, or by keyboard on the handle; each opens to its own form,
- * which saves by itself. Adding, duplicating and deleting happen at once.
+ * The categories, then the pieces in site order. Each piece moves by
+ * dragging its handle, by its up and down buttons, or by keyboard on the
+ * handle; each opens to its own form, which saves by itself (its category
+ * ticks save at once). Adding, duplicating and deleting happen at once.
  */
-export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPiece[] }) {
+export function PiecesEditor({
+  slug,
+  initial,
+  categories: initialCategories = [],
+  host = "yourname.com",
+  filterPage = "work",
+}: {
+  slug: string;
+  initial: DraftPiece[];
+  categories?: DraftCategory[];
+  /** "yourname.com", for showing a category's address. */
+  host?: string;
+  /** The page whose work section shows the categories ("work" until there is one). */
+  filterPage?: string;
+}) {
   const [list, setList] = useState(initial);
+  const [categories, setCategories] = useState(initialCategories);
+  // Every piece in each category, hidden ones too (they stay in it when shown again).
+  const counts = useMemo(() => piecesPerCategory(list), [list]);
   const [open, setOpen] = useState<string | null>(initial.length === 1 ? initial[0].id : null);
   const [said, setSaid] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -143,6 +167,7 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
             materials: "",
             hero: false,
             visible: true,
+            category_ids: [],
           },
         ]);
         setOpen(done.id);
@@ -222,6 +247,24 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
 
   return (
     <div className="flex flex-col gap-3">
+      <CategoriesCard
+        slug={slug}
+        host={host}
+        filterPage={filterPage}
+        categories={categories}
+        counts={counts}
+        onCategories={setCategories}
+        onDeleted={(gone) =>
+          setList((current) =>
+            current.map((piece) =>
+              categoryIdsOf(piece).includes(gone)
+                ? { ...piece, category_ids: categoryIdsOf(piece).filter((one) => one !== gone) }
+                : piece,
+            ),
+          )
+        }
+      />
+      <h2 className="text-title-sm mt-2">Your pieces</h2>
       {list.length === 0 ? (
         <p className="bg-card border-border text-muted-foreground font-read rounded-xl border px-4 py-8 text-center text-sm">
           No pieces yet. Add your first one: a photo and a title are all it needs.
@@ -255,6 +298,7 @@ export function PiecesEditor({ slug, initial }: { slug: string; initial: DraftPi
                   piece={piece}
                   index={index}
                   count={list.length}
+                  categories={categories}
                   open={open === piece.id}
                   busy={pending}
                   onToggle={() => setOpen((current) => (current === piece.id ? null : piece.id))}
@@ -311,6 +355,7 @@ function PieceRow({
   piece,
   index,
   count,
+  categories,
   open,
   busy,
   onToggle,
@@ -323,6 +368,7 @@ function PieceRow({
   piece: DraftPiece;
   index: number;
   count: number;
+  categories: DraftCategory[];
   open: boolean;
   busy: boolean;
   onToggle: () => void;
@@ -396,6 +442,13 @@ function PieceRow({
               {piece.hero && <Badge tone="open">Top of the page</Badge>}
               {!piece.visible && <Badge tone="closed">Hidden</Badge>}
               {!piece.photo && piece.visible && <Badge tone="waiting">Needs a photo</Badge>}
+              {categories
+                .filter((one) => categoryIdsOf(piece).includes(one.id))
+                .map((one) => (
+                  <Badge key={one.id} tone="closed">
+                    {one.name.trim() || one.slug}
+                  </Badge>
+                ))}
             </span>
           </span>
           <ChevronDown
@@ -436,6 +489,14 @@ function PieceRow({
       {open && (
         <div id={bodyId} className="border-border/60 flex flex-col gap-4 border-t p-3 sm:p-5">
           <PieceForm piece={piece} slug={slug} change={change} flush={autosave.flush} />
+          {categories.length > 0 && (
+            <PieceCategories
+              slug={slug}
+              piece={piece}
+              categories={categories}
+              onLocal={(category_ids) => onLocal({ category_ids })}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SaveStatus state={autosave.state} onRetry={() => void autosave.flush()} />
             <div className="flex gap-2">
@@ -670,5 +731,76 @@ function PieceForm({
         </fieldset>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Categories" for one piece: a tick for each, saved at once (not with the
+ * rest of the form), in the categories' own order. A refusal puts the ticks
+ * back and says why.
+ */
+function PieceCategories({
+  slug,
+  piece,
+  categories,
+  onLocal,
+}: {
+  slug: string;
+  piece: DraftPiece;
+  categories: DraftCategory[];
+  onLocal: (ids: string[]) => void;
+}) {
+  const [said, setSaid] = useState<string | null>(null);
+  const [, start] = useTransition();
+  const ticked = new Set(categoryIdsOf(piece));
+  const title = piece.title.trim() || "this piece";
+
+  const tick = (id: string, on: boolean) => {
+    const before = categoryIdsOf(piece);
+    const want = new Set(before);
+    if (on) want.add(id);
+    else want.delete(id);
+    const next = categories.filter((one) => want.has(one.id)).map((one) => one.id);
+    onLocal(next);
+    setSaid(null);
+    start(async () => {
+      try {
+        const done = await setPieceCategories(slug, piece.id, next);
+        if ("error" in done) {
+          onLocal(before);
+          setSaid(done.error);
+        } else noteDraftChanged();
+      } catch {
+        onLocal(before);
+        setSaid(NETWORK);
+      }
+    });
+  };
+
+  return (
+    <fieldset className="border-border flex flex-col gap-2 rounded-xl border p-3">
+      <legend className="text-label px-1 font-semibold">Categories</legend>
+      <ul className="flex flex-wrap gap-x-4 gap-y-2">
+        {categories.map((one) => (
+          <li key={one.id}>
+            <label className="text-body flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={ticked.has(one.id)}
+                onChange={(event) => tick(one.id, event.target.checked)}
+              />
+              {one.name.trim() || one.slug}
+              <span className="sr-only"> for {title}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {said && (
+        <p role="alert" className="text-brick text-meta">
+          {said}
+        </p>
+      )}
+    </fieldset>
   );
 }

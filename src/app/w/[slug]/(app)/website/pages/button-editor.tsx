@@ -11,19 +11,38 @@ import {
   linkTarget,
   type Button as SiteButton,
 } from "@/lib/website/sections";
+import { categoryLinkTarget } from "@/lib/website/categories";
 import { WordsField } from "../fields";
+import {
+  categoryChoices,
+  categoryWarning,
+  isCategoryLink,
+  type CategoryChoice,
+  type LinkCategory,
+} from "./category-links";
 import { pagePath } from "./section-spots";
 
 export type LinkPage = {
   title: string;
   slug: string;
-  sections: { type: string; anchor: string | null; heading: string }[];
+  /** `fields` where known: a work section's `show_filter` makes the page's category links. */
+  sections: {
+    type: string;
+    anchor: string | null;
+    heading: string;
+    fields?: Record<string, unknown>;
+    hidden?: boolean;
+  }[];
 };
 
-type Kind = "page" | "classes" | "email" | "web";
+/** A piece as the category warnings read it. */
+export type LinkPiece = { id: string; visible: boolean; category_ids?: string[] };
+
+type Kind = "page" | "category" | "classes" | "email" | "web";
 
 const KIND_WORDS: Record<Kind, string> = {
   page: "A page on your site",
+  category: "A category of your work",
   classes: "Classes",
   email: "An email address",
   web: "Another website",
@@ -33,6 +52,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function kindOf(link: string): Kind {
   if (link === "/classes") return "classes";
+  if (isCategoryLink(link)) return "category";
   if (link.startsWith("mailto:")) return "email";
   if (link.startsWith("https://")) return "web";
   return "page";
@@ -60,11 +80,12 @@ export function linkChoices(pages: LinkPage[]): { link: string; words: string }[
 }
 
 /**
- * A button's words and where it goes: a page or section on the site,
- * Classes, an email address (mailto:) or another website (https://). A link
- * is handed over only once it is one the site can use (`linkOk`); until then
- * it says what it is waiting for. A link to a page or section that isn't on
- * the site gets a marigold warning.
+ * A button's words and where it goes: a page or section on the site, a
+ * category of the work (`/<page>/<category>`, on a page that shows the
+ * categories), Classes, an email address (mailto:) or another website
+ * (https://). A link is handed over only once it is one the site can use
+ * (`linkOk`); until then it says what it is waiting for. A link to a page,
+ * section or category that won't lead anywhere gets a marigold warning.
  */
 export function ButtonEditor({
   legend,
@@ -73,6 +94,8 @@ export function ButtonEditor({
   onBlur,
   pages,
   fromSlug,
+  categories = [],
+  pieces = [],
   optional = false,
 }: {
   legend: string;
@@ -81,6 +104,8 @@ export function ButtonEditor({
   onBlur?: () => void;
   pages: LinkPage[];
   fromSlug: string;
+  categories?: LinkCategory[];
+  pieces?: LinkPiece[];
   optional?: boolean;
 }) {
   const id = useId();
@@ -90,13 +115,19 @@ export function ButtonEditor({
   const [email, setEmail] = useState(link.startsWith("mailto:") ? link.slice(7) : "");
   const [web, setWeb] = useState(link.startsWith("https://") ? link : "");
   const choices = linkChoices(pages);
+  const categoryLinks = categoryChoices(pages, categories);
 
   const send = (nextLabel: string, nextLink: string) => {
     if (!nextLabel.trim() && !nextLink) onChange(null);
     else onChange({ label: nextLabel, link: nextLink });
   };
 
-  const target = link && linkOk(link) ? linkTarget(link, pages, fromSlug) : "ok";
+  const isCategory = isCategoryLink(link);
+  const target = link && linkOk(link) && !isCategory ? linkTarget(link, pages, fromSlug) : "ok";
+  const categoryNote =
+    link && isCategory
+      ? categoryWarning(categoryLinkTarget(link, pages, categories, pieces), "button")
+      : null;
   const emailReady = EMAIL.test(email.trim());
   const webReady = linkOk(web.trim()) && web.trim().startsWith("https://");
 
@@ -126,6 +157,7 @@ export function ButtonEditor({
               if (next === "classes") send(label, "/classes");
               else if (next === "email") send(label, emailReady ? `mailto:${email.trim()}` : "");
               else if (next === "web") send(label, webReady ? web.trim() : "");
+              else if (next === "category") send(label, categoryLinks[0]?.link ?? "");
               else send(label, choices[0]?.link ?? "/");
             }}
             onBlur={onBlur}
@@ -156,6 +188,15 @@ export function ButtonEditor({
               ))}
             </Select>
           </div>
+        )}
+        {kind === "category" && categoryLinks.length > 0 && (
+          <CategorySelect
+            id={`${id}-category`}
+            link={link}
+            choices={categoryLinks}
+            onChange={(next) => send(label, next)}
+            onBlur={onBlur}
+          />
         )}
         {kind === "email" && (
           <div className="flex flex-col gap-1.5">
@@ -215,6 +256,14 @@ export function ButtonEditor({
           Goes to your upcoming classes, wherever that section is on your site.
         </p>
       )}
+      {kind === "category" && categoryLinks.length === 0 && (
+        <p className="text-muted-foreground text-meta">{NO_CATEGORY_LINKS}</p>
+      )}
+      {categoryNote && (
+        <p className="text-ochre-text text-meta" role="status">
+          {categoryNote}
+        </p>
+      )}
       {(target === "missing_page" || target === "missing_anchor") && (
         <p className="text-ochre-text text-meta" role="status">
           That {target === "missing_page" ? "page" : "section"} isn&apos;t on your site, so the
@@ -225,5 +274,63 @@ export function ButtonEditor({
         <p className="text-ochre-text text-meta">Choose where the button goes.</p>
       )}
     </fieldset>
+  );
+}
+
+/** Why "A category of your work" has nothing to choose yet. */
+export const NO_CATEGORY_LINKS =
+  "To link to one category, add categories on Pieces and tick “Show the categories above the pieces” on a work section of a page other than home.";
+
+/** The categories to link to, grouped under the page that shows them. */
+export function CategorySelect({
+  id,
+  link,
+  choices,
+  disabled = false,
+  onChange,
+  onBlur,
+}: {
+  id: string;
+  link: string | null;
+  choices: CategoryChoice[];
+  disabled?: boolean;
+  onChange: (link: string) => void;
+  onBlur?: () => void;
+}) {
+  const listed = link !== null && choices.some((one) => one.link === link);
+  const groups = new Map<string, CategoryChoice[]>();
+  for (const one of choices) {
+    const list = groups.get(one.page) ?? [];
+    list.push(one);
+    groups.set(one.page, list);
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Category</Label>
+      <Select
+        id={id}
+        value={listed ? (link as string) : ""}
+        disabled={disabled}
+        onChange={(event) => {
+          if (event.target.value) onChange(event.target.value);
+        }}
+        onBlur={onBlur}
+      >
+        {!listed && (
+          <option value="">
+            {link && isCategoryLink(link) ? `${link} (not on your site)` : "Choose one"}
+          </option>
+        )}
+        {[...groups].map(([page, list]) => (
+          <optgroup key={page} label={page}>
+            {list.map((one) => (
+              <option key={one.link} value={one.link}>
+                {one.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </Select>
+    </div>
   );
 }

@@ -4,6 +4,8 @@
  * docs/website-v2.md), published and draft, and `{found: false}`. The tests
  * hold every answer `toPublicContent` makes to it, and the site's repo can
  * check `tests/fixtures/site-content-schema2.json` against the same rules.
+ * §4.7's additions (categories, class photos, the new section fields) are in
+ * the schema-2 answer only; schema 1 is unchanged.
  *
  * Strict everywhere: a key the contract doesn't name fails, as the site's
  * build does. Empty strings are never sent (null instead), except the
@@ -11,13 +13,17 @@
  */
 
 import { z } from "zod";
+import { CATEGORY_LIMITS } from "./categories";
 import { MENU_LIMITS } from "./menu";
 import {
+  CLASSES_LIMIT_MAX,
   LABEL_KEYS,
+  MAX_CLASS_PHOTOS,
   MAX_FAQ_ITEMS,
   MAX_GALLERY_PHOTOS,
   MAX_PAGES,
   MAX_SECTIONS_PER_PAGE,
+  WORK_LIMIT_MAX,
   anchorOk,
   effectiveAnchor,
   linkOk,
@@ -50,7 +56,7 @@ const siteV1 = {
   seo_description: maybe,
 };
 
-const piece = z.strictObject({
+const pieceV1 = {
   id: words,
   title: words,
   photo: photoContract,
@@ -60,15 +66,60 @@ const piece = z.strictObject({
   size_label: z.enum(["tall", "across", "wide"]),
   materials: maybe,
   hero: z.boolean(),
+};
+const piece = z.strictObject(pieceV1);
+/** Schema 2 (§4.7): each piece names its categories (each one of `piece_categories`, checked below). */
+const pieceV2 = z.strictObject({
+  ...pieceV1,
+  category_ids: z
+    .array(uuid)
+    .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
+      message: "a piece names a category twice",
+    }),
 });
 
-const classExtra = z.strictObject({
+const classExtraV1 = {
   service: words,
   photo: photoContract.nullable(),
   summary: maybe,
   whats_included: maybe,
   what_to_bring: maybe,
+};
+const classExtra = z.strictObject(classExtraV1);
+/** Schema 2 (§4.7): a class's extra photos, after `photo`, 0–12. */
+const classExtraV2 = z.strictObject({
+  service: words,
+  photo: photoContract.nullable(),
+  photos: z.array(z.strictObject({ photo: photoContract, alt: maybe })).max(MAX_CLASS_PHOTOS),
+  summary: maybe,
+  whats_included: maybe,
+  what_to_bring: maybe,
 });
+
+/** A category of the work (§4.7): `name` 1–40 characters, no blanks around it. */
+const categoryContract = z.strictObject({
+  id: uuid,
+  slug: z.string().refine(slugOk, "a category's address breaks the page address rule"),
+  name: words
+    .refine((name) => name.trim() === name, "a category's name is sent trimmed")
+    .refine(
+      (name) => [...name].length <= CATEGORY_LIMITS.name,
+      "a category's name is up to 40 characters",
+    ),
+  description: maybe,
+});
+
+const categoriesContract = z
+  .array(categoryContract)
+  .max(CATEGORY_LIMITS.count)
+  .superRefine((categories, ctx) => {
+    if (new Set(categories.map((c) => c.id.toLowerCase())).size !== categories.length) {
+      ctx.addIssue({ code: "custom", message: "a category's id repeats" });
+    }
+    if (new Set(categories.map((c) => c.slug)).size !== categories.length) {
+      ctx.addIssue({ code: "custom", message: "a category's address repeats" });
+    }
+  });
 
 const buttonContract = z.strictObject({
   label: words,
@@ -94,13 +145,25 @@ export const sectionContract = z.discriminatedUnion("type", [
     alt: maybe,
     caption: maybe,
   }),
-  z.strictObject({ ...base, type: z.literal("classes"), heading: maybe, empty_text: maybe }),
+  z.strictObject({
+    ...base,
+    type: z.literal("classes"),
+    heading: maybe,
+    empty_text: maybe,
+    layout: z.enum(["rows", "cards"]).nullable(),
+    limit: z.number().int().min(1).max(CLASSES_LIMIT_MAX).nullable(),
+    button: buttonContract.nullable(),
+  }),
   z.strictObject({
     ...base,
     type: z.literal("work"),
     heading: maybe,
     piece_ids: z.array(uuid).nullable(),
     show_count: z.boolean(),
+    category_id: uuid.nullable(),
+    limit: z.number().int().min(1).max(WORK_LIMIT_MAX).nullable(),
+    show_filter: z.boolean(),
+    button: buttonContract.nullable(),
   }),
   z.strictObject({
     ...base,
@@ -179,6 +242,18 @@ export const pageContract = z
     if (new Set(anchors).size !== anchors.length) {
       ctx.addIssue({ code: "custom", message: "an anchor repeats on its page" });
     }
+    if (page.sections.filter((s) => s.type === "classes").length > 1) {
+      ctx.addIssue({ code: "custom", message: "more than one classes section on a page" });
+    }
+    if (
+      (page.slug === "" || page.slug === "classes") &&
+      page.sections.some((s) => s.type === "work" && s.show_filter)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "show_filter only on a page other than home and classes",
+      });
+    }
   });
 
 const pagesContract = z
@@ -200,9 +275,12 @@ const pagesContract = z
     if (new Set(pages.map((p) => p.slug)).size !== pages.length) {
       ctx.addIssue({ code: "custom", message: "a page address repeats" });
     }
-    for (const kind of ["classes", "newsletter"] as const) {
-      const count = pages.flatMap((p) => p.sections).filter((s) => s.type === kind).length;
-      if (count > 1) ctx.addIssue({ code: "custom", message: `more than one ${kind} section` });
+    const all = pages.flatMap((p) => p.sections);
+    if (all.filter((s) => s.type === "newsletter").length > 1) {
+      ctx.addIssue({ code: "custom", message: "more than one newsletter section" });
+    }
+    if (all.filter((s) => s.type === "work" && s.show_filter).length > 1) {
+      ctx.addIssue({ code: "custom", message: "show_filter on more than one work section" });
     }
   });
 
@@ -281,10 +359,37 @@ const bodyV2 = {
   schema: z.literal(2),
   site: z.strictObject({ ...siteV1, footer_note: maybe }),
   labels: labelsContract,
-  pieces: z.array(piece),
-  class_extras: z.array(classExtra),
+  pieces: z.array(pieceV2),
+  piece_categories: categoriesContract,
+  class_extras: z.array(classExtraV2),
   pages: pagesContract,
   menu: menuContract.optional(),
+};
+
+/**
+ * §4.7 across the answer: a piece's categories and a work section's
+ * `category_id` are each one of `piece_categories`.
+ */
+const knownCategories = (
+  answer: {
+    piece_categories: { id: string }[];
+    pieces: { category_ids: string[] }[];
+    pages: { sections: { type: string; category_id?: string | null }[] }[];
+  },
+  ctx: z.RefinementCtx,
+) => {
+  const known = new Set(answer.piece_categories.map((c) => c.id.toLowerCase()));
+  if (answer.pieces.some((p) => p.category_ids.some((id) => !known.has(id.toLowerCase())))) {
+    ctx.addIssue({ code: "custom", message: "a piece names a category that isn't sent" });
+  }
+  const sections = answer.pages.flatMap((p) => p.sections);
+  if (
+    sections.some(
+      (s) => s.type === "work" && s.category_id && !known.has(s.category_id.toLowerCase()),
+    )
+  ) {
+    ctx.addIssue({ code: "custom", message: "a work section's category_id isn't sent" });
+  }
 };
 
 /** At most one piece is the hero. */
@@ -303,8 +408,12 @@ export const publishedV1Contract = z
 export const draftV1Contract = z.strictObject({ ...draft, ...bodyV1 }).superRefine(oneHeroPiece);
 export const publishedV2Contract = z
   .strictObject({ ...published, ...bodyV2 })
-  .superRefine(oneHeroPiece);
-export const draftV2Contract = z.strictObject({ ...draft, ...bodyV2 }).superRefine(oneHeroPiece);
+  .superRefine(oneHeroPiece)
+  .superRefine(knownCategories);
+export const draftV2Contract = z
+  .strictObject({ ...draft, ...bodyV2 })
+  .superRefine(oneHeroPiece)
+  .superRefine(knownCategories);
 export const notFoundContract = z.strictObject({ found: z.literal(false) });
 
 /** Every answer the endpoint may give with a 200. */

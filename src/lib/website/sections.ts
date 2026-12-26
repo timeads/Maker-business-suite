@@ -91,12 +91,16 @@ export const MAX_GALLERY_PHOTOS = 24;
 export const MAX_FAQ_ITEMS = 30;
 /** A work section may name at most this many pieces. */
 export const MAX_WORK_PIECES = 500;
+/** "How many to show" (§4.7): a classes section's dates or class types, a work section's pieces. */
+export const CLASSES_LIMIT_MAX = 50;
+export const WORK_LIMIT_MAX = 200;
+/** A class's extra photos (§4.7). */
+export const MAX_CLASS_PHOTOS = 12;
 
 /* ------------------------------------------------------ addresses & anchors -- */
 
 /** Page addresses the site keeps for itself. */
 export const RESERVED_SLUGS = [
-  "classes",
   "api",
   "assets",
   "_astro",
@@ -177,20 +181,35 @@ const MAILTO = /^mailto:[^@?\s]+@[^@?\s]+\.[^@?\s]+(?:\?\S*)?$/;
  * A Button's link, exactly the contract's forms (§4.1) and only what the
  * site's own check takes: `https://` as `httpsLinkOk` (`SITE_LINK`), `mailto:`
  * and an email address (`MAILTO`), `/` (home), `/<page>`, `#<anchor>` (on the
- * same page), `/<page>#<anchor>`, `/#<anchor>` (on home), or `/classes`.
+ * same page), `/<page>#<anchor>`, `/#<anchor>` (on home), and (§4.7) a
+ * category of the work on a page, `/<page>/<category>` (both the page address
+ * rule, nothing after). `/classes` is a page address like any other now.
  * Schemes in small letters only. The twin of `private.website_link_ok`.
  */
 export function linkOk(link: string): boolean {
   if (typeof link !== "string" || link === "" || link.length > SECTION_LIMITS.link) return false;
-  if (link === "/" || link === "/classes") return true;
+  if (link === "/") return true;
   if (link.startsWith("https://")) return httpsLinkOk(link);
   if (link.startsWith("mailto:")) return MAILTO.test(link);
   if (link.startsWith("#")) return anchorOk(link.slice(1));
   if (!link.startsWith("/")) return false;
+  if (categoryLinkParts(link)) return true;
   const [page, anchor, ...rest] = link.slice(1).split("#");
   if (rest.length > 0) return false;
   if (anchor !== undefined && !anchorOk(anchor)) return false;
   return page === "" ? anchor !== undefined : slugOk(page);
+}
+
+/**
+ * The page and category of a `/<page>/<category>` link (§4.7), or null when
+ * the link isn't that form: exactly two parts, each the page address rule.
+ */
+export function categoryLinkParts(link: string): { page: string; category: string } | null {
+  if (typeof link !== "string" || !link.startsWith("/") || link.includes("#")) return null;
+  const parts = link.slice(1).split("/");
+  if (parts.length !== 2) return null;
+  const [page, category] = parts as [string, string];
+  return slugOk(page) && slugOk(category) ? { page, category } : null;
 }
 
 /* ------------------------------------------------------------- labels -- */
@@ -258,6 +277,16 @@ const button = z
   );
 
 const heading = words(SECTION_LIMITS.heading);
+
+/** "How many to show": a whole number from 1 to `max`, or none (null, missing). */
+const howMany = (max: number) =>
+  z
+    .number()
+    .int()
+    .min(1)
+    .max(max)
+    .nullish()
+    .transform((value) => value ?? null);
 const body = words(SECTION_LIMITS.body);
 const short = words(SECTION_LIMITS.short);
 
@@ -271,7 +300,16 @@ export const SECTION_SCHEMAS = {
     alt: short,
     caption: short,
   }),
-  classes: z.strictObject({ heading, empty_text: body }),
+  classes: z.strictObject({
+    heading,
+    empty_text: body,
+    layout: z
+      .enum(["rows", "cards", ""])
+      .nullish()
+      .transform((value): "rows" | "cards" | null => value || null),
+    limit: howMany(CLASSES_LIMIT_MAX),
+    button,
+  }),
   work: z.strictObject({
     heading,
     piece_ids: z
@@ -284,6 +322,13 @@ export const SECTION_SCHEMAS = {
       .boolean()
       .nullish()
       .transform((value) => value ?? true),
+    category_id: photoId,
+    limit: howMany(WORK_LIMIT_MAX),
+    show_filter: z
+      .boolean()
+      .nullish()
+      .transform((value) => value ?? false),
+    button,
   }),
   about: z.strictObject({ heading, body, photo_id: photoId, alt: short }),
   newsletter: z.strictObject({ heading, body, button_label: heading }),
@@ -365,7 +410,7 @@ export const SECTION_INFO: Record<SectionKind, SectionInfo> = {
     theme: "marigold",
     anchor: "classes",
     maxPerPage: 1,
-    maxPerSite: 1,
+    maxPerSite: null,
     firstOnly: false,
     duplicable: false,
     required: [],
@@ -505,10 +550,22 @@ const FIELD_WORDS: Record<string, string> = {
   photo_side: "Which side the photo sits",
   show_count: "Showing the count",
   button: "The button",
+  layout: "The layout",
+  limit: "How many to show",
+  category_id: "The category",
+  show_filter: "Showing the categories",
 };
 
 const LINK_HELP =
   "That link won't work on your site. Use a web address starting https://, an email starting mailto:, or one of your pages like /press or /#classes.";
+
+const CATEGORY_GONE = "That category isn't here any more. Pick it again.";
+
+/** "How many to show" out of range, in the kind's own words. */
+const limitWords = (kind: SectionKind) =>
+  kind === "classes"
+    ? `How many to show can be from 1 to ${CLASSES_LIMIT_MAX}, or leave it empty to show them all.`
+    : `How many to show can be from 1 to ${WORK_LIMIT_MAX}, or leave it empty to show them all.`;
 
 /** The first problem in plain words. */
 function explain(kind: SectionKind, issue: z.core.$ZodIssue): string {
@@ -525,7 +582,11 @@ function explain(kind: SectionKind, issue: z.core.$ZodIssue): string {
       if (field === "items")
         return `A questions section can hold up to ${MAX_FAQ_ITEMS} questions.`;
       if (field === "piece_ids") return `A work section can pick up to ${MAX_WORK_PIECES} pieces.`;
+      if (field === "limit") return limitWords(kind);
       return `${what} can be up to ${Number(issue.maximum).toLocaleString("en")} characters.`;
+    case "too_small":
+      if (field === "limit") return limitWords(kind);
+      return `${what} isn't right.`;
     case "custom":
       if (issue.params?.link) return LINK_HELP;
       if (issue.params?.duplicate) return "A piece is picked twice. Pick each piece once.";
@@ -535,9 +596,12 @@ function explain(kind: SectionKind, issue: z.core.$ZodIssue): string {
         return "That photo didn't read. Please add it again.";
       if (field === "piece_id" || field === "piece_ids")
         return "That piece isn't here any more. Pick it again.";
+      if (field === "category_id") return CATEGORY_GONE;
       return `${what} isn't right.`;
     default:
       if (field === "photo_id") return "That photo didn't read. Please add it again.";
+      if (field === "limit") return limitWords(kind);
+      if (field === "category_id") return CATEGORY_GONE;
       return `${what} isn't right.`;
   }
 }
@@ -666,6 +730,8 @@ export function sectionMissing(type: string, fields: unknown): string[] {
       if (halfButton(f.button)) missing.push("its button has both words and a link");
       break;
     case "hero":
+    case "classes":
+    case "work":
       if (halfButton(f.button)) missing.push("its button has both words and a link");
       break;
     case "gallery": {
@@ -806,24 +872,88 @@ export function defaultHomePage(text: {
 
 export type LinkTarget = "ok" | "missing_page" | "missing_anchor" | "external";
 
+/** What a category link (§4.7) can find wrong, for the editor's warning (it never refuses). */
+export type CategoryLinkTarget =
+  "ok" | "missing_page" | "no_filter" | "missing_category" | "empty_category";
+
+/** A page as the link warnings read it: its address and its sections. */
+export type LinkPage = {
+  slug: string;
+  sections: {
+    anchor: string | null;
+    type: string;
+    /** Only a work section's `show_filter` is read. */
+    fields?: unknown;
+    /** A hidden section isn't on the site, so its filter isn't either. */
+    hidden?: boolean;
+  }[];
+};
+
+/** The workspace's categories and pieces, for the category warnings. */
+export type LinkCatalog = {
+  categories: readonly { id: string; slug: string }[];
+  pieces: readonly { category_ids?: readonly string[] | null; visible?: boolean }[];
+};
+
+const filterOn = (section: LinkPage["sections"][number]) =>
+  section.type === "work" &&
+  section.hidden !== true &&
+  (section.fields as { show_filter?: unknown } | null | undefined)?.show_filter === true;
+
+/**
+ * Where a `/<page>/<category>` link goes (§4.7): "missing_page" when the page
+ * isn't there (or the link isn't that form), "no_filter" when no shown work
+ * section on it shows the categories, "missing_category" when the category
+ * isn't one of hers, "empty_category" when no visible piece is in it (the
+ * site makes no page for it), else "ok". For the editor's warning only.
+ */
+export function categoryLinkTarget(
+  link: string,
+  pages: readonly LinkPage[],
+  categories: LinkCatalog["categories"],
+  pieces: LinkCatalog["pieces"],
+): CategoryLinkTarget {
+  const parts = categoryLinkParts(link);
+  if (!parts) return "missing_page";
+  const page = pages.find((p) => p.slug === parts.page);
+  if (!page) return "missing_page";
+  if (!page.sections.some(filterOn)) return "no_filter";
+  const category = categories.find((c) => c.slug === parts.category);
+  if (!category) return "missing_category";
+  const id = category.id.toLowerCase();
+  const shown = pieces.some(
+    (piece) =>
+      piece.visible !== false && (piece.category_ids ?? []).some((one) => one.toLowerCase() === id),
+  );
+  return shown ? "ok" : "empty_category";
+}
+
 /**
  * Where a Button's link goes, for the editor's "that page or section isn't
  * there" warning. `pages` are the site's pages (home's slug ''), each with its
  * sections' anchors (null = the kind's default). A bare `#anchor` is looked
- * for on `fromSlug`'s page (home unless given). `/classes` goes to wherever
- * the classes section is. A link that isn't one of the contract's forms at
- * all reads as "missing_page".
+ * for on `fromSlug`'s page (home unless given). `/classes` goes to the page
+ * `classes` when there is one, else to wherever the classes section is (§4.7).
+ * A category link (`/<page>/<category>`) is `categoryLinkTarget`'s answer;
+ * without `catalog` only its page and filter are looked at. A link that isn't
+ * one of the contract's forms at all reads as "missing_page".
  */
 export function linkTarget(
   link: string,
-  pages: { slug: string; sections: { anchor: string | null; type: string }[] }[],
+  pages: readonly LinkPage[],
   fromSlug = "",
-): LinkTarget {
+  catalog?: LinkCatalog,
+): LinkTarget | CategoryLinkTarget {
   if (!linkOk(link)) return "missing_page";
   if (link.startsWith("https://") || link.startsWith("mailto:")) return "external";
-  const anchorsOn = (page: { sections: { anchor: string | null; type: string }[] }) =>
+  if (categoryLinkParts(link)) {
+    if (catalog) return categoryLinkTarget(link, pages, catalog.categories, catalog.pieces);
+    const answer = categoryLinkTarget(link, pages, [], []);
+    return answer === "missing_category" ? "ok" : answer;
+  }
+  const anchorsOn = (page: LinkPage) =>
     new Set(page.sections.map((s) => effectiveAnchor(s)).filter(Boolean));
-  if (link === "/classes") {
+  if (link === "/classes" && !pages.some((page) => page.slug === "classes")) {
     return pages.some((page) => page.sections.some((s) => s.type === "classes"))
       ? "ok"
       : "missing_anchor";
@@ -834,4 +964,73 @@ export function linkTarget(
   if (!page) return "missing_page";
   if (anchor === undefined) return "ok";
   return anchorsOn(page).has(anchor) ? "ok" : "missing_anchor";
+}
+
+/* ---------------------------------------------------------- show filter -- */
+
+/** Why a work section can't show the categories, word for word the database's refusals. */
+export const SHOW_FILTER_WORDS = {
+  home: "Your work's categories can be shown only on a page of its own, not on your home page: give your work its own page",
+  classes:
+    "Your work's categories can't be shown on your Classes page (the addresses under it are your class pages): use another page",
+  /** `{page}` is the other section's page, as `pageName` says it. */
+  twice:
+    "Only one work section on your site can show the categories, and the one on {page} already does: turn it off there first",
+} as const;
+
+/** A page as the database names it in a refusal ("your home page", its title, else /<slug>). */
+export function pageName(slug: string, title: string | null | undefined): string {
+  if (slug === "") return "your home page";
+  return typeof title === "string" && title.trim() !== "" ? title.trim() : `/${slug}`;
+}
+
+/** A section of the site as `showFilterProblem` reads it, with its page. */
+export type FilterSection = {
+  id?: string | null;
+  type: string;
+  fields?: unknown;
+  hidden?: boolean;
+  /** Its page; or, more simply, `pageSlug` (and `pageTitle`) beside it. */
+  page?: { slug: string; title?: string | null; position?: number };
+  pageSlug?: string;
+  pageTitle?: string | null;
+  position?: number;
+};
+
+const pageOf = (s: FilterSection) =>
+  s.page ?? { slug: s.pageSlug ?? "", title: s.pageTitle ?? null, position: 0 };
+
+/**
+ * Whether a work section on the page with this address may switch on "Show
+ * the categories above the pieces" (§4.7): never on home or on the page
+ * `classes`, and only one work section on the whole site, hidden ones
+ * counted (the twin of `private.website_filter_check` turning it on).
+ * `siteSections` are every section of the site with its page; `sectionId` is
+ * the one being changed (null for a new one), so it doesn't count against
+ * itself. The database's words, or null when it may.
+ */
+export function showFilterProblem(
+  pageSlug: string,
+  siteSections: readonly FilterSection[],
+  sectionId: string | null = null,
+): string | null {
+  if (pageSlug === "") return SHOW_FILTER_WORDS.home;
+  if (pageSlug === "classes") return SHOW_FILTER_WORDS.classes;
+  const others = siteSections
+    .filter(
+      (s) =>
+        s.type === "work" &&
+        (sectionId === null || s.id !== sectionId) &&
+        (s.fields as { show_filter?: unknown } | null | undefined)?.show_filter === true,
+    )
+    .sort(
+      (a, b) =>
+        Number(pageOf(a).slug !== "") - Number(pageOf(b).slug !== "") ||
+        (pageOf(a).position ?? 0) - (pageOf(b).position ?? 0) ||
+        (a.position ?? 0) - (b.position ?? 0),
+    );
+  const other = others[0];
+  if (!other) return null;
+  const page = pageOf(other);
+  return SHOW_FILTER_WORDS.twice.replace("{page}", pageName(page.slug, page.title));
 }
