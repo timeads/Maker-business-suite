@@ -96,6 +96,18 @@ export const CLASSES_LIMIT_MAX = 50;
 export const WORK_LIMIT_MAX = 200;
 /** A class's extra photos (§4.7). */
 export const MAX_CLASS_PHOTOS = 12;
+/** The words when a class's more photos name one photo twice (`website_extra_photos_value`'s). */
+export const CLASS_PHOTO_TWICE = "That photo is already in this class's more photos.";
+/** Whether a class's more photos name the same photo more than once (the database refuses it). */
+export function classPhotoTwice(photos: readonly { photo_id: string }[]): boolean {
+  const seen = new Set<string>();
+  for (const one of photos) {
+    const id = one.photo_id.toLowerCase();
+    if (seen.has(id)) return true;
+    seen.add(id);
+  }
+  return false;
+}
 
 /* ------------------------------------------------------ addresses & anchors -- */
 
@@ -874,7 +886,7 @@ export type LinkTarget = "ok" | "missing_page" | "missing_anchor" | "external";
 
 /** What a category link (§4.7) can find wrong, for the editor's warning (it never refuses). */
 export type CategoryLinkTarget =
-  "ok" | "missing_page" | "no_filter" | "missing_category" | "empty_category";
+  "ok" | "missing_page" | "class_page" | "no_filter" | "missing_category" | "empty_category";
 
 /** A page as the link warnings read it: its address and its sections. */
 export type LinkPage = {
@@ -902,7 +914,8 @@ const filterOn = (section: LinkPage["sections"][number]) =>
 
 /**
  * Where a `/<page>/<category>` link goes (§4.7): "missing_page" when the page
- * isn't there (or the link isn't that form), "no_filter" when no shown work
+ * isn't there (or the link isn't that form), "class_page" for `/classes/<x>`
+ * (one class's own page, never a category), "no_filter" when no shown work
  * section on it shows the categories, "missing_category" when the category
  * isn't one of hers, "empty_category" when no visible piece is in it (the
  * site makes no page for it), else "ok". For the editor's warning only.
@@ -915,6 +928,7 @@ export function categoryLinkTarget(
 ): CategoryLinkTarget {
   const parts = categoryLinkParts(link);
   if (!parts) return "missing_page";
+  if (parts.page === "classes") return "class_page";
   const page = pages.find((p) => p.slug === parts.page);
   if (!page) return "missing_page";
   if (!page.sections.some(filterOn)) return "no_filter";

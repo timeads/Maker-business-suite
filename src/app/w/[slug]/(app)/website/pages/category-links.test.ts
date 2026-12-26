@@ -67,5 +67,8 @@ describe("categoryWarning", () => {
     expect(categoryWarning("missing_page")).toMatch(/isn't on your site/);
     expect(categoryWarning("no_filter")).toMatch(/Show the categories above the pieces/);
     expect(categoryWarning("missing_category")).toMatch(/isn't there any more/);
+    expect(categoryWarning("class_page", "item")).toBe(
+      "That's the address of one class's own page. To link to your classes, use Classes.",
+    );
   });
 });

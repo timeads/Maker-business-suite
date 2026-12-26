@@ -1497,7 +1497,7 @@ function MenuLinkPicker({
       )}
       {kind === "classes" && (
         <p className="text-muted-foreground text-meta">
-          Goes to your upcoming classes, wherever that section is on your site.
+          Goes to your Classes page if you have one, else to your upcoming classes section.
         </p>
       )}
       {kind === "category" && categoryLinks.choices.length === 0 && (

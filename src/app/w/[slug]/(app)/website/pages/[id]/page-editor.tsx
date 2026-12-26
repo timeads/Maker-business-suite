@@ -143,6 +143,7 @@ export function PageEditor({
   canSetUp,
   openSection,
   ownMenu = false,
+  canWrite = false,
 }: {
   slug: string;
   pageId: string;
@@ -156,6 +157,8 @@ export function PageEditor({
   openSection: string | null;
   /** The header is the workspace's own menu (Website → Menu): no header fields here. */
   ownMenu?: boolean;
+  /** The workspace can write (the plan, as the Pages screen asks): the helpers are offered only then. */
+  canWrite?: boolean;
 }) {
   const router = useRouter();
   const [pictures, setPictures] = useState(() => {
@@ -245,7 +248,9 @@ export function PageEditor({
   // "Give classes / your work their own page", offered on the home section's card.
   const give = useMemo(() => giveFacts(pages, ownMenu), [pages, ownMenu]);
   const canGive = (type: string): GiveKind | null =>
-    isHome && (type === "classes" || type === "work") && !hasPage(pages, type) ? type : null;
+    canWrite && isHome && (type === "classes" || type === "work") && !hasPage(pages, type)
+      ? type
+      : null;
 
   // Open a card: the preview shows that section, and the card comes into view.
   const listRef = useRef<HTMLOListElement>(null);

@@ -89,6 +89,8 @@ export function CategoriesCard({
   const [pending, start] = useTransition();
   const [open, setOpen] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DraftCategory | null>(null);
+  // The row's own saves, settled before it is deleted (so none is sent after).
+  const settleDeleting = useRef<(() => Promise<void>) | null>(null);
   const prefix = `${host}/${filterPage}/`;
   const full = categories.length >= MAX_CATEGORIES;
 
@@ -144,6 +146,7 @@ export function CategoriesCard({
     setSaid(null);
     start(async () => {
       try {
+        await settleDeleting.current?.();
         const done = await deleteCategory(slug, category.id);
         if ("error" in done) setSaid(done.error);
         else {
@@ -154,6 +157,7 @@ export function CategoriesCard({
       } catch {
         setSaid(NETWORK);
       } finally {
+        settleDeleting.current = null;
         setDeleting(null);
       }
     });
@@ -244,7 +248,10 @@ export function CategoriesCard({
                         current.map((c) => (c.id === category.id ? { ...c, ...patch } : c)),
                       )
                     }
-                    onDelete={() => setDeleting(category)}
+                    onDelete={(settle) => {
+                      settleDeleting.current = settle;
+                      setDeleting(category);
+                    }}
                   />
                 ))}
               </ol>
@@ -290,7 +297,10 @@ export function CategoriesCard({
           danger
           busy={pending}
           onConfirm={() => deleting && remove(deleting)}
-          onCancel={() => setDeleting(null)}
+          onCancel={() => {
+            settleDeleting.current = null;
+            setDeleting(null);
+          }}
         />
       </CardContent>
     </Card>
@@ -324,7 +334,8 @@ function CategoryRow({
   onToggle: () => void;
   onMove: (to: number) => void;
   onLocal: (patch: Partial<DraftCategory>) => void;
-  onDelete: () => void;
+  /** Asks to delete it, handing over how to settle its saves first. */
+  onDelete: (settle: () => Promise<void>) => void;
 }) {
   const {
     attributes,
@@ -342,6 +353,11 @@ function CategoryRow({
     return "error" in done ? { error: done.error } : { ok: true };
   });
   const blur = () => void autosave.flush();
+  // Before the delete: send what's waiting, then drop anything the server refused.
+  const settle = async () => {
+    await autosave.flush();
+    await autosave.discard();
+  };
   // What's typed, even before it can be saved (the address and name are checked first).
   const [typed, setTyped] = useState({
     slug: category.slug,
@@ -470,7 +486,13 @@ function CategoryRow({
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SaveStatus state={autosave.state} onRetry={() => void autosave.flush()} />
-            <Button type="button" variant="danger" size="sm" disabled={busy} onClick={onDelete}>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              disabled={busy}
+              onClick={() => onDelete(settle)}
+            >
               Delete<span className="sr-only"> {name}</span>
             </Button>
           </div>
@@ -516,7 +538,7 @@ function AddressField({
           autoCapitalize="none"
           spellCheck={false}
           aria-describedby={`${id}-help`}
-          onChange={(event) => onChange(event.target.value.trim().toLowerCase())}
+          onChange={(event) => onChange(event.target.value.toLowerCase().replace(/\s/g, "-"))}
           onBlur={onBlur}
         />
       </div>

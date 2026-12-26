@@ -62,13 +62,15 @@ export function categoryChoices(
 
 /** `categoryLinkTarget`'s answers. */
 export type CategoryTarget =
-  "ok" | "missing_page" | "no_filter" | "missing_category" | "empty_category";
+  "ok" | "missing_page" | "class_page" | "no_filter" | "missing_category" | "empty_category";
 
 /** What the editor says about a category link that won't lead where it should; null when fine. */
 export function categoryWarning(target: CategoryTarget | string, what = "link"): string | null {
   switch (target) {
     case "missing_page":
       return `That page isn't on your site, so the ${what} won't go anywhere.`;
+    case "class_page":
+      return "That's the address of one class's own page. To link to your classes, use Classes.";
     case "no_filter":
       return `That page doesn't show your categories above its pieces, so the ${what} won't go anywhere. Tick “Show the categories above the pieces” on its work section.`;
     case "missing_category":

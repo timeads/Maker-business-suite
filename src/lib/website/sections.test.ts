@@ -14,6 +14,7 @@ import {
   SHOW_FILTER_WORDS,
   categoryLinkParts,
   categoryLinkTarget,
+  classPhotoTwice,
   linkOk,
   linkTarget,
   showFilterProblem,
@@ -457,11 +458,32 @@ describe("§4.7 fields", () => {
     expect(target("/shelf/vases")).toBe("no_filter");
     expect(target("/studio/vases")).toBe("missing_page");
     expect(target("/work")).toBe("missing_page");
+    // /classes/<x> is one class's own page, never a category, page or not.
+    expect(target("/classes/wheel")).toBe("class_page");
+    expect(
+      categoryLinkTarget(
+        "/classes/vases",
+        [...pages, { slug: "classes", sections: [] }],
+        categories,
+        pieces,
+      ),
+    ).toBe("class_page");
+    expect(linkTarget("/classes/wheel", pages)).toBe("class_page");
     expect(linkTarget("/work/vases", pages, "", { categories, pieces })).toBe("ok");
     expect(linkTarget("/work/mugs", pages, "", { categories, pieces })).toBe("missing_category");
     // Without her categories only the page and its filter are looked at.
     expect(linkTarget("/work/mugs", pages)).toBe("ok");
     expect(linkTarget("/shelf/mugs", pages)).toBe("no_filter");
+  });
+});
+
+describe("classPhotoTwice", () => {
+  it("knows a photo named twice, whatever its letters' case", () => {
+    expect(classPhotoTwice([])).toBe(false);
+    expect(classPhotoTwice([{ photo_id: "a1" }, { photo_id: "b2" }])).toBe(false);
+    expect(classPhotoTwice([{ photo_id: "a1" }, { photo_id: "b2" }, { photo_id: "A1" }])).toBe(
+      true,
+    );
   });
 });
 

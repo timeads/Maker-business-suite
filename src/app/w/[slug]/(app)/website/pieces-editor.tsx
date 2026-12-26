@@ -751,11 +751,14 @@ function PieceCategories({
   onLocal: (ids: string[]) => void;
 }) {
   const [said, setSaid] = useState<string | null>(null);
-  const [, start] = useTransition();
+  // One save at a time: the boxes wait while one is on its way, so a refusal
+  // never puts back a list older than what's ticked.
+  const [pending, start] = useTransition();
   const ticked = new Set(categoryIdsOf(piece));
   const title = piece.title.trim() || "this piece";
 
   const tick = (id: string, on: boolean) => {
+    if (pending) return;
     const before = categoryIdsOf(piece);
     const want = new Set(before);
     if (on) want.add(id);
@@ -778,7 +781,10 @@ function PieceCategories({
   };
 
   return (
-    <fieldset className="border-border flex flex-col gap-2 rounded-xl border p-3">
+    <fieldset
+      className="border-border flex flex-col gap-2 rounded-xl border p-3"
+      aria-busy={pending}
+    >
       <legend className="text-label px-1 font-semibold">Categories</legend>
       <ul className="flex flex-wrap gap-x-4 gap-y-2">
         {categories.map((one) => (
@@ -788,6 +794,7 @@ function PieceCategories({
                 type="checkbox"
                 className="size-4"
                 checked={ticked.has(one.id)}
+                disabled={pending}
                 onChange={(event) => tick(one.id, event.target.checked)}
               />
               {one.name.trim() || one.slug}

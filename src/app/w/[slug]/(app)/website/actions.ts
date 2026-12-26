@@ -20,11 +20,13 @@ import {
 } from "@/lib/website/limits";
 import { safeSiteFetch } from "@/lib/website/safe-fetch";
 import {
+  CLASS_PHOTO_TWICE,
   FOOTER_NOTE_MAX,
   LABEL_KEYS,
   LABEL_MAX,
   MAX_CLASS_PHOTOS,
   SECTION_LIMITS,
+  classPhotoTwice,
 } from "@/lib/website/sections";
 import {
   isLivePreview,
@@ -202,7 +204,8 @@ const classExtraSchema = z
             ),
         }),
       )
-      .max(MAX_CLASS_PHOTOS, `A class can have up to ${MAX_CLASS_PHOTOS} more photos.`),
+      .max(MAX_CLASS_PHOTOS, `A class can have up to ${MAX_CLASS_PHOTOS} more photos.`)
+      .refine((photos) => !classPhotoTwice(photos), CLASS_PHOTO_TWICE),
     summary: textField(CLASS_EXTRA_LIMITS.summary, "The summary"),
     whats_included: textField(CLASS_EXTRA_LIMITS.whats_included, "What's included"),
     what_to_bring: textField(CLASS_EXTRA_LIMITS.what_to_bring, "What to bring"),

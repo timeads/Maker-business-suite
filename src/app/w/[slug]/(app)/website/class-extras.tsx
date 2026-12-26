@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import type { DraftClassExtra, DraftClassPhoto } from "@/lib/website/data";
 import { CLASS_EXTRA_LIMITS } from "@/lib/website/limits";
-import { SECTION_LIMITS } from "@/lib/website/sections";
+import { CLASS_PHOTO_TWICE, MAX_CLASS_PHOTOS, SECTION_LIMITS } from "@/lib/website/sections";
 import type { ClassExtraPatch } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { saveClassExtra } from "./actions";
@@ -18,8 +18,6 @@ import { moveTo } from "./pages/section-spots";
 import { SaveStatus } from "./save-status";
 import { usePatchAutosave } from "./use-autosave";
 
-/** docs/website-classes-work.md: up to 12 more photos a class, each with its alt text. */
-export const MAX_CLASS_PHOTOS = 12;
 const ALT = { max: SECTION_LIMITS.short, hint: 150 };
 
 type MorePhoto = DraftClassPhoto;
@@ -186,14 +184,21 @@ function MorePhotos({
 
   const add = async (files: File[]) => {
     setError(null);
+    const have = new Set(items.map((one) => one.photo_id));
     for (const file of files.slice(0, room)) {
       const result = await uploadSitePhoto(slug, file, { onStep: setStep });
       if ("error" in result) {
         setError(result.error);
         break;
       }
+      // The same photo twice is refused (the server knows a file sent again).
+      if (have.has(result.id)) {
+        setError(CLASS_PHOTO_TWICE);
+        continue;
+      }
+      have.add(result.id);
       put((current) =>
-        current.length >= MAX_CLASS_PHOTOS
+        current.length >= MAX_CLASS_PHOTOS || current.some((one) => one.photo_id === result.id)
           ? current
           : [
               ...current,

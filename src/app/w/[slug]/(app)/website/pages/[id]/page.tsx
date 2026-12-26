@@ -28,7 +28,7 @@ export default async function WebsitePageEditorPage({
   const { section } = await searchParams;
   const access = await websiteAccess(slug, `/w/${slug}/website/pages/${id}`);
   if (!access.ok) return access.upsell;
-  const { tenant, role } = access;
+  const { tenant, role, entitlements } = access;
   const supabase = await createClient();
   const [facts, pages, pieces, menu, categories] = await Promise.all([
     loadSiteFacts(supabase, tenant.id),
@@ -65,6 +65,7 @@ export default async function WebsitePageEditorPage({
         canSetUp={canManage(role)}
         openSection={typeof section === "string" ? section : null}
         ownMenu={menu.ownMenu}
+        canWrite={entitlements.canWrite}
       />
     </>
   );

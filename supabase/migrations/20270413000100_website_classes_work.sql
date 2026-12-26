@@ -499,7 +499,8 @@ end;
 $$;
 
 -- A class's more photos (§4.7): a list of 0–12 {photo_id, alt}, each photo
--- the workspace's, the description up to 300 characters (blank is none).
+-- the workspace's and in the list once, the description up to 300 characters
+-- (blank is none).
 -- Answers the list as kept.
 create function private.website_extra_photos_value(p_tenant_id uuid, p_value jsonb)
 returns jsonb
@@ -537,6 +538,9 @@ begin
     v_photo := private.website_photo_id(p_tenant_id, v_item -> 'photo_id');
     if v_photo is null then
       raise exception 'Each of a class''s more photos needs its photo' using errcode = '22023';
+    end if;
+    if v_list @> jsonb_build_array(jsonb_build_object('photo_id', v_photo)) then
+      raise exception 'That photo is already in this class''s more photos' using errcode = '22023';
     end if;
     v_alt := private.website_words(v_item -> 'alt', 300, 'The description of a class''s photo');
     v_list := v_list || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
@@ -1317,33 +1321,64 @@ begin
 end;
 $$;
 
+-- A copy just after it, never at the top of the page. As v1's, with §4.7: the
+-- copy keeps the piece's categories.
+create or replace function public.website_duplicate_piece(p_tenant_id uuid, p_id uuid)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_piece public.website_pieces;
+  v_id uuid;
+begin
+  perform private.require_tool(p_tenant_id, 'website');
+  select * into v_piece from public.website_pieces w
+  where w.id = p_id and w.tenant_id = p_tenant_id;
+  if not found then
+    raise exception 'We couldn''t find that piece' using errcode = 'P0002';
+  end if;
+  update public.website_pieces w set position = w.position + 1
+  where w.tenant_id = p_tenant_id and w.position > v_piece.position;
+  insert into public.website_pieces (
+    tenant_id, position, title, photo_id, alt, year, size, size_label, materials, hero, visible,
+    category_ids)
+  values (
+    p_tenant_id, v_piece.position + 1, v_piece.title, v_piece.photo_id, v_piece.alt, v_piece.year,
+    v_piece.size, v_piece.size_label, v_piece.materials, false, v_piece.visible,
+    v_piece.category_ids)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- The two helpers (the team, with the tool), each the whole change at once
 -- ---------------------------------------------------------------------------
 
--- Menu items (her own menu) linking to home's section with p_anchor (or its
--- kind's own anchor p_default), as /#<anchor> or #<anchor>, now link to
--- p_link.
+-- Menu items (her own menu) linking to home's section by its one anchor
+-- p_anchor (its own, else its kind's), as /#<anchor> or #<anchor>, now link
+-- to p_link. Only that anchor: never the kind's when the section has its own.
 create function private.website_repoint_menu(
-  p_tenant_id uuid, p_anchors text[], p_link text)
+  p_tenant_id uuid, p_anchor text, p_link text)
 returns void
 language sql security definer set search_path = ''
 as $$
   update public.website_menu_items m set link = p_link
   where m.tenant_id = p_tenant_id
-    and m.link in (select '/#' || a from unnest(p_anchors) a where a is not null
-                   union all
-                   select '#' || a from unnest(p_anchors) a where a is not null);
+    and m.link in ('/#' || p_anchor, '#' || p_anchor);
 $$;
 
 -- "Give classes their own page" (§4.7): a page /classes, "Classes", with one
 -- classes section ("Coming up", as cards, every class); home's classes
 -- section shows 3 with "See all classes" → /classes; home's opening section's
 -- button goes to /classes (its words kept, else "See upcoming classes"). In
--- the automatic header, home's classes section's menu name goes and the new
--- page is in the header as "Classes"; with her own menu, its items linking
--- to /#classes or #classes (or home's classes section's own link name) link
--- to /classes instead, and the new page stays out of the automatic header.
+-- the automatic header the Classes link MOVES: when home's classes section is
+-- in the header (has a menu name), the new page takes that name and the
+-- section's is cleared; when it isn't, the page stays out of the header too;
+-- with no home classes section, the page is in the header as "Classes". With
+-- her own menu, its items linking to home's classes section (/#<anchor> or
+-- #<anchor>, its own anchor, else "classes") link to /classes instead, and
+-- the new page stays out of the automatic header.
 -- Refused, changing nothing, when /classes is taken or the site has 20 pages.
 -- Answers the new page's id.
 create function public.website_give_classes_page(p_tenant_id uuid)
@@ -1355,6 +1390,8 @@ declare
   v_page uuid;
   v_own boolean;
   v_section public.website_sections;
+  v_found boolean;
+  v_nav text;
   v_hero public.website_sections;
   v_label jsonb;
 begin
@@ -1373,24 +1410,29 @@ begin
   v_own := coalesce((select w.own_menu from public.website_text w
                      where w.tenant_id = p_tenant_id), false);
 
+  select * into v_section from public.website_sections w
+  where w.tenant_id = p_tenant_id and w.page_id = v_home and w.type = 'classes'
+  order by w.hidden, w.position, w.created_at, w.id
+  limit 1;
+  v_found := found;
+  v_nav := case when v_found then nullif(btrim(v_section.nav_label), '') end;
+
   insert into public.website_pages (tenant_id, position, slug, title, in_nav, nav_label)
   values (
     p_tenant_id,
     coalesce((select max(w.position) from public.website_pages w
               where w.tenant_id = p_tenant_id), 0) + 1,
-    'classes', 'Classes', not v_own, case when not v_own then 'Classes' end)
+    'classes', 'Classes',
+    not v_own and (not v_found or v_nav is not null),
+    case when v_own then null when not v_found then 'Classes' else v_nav end)
   returning id into v_page;
   insert into public.website_sections (tenant_id, page_id, position, type, fields)
   values (p_tenant_id, v_page, 1, 'classes', '{"heading": "Coming up", "layout": "cards"}'::jsonb);
 
-  select * into v_section from public.website_sections w
-  where w.tenant_id = p_tenant_id and w.page_id = v_home and w.type = 'classes'
-  order by w.hidden, w.position, w.created_at, w.id
-  limit 1;
-  if found then
+  if v_found then
     update public.website_sections w set
       fields = w.fields || '{"limit": 3, "button": {"label": "See all classes", "link": "/classes"}}'::jsonb,
-      nav_label = case when v_own then w.nav_label end
+      nav_label = case when v_own or v_nav is null then w.nav_label end
     where w.id = v_section.id;
   end if;
 
@@ -1409,7 +1451,7 @@ begin
 
   if v_own then
     perform private.website_repoint_menu(
-      p_tenant_id, array['classes', v_section.anchor], '/classes');
+      p_tenant_id, coalesce(v_section.anchor, 'classes'), '/classes');
   end if;
   return v_page;
 end;
@@ -1417,9 +1459,11 @@ $$;
 
 -- "Give your work its own page" (§4.7): the same for /work: a page "Work"
 -- with one work section ("All work", showing the categories); home's first
--- work section shows 6 with "See all work" → /work; its menu name moved to
--- the page in the automatic header, or her own menu's items linking to /#work
--- or #work (or that section's own link name) re-pointed to /work. Home's
+-- work section shows 6 with "See all work" → /work; in the automatic header
+-- its menu name moves to the page as for classes (none: the page stays out;
+-- no home work section: the page is in as "Work"), or her own menu's items
+-- linking to that section (/#<anchor> or #<anchor>, its own anchor, else
+-- "work") re-pointed to /work. Home's
 -- opening section isn't changed. Refused, changing nothing, when /work is
 -- taken, the site has 20 pages, or another work section already shows the
 -- categories (one a site). Answers the new page's id.
@@ -1432,6 +1476,8 @@ declare
   v_page uuid;
   v_own boolean;
   v_section public.website_sections;
+  v_found boolean;
+  v_nav text;
   v_other record;
 begin
   perform private.require_tool(p_tenant_id, 'website');
@@ -1459,29 +1505,34 @@ begin
   v_own := coalesce((select w.own_menu from public.website_text w
                      where w.tenant_id = p_tenant_id), false);
 
+  select * into v_section from public.website_sections w
+  where w.tenant_id = p_tenant_id and w.page_id = v_home and w.type = 'work'
+  order by w.hidden, w.position, w.created_at, w.id
+  limit 1;
+  v_found := found;
+  v_nav := case when v_found then nullif(btrim(v_section.nav_label), '') end;
+
   insert into public.website_pages (tenant_id, position, slug, title, in_nav, nav_label)
   values (
     p_tenant_id,
     coalesce((select max(w.position) from public.website_pages w
               where w.tenant_id = p_tenant_id), 0) + 1,
-    'work', 'Work', not v_own, case when not v_own then 'Work' end)
+    'work', 'Work',
+    not v_own and (not v_found or v_nav is not null),
+    case when v_own then null when not v_found then 'Work' else v_nav end)
   returning id into v_page;
   insert into public.website_sections (tenant_id, page_id, position, type, fields)
   values (p_tenant_id, v_page, 1, 'work', '{"heading": "All work", "show_filter": true}'::jsonb);
 
-  select * into v_section from public.website_sections w
-  where w.tenant_id = p_tenant_id and w.page_id = v_home and w.type = 'work'
-  order by w.hidden, w.position, w.created_at, w.id
-  limit 1;
-  if found then
+  if v_found then
     update public.website_sections w set
       fields = w.fields || '{"limit": 6, "button": {"label": "See all work", "link": "/work"}}'::jsonb,
-      nav_label = case when v_own then w.nav_label end
+      nav_label = case when v_own or v_nav is null then w.nav_label end
     where w.id = v_section.id;
   end if;
 
   if v_own then
-    perform private.website_repoint_menu(p_tenant_id, array['work', v_section.anchor], '/work');
+    perform private.website_repoint_menu(p_tenant_id, coalesce(v_section.anchor, 'work'), '/work');
   end if;
   return v_page;
 end;
@@ -2249,7 +2300,7 @@ begin
     'private.website_free_category_slug(uuid, text)',
     'private.website_shows_filter(jsonb)',
     'private.website_filter_check(uuid, public.website_pages, uuid, boolean)',
-    'private.website_repoint_menu(uuid, text[], text)',
+    'private.website_repoint_menu(uuid, text, text)',
     'private.website_snapshot(uuid)',
     'private.website_draft_copy(uuid)'
   ]
@@ -2268,6 +2319,7 @@ begin
     'public.website_delete_category(uuid, uuid)',
     'public.website_order_categories(uuid, uuid[])',
     'public.website_set_piece_categories(uuid, uuid, uuid[])',
+    'public.website_duplicate_piece(uuid, uuid)',
     'public.website_give_classes_page(uuid)',
     'public.website_give_work_page(uuid)'
   ]

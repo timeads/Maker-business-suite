@@ -70,18 +70,30 @@ alt}]` after `photo`.
       classes" → `/classes`;
     - points the home hero's button at `/classes`, keeping its label, or
       sets "See upcoming classes" → `/classes` when it has none;
-    - in the automatic header, clears the home classes section's `nav_label`
-      and puts the new page in the header (`in_nav` true, `nav_label`
-      "Classes");
-    - while her own menu is on, re-points menu items linking `/#classes` or
-      `#classes` to `/classes`.
+    - in the automatic header, MOVES the header link rather than setting a
+      fixed one:
+      - the home classes section has a `nav_label`: the new page gets
+        `in_nav` true and that `nav_label`, and the section's is cleared;
+      - it has none (it wasn't in the header): the page gets `in_nav` false
+        and no `nav_label`, and the section's header setting is untouched;
+      - there is no home classes section: the page gets `in_nav` true and
+        `nav_label` "Classes";
+    - while her own menu is on, the page gets `in_nav` false and only menu
+      items are re-pointed: those linking `/#<anchor>` or `#<anchor>` go to
+      `/classes`, where the anchor is the home section's own, else
+      `classes` (only that one anchor, never `classes` as well).
   - `website_give_work_page(tenant)`: the same for `work`:
     - page `work` "Work" with a work section (heading "All work",
       `show_filter: true`);
     - home work section `limit: 6` with "See all work" → `/work`;
-    - its `nav_label` moved to the page;
-    - menu items linking `/#work` or `#work` re-pointed to `/work`;
+    - the header link moved as for classes (no home work section: `in_nav`
+      true, `nav_label` "Work");
+    - with her own menu, items linking to the home work section's one anchor
+      (its own, else `work`) re-pointed to `/work`;
     - the hero is not changed.
+  - Each confirm says exactly that: "the next 3 dates" (rows) or "3 classes"
+    (cards) on home, and "moves 'X' in the header to the new page" only
+    when it does (`give-page-words.ts`).
 
 ## Database (`supabase/migrations/20270413000100_website_classes_work.sql`)
 
@@ -109,7 +121,8 @@ alt}]` after `photo`.
   - `website_publish` (if it re-checks);
   - `private.website_snapshot`, `private.website_draft_copy` and
     `public.website_restore`;
-  - the class extra save.
+  - the class extra save (`photos`, each photo once);
+  - `website_duplicate_piece` (the copy keeps the piece's `category_ids`).
 - **Tests:**
   - `tests/db/website-classes-work.test.ts`;
   - new cases in `tests/fixtures/website-section-cases.json` and

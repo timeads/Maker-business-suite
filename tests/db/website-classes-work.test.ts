@@ -484,6 +484,40 @@ describe("categories", () => {
     await deleteCategory(bob, theirs, tenantB);
   });
 
+  it("a duplicated piece keeps its categories, in their order, and the rest as before", async () => {
+    const { owner, tenant } = await freshSite("DupCats");
+    const a = await saveCategory(owner, null, { slug: "a", name: "A" }, tenant);
+    const b = await saveCategory(owner, null, { slug: "b", name: "B" }, tenant);
+    const piece = await savePiece(owner, null, { title: "Jar", materials: "Clay" }, tenant);
+    const after = await savePiece(owner, null, { title: "After" }, tenant);
+    await setPieceCategories(owner, piece, [b, a], tenant);
+    const copy = (
+      await as<{ id: string }>(owner, "select public.website_duplicate_piece($1, $2) as id", [
+        tenant,
+        piece,
+      ])
+    )[0].id;
+    expect(await pieceCategories(copy)).toEqual([b, a]);
+    expect(await pieceCategories(piece)).toEqual([b, a]);
+    const rows = (
+      await db.query<{ id: string; position: number; title: string; materials: string | null }>(
+        `select id, position, title, materials from public.website_pieces
+         where tenant_id = $1 order by position`,
+        [tenant],
+      )
+    ).rows;
+    expect(rows.map((r) => r.id)).toEqual([piece, copy, after]);
+    expect(rows[1]).toMatchObject({ title: "Jar", materials: "Clay" });
+    // A piece in no category copies as none.
+    const plain = (
+      await as<{ id: string }>(owner, "select public.website_duplicate_piece($1, $2) as id", [
+        tenant,
+        after,
+      ])
+    )[0].id;
+    expect(await pieceCategories(plain)).toEqual([]);
+  });
+
   it("deleting one takes it off every piece and every work section in the same transaction", async () => {
     const { owner, tenant } = await freshSite("CatDelete");
     const home = await ensure(owner, tenant);
@@ -748,13 +782,10 @@ describe("a class's more photos", () => {
       )
     ).rows[0];
     expect(row).toEqual({ summary: "Learn", what_to_bring: "Apron", photos: [{ photo_id: p2 }] });
-    // Twelve is the most.
-    await saveExtra(
-      owner,
-      service,
-      { photos: Array.from({ length: 12 }, () => ({ photo_id: p1 })) },
-      tenant,
-    );
+    // Twelve is the most, each photo once.
+    const twelve = [p1, p2];
+    while (twelve.length < 12) twelve.push(await photo(tenant));
+    await saveExtra(owner, service, { photos: twelve.map((photo_id) => ({ photo_id })) }, tenant);
     expect(await extraPhotos(service)).toHaveLength(12);
 
     const theirs = await photo(tenantB);
@@ -765,6 +796,10 @@ describe("a class's more photos", () => {
       ],
       [{ photos: [{ photo_id: theirs }] }, { code: "P0002" }],
       [{ photos: [{ alt: "No photo" }] }, refusal(/needs its photo/)],
+      [
+        { photos: [{ photo_id: p1 }, { photo_id: p2, alt: "x" }, { photo_id: p1, alt: "Again" }] },
+        refusal("That photo is already in this class's more photos"),
+      ],
       [
         { photos: [{ photo_id: p1, caption: "x" }] },
         refusal(/keeps only the photo and its description/),
@@ -930,6 +965,71 @@ describe("give classes their own page", () => {
     await expect(giveClasses(o2, t2)).rejects.toMatchObject(refusal(/at most 20 pages/));
     await expect(giveWork(o2, t2)).rejects.toMatchObject(refusal(/at most 20 pages/));
   });
+
+  it("moves home's own header name to the page, and leaves a section that wasn't in the header out", async () => {
+    // Home's classes section in the header under its own name: the page takes
+    // that name, and the section's goes.
+    const { owner, tenant } = await freshSite("MoveName");
+    const home = await ensure(owner, tenant);
+    const classes = await firstOfType(home, "classes");
+    await saveSection(owner, classes.id, null, { nav_label: "Workshops" }, tenant);
+    await giveClasses(owner, tenant);
+    expect((await pagesOf(tenant)).find((p) => p.slug === "classes")).toMatchObject({
+      in_nav: true,
+      nav_label: "Workshops",
+    });
+    expect((await sectionRow(classes.id)).nav_label).toBeNull();
+
+    // Not in the header: the page stays out too, and the section's header
+    // setting is untouched (its limit and button are still set).
+    const { owner: o2, tenant: t2 } = await freshSite("NotInHeader");
+    const home2 = await ensure(o2, t2);
+    const classes2 = await firstOfType(home2, "classes");
+    await saveSection(o2, classes2.id, null, { nav_label: null }, t2);
+    await giveClasses(o2, t2);
+    expect((await pagesOf(t2)).find((p) => p.slug === "classes")).toMatchObject({
+      in_nav: false,
+      nav_label: null,
+    });
+    expect(await sectionRow(classes2.id)).toMatchObject({
+      nav_label: null,
+      fields: { limit: 3, button: { label: "See all classes", link: "/classes" } },
+    });
+
+    // No classes section on home: the page is in the header as "Classes".
+    const { owner: o3, tenant: t3 } = await freshSite("NoHomeClasses");
+    const home3 = await ensure(o3, t3);
+    await as(o3, "select public.website_delete_section($1, $2)", [
+      t3,
+      (await firstOfType(home3, "classes")).id,
+    ]);
+    await giveClasses(o3, t3);
+    expect((await pagesOf(t3)).find((p) => p.slug === "classes")).toMatchObject({
+      in_nav: true,
+      nav_label: "Classes",
+    });
+  });
+
+  it("with her own menu: re-points only the section's own anchor, never 'classes' as well", async () => {
+    const { owner, tenant } = await freshSite("OwnAnchor");
+    const home = await ensure(owner, tenant);
+    const classes = await firstOfType(home, "classes");
+    await saveSection(owner, classes.id, null, { anchor: "upcoming" }, tenant);
+    const about = await firstOfType(home, "about");
+    await saveSection(owner, about.id, null, { anchor: "classes" }, tenant);
+    await startMenu(owner, tenant);
+    await saveItem(owner, null, { label: "Up", link: "/#upcoming" }, tenant);
+    await saveItem(owner, null, { label: "Up here", link: "#upcoming" }, tenant);
+    await saveItem(owner, null, { label: "Story", link: "/#classes" }, tenant);
+    await giveClasses(owner, tenant);
+    const links = await menuLinks(tenant);
+    expect(links.filter((i) => ["Up", "Up here", "Story"].includes(i.label))).toEqual([
+      { label: "Up", link: "/classes" },
+      { label: "Up here", link: "/classes" },
+      { label: "Story", link: "/#classes" },
+    ]);
+    expect(links.some((i) => i.link === "/#upcoming" || i.link === "#upcoming")).toBe(false);
+  });
 });
 
 describe("give your work its own page", () => {
@@ -963,19 +1063,21 @@ describe("give your work its own page", () => {
     await publish(owner, tenant);
   });
 
-  it("with her own menu: re-points /#work and #work (and the section's own link name)", async () => {
+  it("with her own menu: re-points the section's own anchor only, not #work as well", async () => {
     const { owner, tenant } = await freshSite("WorkMenu");
     const home = await ensure(owner, tenant);
     const work = await firstOfType(home, "work");
     await saveSection(owner, work.id, null, { anchor: "pieces" }, tenant);
     await startMenu(owner, tenant);
     await saveItem(owner, null, { label: "Old work link", link: "#work" }, tenant);
+    await saveItem(owner, null, { label: "Pieces here", link: "#pieces" }, tenant);
     await giveWork(owner, tenant);
     expect((await menuLinks(tenant)).map((i) => i.link)).toEqual([
       "/#classes",
       "/work",
       "/#about",
       "/#news",
+      "#work",
       "/work",
     ]);
     expect((await firstOfType(home, "work")).nav_label).toBe("Work");
@@ -999,6 +1101,42 @@ describe("give your work its own page", () => {
     );
     expect(await pagesOf(tenant)).toEqual(before);
     expect(await revision(tenant)).toBe(r1);
+  });
+
+  it("moves the header link as the classes helper does", async () => {
+    const { owner, tenant } = await freshSite("WorkNotInHeader");
+    const home = await ensure(owner, tenant);
+    const work = await firstOfType(home, "work");
+    await saveSection(owner, work.id, null, { nav_label: null }, tenant);
+    await giveWork(owner, tenant);
+    expect((await pagesOf(tenant)).find((p) => p.slug === "work")).toMatchObject({
+      in_nav: false,
+      nav_label: null,
+    });
+    expect((await sectionRow(work.id)).nav_label).toBeNull();
+
+    const { owner: o2, tenant: t2 } = await freshSite("WorkOwnName");
+    const home2 = await ensure(o2, t2);
+    const work2 = await firstOfType(home2, "work");
+    await saveSection(o2, work2.id, null, { nav_label: "Portfolio" }, t2);
+    await giveWork(o2, t2);
+    expect((await pagesOf(t2)).find((p) => p.slug === "work")).toMatchObject({
+      in_nav: true,
+      nav_label: "Portfolio",
+    });
+    expect((await sectionRow(work2.id)).nav_label).toBeNull();
+
+    const { owner: o3, tenant: t3 } = await freshSite("NoHomeWork");
+    const home3 = await ensure(o3, t3);
+    await as(o3, "select public.website_delete_section($1, $2)", [
+      t3,
+      (await firstOfType(home3, "work")).id,
+    ]);
+    await giveWork(o3, t3);
+    expect((await pagesOf(t3)).find((p) => p.slug === "work")).toMatchObject({
+      in_nav: true,
+      nav_label: "Work",
+    });
   });
 });
 
@@ -1606,7 +1744,7 @@ describe("who can do what", () => {
       "private.website_category_renumber($1)",
       "private.website_free_category_slug($1, 'a')",
       "private.website_shows_filter('{}'::jsonb)",
-      "private.website_repoint_menu($1, '{}'::text[], '/x')",
+      "private.website_repoint_menu($1, 'x', '/x')",
       "private.website_snapshot($1)",
       "private.website_draft_copy($1)",
     ]) {
