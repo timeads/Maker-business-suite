@@ -54,6 +54,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "../../confirm-dialog";
 import { WordsField } from "../../fields";
 import { LivePreview } from "../../live-preview";
+import { OwnMenuNote } from "../../menu/own-menu-note";
 import {
   deleteSection,
   duplicateSection,
@@ -137,6 +138,7 @@ export function PageEditor({
   settingsHref,
   canSetUp,
   openSection,
+  ownMenu = false,
 }: {
   slug: string;
   pageId: string;
@@ -146,6 +148,8 @@ export function PageEditor({
   settingsHref: string;
   canSetUp: boolean;
   openSection: string | null;
+  /** The header is the workspace's own menu (Website → Menu): no header fields here. */
+  ownMenu?: boolean;
 }) {
   const router = useRouter();
   const [pictures, setPictures] = useState(() => {
@@ -442,6 +446,7 @@ export function PageEditor({
         slug={slug}
         page={page}
         otherSlugs={pages.filter((one) => one.id !== pageId).map((one) => one.slug)}
+        ownMenu={ownMenu}
         onLocal={(patch) =>
           setPages((current) =>
             current.map((one) => (one.id === pageId ? { ...one, ...patch } : one)),
@@ -455,7 +460,7 @@ export function PageEditor({
             Sections
           </h2>
           <p className="text-meta text-muted-foreground">
-            {isHome
+            {isHome && !ownMenu
               ? "Top to bottom, as they show on your home page. The header follows the order of sections on the home page: those shown in the header come first, then your other pages."
               : "Top to bottom, as they show on this page."}{" "}
             A button that goes to /classes takes people to your upcoming classes section.
@@ -501,6 +506,7 @@ export function PageEditor({
                       slug={slug}
                       pageId={pageId}
                       isHome={isHome}
+                      ownMenu={ownMenu}
                       pageSlug={page.slug}
                       section={section}
                       siblings={sections}
@@ -621,7 +627,7 @@ export function PageEditor({
 }
 
 /** Editor and preview side by side on a desktop, with a divider to drag (or arrow keys on it). */
-function SplitView({
+export function SplitView({
   shown,
   width,
   onWidth,
@@ -715,11 +721,13 @@ function PageSettings({
   slug,
   page,
   otherSlugs,
+  ownMenu,
   onLocal,
 }: {
   slug: string;
   page: LocalPage;
   otherSlugs: string[];
+  ownMenu: boolean;
   onLocal: (patch: Partial<LocalPage>) => void;
 }) {
   const id = useId();
@@ -757,7 +765,9 @@ function PageSettings({
           <CardDescription>
             {isHome
               ? "Your home page's title and what search engines show for it."
-              : "Its title, its address, whether it's in the header, and what search engines show."}
+              : ownMenu
+                ? "Its title, its address, and what search engines show."
+                : "Its title, its address, whether it's in the header, and what search engines show."}
           </CardDescription>
         </div>
         <Button
@@ -811,23 +821,29 @@ function PageSettings({
                     : "Changing it changes the page's link: buttons that went to the old address won't find it."}
                 </p>
               </div>
-              <label className="text-body flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={page.in_nav}
-                  onChange={(event) => {
-                    onLocal({ in_nav: event.target.checked });
-                    autosave.set({ in_nav: event.target.checked });
-                    void autosave.flush();
-                  }}
-                />
-                Show in the header
-              </label>
-              {page.in_nav &&
-                field("nav_label", "Words in the header", PAGE_LIMITS.nav_label, {
-                  help: "Leave it blank to use the title.",
-                })}
+              {ownMenu ? (
+                <OwnMenuNote slug={slug} />
+              ) : (
+                <>
+                  <label className="text-body flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-4"
+                      checked={page.in_nav}
+                      onChange={(event) => {
+                        onLocal({ in_nav: event.target.checked });
+                        autosave.set({ in_nav: event.target.checked });
+                        void autosave.flush();
+                      }}
+                    />
+                    Show in the header
+                  </label>
+                  {page.in_nav &&
+                    field("nav_label", "Words in the header", PAGE_LIMITS.nav_label, {
+                      help: "Leave it blank to use the title.",
+                    })}
+                </>
+              )}
             </>
           )}
           {field("seo_title", "Search title", PAGE_LIMITS.seo_title, {
@@ -854,6 +870,7 @@ function SectionCard({
   slug,
   pageId,
   isHome,
+  ownMenu,
   pageSlug,
   section,
   siblings,
@@ -873,6 +890,7 @@ function SectionCard({
   slug: string;
   pageId: string;
   isHome: boolean;
+  ownMenu: boolean;
   pageSlug: string;
   section: LocalSection;
   siblings: LocalSection[];
@@ -943,7 +961,7 @@ function SectionCard({
       : `These words are over ${cap.toLocaleString("en")} characters. Shorten them to change this section.`;
   const words = firstWords(section.type, section.fields);
   const name = info.name;
-  const inHeader = isHome && Boolean(section.nav_label);
+  const inHeader = isHome && !ownMenu && Boolean(section.nav_label);
   const canUp = canMove(siblings, index, index - 1);
   const canDown = canMove(siblings, index, index + 1);
   const fixed = info.firstOnly;
@@ -1067,7 +1085,8 @@ function SectionCard({
               void autosave.flush();
             }}
           />
-          {isHome && (
+          {isHome && ownMenu && <OwnMenuNote slug={slug} />}
+          {isHome && !ownMenu && (
             <InHeader
               section={section}
               siblings={siblings}

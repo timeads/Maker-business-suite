@@ -120,6 +120,42 @@ describe("the endpoint's schema-2 answers", () => {
     expect(JSON.stringify(answer)).not.toMatch(/_draft|_anything|Secret plans|Not yet/);
   });
 
+  it("sends the menu, published and draft, and never the draft's own menu rows", async () => {
+    const hidden = {
+      _draft: {
+        own_menu: true,
+        menu_items: [
+          {
+            id: "3e000000-0000-4000-8000-0000000000ff",
+            parent_id: null,
+            position: 0,
+            label: "Hidden plans",
+            link: "/",
+            hidden: true,
+          },
+        ],
+      },
+    };
+    snapshots = { published: { ...snapshot2, ...hidden }, draft: { ...snapshot2, ...hidden } };
+    const published = await get("?workspace=ada");
+    expect(published.menu).toEqual(schema2.menu);
+    expect(publishedV2Contract.safeParse(published).success).toBe(true);
+    const draft = await get(`?workspace=ada&draft=${TOKEN}`);
+    expect(draft.menu).toEqual(schema2.menu);
+    expect(draftV2Contract.safeParse(draft).success).toBe(true);
+    for (const answer of [published, draft]) {
+      expect(JSON.stringify(answer)).not.toMatch(/_draft|menu_items|own_menu|Hidden plans/);
+    }
+  });
+
+  it("answers without a menu key when the snapshot has none", async () => {
+    const { menu: _m, ...noMenu } = snapshot2;
+    snapshots = { published: noMenu, draft: noMenu };
+    const answer = await get("?workspace=ada");
+    expect(answer).not.toHaveProperty("menu");
+    expect(publishedV2Contract.safeParse(answer).success).toBe(true);
+  });
+
   it("answers the draft as schema 2", async () => {
     const answer = await get(`?workspace=ada&draft=${TOKEN}`);
     expect(draftV2Contract.safeParse(answer).success).toBe(true);
@@ -133,8 +169,12 @@ describe("the endpoint's schema-2 answers", () => {
     expect(publishedV1Contract.safeParse(published).success).toBe(true);
     expect(published).not.toHaveProperty("schema");
     expect(published).not.toHaveProperty("labels");
+    // The snapshot still holds a menu: a schema-1 answer never carries it.
+    expect(snapshot1).toHaveProperty("menu");
+    expect(published).not.toHaveProperty("menu");
     const draft = await get(`?workspace=ada&draft=${TOKEN}`);
     expect(draftV1Contract.safeParse(draft).success).toBe(true);
+    expect(draft).not.toHaveProperty("menu");
   });
 
   it("answers found: false within the contract", async () => {

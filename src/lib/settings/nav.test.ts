@@ -78,6 +78,7 @@ describe("settingsNav", () => {
       "social.style",
       "social.library",
       "social.accounts",
+      "social.sending",
     ]);
     expect(kids(nav, "bookings")).toEqual([
       "bookings.emails",

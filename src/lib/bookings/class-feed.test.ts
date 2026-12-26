@@ -5,6 +5,7 @@ import { classFeedAnswer, eventbriteUrl, feedInstant, type ClassFeedRow } from "
 // The shape the website checks before it builds (its docs/DATA_CONTRACT.md §2).
 const siteSchema = z.object({
   found: z.literal(true),
+  joins_list: z.boolean(),
   classes: z.array(
     z.object({
       session_id: z.string().uuid(),
@@ -46,6 +47,7 @@ describe("the class list for a business's own website", () => {
     expect(siteSchema.parse(answer)).toEqual(answer);
     expect(answer).toEqual({
       found: true,
+      joins_list: false,
       classes: [
         {
           session_id: "6f1b8d6e-4a54-4bb4-9b1e-2c2b7d5b0c11",
@@ -96,6 +98,10 @@ describe("the class list for a business's own website", () => {
   });
 
   it("answers an empty list for a workspace with nothing coming up", () => {
-    expect(classFeedAnswer([], "usd")).toEqual({ found: true, classes: [] });
+    expect(classFeedAnswer([], "usd")).toEqual({ found: true, joins_list: false, classes: [] });
+  });
+
+  it("says whether booking through the site puts people on the list", () => {
+    expect(classFeedAnswer([], "usd", true)).toMatchObject({ joins_list: true });
   });
 });

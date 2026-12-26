@@ -109,7 +109,7 @@ export default async function EmailsPage({
     <>
       <PageHeader
         title="Emails"
-        description="Design an email in your brand, then copy it into whatever you send email with."
+        description="Design an email in your brand, then send it to your list or copy it into whatever you send email with."
       />
 
       {entitlements.canWrite && many && (
@@ -254,7 +254,12 @@ export default async function EmailsPage({
                     </span>
                   </div>
                   {entitlements.canWrite && (
-                    <RowActions slug={tenant.slug} id={email.id} title={email.title} />
+                    <RowActions
+                      slug={tenant.slug}
+                      id={email.id}
+                      title={email.title}
+                      canSend={canManage(role)}
+                    />
                   )}
                 </div>
               </li>
@@ -274,7 +279,12 @@ export default async function EmailsPage({
                     Edited {when.format(new Date(email.updated_at))}
                   </span>
                   {entitlements.canWrite && (
-                    <RowActions slug={tenant.slug} id={email.id} title={email.title} />
+                    <RowActions
+                      slug={tenant.slug}
+                      id={email.id}
+                      title={email.title}
+                      canSend={canManage(role)}
+                    />
                   )}
                 </li>
               ))}

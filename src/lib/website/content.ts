@@ -12,6 +12,7 @@
  */
 
 import { isSizeLabel, type SizeLabel } from "./limits";
+import { publicMenu, type MenuItem, type MenuRow } from "./menu";
 import { websitePhotoUrl } from "./photo-url";
 import {
   LABEL_KEYS,
@@ -151,11 +152,19 @@ type ContentBody = {
   class_extras: SiteClassExtra[];
 };
 
-/** What schema 2 adds (§4.1). A schema-1 answer has none of these keys. */
+/** A top-level item of the header menu (§4.6); a null link only opens its submenu. */
+export type SiteMenuItem = MenuItem;
+
+/**
+ * What schema 2 adds (§4.1). A schema-1 answer has none of these keys.
+ * `menu` (§4.6) is there only when the business arranged its own and
+ * something of it shows; absent, the site makes the automatic header (§4.2).
+ */
 export type SchemaTwo = {
   schema: 2;
   labels: SiteLabels;
   pages: SitePage[];
+  menu?: SiteMenuItem[];
 };
 
 export type PublishedSiteContent = ContentBody &
@@ -453,6 +462,59 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
 }
 
 /**
+ * The header menu (§4.6) from the snapshot's `menu`, checked again: the
+ * snapshot sends only shown, finished items while the business's own menu is
+ * on, but nothing §4.6 forbids may reach the site whatever it holds. Each
+ * item is read back into a stored row (blank words as nothing, a blank link
+ * as none) and put through `publicMenu`, the one rule: blank or too-long
+ * labels, links outside the Button rule, a submenu item without a link, a
+ * top-level item with no link and no submenu, a third level, repeated or
+ * non-uuid ids and anything past the limits are left out. Null when nothing
+ * is left (then the answer has no `menu`).
+ */
+/** Stands in for a link of the wrong type: `linkOk` refuses it, so `publicMenu` drops the item. */
+const NOT_A_LINK = "not a link";
+
+function toMenu(raw: unknown): SiteMenuItem[] | null {
+  if (!Array.isArray(raw)) return null;
+  const rows: MenuRow[] = [];
+  // A link that isn't words is a link that doesn't work (the item is left
+  // out), never "no link" (which would turn it into a heading).
+  const link = (value: unknown): string | null =>
+    typeof value === "string"
+      ? value.trim() === ""
+        ? null
+        : value
+      : value == null
+        ? null
+        : NOT_A_LINK;
+  raw.forEach((item, i) => {
+    const top = obj(item);
+    const id = typeof top.id === "string" ? top.id : "";
+    rows.push({
+      id,
+      parent_id: null,
+      position: i,
+      label: text(top.label) ?? "",
+      link: link(top.link),
+      hidden: false,
+    });
+    list(top.children).forEach((child, j) => {
+      const c = obj(child);
+      rows.push({
+        id: typeof c.id === "string" ? c.id : "",
+        parent_id: id,
+        position: j,
+        label: text(c.label) ?? "",
+        link: link(c.link),
+        hidden: false,
+      });
+    });
+  });
+  return publicMenu(rows);
+}
+
+/**
  * A version's content without the keys kept for ourselves (those starting
  * with "_", such as `_draft`, the whole draft a restore brings back). The
  * database already leaves them out of what it serves
@@ -494,6 +556,7 @@ export function toPublicContent(
     });
   const site = toSiteText(content.site, photoUrl);
   const pages = toPages(content.pages, site.display_name, photoUrl);
+  const menu = pages ? toMenu(content.menu) : null;
   const body: ContentBody | (ContentBody & SchemaTwo) = {
     ...(pages
       ? {
@@ -501,6 +564,7 @@ export function toPublicContent(
           site: { ...site, footer_note: text(obj(content.site).footer_note) },
           labels: toLabels(content.labels),
           pages,
+          ...(menu ? { menu } : {}),
         }
       : { site }),
     pieces,
