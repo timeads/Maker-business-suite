@@ -11,7 +11,15 @@
  * link ('') is no link, as the site reads it.
  */
 
-import { effectiveAnchor, isUuid, linkOk, linkTarget, type LinkTarget } from "./sections";
+import {
+  effectiveAnchor,
+  isUuid,
+  linkOk,
+  linkTarget,
+  type CategoryLinkTarget,
+  type LinkCatalog,
+  type LinkTarget,
+} from "./sections";
 
 /** How many items the menu may hold, and how long a label may be. Hidden items count too. */
 export const MENU_LIMITS = { top: 8, perParent: 10, total: 40, label: 30 } as const;
@@ -277,12 +285,14 @@ export function automaticMenu(
  * Where a menu item's link goes, for the editor's "that page or section isn't
  * there" warning: `linkTarget` read from home, whatever page is being edited
  * (in the menu `#<anchor>` is home's section, the same as `/#<anchor>`), or
- * "none" for an item with no link (it only opens its submenu).
+ * "none" for an item with no link (it only opens its submenu). A category
+ * link (§4.7) is checked against `catalog` when it is given.
  */
 export function menuLinkTarget(
   link: string | null,
   pages: Parameters<typeof linkTarget>[1],
-): LinkTarget | "none" {
+  catalog?: LinkCatalog,
+): LinkTarget | CategoryLinkTarget | "none" {
   const to = noEmpty(link);
-  return to === null ? "none" : linkTarget(to, pages, "");
+  return to === null ? "none" : linkTarget(to, pages, "", catalog);
 }

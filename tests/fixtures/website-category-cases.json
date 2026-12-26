@@ -1,0 +1,282 @@
+[
+  {
+    "slug": "vases",
+    "name": "Vases",
+    "description": null,
+    "ok": true,
+    "note": "a plain category, no description"
+  },
+  {
+    "slug": "vases",
+    "name": "Vases",
+    "description": "Thrown on the wheel, fired twice.",
+    "ok": true,
+    "note": "with a description"
+  },
+  {
+    "slug": "wall-hangings",
+    "name": "Wall hangings",
+    "description": "",
+    "ok": true,
+    "note": "an empty description is none"
+  },
+  {
+    "slug": "wall-hangings",
+    "name": "Wall hangings",
+    "description": "   ",
+    "ok": true,
+    "note": "a description of only spaces is none"
+  },
+  {
+    "slug": "2025",
+    "name": "Made in 2025",
+    "description": null,
+    "ok": true,
+    "note": "an address of digits"
+  },
+  {
+    "slug": "a",
+    "name": "A",
+    "description": null,
+    "ok": true,
+    "note": "one-letter address and name"
+  },
+  {
+    "slug": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "name": "Long address",
+    "description": null,
+    "ok": true,
+    "note": "an address of 60 characters (the most)"
+  },
+  {
+    "slug": "classes",
+    "name": "Classes",
+    "description": null,
+    "ok": true,
+    "note": "classes is a page address like any other (§4.7)"
+  },
+  {
+    "slug": "work",
+    "name": "Work",
+    "description": null,
+    "ok": true,
+    "note": "work was never kept"
+  },
+  {
+    "slug": "rugs",
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "description": null,
+    "ok": true,
+    "note": "a name of 40 characters (the most)"
+  },
+  {
+    "slug": "rugs",
+    "name": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+    "description": null,
+    "ok": true,
+    "note": "40 characters once the spaces are off"
+  },
+  {
+    "slug": "rugs",
+    "name": "\u00a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u3000",
+    "description": null,
+    "ok": true,
+    "note": "40 characters once Unicode spaces are off"
+  },
+  {
+    "slug": "rugs",
+    "name": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+    "description": null,
+    "ok": true,
+    "note": "40 emoji count as 40 characters"
+  },
+  {
+    "slug": "rugs",
+    "name": "Rugs",
+    "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "ok": true,
+    "note": "a description of 500 characters (the most)"
+  },
+  {
+    "slug": "rugs",
+    "name": "Rugs",
+    "description": " dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n",
+    "ok": true,
+    "note": "500 characters once the blanks are off"
+  },
+  {
+    "slug": "rugs",
+    "name": "Rugs",
+    "description": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+    "ok": true,
+    "note": "500 emoji count as 500 characters"
+  },
+  {
+    "slug": "rugs",
+    "name": "Céramique",
+    "description": null,
+    "ok": true,
+    "note": "a name with accents"
+  },
+  {
+    "slug": "",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "no address"
+  },
+  {
+    "slug": "Vases",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "an address in capitals"
+  },
+  {
+    "slug": "wall hangings",
+    "name": "Wall hangings",
+    "description": null,
+    "ok": false,
+    "note": "a space in the address"
+  },
+  {
+    "slug": "-vases",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "an address starting with a dash"
+  },
+  {
+    "slug": "vases-",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "an address ending with a dash"
+  },
+  {
+    "slug": "vases/big",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "a slash in the address"
+  },
+  {
+    "slug": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "an address of 61 characters"
+  },
+  {
+    "slug": "vases_big",
+    "name": "Vases",
+    "description": null,
+    "ok": false,
+    "note": "an underscore in the address"
+  },
+  {
+    "slug": "céramique",
+    "name": "Céramique",
+    "description": null,
+    "ok": false,
+    "note": "an accent in the address"
+  },
+  {
+    "slug": "admin",
+    "name": "Admin",
+    "description": null,
+    "ok": false,
+    "note": "a kept address: admin"
+  },
+  {
+    "slug": "api",
+    "name": "API",
+    "description": null,
+    "ok": false,
+    "note": "a kept address: api"
+  },
+  {
+    "slug": "site-version",
+    "name": "Site version",
+    "description": null,
+    "ok": false,
+    "note": "a kept address: site-version"
+  },
+  {
+    "slug": "preview",
+    "name": "Preview",
+    "description": null,
+    "ok": false,
+    "note": "a kept address: preview"
+  },
+  {
+    "slug": "404",
+    "name": "Not found",
+    "description": null,
+    "ok": false,
+    "note": "a kept address: 404"
+  },
+  {
+    "slug": "vases",
+    "name": "",
+    "description": null,
+    "ok": false,
+    "note": "no name"
+  },
+  {
+    "slug": "vases",
+    "name": "   ",
+    "description": null,
+    "ok": false,
+    "note": "a name of only spaces"
+  },
+  {
+    "slug": "vases",
+    "name": "\u00a0\u2003\ufeff",
+    "description": null,
+    "ok": false,
+    "note": "a name of only Unicode blanks"
+  },
+  {
+    "slug": "vases",
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "description": null,
+    "ok": false,
+    "note": "a name of 41 characters"
+  },
+  {
+    "slug": "vases",
+    "name": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+    "description": null,
+    "ok": false,
+    "note": "41 emoji are 41 characters"
+  },
+  {
+    "slug": "vases",
+    "name": "Vases",
+    "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "ok": false,
+    "note": "a description of 501 characters"
+  },
+  {
+    "slug": "vases",
+    "name": "Vases",
+    "description": "🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶🧶",
+    "ok": false,
+    "note": "501 emoji are 501 characters"
+  },
+  {
+    "slug": "Admin",
+    "name": "",
+    "description": null,
+    "ok": false,
+    "note": "a bad address is said before a missing name"
+  },
+  {
+    "slug": "vases",
+    "name": "",
+    "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "ok": false,
+    "note": "a missing name is said before a long description"
+  }
+]

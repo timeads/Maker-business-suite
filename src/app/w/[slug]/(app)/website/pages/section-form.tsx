@@ -1,23 +1,29 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImageIcon, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
-import { Label, Select } from "@/components/ui/input";
-import type { DraftPiece } from "@/lib/website/data";
+import { Input, Label, Select } from "@/components/ui/input";
+import { showFilterProblem } from "@/lib/website/categories";
+import type { DraftCategory, DraftPiece } from "@/lib/website/data";
 import {
+  CLASSES_LIMIT_MAX,
   MAX_FAQ_ITEMS,
+  WORK_LIMIT_MAX,
+  type FilterSection,
   MAX_GALLERY_PHOTOS,
   SECTION_INFO,
   SECTION_LIMITS,
   type Button as SiteButton,
 } from "@/lib/website/sections";
+import { cn } from "@/lib/utils";
 import { WordsField } from "../fields";
 import { PhotoPicker, STEP_WORDS, uploadSitePhoto, type UploadStep } from "../photo-upload";
 import { ButtonEditor, type LinkPage } from "./button-editor";
 import type { Fields, LocalSection } from "./local-section";
-import { moveTo } from "./section-spots";
+import { moveTo, pagePath } from "./section-spots";
 
 const HEADING = { max: SECTION_LIMITS.heading, hint: 80 };
 const BODY = { max: SECTION_LIMITS.body, hint: 1500 };
@@ -36,10 +42,20 @@ type FormProps = {
   pictures: Map<string, string>;
   addPicture: (photo: Photo) => void;
   pieces: DraftPiece[];
+  /** The work's categories, in their order (Website → Pieces). */
+  categories: DraftCategory[];
+  /** Every section on the site with its page, for the one-a-site rules. */
+  siteSections: FilterSection[];
   linkPages: LinkPage[];
   fromSlug: string;
   blur: () => void;
 };
+
+/** How many a section may show at most ("How many to show"). */
+const LIMIT_MAX = { classes: CLASSES_LIMIT_MAX, work: WORK_LIMIT_MAX } as const;
+
+/** The database's words end without a full stop; ours on screen do. */
+const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
 /** The fields of one kind of section, in plain words, each with a line of help where it needs one. */
 export function SectionForm(props: FormProps) {
@@ -84,6 +100,17 @@ export function SectionForm(props: FormProps) {
       onBlur={blur}
       pages={props.linkPages}
       fromSlug={props.fromSlug}
+      categories={props.categories}
+      pieces={props.pieces}
+    />
+  );
+  const limit = (kind: "classes" | "work", help: string) => (
+    <HowMany
+      max={LIMIT_MAX[kind]}
+      value={typeof f.limit === "number" ? f.limit : null}
+      help={help}
+      onChange={(next) => set({ limit: next })}
+      onBlur={blur}
     />
   );
 
@@ -103,22 +130,35 @@ export function SectionForm(props: FormProps) {
           {button("button", "Button", true)}
         </div>
       );
-    case "classes":
+    case "classes": {
+      const cards = f.layout === "cards";
       return (
         <div className="flex flex-col gap-4">
           {words("heading", "Heading", HEADING, { help: headingHelp })}
+          <ClassesLayout value={cards ? "cards" : "rows"} onChange={(layout) => set({ layout })} />
+          {limit(
+            "classes",
+            cards
+              ? "How many classes get a card. Each card still lists all of that class's dates."
+              : "How many dates to list, soonest first.",
+          )}
           {words("empty_text", "When nothing is on", BODY, {
             multiline: true,
             rows: 3,
             help: "Shown when there are no classes coming up. Your classes themselves come from Bookings.",
           })}
+          {button("button", "Button under the list", true)}
         </div>
       );
+    }
     case "work":
       return (
         <div className="flex flex-col gap-4">
           {words("heading", "Heading", HEADING, { help: headingHelp })}
           <WorkPieces {...props} />
+          {limit("work", "How many pieces to show, from the ones chosen above.")}
+          <ShowFilter {...props} />
+          {button("button", "Button under the pieces", true)}
         </div>
       );
     case "about":
@@ -371,44 +411,92 @@ function inPiecesOrder(ids: string[], pieces: DraftPiece[]): string[] {
   return [...known, ...ids.filter((one) => !listed.has(one))];
 }
 
-/** The work section: every visible piece (less a hero's), or the ones ticked. */
-function WorkPieces({ section, setFields, pieces }: FormProps) {
+type Which = "all" | "category" | "ticked";
+
+/**
+ * The work section: every visible piece (less a hero's), the pieces of one
+ * category, or the ones ticked. Ticking wins over a category on the site, so
+ * choosing one clears the other.
+ */
+function WorkPieces({ slug, section, setFields, pieces, categories, blur }: FormProps) {
   const id = useId();
   const f = section.fields;
   const picked = Array.isArray(f.piece_ids) ? (f.piece_ids as string[]) : null;
+  const categoryId = str(f.category_id);
+  const which: Which = picked !== null ? "ticked" : categoryId ? "category" : "all";
   const set = (patch: Fields) => setFields({ ...f, ...patch });
   const visible = pieces.filter((piece) => piece.visible);
+  const inCategory = (one: string) =>
+    visible.filter((piece) => (piece.category_ids ?? []).includes(one)).length;
+  const known = categories.some((one) => one.id === categoryId);
+  const choose = (next: Which) => {
+    if (next === "all") set({ piece_ids: null, category_id: null });
+    if (next === "ticked") set({ piece_ids: picked ?? [], category_id: null });
+    if (next === "category") set({ piece_ids: null, category_id: categories[0]?.id ?? null });
+  };
+  const options: [Which, string, boolean][] = [
+    ["all", `All your pieces (${visible.length})`, false],
+    ["category", "One category", categories.length === 0],
+    ["ticked", "Only the ones I tick", false],
+  ];
   return (
     <fieldset className="border-border flex flex-col gap-3 rounded-xl border p-3">
       <legend className="text-label px-1 font-semibold">Which pieces</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
-        <label className="text-body flex items-center gap-2">
-          <input
-            type="radio"
-            name={`${id}-which`}
-            className="size-4"
-            checked={picked === null}
-            onChange={() => set({ piece_ids: null })}
-          />
-          All your pieces ({visible.length})
-        </label>
-        <label className="text-body flex items-center gap-2">
-          <input
-            type="radio"
-            name={`${id}-which`}
-            className="size-4"
-            checked={picked !== null}
-            onChange={() => set({ piece_ids: picked ?? [] })}
-          />
-          Only the ones I tick
-        </label>
+        {options.map(([value, words, off]) => (
+          <label
+            key={value}
+            className={cn("text-body flex items-center gap-2", off && "text-muted-foreground")}
+          >
+            <input
+              type="radio"
+              name={`${id}-which`}
+              className="size-4"
+              checked={which === value}
+              disabled={off}
+              onChange={() => choose(value)}
+            />
+            {words}
+          </label>
+        ))}
       </div>
-      {picked === null ? (
+      {categories.length === 0 && (
+        <p className="text-muted-foreground text-meta">
+          To show one category, add categories on{" "}
+          <Link href={`/w/${slug}/website`} className="text-link underline">
+            Pieces
+          </Link>{" "}
+          first.
+        </p>
+      )}
+      {which === "all" && (
         <p className="text-muted-foreground text-meta">
           Every piece you show on your site, in the order on Pieces, less the one at the top of the
           page.
         </p>
-      ) : (
+      )}
+      {which === "category" && (
+        <div className="flex max-w-md flex-col gap-1.5">
+          <Label htmlFor={`${id}-category`}>Category</Label>
+          <Select
+            id={`${id}-category`}
+            value={known ? categoryId : ""}
+            onChange={(event) => set({ piece_ids: null, category_id: event.target.value || null })}
+            onBlur={blur}
+          >
+            {!known && <option value="">Choose a category</option>}
+            {categories.map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.name.trim() || one.slug} ({inCategory(one.id)})
+              </option>
+            ))}
+          </Select>
+          <p className="text-muted-foreground text-meta">
+            The pieces you show on your site that are in it, in the order on Pieces.
+          </p>
+        </div>
+      )}
+      {which === "ticked" && picked !== null && (
         <>
           <p className="text-meta text-muted-foreground" aria-live="polite">
             {picked.length} of {pieces.length} picked, shown in the order on Pieces.
@@ -458,6 +546,171 @@ function WorkPieces({ section, setFields, pieces }: FormProps) {
         />
         Show how many pieces there are
       </label>
+    </fieldset>
+  );
+}
+
+/**
+ * "Show the categories above the pieces": only where the site allows it (a
+ * page other than home and Classes, one work section a site). Where it
+ * isn't allowed, the reason shows in its place; one already on can always be
+ * turned off.
+ */
+function ShowFilter({ section, setFields, siteSections, fromSlug, categories }: FormProps) {
+  const f = section.fields;
+  const on = f.show_filter === true;
+  const refusal = showFilterProblem(fromSlug, siteSections, section.id);
+  const problem = refusal ? sentence(refusal) : null;
+  if (problem && !on) {
+    return <p className="text-muted-foreground text-meta">{problem}</p>;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-body flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4"
+          checked={on}
+          onChange={(event) => setFields({ ...f, show_filter: event.target.checked })}
+        />
+        <span>
+          Show the categories above the pieces
+          <span className="text-muted-foreground text-meta block">
+            {categories.length === 0
+              ? "Add categories on Pieces to see them here."
+              : `“All”, then each category with pieces showing, as links. Each category also gets its own address, like ${pagePath(fromSlug)}/${categories[0].slug}.`}
+          </span>
+        </span>
+      </label>
+      {problem && on && (
+        <p className="text-ochre-text text-meta">
+          {problem} Untick it, or this section won&apos;t save.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Classes as a list of dates, or a card for each class. */
+function ClassesLayout({
+  value,
+  onChange,
+}: {
+  value: "rows" | "cards";
+  onChange: (layout: "rows" | "cards") => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="text-label mb-1 font-semibold">Layout</legend>
+      <div className="flex flex-col gap-2">
+        {(
+          [
+            ["rows", "A list of dates"],
+            ["cards", "A card for each class, with its photos and dates"],
+          ] as const
+        ).map(([layout, words]) => (
+          <label key={layout} className="text-body flex items-center gap-2">
+            <input
+              type="radio"
+              name={name}
+              className="size-4"
+              checked={value === layout}
+              onChange={() => onChange(layout)}
+            />
+            {words}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "How many to show": All, or a number from 1 to `max`. Saves only once the number reads. */
+function HowMany({
+  max,
+  value,
+  help,
+  onChange,
+  onBlur,
+}: {
+  max: number;
+  value: number | null;
+  help: string;
+  onChange: (limit: number | null) => void;
+  onBlur: () => void;
+}) {
+  const id = useId();
+  const [some, setSome] = useState(value !== null);
+  const [text, setText] = useState(value === null ? "" : String(value));
+  const read = (raw: string): number | undefined => {
+    const t = raw.trim();
+    if (!/^\d{1,4}$/.test(t)) return undefined;
+    const n = Number(t);
+    return n >= 1 && n <= max ? n : undefined;
+  };
+  const bad = some && read(text) === undefined;
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="text-label mb-1 font-semibold">How many to show</legend>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="text-body flex items-center gap-2">
+          <input
+            type="radio"
+            name={`${id}-how`}
+            className="size-4"
+            checked={!some}
+            onChange={() => {
+              setSome(false);
+              onChange(null);
+            }}
+          />
+          All
+        </label>
+        <label className="text-body flex items-center gap-2">
+          <input
+            type="radio"
+            name={`${id}-how`}
+            className="size-4"
+            checked={some}
+            onChange={() => {
+              setSome(true);
+              const start = read(text) ?? Math.min(max, 6);
+              setText(String(start));
+              onChange(start);
+            }}
+          />
+          Only
+        </label>
+        {some && (
+          <>
+            <Label htmlFor={`${id}-count`} className="sr-only">
+              How many
+            </Label>
+            <Input
+              id={`${id}-count`}
+              inputMode="numeric"
+              autoComplete="off"
+              className="w-24"
+              value={text}
+              aria-invalid={bad}
+              aria-describedby={`${id}-help`}
+              onChange={(event) => {
+                setText(event.target.value);
+                const next = read(event.target.value);
+                if (next !== undefined) onChange(next);
+              }}
+              onBlur={onBlur}
+            />
+          </>
+        )}
+      </div>
+      <p
+        id={`${id}-help`}
+        className={cn("text-meta", bad ? "text-ochre-text" : "text-muted-foreground")}
+      >
+        {bad ? `A number from 1 to ${max}. This won't save until it reads as one.` : help}
+      </p>
     </fieldset>
   );
 }

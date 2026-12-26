@@ -151,5 +151,19 @@ export function usePatchAutosave<P extends object>(
     };
   }, [flush]);
 
-  return { state, set, flush };
+  /**
+   * Drops whatever is still waiting (a save the server refused, or one not
+   * sent yet) once any save under way has finished, so nothing is sent after
+   * it: for a row about to be deleted, after a `flush`.
+   */
+  const discard = useCallback(async (): Promise<void> => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    await queue.current.catch(() => false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = null;
+  }, []);
+
+  return { state, set, flush, discard };
 }

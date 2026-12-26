@@ -5,20 +5,13 @@ import { canManage } from "@/lib/tenants";
 import { loadMenu, loadPages, loadSiteFacts } from "@/lib/website/data";
 import { websiteAccess } from "../gate";
 import { PublishBar } from "../publish-bar";
+import { siteHost } from "../site-host";
+import { GivePageCards } from "./give-page";
+import { giveFacts, hasPage } from "./give-page-words";
 import { PagesList } from "./pages-list";
 import { SetUpPages } from "./set-up-pages";
 
 export const metadata: Metadata = { title: "Pages" };
-
-/** "yourname.com" from the live address, for showing page addresses. */
-function siteHost(liveUrl: string | null): string {
-  if (!liveUrl) return "yourname.com";
-  try {
-    return new URL(liveUrl).host || "yourname.com";
-  } catch {
-    return "yourname.com";
-  }
-}
 
 /**
  * Website → Pages: every page of the site in header order, home first. The
@@ -54,12 +47,22 @@ export default async function WebsitePagesPage({ params }: { params: Promise<{ s
       {settingUp ? (
         <SetUpPages slug={tenant.slug} />
       ) : (
-        <PagesList
-          slug={tenant.slug}
-          host={siteHost(facts.live_url)}
-          initial={pages}
-          ownMenu={menu.ownMenu}
-        />
+        <>
+          {entitlements.canWrite && (
+            <GivePageCards
+              slug={tenant.slug}
+              hasClassesPage={hasPage(pages, "classes")}
+              hasWorkPage={hasPage(pages, "work")}
+              facts={giveFacts(pages, menu.ownMenu)}
+            />
+          )}
+          <PagesList
+            slug={tenant.slug}
+            host={siteHost(facts.live_url)}
+            initial={pages}
+            ownMenu={menu.ownMenu}
+          />
+        </>
       )}
     </>
   );

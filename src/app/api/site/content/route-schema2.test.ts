@@ -175,6 +175,53 @@ describe("the endpoint's schema-2 answers", () => {
     const draft = await get(`?workspace=ada&draft=${TOKEN}`);
     expect(draftV1Contract.safeParse(draft).success).toBe(true);
     expect(draft).not.toHaveProperty("menu");
+    // §4.7 is schema 2 only: the snapshot holds categories, piece categories
+    // and class photos, and a schema-1 answer carries none of them.
+    expect(snapshot1).toHaveProperty("piece_categories");
+    for (const answer of [published, draft]) {
+      expect(answer).not.toHaveProperty("piece_categories");
+      expect(JSON.stringify(answer)).not.toMatch(/category_ids|piece_categories|"photos"/);
+      expect(Object.keys(answer.class_extras[0])).toEqual([
+        "service",
+        "photo",
+        "summary",
+        "whats_included",
+        "what_to_bring",
+      ]);
+    }
+  });
+
+  it("sends the classes page, the work page with its filter, and the categories (§4.7)", async () => {
+    for (const query of ["?workspace=ada", `?workspace=ada&draft=${TOKEN}`]) {
+      const answer = await get(query);
+      expect(answer.piece_categories).toEqual(schema2.piece_categories);
+      expect(answer.pages.map((p: { slug: string }) => p.slug)).toContain("classes");
+      const work = answer.pages.find((p: { slug: string }) => p.slug === "work");
+      expect(work.sections[0]).toMatchObject({ type: "work", show_filter: true });
+      expect(answer.class_extras[0].photos).toHaveLength(2);
+      expect(answer.pieces.map((p: { category_ids: string[] }) => p.category_ids)).toEqual(
+        schema2.pieces.map((p) => p.category_ids),
+      );
+      expect(JSON.stringify(answer.menu)).toContain("/work/vases");
+    }
+  });
+
+  it("never serves the categories or class photos a version keeps in `_draft`", async () => {
+    const hidden = {
+      _draft: {
+        piece_categories: [
+          { id: "ca7e0000-0000-4000-8000-0000000000ee", slug: "secret", name: "Secret shelf" },
+        ],
+        pieces: [{ id: "a1b2c3d4-0001-4000-8000-000000000001", category_ids: ["x"] }],
+        class_extras: [{ service: "hidden-class", photos: [{ photo_id: "x", alt: "Hidden" }] }],
+      },
+    };
+    snapshots = { published: { ...snapshot2, ...hidden }, draft: { ...snapshot2, ...hidden } };
+    for (const query of ["?workspace=ada", `?workspace=ada&draft=${TOKEN}`]) {
+      const answer = await get(query);
+      expect(answer.piece_categories).toEqual(schema2.piece_categories);
+      expect(JSON.stringify(answer)).not.toMatch(/_draft|Secret shelf|hidden-class|Hidden/);
+    }
   });
 
   it("answers found: false within the contract", async () => {

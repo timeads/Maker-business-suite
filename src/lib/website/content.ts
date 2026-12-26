@@ -14,12 +14,16 @@
 import { isSizeLabel, type SizeLabel } from "./limits";
 import { publicMenu, type MenuItem, type MenuRow } from "./menu";
 import { websitePhotoUrl } from "./photo-url";
+import { CATEGORY_LIMITS } from "./categories";
 import {
+  CLASSES_LIMIT_MAX,
   LABEL_KEYS,
+  MAX_CLASS_PHOTOS,
   MAX_FAQ_ITEMS,
   MAX_GALLERY_PHOTOS,
   MAX_PAGES,
   MAX_SECTIONS_PER_PAGE,
+  WORK_LIMIT_MAX,
   anchorOk,
   isSectionKind,
   isTheme,
@@ -58,12 +62,22 @@ export type SitePiece = {
   size_label: SizeLabel;
   materials: string | null;
   hero: boolean;
+  /** Schema 2 only (§4.7): ids of `piece_categories`, in her order of them. */
+  category_ids?: string[];
 };
+
+/** A category of the work (§4.7), schema 2 only. */
+export type SiteCategory = { id: string; slug: string; name: string; description: string | null };
+
+/** One of a class's extra photos (§4.7). */
+export type SiteClassPhoto = { photo: Photo; alt: string | null };
 
 export type SiteClassExtra = {
   /** The Bookings service's slug. */
   service: string;
   photo: Photo | null;
+  /** Schema 2 only (§4.7): up to 12, after `photo`. */
+  photos?: SiteClassPhoto[];
   summary: string | null;
   whats_included: string | null;
   what_to_bring: string | null;
@@ -92,8 +106,24 @@ export type SiteSection = SectionBase &
         alt: string | null;
         caption: string | null;
       }
-    | { type: "classes"; heading: string | null; empty_text: string | null }
-    | { type: "work"; heading: string | null; piece_ids: string[] | null; show_count: boolean }
+    | {
+        type: "classes";
+        heading: string | null;
+        empty_text: string | null;
+        layout: "rows" | "cards" | null;
+        limit: number | null;
+        button: SiteButton | null;
+      }
+    | {
+        type: "work";
+        heading: string | null;
+        piece_ids: string[] | null;
+        show_count: boolean;
+        category_id: string | null;
+        limit: number | null;
+        show_filter: boolean;
+        button: SiteButton | null;
+      }
     | {
         type: "about";
         heading: string | null;
@@ -163,6 +193,8 @@ export type SiteMenuItem = MenuItem;
 export type SchemaTwo = {
   schema: 2;
   labels: SiteLabels;
+  /** §4.7: her categories of the work, in her order (empty when she has none). */
+  piece_categories: SiteCategory[];
   pages: SitePage[];
   menu?: SiteMenuItem[];
 };
@@ -262,13 +294,29 @@ function toPiece(raw: unknown, photoUrl: PhotoUrl): SitePiece | null {
   };
 }
 
-function toClassExtra(raw: unknown, photoUrl: PhotoUrl): SiteClassExtra | null {
+/**
+ * A class extra. In a schema-2 answer (`two`) it carries its extra photos
+ * after `photo` (§4.7): those without a picture are left out, at most 12.
+ */
+function toClassExtra(raw: unknown, photoUrl: PhotoUrl, two = false): SiteClassExtra | null {
   const extra = obj(raw);
   const service = text(extra.service);
   if (!service) return null;
   return {
     service,
     photo: toPhoto(extra.photo, photoUrl),
+    ...(two
+      ? {
+          photos: list(extra.photos)
+            .map((item) => {
+              const p = obj(item);
+              const photo = toPhoto(p.photo, photoUrl);
+              return photo ? { photo, alt: text(p.alt) } : null;
+            })
+            .filter((item) => item !== null)
+            .slice(0, MAX_CLASS_PHOTOS),
+        }
+      : {}),
     summary: text(extra.summary),
     whats_included: text(extra.whats_included),
     what_to_bring: text(extra.what_to_bring),
@@ -287,6 +335,40 @@ function toButton(raw: unknown): SiteButton | null {
 
 const pieceId = (value: unknown): string | null => (isUuid(value) ? value : null);
 
+/** A whole number from 1 to `max` (a number, or words of one), else null ("all"). */
+const howMany = (value: unknown, max: number): number | null => {
+  const n = wholeNumber(value);
+  return n !== null && n >= 1 && n <= max ? n : null;
+};
+
+/**
+ * Her categories (§4.7) from the snapshot, in her order: each with a uuid,
+ * an address of the page address rule and a name of 1–40 characters once
+ * trimmed (sent trimmed); a repeated id or address is left out, and no more
+ * than 20 are sent.
+ */
+function toCategories(raw: unknown): SiteCategory[] {
+  const ids = new Set<string>();
+  const slugs = new Set<string>();
+  const categories: SiteCategory[] = [];
+  for (const item of list(raw)) {
+    const c = obj(item);
+    const id = isUuid(c.id) ? c.id : null;
+    const slug = typeof c.slug === "string" && slugOk(c.slug) ? c.slug : null;
+    const name = text(c.name)?.trim() ?? null;
+    if (!id || !slug || !name || [...name].length > CATEGORY_LIMITS.name) continue;
+    if (ids.has(id.toLowerCase()) || slugs.has(slug)) continue;
+    ids.add(id.toLowerCase());
+    slugs.add(slug);
+    categories.push({ id, slug, name, description: text(c.description) });
+    if (categories.length >= CATEGORY_LIMITS.count) break;
+  }
+  return categories;
+}
+
+/** Category ids, lowercased, of the categories sent, each to its sent spelling. */
+type Known = Map<string, string>;
+
 /**
  * One section from the snapshot (its fields spread beside id, type, theme and
  * anchor; photos as `{path, width, height}`), or null when it can't be sent:
@@ -295,7 +377,7 @@ const pieceId = (value: unknown): string | null => (isUuid(value) ? value : null
  * picture and questions without both halves are left out; a list left empty
  * drops the section.
  */
-function toSection(raw: unknown, photoUrl: PhotoUrl): SiteSection | null {
+function toSection(raw: unknown, photoUrl: PhotoUrl, known: Known): SiteSection | null {
   const s = obj(raw);
   const id = text(s.id);
   const type = s.type;
@@ -322,7 +404,15 @@ function toSection(raw: unknown, photoUrl: PhotoUrl): SiteSection | null {
         caption: text(s.caption),
       };
     case "classes":
-      return { ...base, type: "classes", heading, empty_text: text(s.empty_text) };
+      return {
+        ...base,
+        type: "classes",
+        heading,
+        empty_text: text(s.empty_text),
+        layout: s.layout === "rows" || s.layout === "cards" ? s.layout : null,
+        limit: howMany(s.limit, CLASSES_LIMIT_MAX),
+        button: toButton(s.button),
+      };
     case "work":
       return {
         ...base,
@@ -333,6 +423,14 @@ function toSection(raw: unknown, photoUrl: PhotoUrl): SiteSection | null {
           ? [...new Set(s.piece_ids.filter((value): value is string => isUuid(value)))]
           : null,
         show_count: s.show_count !== false,
+        // Only one of the categories sent: the site fails on any other.
+        category_id: isUuid(s.category_id)
+          ? (known.get(s.category_id.toLowerCase()) ?? null)
+          : null,
+        limit: howMany(s.limit, WORK_LIMIT_MAX),
+        // Where it may be on is decided for the whole site in `toPages`.
+        show_filter: s.show_filter === true,
+        button: toButton(s.button),
       };
     case "about":
       return {
@@ -408,10 +506,17 @@ const titleFromSlug = (slug: string) => {
  * answer is schema 1). Home ('') first, then the others in the snapshot's
  * order; a page whose address breaks the contract, or repeats, is left out.
  * On each page: a hero only as its first section, at most 30 sections, an
- * anchor of its own at most once (a repeat is sent without one); on the
- * whole site one classes and one newsletter section, the first met.
+ * anchor of its own at most once (a repeat is sent without one) and one
+ * classes section (§4.7); on the whole site one newsletter section, the
+ * first met. `show_filter` (§4.7) stays on for one work section of the site
+ * at most, the first met, and never on home or on the page `classes`.
  */
-function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePage[] | null {
+function toPages(
+  raw: unknown,
+  displayName: string,
+  photoUrl: PhotoUrl,
+  known: Known = new Map(),
+): SitePage[] | null {
   if (!Array.isArray(raw)) return null;
   const seen = new Set<string>();
   const pages: (SitePage & { home: boolean })[] = [];
@@ -425,12 +530,13 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
     const anchors = new Set<string>();
     const sections: SiteSection[] = [];
     for (const rawSection of list(p.sections)) {
-      const section = toSection(rawSection, photoUrl);
+      const section = toSection(rawSection, photoUrl, known);
       if (!section) continue;
       // The header lists home's sections only (§4.2): no menu name elsewhere.
       if (slug !== "") section.nav_label = null;
       if (section.type === "hero" && sections.length > 0) continue;
-      if (section.type === "classes" || section.type === "newsletter") {
+      if (section.type === "classes" && sections.some((one) => one.type === "classes")) continue;
+      if (section.type === "newsletter") {
         if (onSite.has(section.type)) continue;
         onSite.add(section.type);
       }
@@ -456,9 +562,19 @@ function toPages(raw: unknown, displayName: string, photoUrl: PhotoUrl): SitePag
   }
   const home = pages.find((page) => page.home);
   if (!home) return null;
-  return [home, ...pages.filter((page) => !page.home)]
+  const sent = [home, ...pages.filter((page) => !page.home)]
     .slice(0, MAX_PAGES)
     .map(({ home: _home, ...page }) => page);
+  // One filter on the site at most, on a page of its own (§4.7), in the order sent.
+  let filterSeen = false;
+  for (const page of sent) {
+    for (const section of page.sections) {
+      if (section.type !== "work" || !section.show_filter) continue;
+      if (page.slug === "" || page.slug === "classes" || filterSeen) section.show_filter = false;
+      else filterSeen = true;
+    }
+  }
+  return sent;
 }
 
 /**
@@ -545,8 +661,13 @@ export function toPublicContent(
 ): SiteContent {
   const content = ownKeysOnly(obj(snapshot));
   let heroSeen = false;
+  const rawPieces: unknown[] = [];
   const pieces = list(content.pieces)
-    .map((raw) => toPiece(raw, photoUrl))
+    .map((raw) => {
+      const piece = toPiece(raw, photoUrl);
+      if (piece) rawPieces.push(raw);
+      return piece;
+    })
     .filter((piece): piece is SitePiece => piece !== null)
     .map((piece) => {
       if (!piece.hero) return piece;
@@ -555,23 +676,36 @@ export function toPublicContent(
       return piece;
     });
   const site = toSiteText(content.site, photoUrl);
-  const pages = toPages(content.pages, site.display_name, photoUrl);
+  const categories = toCategories(content.piece_categories);
+  const known: Known = new Map(categories.map((c) => [c.id.toLowerCase(), c.id]));
+  const pages = toPages(content.pages, site.display_name, photoUrl, known);
   const menu = pages ? toMenu(content.menu) : null;
-  const body: ContentBody | (ContentBody & SchemaTwo) = {
-    ...(pages
-      ? {
-          schema: 2 as const,
-          site: { ...site, footer_note: text(obj(content.site).footer_note) },
-          labels: toLabels(content.labels),
-          pages,
-          ...(menu ? { menu } : {}),
-        }
-      : { site }),
-    pieces,
-    class_extras: list(content.class_extras)
-      .map((raw) => toClassExtra(raw, photoUrl))
-      .filter((extra): extra is SiteClassExtra => extra !== null),
-  };
+  const classExtras = list(content.class_extras)
+    .map((raw) => toClassExtra(raw, photoUrl, pages !== null))
+    .filter((extra): extra is SiteClassExtra => extra !== null);
+  const body: ContentBody | (ContentBody & SchemaTwo) = pages
+    ? {
+        schema: 2 as const,
+        site: { ...site, footer_note: text(obj(content.site).footer_note) },
+        labels: toLabels(content.labels),
+        pages,
+        ...(menu ? { menu } : {}),
+        // Only ids of the categories sent, each once, in her order of categories.
+        pieces: pieces.map((piece, i) => {
+          const mine = new Set(
+            list(obj(rawPieces[i]).category_ids)
+              .filter((value): value is string => isUuid(value))
+              .map((value) => value.toLowerCase()),
+          );
+          return {
+            ...piece,
+            category_ids: categories.filter((c) => mine.has(c.id.toLowerCase())).map((c) => c.id),
+          };
+        }),
+        piece_categories: categories,
+        class_extras: classExtras,
+      }
+    : { site, pieces, class_extras: classExtras };
   const version = Math.max(0, wholeNumber(meta.version) ?? 0);
   if (meta.draft) {
     return {

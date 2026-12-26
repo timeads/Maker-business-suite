@@ -1704,11 +1704,11 @@
     "fields": {
       "button": {
         "label": "Go",
-        "link": "/press/2025"
+        "link": "/press/2025/june"
       }
     },
     "valid": false,
-    "note": "link refused: two levels"
+    "note": "link refused: three levels (a category link has two)"
   },
   {
     "type": "button",
@@ -1806,8 +1806,9 @@
         "link": "/classes#x"
       }
     },
-    "valid": false,
-    "note": "link refused: an anchor on the classes address"
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an anchor on the classes page (§4.7: classes is a page address like any other)"
   },
   {
     "type": "button",
@@ -2512,5 +2513,731 @@
     },
     "valid": false,
     "note": "link refused: a mailto without a dot in its domain"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": "rows"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: layout rows"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": "cards"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: layout cards"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: layout null is rows"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": ""
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: an empty layout is none (rows)"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": "grid"
+    },
+    "valid": false,
+    "note": "classes §4.7: layout grid isn't one"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": "Cards"
+    },
+    "valid": false,
+    "note": "classes §4.7: layout in capitals isn't one"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "layout": 1
+    },
+    "valid": false,
+    "note": "classes §4.7: layout as a number"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": 1
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: limit 1 (the least)"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": 50
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: limit 50 (the most)"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: limit null is all"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": 51
+    },
+    "valid": false,
+    "note": "classes §4.7: limit 51"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": 0
+    },
+    "valid": false,
+    "note": "classes §4.7: limit 0"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": -3
+    },
+    "valid": false,
+    "note": "classes §4.7: limit below 0"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": 2.5
+    },
+    "valid": false,
+    "note": "classes §4.7: limit not a whole number"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": "3"
+    },
+    "valid": false,
+    "note": "classes §4.7: limit as words"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "limit": true
+    },
+    "valid": false,
+    "note": "classes §4.7: limit as yes"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": {
+        "label": "See all classes",
+        "link": "/classes"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: a whole button"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: button null is none"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": {
+        "label": "See all classes",
+        "link": ""
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "classes §4.7: a button without its link is unfinished"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": {
+        "label": "",
+        "link": "/classes"
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "classes §4.7: a button without its words is unfinished"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": {
+        "label": "",
+        "link": ""
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: a button with neither is none"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "http://example.com"
+      }
+    },
+    "valid": false,
+    "note": "classes §4.7: a button with a bad link"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/classes",
+        "colour": "red"
+      }
+    },
+    "valid": false,
+    "note": "classes §4.7: a button with an unknown key"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "heading": "Coming up",
+      "layout": "cards",
+      "limit": 3,
+      "button": {
+        "label": "See all classes",
+        "link": "/classes"
+      },
+      "empty_text": "Nothing on"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.7: everything at once"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "show_filter": true
+    },
+    "valid": false,
+    "note": "classes §4.7: show_filter is a work section's"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "category_id": "c0ffee00-0000-4000-8000-0000000000c1"
+    },
+    "valid": false,
+    "note": "classes §4.7: category_id is a work section's"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": 1
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: limit 1 (the least)"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": 200
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: limit 200 (the most)"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: limit null is all"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": 201
+    },
+    "valid": false,
+    "note": "work §4.7: limit 201"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": 0
+    },
+    "valid": false,
+    "note": "work §4.7: limit 0"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": 3.5
+    },
+    "valid": false,
+    "note": "work §4.7: limit not a whole number"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "limit": "6"
+    },
+    "valid": false,
+    "note": "work §4.7: limit as words"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "show_filter": true
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: show_filter on (where is the save's to say)"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "show_filter": false
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: show_filter off"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "show_filter": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: show_filter null is off"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "show_filter": "yes"
+    },
+    "valid": false,
+    "note": "work §4.7: show_filter as words"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "show_filter": 1
+    },
+    "valid": false,
+    "note": "work §4.7: show_filter as a number"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": "c0ffee00-0000-4000-8000-0000000000c1"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: a category of hers"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": "C0FFEE00-0000-4000-8000-0000000000C1"
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: a category id in capitals is an id"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": ""
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: an empty category is none"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: category null is none"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": "vases"
+    },
+    "valid": false,
+    "note": "work §4.7: a category that isn't an id"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": 5
+    },
+    "valid": false,
+    "note": "work §4.7: a category as a number"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "category_id": ["c0ffee00-0000-4000-8000-0000000000c1"]
+    },
+    "valid": false,
+    "note": "work §4.7: a list of categories"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "button": {
+        "label": "See all work",
+        "link": "/work"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: a whole button"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "button": {
+        "label": "See all work"
+      }
+    },
+    "valid": true,
+    "finished": false,
+    "note": "work §4.7: a button without its link is unfinished"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "javascript:alert(1)"
+      }
+    },
+    "valid": false,
+    "note": "work §4.7: a button with a bad link"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "heading": "All work",
+      "show_filter": true,
+      "limit": 6,
+      "category_id": "c0ffee00-0000-4000-8000-0000000000c1",
+      "button": {
+        "label": "See all work",
+        "link": "/work"
+      },
+      "show_count": false
+    },
+    "valid": true,
+    "finished": true,
+    "note": "work §4.7: everything at once"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "layout": "cards"
+    },
+    "valid": false,
+    "note": "work §4.7: layout is a classes section's"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "filter": true
+    },
+    "valid": false,
+    "note": "work §4.7: unknown key filter"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/vases"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a category of the work page (§4.7)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/portfolio/wall-hangings-2"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a category with digits and dashes"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/classes/vases"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a category under the classes address (both follow the page address rule)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/classes"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: a category called classes"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/a/b"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: one-letter page and category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: page and category at 60 characters each"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/vases#top"
+      }
+    },
+    "valid": false,
+    "note": "link refused: an anchor after a category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page with an empty category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "//vases"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category with no page"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/Vases"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category in capitals"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/Work/vases"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a page in capitals before a category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/api/vases"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a kept page address before a category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/admin"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a kept address as the category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/-vases"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category starting with a dash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/vases-"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category ending with a dash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/vases/"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category with a slash after it"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/vases?x=1"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a query after a category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/va ses"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a space in a category"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/work/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category over 60 characters"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "work/vases"
+      }
+    },
+    "valid": false,
+    "note": "link refused: a category link without its first slash"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/classes"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: /classes (the page there, else the classes section)"
+  },
+  {
+    "type": "button",
+    "fields": {
+      "button": {
+        "label": "Go",
+        "link": "/classes#coming-up"
+      }
+    },
+    "valid": true,
+    "finished": true,
+    "note": "link ok: an anchor on the classes page"
   }
 ]

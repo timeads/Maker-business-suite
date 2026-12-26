@@ -11,8 +11,9 @@ import { asService, asUser, createTestDb, createUser } from "./harness";
  * (`validateSection` / `sectionFinished`, src/lib/website/sections.ts). Both
  * run every case in tests/fixtures/website-section-cases.json and must give
  * the case's answer. "$PHOTO" in a case is a photo of the workspace; the
- * piece ids the cases name are the workspace's pieces (the database checks
- * them, which TypeScript can't).
+ * piece ids the cases name are the workspace's pieces, and a work section's
+ * category_id one of its categories (the database checks them, which
+ * TypeScript can't).
  */
 
 type Case = { type: string; fields: unknown; valid: boolean; finished?: boolean; note: string };
@@ -66,6 +67,19 @@ beforeAll(async () => {
     await db.query(
       "insert into public.website_pieces (id, tenant_id, position) values ($1, $2, $3)",
       [one, tenant, position],
+    );
+  }
+  // A work section's category_id (§4.7) is one of the workspace's categories:
+  // every id a case names there is one.
+  const categoryIds = new Set<string>();
+  for (const c of cases as Case[]) {
+    const id = (c.fields as { category_id?: unknown } | null)?.category_id;
+    if (typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)) categoryIds.add(id.toLowerCase());
+  }
+  for (const one of categoryIds) {
+    await db.query(
+      "insert into public.website_piece_categories (id, tenant_id, position, slug, name) values ($1, $2, 1, $3, 'Category')",
+      [one, tenant, `c-${one}`],
     );
   }
 });

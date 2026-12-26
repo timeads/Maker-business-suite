@@ -19,7 +19,15 @@ import {
   type FieldLimit,
 } from "@/lib/website/limits";
 import { safeSiteFetch } from "@/lib/website/safe-fetch";
-import { FOOTER_NOTE_MAX, LABEL_KEYS, LABEL_MAX } from "@/lib/website/sections";
+import {
+  CLASS_PHOTO_TWICE,
+  FOOTER_NOTE_MAX,
+  LABEL_KEYS,
+  LABEL_MAX,
+  MAX_CLASS_PHOTOS,
+  SECTION_LIMITS,
+  classPhotoTwice,
+} from "@/lib/website/sections";
 import {
   isLivePreview,
   parseSiteVersion,
@@ -183,6 +191,21 @@ const pieceSchema = z
 const classExtraSchema = z
   .object({
     photo_id: photoId,
+    // "More photos" (§4.7), sent whole in order; the database checks each is the workspace's.
+    photos: z
+      .array(
+        z.strictObject({
+          photo_id: z.string().uuid("That photo didn't read. Please add it again."),
+          alt: z
+            .string()
+            .max(
+              SECTION_LIMITS.short,
+              `A photo's description can be up to ${SECTION_LIMITS.short} characters.`,
+            ),
+        }),
+      )
+      .max(MAX_CLASS_PHOTOS, `A class can have up to ${MAX_CLASS_PHOTOS} more photos.`)
+      .refine((photos) => !classPhotoTwice(photos), CLASS_PHOTO_TWICE),
     summary: textField(CLASS_EXTRA_LIMITS.summary, "The summary"),
     whats_included: textField(CLASS_EXTRA_LIMITS.whats_included, "What's included"),
     what_to_bring: textField(CLASS_EXTRA_LIMITS.what_to_bring, "What to bring"),

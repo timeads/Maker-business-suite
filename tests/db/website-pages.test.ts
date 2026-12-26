@@ -214,7 +214,8 @@ describe("the rules", () => {
     const ok = async (slug: string | null) =>
       (await db.query<{ ok: boolean }>("select private.website_slug_ok($1) as ok", [slug])).rows[0]
         .ok;
-    for (const slug of ["press", "a", "2025", "press-and-shows", "p".repeat(60)])
+    // `classes` is a page address like any other since §4.7 (one page may use it).
+    for (const slug of ["press", "a", "2025", "press-and-shows", "p".repeat(60), "classes"])
       expect(await ok(slug), slug).toBe(true);
     for (const slug of [
       "",
@@ -223,7 +224,6 @@ describe("the rules", () => {
       "-press",
       "press-",
       "p".repeat(61),
-      "classes",
       "api",
       "admin",
       "site-version",
@@ -446,7 +446,7 @@ describe("pages", () => {
       [null, { slug: "Press Kit", title: "X" }, /only small letters, numbers and dashes/],
       [null, { slug: "-x", title: "X" }, /only small letters/],
       [null, { slug: "p".repeat(61), title: "X" }, /too long/],
-      [null, { slug: "classes", title: "X" }, /\/classes is kept for the site itself/],
+      [null, { slug: "api", title: "X" }, /\/api is kept for the site itself/],
       [null, { slug: "admin", title: "X" }, /\/admin is kept/],
       [null, { slug: "press", title: "X" }, /Another page already uses \/press/],
       [null, { slug: "", title: "X" }, /already has a home page/],
@@ -633,7 +633,8 @@ describe("sections", () => {
           }),
         /at most 30 questions/,
       ],
-      [() => add({ type: "classes" }), /already has a classes section/],
+      // One classes section a page (§4.7): home has one already.
+      [() => add({ type: "classes" }, home), /Your home page already has a classes section/],
       [() => add({ type: "newsletter" }), /already has a newsletter section/],
       [() => add({ type: "hero" }, home), /Your home page already has an opening section/],
       [() => add({ type: "work" }, home), /Another section on your home page already uses #work/],
@@ -1097,6 +1098,7 @@ describe("the schema-2 snapshot", () => {
       "class_extras",
       "labels",
       "pages",
+      "piece_categories",
       "pieces",
       "schema",
       "site",
@@ -1157,6 +1159,9 @@ describe("the schema-2 snapshot", () => {
       nav_label: "Classes",
       heading: null,
       empty_text: null,
+      layout: null,
+      limit: null,
+      button: null,
     });
     expect(homeOut.sections[2]).toMatchObject({
       type: "work",
@@ -1420,6 +1425,7 @@ describe("restore", () => {
       "class_extras",
       "labels",
       "pages",
+      "piece_categories",
       "pieces",
       "schema",
       "site",
@@ -1570,22 +1576,36 @@ describe("restore", () => {
     });
   });
 
-  it("never shows a second classes or newsletter section", async () => {
+  it("never shows a second classes section on a page, or a second newsletter section", async () => {
+    // One classes section a page since §4.7 (it was one a site).
     const { owner, tenant } = await freshSite("Once");
     await saveText(owner, { display_name: "Once" }, tenant);
     const home = await ensure(owner, tenant);
-    const classes = (await sectionsOf(home)).find((s) => s.type === "classes")!;
+    const homeSections = await sectionsOf(home);
+    const classes = homeSections.find((s) => s.type === "classes")!;
+    const news = homeSections.find((s) => s.type === "newsletter")!;
     const v = (await publish(owner, tenant)).version;
     await deleteSection(owner, classes.id, tenant);
+    await deleteSection(owner, news.id, tenant);
+    const classes2 = await saveSection(owner, null, home, null, { type: "classes" }, tenant);
     const other = await savePage(owner, null, { slug: "learn", title: "Learn" }, tenant);
-    const classes2 = await saveSection(owner, null, other, null, { type: "classes" }, tenant);
+    const news2 = await saveSection(owner, null, other, null, { type: "newsletter" }, tenant);
     await restore(owner, v, tenant);
-    expect((await sectionsOf(other))[0]).toMatchObject({ id: classes2, hidden: true });
+    expect((await sectionsOf(home)).find((s) => s.id === classes2)).toMatchObject({
+      hidden: true,
+    });
+    expect((await sectionsOf(other))[0]).toMatchObject({ id: news2, hidden: true });
     await expect(
       saveSection(owner, classes2, null, null, { hidden: false }, tenant),
     ).rejects.toMatchObject({
       code: "22023",
-      message: "Your site already shows a classes section: hide it before you show this one",
+      message: "Your home page already shows a classes section: hide it before you show this one",
+    });
+    await expect(
+      saveSection(owner, news2, null, null, { hidden: false }, tenant),
+    ).rejects.toMatchObject({
+      code: "22023",
+      message: "Your site already shows a newsletter section: hide it before you show this one",
     });
   });
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { loadMenu, loadPages, loadPieces, loadSiteFacts } from "@/lib/website/data";
+import { loadCategories, loadMenu, loadPages, loadPieces, loadSiteFacts } from "@/lib/website/data";
 import { websiteAccess } from "../../gate";
 import { PublishBar } from "../../publish-bar";
 import { pagePath } from "../section-spots";
@@ -28,13 +28,14 @@ export default async function WebsitePageEditorPage({
   const { section } = await searchParams;
   const access = await websiteAccess(slug, `/w/${slug}/website/pages/${id}`);
   if (!access.ok) return access.upsell;
-  const { tenant, role } = access;
+  const { tenant, role, entitlements } = access;
   const supabase = await createClient();
-  const [facts, pages, pieces, menu] = await Promise.all([
+  const [facts, pages, pieces, menu, categories] = await Promise.all([
     loadSiteFacts(supabase, tenant.id),
     loadPages(supabase, tenant.id),
     loadPieces(supabase, tenant.id),
     loadMenu(supabase, tenant.id),
+    loadCategories(supabase, tenant.id),
   ]);
   const page = pages.find((one) => one.id === id);
   if (!page) notFound();
@@ -58,11 +59,13 @@ export default async function WebsitePageEditorPage({
         pageId={page.id}
         initialPages={pages}
         pieces={pieces}
+        categories={categories}
         previewUrl={facts.preview_url}
         settingsHref={`${base}/settings/website`}
         canSetUp={canManage(role)}
         openSection={typeof section === "string" ? section : null}
         ownMenu={menu.ownMenu}
+        canWrite={entitlements.canWrite}
       />
     </>
   );

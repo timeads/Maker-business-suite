@@ -140,6 +140,8 @@ export function PagesList({
         else {
           setList((current) => current.filter((p) => p.id !== page.id));
           noteDraftChanged();
+          // The helpers' cards above are drawn by the server: a Classes or Work page gone offers them again.
+          router.refresh();
         }
       } catch {
         setSaid(NETWORK);

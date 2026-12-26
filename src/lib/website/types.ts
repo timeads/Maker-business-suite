@@ -147,6 +147,8 @@ export type PiecePatch = Partial<{
 /** What `saveClassExtra` takes. */
 export type ClassExtraPatch = Partial<{
   photo_id: string | null;
+  /** "More photos" (§4.7): the whole list, in order, up to 12. */
+  photos: { photo_id: string; alt: string }[];
   summary: string;
   whats_included: string;
   what_to_bring: string;

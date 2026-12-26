@@ -740,8 +740,15 @@ describe("_draft", () => {
     const copy = (await draftCopy(tenant))._draft as Record<string, unknown> & {
       menu_items: Record<string, unknown>[];
     };
-    // No pages: no pages key (a restore reads it as a schema-1 version).
-    expect(Object.keys(copy).sort()).toEqual(["menu_items", "own_menu"]);
+    // No pages: no pages key (a restore reads it as a schema-1 version). The
+    // work categories, pieces' categories and class photos (§4.7) come along.
+    expect(Object.keys(copy).sort()).toEqual([
+      "class_extra_photos",
+      "menu_items",
+      "own_menu",
+      "piece_categories",
+      "piece_category_ids",
+    ]);
     expect(copy.own_menu).toBe(false);
     expect(copy.menu_items.map((i) => i.id)).toEqual([b, a, b1]);
     expect(copy.menu_items[1]).toMatchObject({
@@ -754,9 +761,12 @@ describe("_draft", () => {
     // With pages, beside them.
     await ensure(owner, tenant);
     expect(Object.keys((await draftCopy(tenant))._draft as object).sort()).toEqual([
+      "class_extra_photos",
       "menu_items",
       "own_menu",
       "pages",
+      "piece_categories",
+      "piece_category_ids",
     ]);
   });
 });

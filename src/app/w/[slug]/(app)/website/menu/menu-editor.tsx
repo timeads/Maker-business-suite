@@ -41,7 +41,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
-import type { DraftPage } from "@/lib/website/data";
+import { categoryLinkTarget } from "@/lib/website/categories";
+import type { DraftCategory, DraftPage, DraftPiece } from "@/lib/website/data";
 import {
   MENU_LIMITS,
   MENU_WORDS,
@@ -58,7 +59,18 @@ import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "../confirm-dialog";
 import { LivePreview } from "../live-preview";
 import { deleteMenuItem, orderMenu, saveMenuItem, setOwnMenu, startMenu } from "../menu-actions";
-import { linkChoices, type LinkPage } from "../pages/button-editor";
+import {
+  CategorySelect,
+  NO_CATEGORY_LINKS,
+  linkChoices,
+  type LinkPage,
+} from "../pages/button-editor";
+import {
+  categoryChoices,
+  categoryWarning,
+  isCategoryLink,
+  type CategoryChoice,
+} from "../pages/category-links";
 import { SplitView } from "../pages/[id]/page-editor";
 import { moveTo } from "../pages/section-spots";
 import { SaveStatus } from "../save-status";
@@ -91,6 +103,32 @@ type ItemPatch = {
 const labelLength = (label: string) => [...label.trim()].length;
 const nameOf = (item: MenuRow | null | undefined) => item?.label.trim() || "this item";
 
+/**
+ * Links to one category of the work: the choices (under each page that
+ * shows the categories) and what to say when one won't lead anywhere.
+ */
+type CategoryLinks = {
+  choices: CategoryChoice[];
+  warn: (link: string | null) => string | null;
+};
+
+function useCategoryLinks(
+  linkPages: LinkPage[],
+  categories: DraftCategory[],
+  pieces: DraftPiece[],
+): CategoryLinks {
+  return useMemo(
+    () => ({
+      choices: categoryChoices(linkPages, categories),
+      warn: (link) =>
+        link && isCategoryLink(link)
+          ? categoryWarning(categoryLinkTarget(link, linkPages, categories, pieces), "item")
+          : null,
+    }),
+    [linkPages, categories, pieces],
+  );
+}
+
 const notFinished = (missing: string[]) =>
   missing.length === 0
     ? null
@@ -116,11 +154,16 @@ export function MenuScreen({
   previewUrl,
   settingsHref,
   canSetUp,
+  categories = [],
+  pieces = [],
 }: {
   slug: string;
   ownMenu: boolean;
   items: MenuRow[];
   pages: DraftPage[];
+  /** The work's categories and pieces, for links to one category. */
+  categories?: DraftCategory[];
+  pieces?: DraftPiece[];
   canWrite: boolean;
   previewUrl: string | null;
   settingsHref: string;
@@ -174,6 +217,8 @@ export function MenuScreen({
       initial={items}
       initialSaid={carried}
       pages={pages}
+      categories={categories}
+      pieces={pieces}
       canWrite={canWrite}
       pressedRef={pressedRef}
       reread={reread}
@@ -183,6 +228,8 @@ export function MenuScreen({
       key="automatic"
       slug={slug}
       pages={pages}
+      categories={categories}
+      pieces={pieces}
       hasItems={items.length > 0}
       canWrite={canWrite}
     />
@@ -250,11 +297,15 @@ export function MenuScreen({
 function AutomaticMenu({
   slug,
   pages,
+  categories,
+  pieces,
   hasItems,
   canWrite,
 }: {
   slug: string;
   pages: DraftPage[];
+  categories: DraftCategory[];
+  pieces: DraftPiece[];
   hasItems: boolean;
   canWrite: boolean;
 }) {
@@ -262,7 +313,9 @@ function AutomaticMenu({
   const [pending, start] = useTransition();
   const [said, setSaid] = useState<string | null>(null);
   const now = automaticMenu(pages, { all: true });
-  const choices = linkChoices(toLinkPages(pages));
+  const linkPages = useMemo(() => toLinkPages(pages), [pages]);
+  const categoryLinks = useCategoryLinks(linkPages, categories, pieces);
+  const choices = [...linkChoices(linkPages), ...categoryLinks.choices];
 
   const arrange = () => {
     setSaid(null);
@@ -340,6 +393,8 @@ const toLinkPages = (pages: DraftPage[]): LinkPage[] =>
       type: s.type,
       anchor: s.anchor,
       heading: typeof s.fields.heading === "string" ? s.fields.heading : "",
+      fields: s.fields,
+      hidden: s.hidden,
     })),
   }));
 
@@ -363,6 +418,8 @@ function OwnMenuEditor({
   initial,
   initialSaid,
   pages,
+  categories,
+  pieces,
   canWrite,
   pressedRef,
   reread,
@@ -371,6 +428,8 @@ function OwnMenuEditor({
   initial: MenuRow[];
   initialSaid: Said | null;
   pages: DraftPage[];
+  categories: DraftCategory[];
+  pieces: DraftPiece[];
   canWrite: boolean;
   pressedRef: React.RefObject<Pressed | null>;
   reread: (said: Said | null) => void;
@@ -388,6 +447,7 @@ function OwnMenuEditor({
   const tree = useMemo(() => menuTree(items), [items]);
   const linkPages = useMemo(() => toLinkPages(pages), [pages]);
   const choices = useMemo(() => linkChoices(linkPages), [linkPages]);
+  const categoryLinks = useCategoryLinks(linkPages, categories, pieces);
 
   // Focus goes back to the button pressed, or the one that now does the
   // opposite when it can't be pressed again, once the list draws again:
@@ -677,6 +737,7 @@ function OwnMenuEditor({
     count,
     isTop,
     choices,
+    categoryLinks,
     linkPages,
     busy: pending || locked,
     locked,
@@ -773,6 +834,7 @@ function OwnMenuEditor({
                           parentName={nameOf(level.item)}
                           isTop={false}
                           choices={choices}
+                          categoryLinks={categoryLinks}
                           linkPages={linkPages}
                           busy={pending}
                           onAdd={(label, link) => add(level.item.id, label, link)}
@@ -817,6 +879,7 @@ function OwnMenuEditor({
           parentName={null}
           isTop
           choices={choices}
+          categoryLinks={categoryLinks}
           linkPages={linkPages}
           busy={pending}
           onAdd={(label, link) => add(null, label, link)}
@@ -897,6 +960,7 @@ type RowProps = {
   count: number;
   isTop: boolean;
   choices: { link: string; words: string }[];
+  categoryLinks: CategoryLinks;
   linkPages: LinkPage[];
   pages: DraftPage[];
   busy: boolean;
@@ -923,6 +987,7 @@ function MenuItemRow({
   count,
   isTop,
   choices,
+  categoryLinks,
   linkPages,
   pages,
   busy,
@@ -954,11 +1019,12 @@ function MenuItemRow({
   const autosave = usePatchAutosave<ItemPatch>((patch) => saveMenuItem(slug, item.id, patch));
   const name = item.label.trim() || "Item with no label";
   const note = notFinished(missing);
-  const target = menuLinkTarget(item.link, pages);
+  const target = isCategoryLink(item.link) ? "ok" : menuLinkTarget(item.link, pages);
   const nowhere =
     target === "missing_page" || target === "missing_anchor"
       ? `That ${target === "missing_page" ? "page" : "section"} isn't on your site, so this item won't go anywhere.`
-      : null;
+      : categoryLinks.warn(item.link);
+  const allChoices = [...choices, ...categoryLinks.choices];
 
   return (
     <li
@@ -1007,7 +1073,7 @@ function MenuItemRow({
                 {name}
               </span>
               <span className="text-meta text-muted-foreground font-read truncate">
-                {linkWords(item.link, choices)}
+                {linkWords(item.link, allChoices)}
               </span>
               <span className="flex flex-wrap gap-1.5">
                 {item.hidden && <Badge tone="closed">Hidden</Badge>}
@@ -1117,6 +1183,7 @@ function MenuItemRow({
               value={item.link}
               isTop={isTop}
               choices={choices}
+              categoryLinks={categoryLinks}
               linkPages={linkPages}
               disabled={locked}
               onChange={(link) => {
@@ -1200,10 +1267,11 @@ function LabelField({
   );
 }
 
-type Kind = "page" | "classes" | "email" | "web" | "none";
+type Kind = "page" | "category" | "classes" | "email" | "web" | "none";
 
 const KIND_WORDS: Record<Kind, string> = {
   page: "A page or a section of one",
+  category: "A category of your work",
   classes: "Classes",
   web: "A web address",
   email: "An email address",
@@ -1215,6 +1283,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function kindOf(link: string | null, isTop: boolean): Kind {
   if (link === null) return isTop ? "none" : "page";
   if (link === "/classes") return "classes";
+  if (isCategoryLink(link)) return "category";
   if (link.startsWith("mailto:")) return "email";
   if (link.startsWith("https://")) return "web";
   return "page";
@@ -1226,7 +1295,7 @@ const homeAnchor = (link: string | null) =>
 
 /**
  * Where an item goes: a page or a section of one (the button editor's
- * choices), Classes, a web address, an email address, or, along the top
+ * choices), a category of the work, Classes, a web address, an email address, or, along the top
  * only, nowhere (it opens its submenu). A link is handed over only once the
  * site can use it. Switching to a kind whose box is still empty never leaves
  * the old link quietly in place: along the top it becomes no link (null); in
@@ -1238,6 +1307,7 @@ function MenuLinkPicker({
   value,
   isTop,
   choices,
+  categoryLinks,
   linkPages,
   disabled = false,
   onChange,
@@ -1246,6 +1316,7 @@ function MenuLinkPicker({
   value: string | null;
   isTop: boolean;
   choices: { link: string; words: string }[];
+  categoryLinks: CategoryLinks;
   linkPages: LinkPage[];
   disabled?: boolean;
   onChange: (link: string | null) => void;
@@ -1273,7 +1344,8 @@ function MenuLinkPicker({
   const kinds = (Object.keys(KIND_WORDS) as Kind[]).filter((one) => isTop || one !== "none");
   const emailReady = EMAIL.test(email.trim());
   const webReady = web.trim().startsWith("https://") && linkOk(web.trim());
-  const target = menuLinkTarget(link, linkPages);
+  const target = isCategoryLink(link) ? "ok" : menuLinkTarget(link, linkPages);
+  const categoryNote = categoryLinks.warn(link);
   const listed = link !== null && choices.some((one) => one.link === link);
   // The link stored is of another kind than the one chosen (a submenu item
   // keeps its old link until the new one is there).
@@ -1299,7 +1371,11 @@ function MenuLinkPicker({
               setKind(next);
               if (next === "none") hand(null);
               else if (next === "classes") hand("/classes");
-              else if (next === "email") {
+              else if (next === "category") {
+                const first = categoryLinks.choices[0]?.link;
+                if (first && kindOf(value, isTop) !== "category") hand(first);
+                else if (!first) empty();
+              } else if (next === "email") {
                 if (emailReady) hand(`mailto:${email.trim()}`);
                 else empty();
               } else if (next === "web") {
@@ -1343,6 +1419,16 @@ function MenuLinkPicker({
               ))}
             </Select>
           </div>
+        )}
+        {kind === "category" && categoryLinks.choices.length > 0 && (
+          <CategorySelect
+            id={`${id}-category`}
+            link={stale ? null : link}
+            choices={categoryLinks.choices}
+            disabled={disabled}
+            onChange={hand}
+            onBlur={onBlur}
+          />
         )}
         {kind === "email" && (
           <div className="flex flex-col gap-1.5">
@@ -1404,12 +1490,22 @@ function MenuLinkPicker({
           It still goes to {link}.{" "}
           {kind === "page"
             ? "Choose the new page or section to change it."
-            : "Type the new address to change it."}
+            : kind === "category"
+              ? "Choose the new category to change it."
+              : "Type the new address to change it."}
         </p>
       )}
       {kind === "classes" && (
         <p className="text-muted-foreground text-meta">
-          Goes to your upcoming classes, wherever that section is on your site.
+          Goes to your Classes page if you have one, else to your upcoming classes section.
+        </p>
+      )}
+      {kind === "category" && categoryLinks.choices.length === 0 && (
+        <p className="text-muted-foreground text-meta">{NO_CATEGORY_LINKS}</p>
+      )}
+      {!stale && categoryNote && (
+        <p className="text-ochre-text text-meta" role="status">
+          {categoryNote}
         </p>
       )}
       {kind === "none" && (
@@ -1435,6 +1531,7 @@ function AddItem({
   parentName,
   isTop,
   choices,
+  categoryLinks,
   linkPages,
   busy,
   onAdd,
@@ -1443,6 +1540,7 @@ function AddItem({
   parentName: string | null;
   isTop: boolean;
   choices: { link: string; words: string }[];
+  categoryLinks: CategoryLinks;
   linkPages: LinkPage[];
   busy: boolean;
   onAdd: (label: string, link: string | null) => Promise<string | null>;
@@ -1486,6 +1584,7 @@ function AddItem({
             value={link}
             isTop={isTop}
             choices={choices}
+            categoryLinks={categoryLinks}
             linkPages={linkPages}
             onChange={setLink}
           />
