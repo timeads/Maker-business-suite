@@ -48,7 +48,8 @@
       "size": 11,
       "size_label": "across",
       "materials": "Stoneware, satin glaze",
-      "hero": true
+      "hero": true,
+      "category_ids": ["ca7e0000-0000-4000-8000-000000000002"]
     },
     {
       "id": "a1b2c3d4-0002-4000-8000-000000000002",
@@ -63,7 +64,22 @@
       "size": 14.5,
       "size_label": "tall",
       "materials": null,
-      "hero": false
+      "hero": false,
+      "category_ids": ["ca7e0000-0000-4000-8000-000000000001"]
+    }
+  ],
+  "piece_categories": [
+    {
+      "id": "ca7e0000-0000-4000-8000-000000000001",
+      "slug": "vases",
+      "name": "Vases",
+      "description": "Tall pieces for flowers and branches."
+    },
+    {
+      "id": "ca7e0000-0000-4000-8000-000000000002",
+      "slug": "bowls",
+      "name": "Bowls",
+      "description": null
     }
   ],
   "class_extras": [
@@ -74,6 +90,24 @@
         "width": 2400,
         "height": 1600
       },
+      "photos": [
+        {
+          "photo": {
+            "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/c0ffee00-0000-4000-8000-000000000002.jpg",
+            "width": 2400,
+            "height": 1600
+          },
+          "alt": "Hands shaping a cylinder on the wheel"
+        },
+        {
+          "photo": {
+            "url": "https://example.supabase.co/storage/v1/object/public/website/7d1c6a2e-0000-4000-8000-000000000001/c0ffee00-0000-4000-8000-000000000003.jpg",
+            "width": 1600,
+            "height": 2400
+          },
+          "alt": null
+        }
+      ],
       "summary": "Three hours on the wheel. You'll make two or three pots to take home once they're fired.",
       "whats_included": "Clay, tools, glazing and firing.",
       "what_to_bring": "Clothes you don't mind getting muddy."
@@ -97,7 +131,10 @@
           "nav_label": null,
           "heading": "Pots for every day",
           "body": "Small-batch stoneware made by hand, and classes for anyone who wants to try the wheel.",
-          "button": { "label": "See upcoming classes", "link": "/#classes" },
+          "button": {
+            "label": "See upcoming classes",
+            "link": "/classes"
+          },
           "piece_id": "a1b2c3d4-0001-4000-8000-000000000001",
           "photo": null,
           "alt": null,
@@ -110,7 +147,13 @@
           "anchor": null,
           "nav_label": "Classes",
           "heading": null,
-          "empty_text": "No classes are on the calendar right now. Follow along on Instagram to hear when the next ones open."
+          "empty_text": "No classes are on the calendar right now. Follow along on Instagram to hear when the next ones open.",
+          "layout": null,
+          "limit": 3,
+          "button": {
+            "label": "See all classes",
+            "link": "/classes"
+          }
         },
         {
           "id": "5ec00000-0000-4000-8000-000000000003",
@@ -120,7 +163,14 @@
           "nav_label": "Work",
           "heading": "Recent work",
           "piece_ids": null,
-          "show_count": true
+          "show_count": true,
+          "category_id": null,
+          "limit": 6,
+          "show_filter": false,
+          "button": {
+            "label": "See all work",
+            "link": "/work"
+          }
         },
         {
           "id": "5ec00000-0000-4000-8000-000000000004",
@@ -191,7 +241,10 @@
           },
           "alt": "The kiln, open, with shelves of pots",
           "photo_side": "left",
-          "button": { "label": "Ask about a visit", "link": "mailto:hello@example.com" }
+          "button": {
+            "label": "Ask about a visit",
+            "link": "mailto:hello@example.com"
+          }
         },
         {
           "id": "5ec00000-0000-4000-8000-000000000009",
@@ -232,7 +285,11 @@
             "a1b2c3d4-0002-4000-8000-000000000002",
             "a1b2c3d4-0001-4000-8000-000000000001"
           ],
-          "show_count": false
+          "show_count": false,
+          "category_id": "ca7e0000-0000-4000-8000-000000000001",
+          "limit": null,
+          "show_filter": false,
+          "button": null
         }
       ]
     },
@@ -271,7 +328,10 @@
           "nav_label": null,
           "heading": "Still wondering?",
           "body": "Have a look at the dates, or write to me.",
-          "button": { "label": "See upcoming classes", "link": "/classes" }
+          "button": {
+            "label": "See upcoming classes",
+            "link": "/classes"
+          }
         }
       ]
     },
@@ -301,7 +361,71 @@
           "nav_label": null,
           "heading": null,
           "body": null,
-          "button": { "label": "Back to the studio", "link": "/studio#welcome" }
+          "button": {
+            "label": "Back to the studio",
+            "link": "/studio#welcome"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0e0e0e0e-0000-4000-8000-000000000005",
+      "slug": "classes",
+      "title": "Classes",
+      "in_nav": true,
+      "nav_label": null,
+      "seo_title": null,
+      "seo_description": "Beginner wheel classes on Saturdays.",
+      "sections": [
+        {
+          "id": "5ec00000-0000-4000-8000-000000000101",
+          "theme": null,
+          "anchor": null,
+          "nav_label": null,
+          "type": "classes",
+          "heading": "Coming up",
+          "empty_text": null,
+          "layout": "cards",
+          "limit": null,
+          "button": null
+        }
+      ]
+    },
+    {
+      "id": "0e0e0e0e-0000-4000-8000-000000000006",
+      "slug": "work",
+      "title": "Work",
+      "in_nav": true,
+      "nav_label": null,
+      "seo_title": null,
+      "seo_description": null,
+      "sections": [
+        {
+          "id": "5ec00000-0000-4000-8000-000000000102",
+          "theme": null,
+          "anchor": null,
+          "nav_label": null,
+          "type": "work",
+          "heading": "All work",
+          "piece_ids": null,
+          "show_count": true,
+          "category_id": null,
+          "limit": null,
+          "show_filter": true,
+          "button": null
+        },
+        {
+          "id": "5ec00000-0000-4000-8000-000000000103",
+          "theme": null,
+          "anchor": null,
+          "nav_label": null,
+          "type": "button",
+          "heading": "Want one of your own?",
+          "body": null,
+          "button": {
+            "label": "Ask about a commission",
+            "link": "mailto:hello@example.com"
+          }
         }
       ]
     }
@@ -310,16 +434,41 @@
     {
       "id": "3e000000-0000-4000-8000-000000000001",
       "label": "Classes",
-      "link": "/#classes",
+      "link": "/classes",
       "children": []
+    },
+    {
+      "id": "3e000000-0000-4000-8000-000000000008",
+      "label": "Work",
+      "link": "/work",
+      "children": [
+        {
+          "id": "3e000000-0000-4000-8000-000000000009",
+          "label": "Vases",
+          "link": "/work/vases"
+        },
+        {
+          "id": "3e000000-0000-4000-8000-00000000000a",
+          "label": "Bowls",
+          "link": "/work/bowls"
+        }
+      ]
     },
     {
       "id": "3e000000-0000-4000-8000-000000000002",
       "label": "About",
       "link": null,
       "children": [
-        { "id": "3e000000-0000-4000-8000-000000000003", "label": "Her story", "link": "/#about" },
-        { "id": "3e000000-0000-4000-8000-000000000004", "label": "Press", "link": "/press" }
+        {
+          "id": "3e000000-0000-4000-8000-000000000003",
+          "label": "Her story",
+          "link": "/#about"
+        },
+        {
+          "id": "3e000000-0000-4000-8000-000000000004",
+          "label": "Press",
+          "link": "/press"
+        }
       ]
     },
     {
@@ -327,7 +476,11 @@
       "label": "Studio",
       "link": "/studio",
       "children": [
-        { "id": "3e000000-0000-4000-8000-000000000006", "label": "Questions", "link": "/faq" }
+        {
+          "id": "3e000000-0000-4000-8000-000000000006",
+          "label": "Questions",
+          "link": "/faq"
+        }
       ]
     },
     {

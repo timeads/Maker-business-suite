@@ -77,7 +77,7 @@ export function SectionPicker({
         {kinds.length === 0 ? (
           <p className="text-muted-foreground text-body">
             Nothing more can go here. A page holds up to 30 sections, and a few kinds can only be on
-            your site once.
+            a page, or on your site, once.
           </p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">

@@ -27,16 +27,18 @@ describe("kindsAllowedAt", () => {
     expect(kindsAllowedAt(KINDS, s("hero", "text"), s("hero", "text"), 0)).toContain("text");
   });
 
-  it("offers classes and newsletter only while the site has none", () => {
+  it("offers classes while the page has none, newsletter while the site has none", () => {
     const page = s("text");
     expect(kindsAllowedAt(KINDS, page, s("text"), 0)).toEqual(
       expect.arrayContaining(["classes", "newsletter"]),
     );
     const site = s("text", "classes", "newsletter");
     const allowed = kindsAllowedAt(KINDS, page, site, 0);
-    expect(allowed).not.toContain("classes");
+    // §4.7: one classes section a page, not a site.
+    expect(allowed).toContain("classes");
     expect(allowed).not.toContain("newsletter");
     expect(allowed).toContain("work");
+    expect(kindsAllowedAt(KINDS, s("text", "classes"), site, 0)).not.toContain("classes");
   });
 
   it("offers nothing on a full page", () => {

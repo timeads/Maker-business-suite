@@ -11,8 +11,13 @@ import {
   defaultHomePage,
   effectiveAnchor,
   emptyFields,
+  SHOW_FILTER_WORDS,
+  categoryLinkParts,
+  categoryLinkTarget,
+  classPhotoTwice,
   linkOk,
   linkTarget,
+  showFilterProblem,
   navLabelAllowed,
   overCap,
   sectionFinished,
@@ -71,7 +76,8 @@ describe("the kinds", () => {
     expect(SECTION_INFO.classes.defaultWords.heading).toBe("Upcoming classes");
     expect(SECTION_INFO.newsletter.defaultWords.button_label).toBe("Sign up");
     expect(SECTION_INFO.hero).toMatchObject({ maxPerPage: 1, firstOnly: true });
-    expect(SECTION_INFO.classes.maxPerSite).toBe(1);
+    // §4.7: one classes section a page, as many pages as she likes.
+    expect(SECTION_INFO.classes).toMatchObject({ maxPerPage: 1, maxPerSite: null });
     expect(SECTION_INFO.newsletter.maxPerSite).toBe(1);
     expect(THEMES.map((t) => t.name)).toEqual(["Indigo", "Marigold", "Bone"]);
     for (const kind of SECTION_KINDS) {
@@ -81,7 +87,22 @@ describe("the kinds", () => {
   });
 
   it("start empty and unfinished where something is required", () => {
-    expect(emptyFields("work")).toEqual({ heading: "", piece_ids: null, show_count: true });
+    expect(emptyFields("work")).toEqual({
+      heading: "",
+      piece_ids: null,
+      show_count: true,
+      category_id: null,
+      limit: null,
+      show_filter: false,
+      button: null,
+    });
+    expect(emptyFields("classes")).toEqual({
+      heading: "",
+      empty_text: "",
+      layout: null,
+      limit: null,
+      button: null,
+    });
     expect(emptyFields("text_photo")).toMatchObject({ photo_side: "right", button: null });
     const unfinished = SECTION_KINDS.filter((k) => !sectionFinished(k, {}));
     expect(unfinished).toEqual(["text", "text_photo", "gallery", "quote", "faq", "button"]);
@@ -150,7 +171,11 @@ describe("validateSection", () => {
     expect(refused("button", { button: { label: "Go", link: "http://a.example" } })).toMatch(
       /https:\/\//,
     );
-    expect(refused("hero", { button: { label: "Go", link: "/classes#x" } })).toMatch(/link/);
+    expect(refused("hero", { button: { label: "Go", link: "/work/vases#x" } })).toMatch(/link/);
+    expect(ok("hero", { button: { label: "Go", link: "/classes#x" } }).button).toEqual({
+      label: "Go",
+      link: "/classes#x",
+    });
     expect(ok("hero", { button: { label: "Go", link: "" } }).button).toEqual({
       label: "Go",
       link: "",
@@ -194,6 +219,10 @@ describe("links, addresses and anchors", () => {
       "/press#team",
       "/#classes",
       "/classes",
+      "/classes#coming-up",
+      "/press/team",
+      "/work/vases",
+      "/w/a",
     ]) {
       expect(linkOk(good), good).toBe(true);
     }
@@ -208,8 +237,16 @@ describe("links, addresses and anchors", () => {
       "press",
       "/Press",
       "/admin",
-      "/classes#x",
-      "/press/team",
+      "/press/team#x",
+      "/press/team/x",
+      "/press/",
+      "//team",
+      "/Press/team",
+      "/press/Team",
+      "/admin/vases",
+      "/work/admin",
+      "/work/-vases",
+      "/#x/y",
       "#1abc",
       "#",
       "/#",
@@ -255,7 +292,7 @@ describe("links, addresses and anchors", () => {
     expect(slugOk("a")).toBe(true);
     expect(slugOk("x".repeat(60))).toBe(true);
     expect(slugOk("x".repeat(61))).toBe(false);
-    for (const bad of ["", "-a", "a-", "A", "a_b", "classes", "api", "preview", "site-version"]) {
+    for (const bad of ["", "-a", "a-", "A", "a_b", "api", "preview", "site-version"]) {
       expect(slugOk(bad), bad).toBe(false);
     }
   });
@@ -264,7 +301,10 @@ describe("links, addresses and anchors", () => {
     expect(slugFrom("Press & Studio")).toBe("press-studio");
     expect(slugFrom("Café Crème")).toBe("cafe-creme");
     expect(slugFrom("  !!! ")).toBe("page");
-    expect(slugFrom("Classes")).toBe("classes-2");
+    // §4.7: one page may have the address classes.
+    expect(slugOk("classes")).toBe(true);
+    expect(slugFrom("Classes")).toBe("classes");
+    expect(slugFrom("Classes", new Set(["classes"]))).toBe("classes-2");
     expect(slugFrom("FAQ", new Set(["faq", "faq-2"]))).toBe("faq-3");
     const long = slugFrom("a ".repeat(80));
     expect(long.length).toBeLessThanOrEqual(60);
@@ -312,6 +352,138 @@ describe("links, addresses and anchors", () => {
     expect(linkTarget("#team", pages, "press")).toBe("ok");
     expect(linkTarget("#team", pages)).toBe("missing_anchor");
     expect(linkTarget("nonsense", pages)).toBe("missing_page");
+    // §4.7: /classes goes to the page classes when there is one.
+    expect(linkTarget("/classes", [pages[1]!, { slug: "classes", sections: [] }])).toBe("ok");
+    expect(linkTarget("/classes#x", [{ slug: "classes", sections: [] }])).toBe("missing_anchor");
+  });
+});
+
+describe("§4.7 fields", () => {
+  it("hold a classes section's layout, how many and button", () => {
+    expect(ok("classes", { layout: "cards", limit: 3 })).toMatchObject({
+      layout: "cards",
+      limit: 3,
+      button: null,
+    });
+    expect(ok("classes", { layout: "", limit: null }).layout).toBeNull();
+    expect(ok("classes", { layout: "rows", limit: 50 }).limit).toBe(50);
+    expect(refused("classes", { layout: "grid" })).toMatch(/layout/);
+    expect(refused("classes", { limit: 0 })).toMatch(/from 1 to 50/);
+    expect(refused("classes", { limit: 51 })).toMatch(/from 1 to 50/);
+    expect(refused("classes", { limit: 2.5 })).toMatch(/from 1 to 50/);
+    expect(refused("classes", { limit: "3" })).toMatch(/from 1 to 50/);
+    expect(
+      ok("classes", { button: { label: "See all classes", link: "/classes" } }).button,
+    ).toEqual({ label: "See all classes", link: "/classes" });
+    expect(refused("classes", { button: { label: "Go", link: "javascript:x" } })).toMatch(/link/);
+    expect(sectionFinished("classes", { button: { label: "Go", link: "" } })).toBe(false);
+  });
+
+  it("hold a work section's category, how many, filter and button", () => {
+    expect(
+      ok("work", { category_id: P1.toUpperCase(), limit: 200, show_filter: true }),
+    ).toMatchObject({ category_id: P1, limit: 200, show_filter: true });
+    expect(ok("work", { category_id: "", show_filter: null })).toMatchObject({
+      category_id: null,
+      show_filter: false,
+    });
+    expect(refused("work", { category_id: "vases" })).toMatch(/category/);
+    expect(refused("work", { limit: 201 })).toMatch(/from 1 to 200/);
+    expect(refused("work", { limit: 0 })).toMatch(/from 1 to 200/);
+    expect(refused("work", { show_filter: "yes" })).toMatch(/categories/);
+    expect(ok("work", { button: { label: "See all work", link: "/work" } }).button).toEqual({
+      label: "See all work",
+      link: "/work",
+    });
+    expect(sectionFinished("work", { button: { label: "", link: "/work" } })).toBe(false);
+    expect(sectionFinished("work", { button: { label: "Vases", link: "/work/vases" } })).toBe(true);
+  });
+
+  it("let the categories show only on a page of its own, once a site", () => {
+    const work = { slug: "work", title: "  Our work " };
+    const site = [
+      { id: "a", type: "work", fields: { show_filter: true }, page: work },
+      { id: "b", type: "work", fields: { show_filter: false }, page: work },
+      { id: "c", type: "text", fields: { show_filter: true }, page: work },
+    ];
+    expect(showFilterProblem("", [])).toBe(SHOW_FILTER_WORDS.home);
+    expect(showFilterProblem("classes", [])).toBe(SHOW_FILTER_WORDS.classes);
+    expect(showFilterProblem("work", site, "a")).toBeNull();
+    expect(showFilterProblem("work", site, "b")).toBe(
+      "Only one work section on your site can show the categories, and the one on Our work already does: turn it off there first",
+    );
+    expect(showFilterProblem("work", site)).toMatch(/the one on Our work already/);
+    expect(showFilterProblem("work", site.slice(1))).toBeNull();
+    expect(
+      showFilterProblem("shelf", [
+        { id: "x", type: "work", fields: { show_filter: true }, page: { slug: "pots", title: "" } },
+      ]),
+    ).toMatch(/the one on \/pots already/);
+  });
+
+  it("read a category link", () => {
+    expect(categoryLinkParts("/work/vases")).toEqual({ page: "work", category: "vases" });
+    for (const not of ["/work", "/work/vases#x", "/work/vases/x", "/", "/#a", "work/vases"]) {
+      expect(categoryLinkParts(not), not).toBeNull();
+    }
+  });
+
+  it("warn where a category link goes nowhere", () => {
+    const V = "ca7e0000-0000-4000-8000-000000000001";
+    const B = "ca7e0000-0000-4000-8000-000000000002";
+    const E = "ca7e0000-0000-4000-8000-000000000003";
+    const pages = [
+      { slug: "", sections: [{ type: "work", anchor: null, fields: { show_filter: false } }] },
+      { slug: "work", sections: [{ type: "work", anchor: null, fields: { show_filter: true } }] },
+      {
+        slug: "shelf",
+        sections: [{ type: "work", anchor: null, hidden: true, fields: { show_filter: true } }],
+      },
+    ];
+    const categories = [
+      { id: V, slug: "vases" },
+      { id: B, slug: "bowls" },
+      { id: E, slug: "empty" },
+    ];
+    const pieces = [
+      { category_ids: [V.toUpperCase()], visible: true },
+      { category_ids: [B], visible: false },
+      { category_ids: [] },
+    ];
+    const target = (link: string) => categoryLinkTarget(link, pages, categories, pieces);
+    expect(target("/work/vases")).toBe("ok");
+    expect(target("/work/bowls")).toBe("empty_category");
+    expect(target("/work/empty")).toBe("empty_category");
+    expect(target("/work/mugs")).toBe("missing_category");
+    expect(target("/shelf/vases")).toBe("no_filter");
+    expect(target("/studio/vases")).toBe("missing_page");
+    expect(target("/work")).toBe("missing_page");
+    // /classes/<x> is one class's own page, never a category, page or not.
+    expect(target("/classes/wheel")).toBe("class_page");
+    expect(
+      categoryLinkTarget(
+        "/classes/vases",
+        [...pages, { slug: "classes", sections: [] }],
+        categories,
+        pieces,
+      ),
+    ).toBe("class_page");
+    expect(linkTarget("/classes/wheel", pages)).toBe("class_page");
+    expect(linkTarget("/work/vases", pages, "", { categories, pieces })).toBe("ok");
+    expect(linkTarget("/work/mugs", pages, "", { categories, pieces })).toBe("missing_category");
+    // Without her categories only the page and its filter are looked at.
+    expect(linkTarget("/work/mugs", pages)).toBe("ok");
+    expect(linkTarget("/shelf/mugs", pages)).toBe("no_filter");
+  });
+});
+
+describe("classPhotoTwice", () => {
+  it("knows a photo named twice, whatever its letters' case", () => {
+    expect(classPhotoTwice([])).toBe(false);
+    expect(classPhotoTwice([{ photo_id: "a1" }, { photo_id: "b2" }])).toBe(false);
+    expect(classPhotoTwice([{ photo_id: "a1" }, { photo_id: "b2" }, { photo_id: "A1" }])).toBe(
+      true,
+    );
   });
 });
 

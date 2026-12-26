@@ -35,7 +35,26 @@ export type DraftPiece = {
   materials: string;
   hero: boolean;
   visible: boolean;
+  /**
+   * Its categories (§4.7), ids of `website_piece_categories`, as stored.
+   * Always set by `loadPieces`; optional only so a piece made in the browser
+   * before its first save needs none.
+   */
+  category_ids?: string[];
 };
+
+/** A category of the work (§4.7), in her order. */
+export type DraftCategory = {
+  id: string;
+  position: number;
+  slug: string;
+  name: string;
+  /** '' (as loaded) or null: none. */
+  description: string | null;
+};
+
+/** One of a class's extra photos (§4.7): the photo when it is found, and its words. */
+export type DraftClassPhoto = { photo_id: string; photo: DraftPhoto | null; alt: string };
 
 export type DraftText = {
   display_name: string;
@@ -55,6 +74,8 @@ export type DraftClassExtra = {
   name: string;
   kind: "workshop" | "appointment";
   photo: DraftPhoto | null;
+  /** "More photos" (§4.7), in order, up to 12. */
+  photos: DraftClassPhoto[];
   summary: string;
   whats_included: string;
   what_to_bring: string;
@@ -158,16 +179,23 @@ async function loadPhotos(
   return photos;
 }
 
-type PieceRow = Omit<DraftPiece, "photo" | "size"> & {
+type PieceRow = Omit<DraftPiece, "photo" | "size" | "category_ids"> & {
   photo_id: string | null;
   size: number | string | null;
+  category_ids: unknown;
 };
+
+/** Ids from a stored uuid[] (anything else reads as none). */
+const idList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : [];
 
 /** Every piece of the draft, hidden ones too, in site order. */
 export async function loadPieces(supabase: Client, tenantId: string): Promise<DraftPiece[]> {
   const { data, error } = await supabase
     .from("website_pieces")
-    .select("id, position, title, photo_id, alt, year, size, size_label, materials, hero, visible")
+    .select(
+      "id, position, title, photo_id, alt, year, size, size_label, materials, hero, visible, category_ids",
+    )
     .eq("tenant_id", tenantId)
     .order("position", { ascending: true })
     .order("id", { ascending: true })
@@ -179,8 +207,9 @@ export async function loadPieces(supabase: Client, tenantId: string): Promise<Dr
     tenantId,
     rows.map((row) => row.photo_id),
   );
-  return rows.map(({ photo_id, size, ...row }) => ({
+  return rows.map(({ photo_id, size, category_ids, ...row }) => ({
     ...row,
+    category_ids: idList(category_ids),
     title: row.title ?? "",
     alt: row.alt ?? "",
     materials: row.materials ?? "",
@@ -230,22 +259,34 @@ export async function loadClassExtras(
       .order("name", { ascending: true }),
     supabase
       .from("website_class_extras")
-      .select("service_id, photo_id, summary, whats_included, what_to_bring")
+      .select("service_id, photo_id, photos, summary, whats_included, what_to_bring")
       .eq("tenant_id", tenantId),
   ]);
   if (error) throw new Error(`Could not read your class extras: ${error.message}`);
   type ExtraRow = {
     service_id: string;
     photo_id: string | null;
+    photos: unknown;
     summary: string | null;
     whats_included: string | null;
     what_to_bring: string | null;
   };
   const byService = new Map(((extras ?? []) as ExtraRow[]).map((row) => [row.service_id, row]));
+  const morePhotos = (row: ExtraRow | undefined) =>
+    (Array.isArray(row?.photos) ? row.photos : [])
+      .map((item) => plain(item))
+      .filter((item) => typeof item.photo_id === "string")
+      .map((item) => ({
+        photo_id: item.photo_id as string,
+        alt: typeof item.alt === "string" ? item.alt : "",
+      }));
   const photos = await loadPhotos(
     supabase,
     tenantId,
-    [...byService.values()].map((row) => row.photo_id),
+    [...byService.values()].flatMap((row) => [
+      row.photo_id,
+      ...morePhotos(row).map((one) => one.photo_id),
+    ]),
   );
   const list = (
     (services ?? []) as { id: string; name: string; kind: "workshop" | "appointment" }[]
@@ -256,6 +297,10 @@ export async function loadClassExtras(
       name: service.name,
       kind: service.kind,
       photo: extra?.photo_id ? (photos.get(extra.photo_id) ?? null) : null,
+      photos: morePhotos(extra).map((one) => ({
+        ...one,
+        photo: photos.get(one.photo_id) ?? null,
+      })),
       summary: extra?.summary ?? "",
       whats_included: extra?.whats_included ?? "",
       what_to_bring: extra?.what_to_bring ?? "",
@@ -601,4 +646,33 @@ export async function loadMenu(supabase: Client, tenantId: string): Promise<Draf
     ownMenu: (text.data as { own_menu?: unknown } | null)?.own_menu === true,
     items: ordered,
   };
+}
+
+/* ---------------------------------------------------------- categories -- */
+
+type CategoryRow = {
+  id: string;
+  position: number;
+  slug: string;
+  name: string | null;
+  description: string | null;
+};
+
+/** Her categories of the work (§4.7), in her order. */
+export async function loadCategories(supabase: Client, tenantId: string): Promise<DraftCategory[]> {
+  const { data, error } = await supabase
+    .from("website_piece_categories")
+    .select("id, position, slug, name, description")
+    .eq("tenant_id", tenantId)
+    .order("position", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(`Could not read your categories: ${error.message}`);
+  return ((data ?? []) as CategoryRow[]).map((row) => ({
+    id: row.id,
+    position: Number(row.position ?? 0),
+    slug: row.slug ?? "",
+    name: row.name ?? "",
+    description: row.description ?? "",
+  }));
 }
