@@ -117,18 +117,10 @@ export async function prepareSend(
     readSettings(ctx),
     readProblem(ctx),
     loadClassDates(ctx.supabase, ctx.tenant.id, ctx.tenant.timezone),
-    ctx.supabase
-      .from("subscribers")
-      .select("tags")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("status", "subscribed")
-      .neq("tags", "{}")
-      .limit(2000),
+    ctx.supabase.rpc("email_list_tags", { p_tenant_id: ctx.tenant.id, p_subscribed_only: true }),
   ]);
   const tags = new Set<string>();
-  for (const row of (tagRows.data ?? []) as { tags: string[] | null }[]) {
-    for (const tag of row.tags ?? []) tags.add(tag);
-  }
+  for (const row of (tagRows.data ?? []) as { tag: string }[]) tags.add(row.tag);
   const senderName = settings?.sender_name.trim() || ctx.tenant.name;
   return {
     setup: {
@@ -166,6 +158,8 @@ export type SendInput = {
   emailId: string;
   /** The draft made by an earlier press that didn't go through, to reuse. */
   campaignId?: string | null;
+  /** Made when the dialog opens: the same press again finds its campaign. */
+  requestKey?: string | null;
   subject: string;
   previewText: string;
   audience: Audience;
@@ -188,6 +182,7 @@ function readInput(raw: SendInput): { error: string } | { input: SendInput } {
     input: {
       emailId: String(raw?.emailId ?? ""),
       campaignId: raw?.campaignId && UUID.test(raw.campaignId) ? raw.campaignId : null,
+      requestKey: raw?.requestKey && UUID.test(raw.requestKey) ? raw.requestKey : null,
       subject,
       previewText,
       audience: audience.data,
@@ -227,7 +222,22 @@ export async function sendCampaign(
     p_preview_text: input.previewText,
     p_audience: input.audience,
     p_html: content.html,
+    p_request_key: input.requestKey ?? null,
   });
+  // Already on its way from an earlier press whose answer was lost: done.
+  const onItsWay = async (campaignId: string) => {
+    const { data } = await ctx.supabase
+      .from("email_campaigns")
+      .select("status")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("id", campaignId)
+      .maybeSingle();
+    const status = (data as { status?: string } | null)?.status;
+    return status === "scheduled" || status === "sending" || status === "sent";
+  };
+  if (saveError?.message.includes("not_a_draft") && input.campaignId) {
+    if (await onItsWay(input.campaignId)) return { id: input.campaignId };
+  }
   if (saveError || typeof id !== "string") return { error: refusal(saveError?.message) };
   const { error } = await ctx.supabase.rpc("schedule_email_campaign", {
     p_tenant_id: ctx.tenant.id,
@@ -235,6 +245,7 @@ export async function sendCampaign(
     p_at: at,
   });
   revalidatePath(`/w/${slug}/social/emails/campaigns`);
+  if (error?.message.includes("not_a_draft") && (await onItsWay(id))) return { id };
   if (error) return { error: refusal(error.message), campaignId: id };
   return { id };
 }

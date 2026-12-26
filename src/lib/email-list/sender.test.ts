@@ -38,6 +38,7 @@ function fakeDb(people: number, opts: { finishFails?: boolean; audience?: object
     from_name: "",
     from_email: "",
     reply_to: "",
+    held: false,
   };
   const settings = {
     mailing_address: "1 Mill Lane, Leeds",
@@ -101,11 +102,21 @@ function fakeDb(people: number, opts: { finishFails?: boolean; audience?: object
         }[]) {
           const s = sends.find((x) => x.id === r.id);
           if (!s || s.status !== "sending") continue;
-          s.status = r.outcome === "queued" && s.tries >= 3 ? "failed" : r.outcome;
+          // As the database does: a refused batch costs no try, and the
+          // campaign is set aside for five minutes.
+          s.status = r.outcome;
+          if (r.outcome === "queued") {
+            s.tries = Math.max(s.tries - 1, 0);
+            campaign.held = true;
+          }
           s.message_id = r.message_id;
           s.detail = r.detail;
         }
         return { data: 0, error: null };
+      }
+      case "hold_email_campaign": {
+        campaign.held = true;
+        return { data: null, error: null };
       }
     }
     throw new Error(`unexpected rpc ${fn}`);
@@ -249,10 +260,9 @@ describe("sending list campaigns", () => {
       "queued",
       "queued",
     ]);
-    // After three refusals a send is failed rather than tried for ever.
-    await drainEmailCampaigns(db.admin, deps({ fetcher: pm.fetcher, chunk: 2 }));
-    await drainEmailCampaigns(db.admin, deps({ fetcher: pm.fetcher, chunk: 2 }));
-    expect(db.sends.slice(0, 2).map((s) => s.status)).toEqual(["failed", "failed"]);
+    // A refusal costs nobody a try, and the campaign is set aside to wait.
+    expect(db.sends.every((s) => s.tries === 0)).toBe(true);
+    expect(db.campaign.held).toBe(true);
   });
 
   it("marks a batch unsure when we never heard back, and never sends it again", async () => {
@@ -319,8 +329,9 @@ describe("sending list campaigns", () => {
       await drainEmailCampaigns(db.admin, deps({ fetcher: pm.fetcher, open: async () => false })),
     ).toBe(0);
     expect(pm.posted).toHaveLength(0);
-    expect(db.rpcs).toEqual(["due_email_campaigns"]);
+    expect(db.rpcs).toEqual(["due_email_campaigns", "hold_email_campaign"]);
     expect(db.campaign.status).toBe("scheduled");
+    expect(db.campaign.held).toBe(true);
   });
 
   it("claims nothing without the link secret, an https site or a Postmark token", async () => {

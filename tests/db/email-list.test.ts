@@ -175,11 +175,15 @@ const saveSettings = (tenant: string, user: User, sender: string, address: strin
     address,
   ]);
 
-const noteDomain = (tenant: string, domain: string, dkim = true, returnPath = true) =>
-  service(
-    "select public.note_email_domain($1, $2, 42, 'pm._domainkey', 'k=rsa', 'pm-bounces', 'pm.mtasv.net', $3, $4)",
-    [tenant, domain, dkim, returnPath],
+// Postmark gives each domain its own id.
+const domainIds = new Map<string, number>();
+const noteDomain = (tenant: string, domain: string, dkim = true, returnPath = true) => {
+  if (!domainIds.has(domain)) domainIds.set(domain, 100 + domainIds.size);
+  return service(
+    "select public.note_email_domain($1, $2, $3, 'pm._domainkey', 'k=rsa', 'pm-bounces', 'pm.mtasv.net', $4, $5)",
+    [tenant, domain, domainIds.get(domain), dkim, returnPath],
   );
+};
 
 const problem = (tenant: string, user: User = alice) =>
   as<{ p: string | null }>(user, "select public.email_sending_problem($1) as p", [tenant]).then(
@@ -1004,5 +1008,87 @@ describe("audiences and campaigns", () => {
     await schedule(id, null, erin, tenantE);
     const due = await service<{ id: string }>("select id from public.due_email_campaigns(50)");
     expect(due.map((d) => d.id)).toContain(id);
+  });
+});
+
+describe("what the review asked for", () => {
+  it("a sending domain belongs to the workspace that set it up, which can come back to it", async () => {
+    await noteDomain(tenantA, "claimed-a.com");
+    // Workspace B can't take it, by name or by Postmark's id.
+    await expect(noteDomain(tenantB, "claimed-a.com")).rejects.toThrow(/domain_taken/);
+    const [{ who }] = await service<{ who: string | null }>(
+      "select public.email_domain_claimant('claimed-a.com', -1) as who",
+    );
+    expect(who).toBe(tenantA);
+    // A moves to another sender, then back: still theirs.
+    await saveSettings(tenantA, alice, "hi@elsewhere.com", "1 Main St");
+    await noteDomain(tenantA, "claimed-a.com");
+    const [{ domain }] = await owner<{ domain: string }>(
+      "select domain from public.email_list_settings where tenant_id = $1",
+      [tenantA],
+    );
+    expect(domain).toBe("claimed-a.com");
+    await expect(
+      as(alice, "select public.email_domain_claimant('claimed-a.com', -1)"),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("the same press of Send finds its campaign instead of making a second", async () => {
+    const key = "6a1d2b3c-4a5e-4f60-8b7a-1c2d3e4f5a6b";
+    const save = () =>
+      as<{ id: string }>(
+        alice,
+        "select public.save_email_campaign($1, null, null, 'News', '', '{\"kind\":\"all\"}'::jsonb, '<p>Hi</p>', $2) as id",
+        [tenantA, key],
+      ).then((r) => r[0].id);
+    const first = await save();
+    expect(await save()).toBe(first);
+    const [{ n: count }] = await owner<{ n: number }>(
+      "select count(*)::int as n from public.email_campaigns where tenant_id = $1 and request_key = $2",
+      [tenantA, key],
+    );
+    expect(count).toBe(1);
+    // Another workspace using the same key gets its own.
+    const [{ id: other }] = await as<{ id: string }>(
+      bob,
+      "select public.save_email_campaign($1, null, null, 'News', '', '{\"kind\":\"all\"}'::jsonb, '<p>Hi</p>', $2) as id",
+      [tenantB, key],
+    );
+    expect(other).not.toBe(first);
+  });
+
+  it("a sign-up never mails an address that bounced or complained", async () => {
+    for (const status of ["bounced", "complained"]) {
+      const email = `stopped-${status}@example.com`;
+      await owner(
+        "insert into public.subscribers (tenant_id, email, status, source) values ($1, $2, $3, 'manual')",
+        [tenantA, email, status],
+      );
+      const [{ r }] = await service<{ r: { status: string; send: boolean } }>(
+        "select public.list_website_signup($1, $2, '', 'web') as r",
+        [tenantA, email],
+      );
+      expect(r).toMatchObject({ status: "check_email", send: false });
+      expect((await subOf(tenantA, email))!.status).toBe(status);
+    }
+  });
+
+  it("lists every tag in use with its count, to people with Social only", async () => {
+    await as(alice, "select public.add_list_subscriber($1, 'tag1@example.com', '', $2, true)", [
+      tenantA,
+      ["Wheel", "glaze"],
+    ]);
+    const rows = await as<{ tag: string; people: number }>(
+      carol,
+      "select * from public.email_list_tags($1)",
+      [tenantA],
+    );
+    expect(rows.map((r) => r.tag)).toEqual(expect.arrayContaining(["wheel", "glaze"]));
+    await expect(
+      as(dave, "select * from public.email_list_tags($1)", [tenantA]),
+    ).rejects.toMatchObject(DENIED);
+    await expect(
+      as(bob, "select * from public.email_list_tags($1)", [tenantA]),
+    ).rejects.toMatchObject(DENIED);
   });
 });

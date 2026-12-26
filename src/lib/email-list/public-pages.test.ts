@@ -67,9 +67,13 @@ describe("signupAllowed", () => {
     expect(
       await signupAllowed(TENANT, { ip: "203.0.113.9", email: "sam@example.com" }, admin),
     ).toBe(true);
-    expect(calls.map((c) => c.args.p_kind)).toEqual(["list_signup_ip", "list_signup_email"]);
-    expect(calls[0].args.p_key).toBe(limitKey(TENANT, "203.0.113.9"));
-    expect(calls[1].args.p_key).toBe(limitKey(TENANT, "sam@example.com"));
+    expect(calls.map((c) => c.args.p_kind)).toEqual([
+      "list_signup_day",
+      "list_signup_ip",
+      "list_signup_email",
+    ]);
+    expect(calls[1].args.p_key).toBe(limitKey(TENANT, "203.0.113.9"));
+    expect(calls[2].args.p_key).toBe(limitKey(TENANT, "sam@example.com"));
     for (const c of calls) {
       expect(c.args.p_key).toMatch(/^[0-9a-f]{64}$/);
       expect(JSON.stringify(c.args)).not.toContain("sam@example.com");

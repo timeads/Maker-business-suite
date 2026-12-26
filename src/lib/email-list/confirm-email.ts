@@ -13,9 +13,9 @@ import { CONFIRM_DAYS } from "./tokens";
  * transactional stream ("outbound"), never the Broadcast one, since the
  * person asked for it.
  *
- * From the workspace's own address when its sending domain is verified;
- * otherwise from our EMAIL_FROM address with the workspace's name on it, and
- * replies going to the workspace.
+ * Only from the workspace's own address, once its sending domain is
+ * verified (sign-ups are refused before then), and with nothing the visitor
+ * typed in it.
  */
 
 export type ConfirmSender = {
@@ -28,13 +28,6 @@ export type ConfirmSender = {
 };
 
 const PLAIN_ADDRESS = /^[^\s@,;<>"]+@([^\s@,;<>"]+\.[^\s@,;<>"]+)$/;
-
-/** The address in EMAIL_FROM, which may be `Name <address>` or the address alone. */
-export function fallbackAddress(value: string | undefined): string | null {
-  const text = (value ?? "").trim();
-  const inner = /<([^<>]+)>\s*$/.exec(text)?.[1]?.trim() ?? text;
-  return PLAIN_ADDRESS.test(inner) ? inner : null;
-}
 
 /** Whether the workspace may send as itself: both records seen, and the sender on that domain. */
 export function ownDomainReady(sender: ConfirmSender | null): boolean {
@@ -58,34 +51,22 @@ export type ConfirmEmailInput = {
   workspaceName: string;
   sender: ConfirmSender | null;
   to: string;
-  /** The person's name as they typed it, if they did. */
-  name?: string;
   link: string;
-  /** EMAIL_FROM, passed in for tests. */
-  emailFrom?: string;
 };
 
 /** The message, or null when there's no address we may send it from. */
 export function confirmEmail(input: ConfirmEmailInput): OutgoingMessage | null {
   const business = input.workspaceName.trim() || "us";
   const sender = input.sender;
-  let from: string;
-  let replyTo: string | undefined;
-  if (ownDomainReady(sender)) {
-    from = fromLine(sender!.sender_name || business, sender!.sender_email);
-    replyTo = PLAIN_ADDRESS.test(sender!.reply_to) ? sender!.reply_to : undefined;
-  } else {
-    const address = fallbackAddress(input.emailFrom ?? process.env.EMAIL_FROM);
-    if (!address) return null;
-    from = fromLine(business, address);
-    const theirs = [sender?.reply_to, sender?.sender_email].find(
-      (a): a is string => typeof a === "string" && PLAIN_ADDRESS.test(a),
-    );
-    replyTo = theirs;
-  }
+  // Only ever from the workspace's own verified domain: a public form must
+  // never be a way to send mail from ours.
+  if (!ownDomainReady(sender)) return null;
+  const from = fromLine(sender!.sender_name || business, sender!.sender_email);
+  const replyTo = PLAIN_ADDRESS.test(sender!.reply_to) ? sender!.reply_to : undefined;
 
-  const firstName = (input.name ?? "").trim().split(/\s+/)[0]?.slice(0, 40) ?? "";
-  const hello = firstName ? `Hi ${firstName},` : "Hi,";
+  // Nothing the visitor typed goes in the email (not even their name), so
+  // it can't carry someone else's words to a stranger.
+  const hello = "Hi,";
   const subject = `Please confirm: news from ${business}`;
   const text = [
     hello,

@@ -140,20 +140,22 @@ export async function loadClassDates(
       service_name: service?.name ?? "",
     };
   });
-  const { data: bookings, error: bookingsError } = await supabase
-    .from("bookings")
-    .select("session_id")
-    .eq("tenant_id", tenantId)
-    .eq("status", "confirmed")
-    .in(
-      "session_id",
-      rows.map((r) => r.id),
-    )
-    .limit(20000);
-  if (bookingsError) return [];
+  // Read a page at a time: the API answers at most 1000 rows per request.
   const booked = new Map<string, number>();
-  for (const b of (bookings ?? []) as { session_id: string }[]) {
-    booked.set(b.session_id, (booked.get(b.session_id) ?? 0) + 1);
+  const ids = rows.map((r) => r.id);
+  for (let start = 0; start < 50_000; start += 1000) {
+    const { data: bookings, error: bookingsError } = await supabase
+      .from("bookings")
+      .select("session_id")
+      .eq("tenant_id", tenantId)
+      .eq("status", "confirmed")
+      .in("session_id", ids)
+      .order("id", { ascending: true })
+      .range(start, start + 999);
+    if (bookingsError) return [];
+    const page = (bookings ?? []) as { session_id: string }[];
+    for (const b of page) booked.set(b.session_id, (booked.get(b.session_id) ?? 0) + 1);
+    if (page.length < 1000) break;
   }
   return classDateChoices(rows, booked, zone, now);
 }

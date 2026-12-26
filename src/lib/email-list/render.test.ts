@@ -114,7 +114,7 @@ describe("loadClassDates", () => {
         const call: Call = { table, filters: [] };
         calls.push(call);
         const chain: Record<string, unknown> = {};
-        for (const name of ["select", "eq", "is", "gte", "lte", "order", "limit", "in"]) {
+        for (const name of ["select", "eq", "is", "gte", "lte", "order", "limit", "in", "range"]) {
           chain[name] = (...args: unknown[]) => {
             call.filters.push([name, ...args]);
             return chain;

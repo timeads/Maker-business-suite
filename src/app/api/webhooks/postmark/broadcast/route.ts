@@ -51,7 +51,7 @@ const scalar = (v: unknown) =>
 function eventId(payload: Record<string, unknown>): string | null {
   const type = payload.RecordType;
   const messageId = payload.MessageID;
-  if (typeof type !== "string" || !(type in WHEN)) return null;
+  if (typeof type !== "string" || !Object.hasOwn(WHEN, type)) return null;
   if (typeof messageId !== "string" || !messageId) return null;
   const own = typeof payload.ID === "number" || typeof payload.ID === "string" ? payload.ID : "";
   const at = payload[WHEN[type]];
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Malformed event" }, { status: 400 });
   }
   const event = payload as Record<string, unknown>;
-  if (typeof event.RecordType === "string" && !(event.RecordType in WHEN)) {
+  if (typeof event.RecordType === "string" && !Object.hasOwn(WHEN, event.RecordType)) {
     // A kind we don't use (Inbound, say): nothing to do, and no retries.
     return Response.json({ received: true, ignored: true });
   }

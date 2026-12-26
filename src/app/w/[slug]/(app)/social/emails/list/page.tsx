@@ -19,9 +19,6 @@ import { AddPerson, ImportPeople, PeopleTable, type PersonRow } from "./forms";
 
 export const metadata: Metadata = { title: "Your list" };
 
-/** How many people's tags are read to offer the tag filter. */
-const TAG_SCAN = 5000;
-
 /**
  * Social → Emails → Your list: everyone the workspace can email, how they
  * joined and where they stand. Teammates with Social can look; owners and
@@ -65,19 +62,12 @@ export default async function YourListPage({
     await Promise.all([
       Promise.all(SUBSCRIBER_STATUSES.map(count)),
       list.order("created_at", { ascending: false }).range(from, to),
-      supabase
-        .from("subscribers")
-        .select("tags")
-        .eq("tenant_id", tenant.id)
-        .neq("tags", "{}")
-        .limit(TAG_SCAN),
+      supabase.rpc("email_list_tags", { p_tenant_id: tenant.id }),
       supabase.rpc("email_sending_problem", { p_tenant_id: tenant.id }),
     ]);
   const byStatus = Object.fromEntries(counts) as Record<SubscriberStatus, number>;
   const total = counts.reduce((sum, [, n]) => sum + n, 0);
-  const tags = [
-    ...new Set(((tagRows ?? []) as { tags: string[] }[]).flatMap((row) => row.tags)),
-  ].sort();
+  const tags = ((tagRows ?? []) as { tag: string }[]).map((row) => row.tag);
   if (query.tag && !tags.includes(query.tag)) tags.unshift(query.tag);
   const pages = Math.max(1, Math.ceil((matching ?? 0) / LIST_PAGE_SIZE));
   const day = new Intl.DateTimeFormat("en-US", {

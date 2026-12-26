@@ -8,10 +8,10 @@ import {
   returnToKeepingFragment,
   senderSettings,
   signupAllowed,
+  trustedVisitor,
   websiteSignup,
 } from "@/lib/email-list/public-pages";
 import { confirmToken, confirmUrl, linkSecret } from "@/lib/email-list/tokens";
-import { visitorAddress } from "@/lib/helpdesk/help-centre-server";
 import { getSiteUrl } from "@/lib/site-url";
 import { emailSchema } from "@/lib/validation";
 
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (!(await signupAllowed(tenant.id, { ip: visitorAddress(request.headers), email }))) {
+    if (!(await signupAllowed(tenant.id, { ip: trustedVisitor(request.headers), email }))) {
       return answer({ ok: false, error: "busy" });
     }
 
@@ -162,7 +162,6 @@ export async function POST(request: Request) {
         workspaceName: tenant.name,
         sender: await senderSettings(tenant.id),
         to: email,
-        name,
         link: confirmUrl(site, confirmToken(tenant.id, result.subscriberId, secret)),
       });
       if (sent.outcome === "failed" || sent.outcome === "retry") {

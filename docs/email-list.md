@@ -108,5 +108,9 @@ list as bookings), honeypot `website` (must be empty).
   `#fragment`.
 - With `Accept: application/json`: `{ok: true, status: "check_email" | "subscribed"}`
   or `{ok: false, error}`, CORS for the allowed origins only.
-- Rate-limited per IP and per address. Only "check_email" or "subscribed" is
-  ever told.
+- Rate-limited per visitor, per address and per workspace per day. Only
+  "check_email" or "subscribed" is ever told.
+- Sign-ups are refused ("failed") until the workspace's own domain is
+  verified and its postal address set: the confirmation email only ever
+  comes from the workspace's own domain, and carries nothing the visitor
+  typed.

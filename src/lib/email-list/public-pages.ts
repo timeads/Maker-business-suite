@@ -45,7 +45,12 @@ export function returnToKeepingFragment(
 
 export type ListWorkspace = { id: string; name: string; slug: string };
 
-/** The workspace behind a sign-up form, or null when there's none or its Social tool is closed. */
+/**
+ * The workspace behind a sign-up form, or null when there's none, its Social
+ * tool is closed, or it can't send yet. Sign-ups wait for the workspace's own
+ * verified domain, so every confirmation email comes from that domain and
+ * never from ours.
+ */
 export async function findListWorkspace(
   slug: string,
   admin: SupabaseClient = getAdminClient(),
@@ -58,8 +63,21 @@ export async function findListWorkspace(
     .maybeSingle();
   const tenant = data as ListWorkspace | null;
   if (!tenant) return null;
-  return (await moduleOpen(tenant.id, "social", admin)) ? tenant : null;
+  if (!(await moduleOpen(tenant.id, "social", admin))) return null;
+  const { data: problem, error } = await admin.rpc("email_sending_problem", {
+    p_tenant_id: tenant.id,
+  });
+  return !error && problem === null ? tenant : null;
 }
+
+/**
+ * The visitor's address as our host's edge saw it: the LAST entry of
+ * X-Forwarded-For, which the edge appends (earlier entries are whatever the
+ * visitor sent). Empty when there's none.
+ */
+export const trustedVisitor = (headers: { get(name: string): string | null }): string =>
+  (headers.get("x-forwarded-for") ?? "").split(",").pop()?.trim().slice(0, 60) ||
+  (headers.get("x-real-ip") ?? "").trim().slice(0, 60);
 
 /** A workspace's name, for the confirm page. */
 async function workspaceName(tenantId: string, admin: SupabaseClient): Promise<string | null> {
@@ -72,6 +90,8 @@ async function workspaceName(tenantId: string, admin: SupabaseClient): Promise<s
 export const SIGNUP_LIMITS = {
   ip: { kind: "list_signup_ip", limit: 10, seconds: 3600 },
   email: { kind: "list_signup_email", limit: 5, seconds: 3600 },
+  // However many visitors: a form can't be used to mail the world.
+  workspace: { kind: "list_signup_day", limit: 500, seconds: 86400 },
 } as const;
 
 /** A fingerprint for the counter (sha256, hex): never the raw address. */
@@ -89,6 +109,7 @@ export async function signupAllowed(
   admin: SupabaseClient = getAdminClient(),
 ): Promise<boolean> {
   const checks: [keyof typeof SIGNUP_LIMITS, string][] = [];
+  checks.push(["workspace", "all"]);
   if (who.ip) checks.push(["ip", who.ip]);
   checks.push(["email", who.email]);
   for (const [which, value] of checks) {

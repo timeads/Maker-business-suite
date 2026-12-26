@@ -52,7 +52,11 @@ function wordsFor(error: unknown): string {
   return UNREACHABLE;
 }
 
-async function note(admin: SupabaseClient, tenantId: string, d: PostmarkDomain): Promise<boolean> {
+async function note(
+  admin: SupabaseClient,
+  tenantId: string,
+  d: PostmarkDomain,
+): Promise<boolean | "taken"> {
   const { error } = await admin.rpc("note_email_domain", {
     p_tenant_id: tenantId,
     p_domain: d.name,
@@ -64,6 +68,7 @@ async function note(admin: SupabaseClient, tenantId: string, d: PostmarkDomain):
     p_dkim_verified: d.dkimVerified,
     p_return_path_verified: d.returnPathVerified,
   });
+  if (error?.message.includes("domain_taken")) return "taken";
   if (error) console.error(`Could not note sending domain: ${error.message}`);
   return !error;
 }
@@ -84,25 +89,18 @@ async function readMine(admin: SupabaseClient, tenantId: string): Promise<Mine |
   );
 }
 
-/**
- * Whether another workspace already has this Postmark domain. This looks
- * across workspaces on purpose (it's the uniqueness check) and reads only
- * whether such a row exists, nothing of its contents.
- */
-async function heldByAnother(
+/** Which workspace set this domain up on our Postmark account, or null. */
+async function claimant(
   admin: SupabaseClient,
-  tenantId: string,
   domain: string,
   postmarkId: number,
-): Promise<boolean> {
-  const { data, error } = await admin
-    .from("email_list_settings")
-    .select("tenant_id")
-    .or(`domain.eq.${domain},postmark_domain_id.eq.${postmarkId}`)
-    .neq("tenant_id", tenantId)
-    .limit(1);
+): Promise<string | null> {
+  const { data, error } = await admin.rpc("email_domain_claimant", {
+    p_domain: domain,
+    p_postmark_domain_id: postmarkId,
+  });
   if (error) throw new Error(`Could not check the domain: ${error.message}`);
-  return (data ?? []).length > 0;
+  return typeof data === "string" ? data : null;
 }
 
 export async function setUpSendingDomain(
@@ -130,21 +128,20 @@ export async function setUpSendingDomain(
   const returnPath = `pm-bounces.${domain}`;
 
   try {
-    const mine = await readMine(admin, tenantId);
     let found = await findDomain(domain, fetcher);
     if (found) {
-      const ours = mine?.postmark_domain_id === found.id;
-      if (!ours) {
-        if (await heldByAnother(admin, tenantId, domain, found.id))
-          return { ok: false, words: TAKEN };
-        // On the account and verified, but no workspace set it up here:
-        // something else uses it. Proving control would need new DNS
-        // records Postmark can't issue for an existing domain.
-        if (found.dkimVerified || found.returnPathVerified) return { ok: false, words: TAKEN };
+      const who = await claimant(admin, domain, found.id);
+      if (who && who !== tenantId) return { ok: false, words: TAKEN };
+      // On the account and verified, but no workspace set it up here:
+      // something else uses it (our own mail, say). Proving control would
+      // need new DNS records Postmark can't issue for an existing domain.
+      if (!who && (found.dkimVerified || found.returnPathVerified)) {
+        return { ok: false, words: TAKEN };
       }
       if (!found.returnPathHost) found = await setReturnPath(found.id, returnPath, fetcher);
     } else {
-      if (await heldByAnother(admin, tenantId, domain, -1)) return { ok: false, words: TAKEN };
+      const who = await claimant(admin, domain, -1);
+      if (who && who !== tenantId) return { ok: false, words: TAKEN };
       try {
         found = await createDomain(domain, returnPath, fetcher);
       } catch (error) {
@@ -158,7 +155,9 @@ export async function setUpSendingDomain(
       }
     }
     if (found.name !== domain) return { ok: false, words: UNREACHABLE };
-    return (await note(admin, tenantId, found)) ? { ok: true } : { ok: false, words: NOT_SAVED };
+    const noted = await note(admin, tenantId, found);
+    if (noted === "taken") return { ok: false, words: TAKEN };
+    return noted ? { ok: true } : { ok: false, words: NOT_SAVED };
   } catch (error) {
     return { ok: false, words: wordsFor(error) };
   }
@@ -183,7 +182,9 @@ export async function checkSendingDomain(
         words: "Your sending domain has changed. Set it up again, then check it.",
       };
     }
-    if (!(await note(admin, tenantId, d))) return { ok: false, words: NOT_SAVED };
+    const noted = await note(admin, tenantId, d);
+    if (noted === "taken") return { ok: false, words: TAKEN };
+    if (!noted) return { ok: false, words: NOT_SAVED };
     return { ok: true, verified: d.dkimVerified && d.returnPathVerified };
   } catch (error) {
     return { ok: false, words: wordsFor(error) };

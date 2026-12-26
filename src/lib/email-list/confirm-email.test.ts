@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmEmail, fallbackAddress, ownDomainReady, type ConfirmSender } from "./confirm-email";
+import { confirmEmail, ownDomainReady, type ConfirmSender } from "./confirm-email";
 
 const LINK = "https://suite.example/subscribe/confirm/c.abc";
 const verified: ConfirmSender = {
@@ -17,9 +17,7 @@ describe("confirmEmail", () => {
       workspaceName: "Tiernan",
       sender: verified,
       to: "sam@example.com",
-      name: "Sam Potter",
       link: LINK,
-      emailFrom: "Maker Business Suite <hello@suite.example>",
     })!;
     expect(message.from).toBe('"Tiernan Alexander" <hello@tiernanalexander.com>');
     expect(message.replyTo).toBeUndefined();
@@ -28,77 +26,48 @@ describe("confirmEmail", () => {
     expect(message.trackOpens).toBe(false);
     expect(message.trackClicks).toBe(false);
     expect(message.subject).toBe("Please confirm: news from Tiernan");
-    expect(message.text).toContain("Hi Sam,");
+    expect(message.text.startsWith("Hi,")).toBe(true);
     expect(message.text).toContain("Tap to confirm you'd like news from Tiernan:");
     expect(message.text).toContain(LINK);
     expect(message.text).toContain("If you didn't ask, ignore this and you won't hear from us.");
     expect(message.html).toContain(`href="${LINK}"`);
   });
 
-  it("falls back to our address with the workspace's name, replies going to the workspace", () => {
+  it("sends replies to the workspace's reply-to when it has one", () => {
+    const message = confirmEmail({
+      workspaceName: "Tiernan",
+      sender: { ...verified, reply_to: "hello@tiernanalexander.com" },
+      to: "sam@example.com",
+      link: LINK,
+    })!;
+    expect(message.replyTo).toBe("hello@tiernanalexander.com");
+  });
+
+  it("has nothing to send without the workspace's own verified domain: never our address", () => {
     for (const sender of [
+      null,
       { ...verified, dkim_verified: false },
       { ...verified, return_path_verified: false },
       { ...verified, sender_email: "hello@gmail.com" },
     ]) {
-      const message = confirmEmail({
-        workspaceName: "Tiernan",
-        sender,
-        to: "sam@example.com",
-        link: LINK,
-        emailFrom: "Maker Business Suite <hello@suite.example>",
-      })!;
-      expect(message.from).toBe('"Tiernan" <hello@suite.example>');
-      expect(message.replyTo).toBe(sender.sender_email);
-      expect(message.stream).toBe("outbound");
+      expect(confirmEmail({ workspaceName: "T", sender, to: "a@b.co", link: LINK })).toBeNull();
     }
-    const replyTo = confirmEmail({
-      workspaceName: "Tiernan",
-      sender: { ...verified, dkim_verified: false, reply_to: "studio@tiernanalexander.com" },
-      to: "sam@example.com",
-      link: LINK,
-      emailFrom: "hello@suite.example",
-    })!;
-    expect(replyTo.replyTo).toBe("studio@tiernanalexander.com");
-    const none = confirmEmail({
-      workspaceName: "Tiernan",
-      sender: null,
-      to: "sam@example.com",
-      link: LINK,
-      emailFrom: "hello@suite.example",
-    })!;
-    expect(none.from).toBe('"Tiernan" <hello@suite.example>');
-    expect(none.replyTo).toBeUndefined();
-    expect(none.text.startsWith("Hi,")).toBe(true);
-  });
-
-  it("has nothing to send from without EMAIL_FROM or a verified domain", () => {
-    expect(
-      confirmEmail({ workspaceName: "T", sender: null, to: "a@b.co", link: LINK, emailFrom: "" }),
-    ).toBeNull();
   });
 
   it("keeps the workspace's name out of the HTML as markup", () => {
     const message = confirmEmail({
       workspaceName: "Clay & <Co>",
-      sender: null,
+      sender: { ...verified, sender_name: "" },
       to: "a@b.co",
       link: LINK,
-      emailFrom: "hello@suite.example",
     })!;
     expect(message.html).toContain("Clay &amp; &lt;Co&gt;");
     expect(message.html).not.toContain("<Co>");
-    expect(message.from).toBe('"Clay & Co" <hello@suite.example>');
+    expect(message.from).toBe('"Clay & Co" <hello@tiernanalexander.com>');
   });
 });
 
-describe("the sender checks", () => {
-  it("reads EMAIL_FROM either way it's written", () => {
-    expect(fallbackAddress("Suite <hi@suite.example>")).toBe("hi@suite.example");
-    expect(fallbackAddress("hi@suite.example")).toBe("hi@suite.example");
-    expect(fallbackAddress("not an address")).toBeNull();
-    expect(fallbackAddress(undefined)).toBeNull();
-  });
+describe("the sender check", () => {
   it("needs both records and the sender on the domain", () => {
     expect(ownDomainReady(verified)).toBe(true);
     expect(ownDomainReady({ ...verified, domain: "" })).toBe(false);

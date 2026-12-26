@@ -175,8 +175,16 @@ export async function drainEmailCampaigns(
   for (const due of (data ?? []) as Due[]) {
     if (batches >= maxBatches) break;
     // A workspace whose Social tool is closed (plan ended, tool switched
-    // off) keeps its campaign as it is until the tool is open again.
-    if (!(await open(due.tenant_id, admin))) continue;
+    // off) keeps its campaign as it is until the tool is open again; it is
+    // set aside for an hour so it never crowds out the others.
+    if (!(await open(due.tenant_id, admin))) {
+      const { error: holdError } = await admin.rpc("hold_email_campaign", {
+        p_campaign_id: due.id,
+        p_seconds: 3600,
+      });
+      if (holdError) console.error(`Could not set campaign ${due.id} aside: ${holdError.message}`);
+      continue;
+    }
 
     if (due.status === "scheduled") {
       const { data: status, error: startError } = await admin.rpc("start_email_campaign", {

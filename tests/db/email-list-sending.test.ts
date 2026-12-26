@@ -263,7 +263,7 @@ describe("sends we lose track of", () => {
     expect((await sends(id)).find((r) => r.id === lost.id)!.status).toBe("unsure");
   });
 
-  it("a refused batch goes back three times at most, then is failed", async () => {
+  it("a refused batch goes back without costing a try, and the campaign waits", async () => {
     const waiting = (await sends(id)).filter((r) => r.status === "sending");
     expect(waiting.length).toBe(3);
     const [back, ...rest] = waiting;
@@ -271,23 +271,44 @@ describe("sends we lose track of", () => {
     expect(await finish([{ id: back.id, outcome: "queued" }])).toBe(1);
     expect((await sends(id)).find((r) => r.id === back.id)).toMatchObject({
       status: "queued",
-      tries: 1,
+      tries: 0,
     });
-    for (const tries of [2, 3]) {
+    // Set aside for five minutes: the worker doesn't see it meanwhile.
+    const listed = await service<{ id: string }>("select id from public.due_email_campaigns(50)");
+    expect(listed.map((r) => r.id)).not.toContain(id);
+    // However often Postmark refuses, nobody's send is used up.
+    for (let i = 0; i < 5; i++) {
       const [again] = await claim(id, 10);
       expect(again.id).toBe(back.id);
       await finish([{ id: again.id, outcome: "queued" }]);
-      const row = (await sends(id)).find((r) => r.id === back.id)!;
-      expect(row.tries).toBe(tries);
-      expect(row.status).toBe(tries < 3 ? "queued" : "failed");
     }
+    expect((await sends(id)).find((r) => r.id === back.id)).toMatchObject({
+      status: "queued",
+      tries: 0,
+    });
+    const [last] = await claim(id, 10);
+    await finish([{ id: last.id, outcome: "sent", message_id: "msg-u-last" }]);
     expect(await claim(id, 10)).toEqual([]);
     expect((await campaign(id)).status).toBe("sent");
     const [{ f }] = await service<{ f: Record<string, number> }>(
       "select public.email_campaign_figures($1, $2) as f",
       [tenantA, id],
     );
-    expect(f).toMatchObject({ total: 4, sent: 2, unsure: 1, failed: 1, waiting: 0 });
+    expect(f).toMatchObject({ total: 4, sent: 3, unsure: 1, failed: 0, waiting: 0 });
+  });
+
+  it("a campaign set aside by the worker isn't due until its time comes", async () => {
+    const other = await due({ kind: "all" });
+    await service("select public.hold_email_campaign($1, 3600)", [other]);
+    const listed = await service<{ id: string }>("select id from public.due_email_campaigns(50)");
+    expect(listed.map((r) => r.id)).not.toContain(other);
+    await db.query(
+      "update public.email_campaigns set next_attempt_at = now() - interval '1 second' where id = $1",
+      [other],
+    );
+    const again = await service<{ id: string }>("select id from public.due_email_campaigns(50)");
+    expect(again.map((r) => r.id)).toContain(other);
+    await db.query("update public.email_campaigns set status = 'canceled' where id = $1", [other]);
   });
 
   it("an outcome it doesn't know changes nothing", async () => {

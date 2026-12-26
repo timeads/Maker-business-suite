@@ -183,8 +183,33 @@ revoke all on function public.save_email_list_settings(uuid, text, text, text, t
 grant execute on function public.save_email_list_settings(uuid, text, text, text, text, boolean, boolean)
   to authenticated;
 
+-- Which workspace set up each sending domain on our Postmark account. The
+-- first to set one up keeps it, even after moving to another sender, so it
+-- can come back to it and nobody else can take it over (a domain on one
+-- account can send for anyone on it).
+create table private.email_sending_domains (
+  postmark_domain_id bigint primary key,
+  domain text not null unique check (domain = lower(domain)),
+  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  claimed_at timestamptz not null default now()
+);
+revoke all on private.email_sending_domains from public, anon, authenticated;
+
+-- Who set up a domain (by Postmark's id or by name), or null. Server only.
+create function public.email_domain_claimant(p_domain text, p_postmark_domain_id bigint)
+returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select d.tenant_id from private.email_sending_domains d
+  where d.postmark_domain_id = p_postmark_domain_id or d.domain = lower(btrim(coalesce(p_domain, '')))
+  limit 1
+$$;
+revoke all on function public.email_domain_claimant(text, bigint) from public, anon, authenticated;
+grant execute on function public.email_domain_claimant(text, bigint) to service_role;
+
 -- What Postmark's API said about the sending domain. Server only: the app
 -- checks the person is an owner or admin, asks Postmark, then writes this.
+-- Refuses ('domain_taken') a domain another workspace set up.
 create function public.note_email_domain(
   p_tenant_id uuid,
   p_domain text,
@@ -199,10 +224,22 @@ create function public.note_email_domain(
 returns void
 language plpgsql security definer set search_path = ''
 as $$
+declare
+  v_domain text := lower(btrim(coalesce(p_domain, '')));
 begin
+  if p_postmark_domain_id is not null and v_domain <> '' then
+    insert into private.email_sending_domains (postmark_domain_id, domain, tenant_id)
+    values (p_postmark_domain_id, v_domain, p_tenant_id)
+    on conflict do nothing;
+    if exists (select 1 from private.email_sending_domains d
+               where (d.postmark_domain_id = p_postmark_domain_id or d.domain = v_domain)
+                 and d.tenant_id <> p_tenant_id) then
+      raise exception 'domain_taken' using errcode = 'P0001';
+    end if;
+  end if;
   perform private.email_list_settings_of(p_tenant_id);
   update public.email_list_settings s
-  set domain = lower(btrim(coalesce(p_domain, ''))),
+  set domain = v_domain,
       postmark_domain_id = p_postmark_domain_id,
       dkim_host = left(coalesce(p_dkim_host, ''), 300),
       dkim_value = left(coalesce(p_dkim_value, ''), 2000),
@@ -281,15 +318,16 @@ revoke all on function private.clean_tags(text[]) from public;
 -- website sign-up, whose booking counts as their yes. Never re-adds someone
 -- who unsubscribed, bounced or complained.
 create function private.list_add_booker(
-  p_tenant_id uuid, p_email text, p_name text, p_source text, p_at timestamptz)
+  p_tenant_id uuid, p_email text, p_name text, p_source text, p_at timestamptz,
+  p_text text default null)
 returns boolean
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_email text := private.plain_email(p_email);
-  v_text text := case when p_source = 'eventbrite'
-    then 'Booked a class through Eventbrite.'
-    else 'Booked a class. The booking page said: "We''ll also send you occasional news. Unsubscribe any time."' end;
+  v_text text := left(coalesce(p_text, case when p_source = 'eventbrite'
+    then 'Booked a class through Eventbrite while "Add people who book to my list" was on.'
+    else 'Booked a class online while "Add people who book to my list" was on; our booking pages say: "We''ll also send you occasional news. Unsubscribe any time."' end), 500);
 begin
   if v_email is null or not exists (
       select 1 from public.email_list_settings s
@@ -309,7 +347,7 @@ begin
   return found;
 end;
 $$;
-revoke all on function private.list_add_booker(uuid, text, text, text, timestamptz) from public;
+revoke all on function private.list_add_booker(uuid, text, text, text, timestamptz, text) from public;
 
 -- Which bookings put a person on the list: confirmed, made online (our pages
 -- or the business's website) or through Eventbrite; not one added by hand,
@@ -383,6 +421,7 @@ as $$
 declare
   v_added int := 0;
   v_row record;
+  v_who text := (select u.email from auth.users u where u.id = (select auth.uid()));
 begin
   perform private.require_manager(p_tenant_id);
   perform private.require_tool(p_tenant_id, 'social');
@@ -400,7 +439,11 @@ begin
       order by private.plain_email(b.customer_email), coalesce(b.confirmed_at, b.created_at)
     loop
       if private.list_add_booker(p_tenant_id, v_row.customer_email, v_row.customer_name,
-                                 v_row.source, v_row.at) then
+                                 v_row.source, v_row.at,
+                                 'Booked a class before the list was switched on (' ||
+                                 case when v_row.source = 'eventbrite' then 'through Eventbrite' else 'online' end ||
+                                 '); added by ' || coalesce(v_who, 'a teammate') ||
+                                 ' when turning on "Add people who book to my list".') then
         v_added := v_added + 1;
       end if;
     end loop;
@@ -454,7 +497,11 @@ begin
         consent_at = case when s.status = 'pending' then excluded.consent_at else s.consent_at end,
         consent_text = case when s.status = 'pending' then excluded.consent_text else s.consent_text end,
         updated_at = now()
+    where not private.list_stopped(s.status)
   returning s.id into v_id;
+  if v_id is null then
+    raise exception 'they_stopped' using errcode = 'P0001';
+  end if;
   return v_id;
 end;
 $$;
@@ -558,6 +605,27 @@ $$;
 revoke all on function public.import_list_subscribers(uuid, jsonb, text[], boolean, text, boolean) from public, anon;
 grant execute on function public.import_list_subscribers(uuid, jsonb, text[], boolean, text, boolean) to authenticated;
 
+-- Every tag in use, with how many people have it (p_subscribed_only: only
+-- subscribed people), for the tag pickers.
+create function public.email_list_tags(p_tenant_id uuid, p_subscribed_only boolean default false)
+returns table (tag text, people integer)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  perform private.require_tool(p_tenant_id, 'social');
+  return query
+  select t, count(*)::int
+  from public.subscribers s, unnest(s.tags) t
+  where s.tenant_id = p_tenant_id
+    and (not coalesce(p_subscribed_only, false) or s.status = 'subscribed')
+  group by t
+  order by t
+  limit 500;
+end;
+$$;
+revoke all on function public.email_list_tags(uuid, boolean) from public, anon;
+grant execute on function public.email_list_tags(uuid, boolean) to authenticated;
+
 -- Adds and takes off tags for several people at once.
 create function public.tag_list_subscribers(
   p_tenant_id uuid, p_ids uuid[], p_add text[], p_remove text[])
@@ -571,7 +639,7 @@ begin
   perform private.require_tool(p_tenant_id, 'social');
   update public.subscribers s
   set tags = private.clean_tags(
-        array(select t from unnest(s.tags || coalesce(p_add, '{}')) t
+        array(select t from unnest(private.clean_tags(s.tags || coalesce(p_add, '{}'))) t
               where t <> all (private.clean_tags(p_remove)))),
       updated_at = now()
   where s.tenant_id = p_tenant_id and s.id = any (coalesce(p_ids, '{}'));
@@ -664,7 +732,9 @@ begin
   if v_row.status = 'subscribed' then
     return jsonb_build_object('status', 'subscribed', 'subscriber_id', v_row.id, 'send', false);
   end if;
-  v_send := v_row.confirm_sent_at is null or v_row.confirm_sent_at < now() - interval '10 minutes';
+  -- Never mail an address that bounced or complained; they're told the same.
+  v_send := v_row.status not in ('bounced', 'complained')
+    and (v_row.confirm_sent_at is null or v_row.confirm_sent_at < now() - interval '10 minutes');
   if v_send then
     update public.subscribers s set confirm_sent_at = now() where s.id = v_row.id;
   end if;
@@ -731,6 +801,12 @@ create table public.email_campaigns (
   -- A few plain words when it couldn't go (shown to the team).
   problem text not null default '' check (char_length(problem) <= 300),
   recipient_count integer,
+  -- One press of "Send now" / "Schedule": a retried press finds this campaign
+  -- instead of making a second one.
+  request_key uuid,
+  -- The worker leaves the campaign alone until then (the mail service refused
+  -- a whole batch, or the workspace's Social tool isn't open).
+  next_attempt_at timestamptz,
   started_at timestamptz,
   finished_at timestamptz,
   canceled_at timestamptz,
@@ -739,6 +815,8 @@ create table public.email_campaigns (
   updated_at timestamptz not null default now()
 );
 create index email_campaigns_tenant_idx on public.email_campaigns (tenant_id, created_at desc);
+create unique index email_campaigns_request_idx on public.email_campaigns (tenant_id, request_key)
+  where request_key is not null;
 create index email_campaigns_due_idx on public.email_campaigns (scheduled_at)
   where status in ('scheduled', 'sending');
 alter table public.email_campaigns enable row level security;
@@ -881,7 +959,7 @@ grant execute on function public.email_audience_count(uuid, jsonb) to authentica
 -- the designed email to send (the server renders it from the email).
 create function public.save_email_campaign(
   p_tenant_id uuid, p_campaign_id uuid, p_email_id uuid, p_subject text, p_preview_text text,
-  p_audience jsonb, p_html text)
+  p_audience jsonb, p_html text, p_request_key uuid default null)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -902,14 +980,23 @@ begin
   if coalesce(p_html, '') = '' or octet_length(p_html) > 1048576 then
     raise exception 'bad_html' using errcode = '22023';
   end if;
+  if p_campaign_id is null and p_request_key is not null then
+    select c.id into v_id from public.email_campaigns c
+    where c.tenant_id = p_tenant_id and c.request_key = p_request_key;
+    if v_id is not null then
+      -- The same press again: that campaign, whatever became of it.
+      return v_id;
+    end if;
+  end if;
   if p_campaign_id is null then
     if (select count(*) from public.email_campaigns c where c.tenant_id = p_tenant_id) >= 5000 then
       raise exception 'too_many_campaigns' using errcode = 'P0001';
     end if;
     insert into public.email_campaigns
-      (tenant_id, email_id, subject, preview_text, audience, html, created_by)
+      (tenant_id, email_id, subject, preview_text, audience, html, created_by, request_key)
     values (p_tenant_id, p_email_id, left(btrim(p_subject), 200),
-            left(btrim(coalesce(p_preview_text, '')), 200), v_audience, p_html, auth.uid())
+            left(btrim(coalesce(p_preview_text, '')), 200), v_audience, p_html, auth.uid(),
+            p_request_key)
     returning id into v_id;
     return v_id;
   end if;
@@ -925,8 +1012,8 @@ begin
   return v_id;
 end;
 $$;
-revoke all on function public.save_email_campaign(uuid, uuid, uuid, text, text, jsonb, text) from public, anon;
-grant execute on function public.save_email_campaign(uuid, uuid, uuid, text, text, jsonb, text) to authenticated;
+revoke all on function public.save_email_campaign(uuid, uuid, uuid, text, text, jsonb, text, uuid) from public, anon;
+grant execute on function public.save_email_campaign(uuid, uuid, uuid, text, text, jsonb, text, uuid) to authenticated;
 
 -- "Send now" (p_at null) or "Schedule". Refused until sending is set up.
 -- A schedule in the past is refused; "now" is due at once.
@@ -1021,12 +1108,26 @@ language sql stable security definer set search_path = ''
 as $$
   select c.id, c.tenant_id, c.status
   from public.email_campaigns c
-  where (c.status = 'scheduled' and c.scheduled_at <= now()) or c.status = 'sending'
+  where ((c.status = 'scheduled' and c.scheduled_at <= now()) or c.status = 'sending')
+    and (c.next_attempt_at is null or c.next_attempt_at <= now())
   order by c.scheduled_at nulls first
   limit greatest(1, least(coalesce(p_limit, 5), 50))
 $$;
 revoke all on function public.due_email_campaigns(integer) from public, anon, authenticated;
 grant execute on function public.due_email_campaigns(integer) to service_role;
+
+-- The worker leaves a campaign alone for a while (its workspace's Social
+-- tool isn't open, say), so it never crowds out the others.
+create function public.hold_email_campaign(p_campaign_id uuid, p_seconds integer)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.email_campaigns c
+  set next_attempt_at = now() + make_interval(secs => greatest(60, least(coalesce(p_seconds, 3600), 86400)))
+  where c.id = p_campaign_id and c.status in ('scheduled', 'sending')
+$$;
+revoke all on function public.hold_email_campaign(uuid, integer) from public, anon, authenticated;
+grant execute on function public.hold_email_campaign(uuid, integer) to service_role;
 
 -- Starts a due campaign: checks sending is still set up (else back to draft
 -- with the problem), fixes the sender, and writes one queued send per
@@ -1138,7 +1239,8 @@ grant execute on function public.claim_email_campaign_sends(uuid, integer) to se
 -- p_results = [{"id": uuid, "outcome": "sent"|"failed"|"unsure"|"queued", "message_id": text, "detail": text}].
 -- "queued" puts a send back for later, ONLY for a batch the mail service
 -- plainly took none of (it answered with an error for the whole request, or
--- we never reached it); after three tries it is failed instead. A send we
+-- we never reached it): no try is counted and the campaign waits five
+-- minutes. A send we
 -- asked about and never heard back on is "unsure", never "queued".
 -- Only a send still marked sending changes.
 create function public.finish_email_campaign_sends(p_results jsonb)
@@ -1152,14 +1254,22 @@ begin
     raise exception 'bad_results' using errcode = '22023';
   end if;
   update public.email_campaign_sends x
-  set status = case when r.outcome = 'queued' and x.tries >= 3 then 'failed' else r.outcome end,
+  set status = r.outcome,
       message_id = case when r.outcome = 'sent' then nullif(r.message_id, '') end,
       sent_at = case when r.outcome = 'sent' then now() end,
       claimed_at = case when r.outcome = 'queued' then null else x.claimed_at end,
+      -- A batch the mail service took none of doesn't count against anyone.
+      tries = case when r.outcome = 'queued' then greatest(x.tries - 1, 0) else x.tries end,
       detail = left(coalesce(r.detail, ''), 300)
   from jsonb_to_recordset(p_results) as r(id uuid, outcome text, message_id text, detail text)
   where x.id = r.id and x.status = 'sending' and r.outcome in ('sent', 'failed', 'unsure', 'queued');
   get diagnostics v_count = row_count;
+  -- ...and its campaign waits five minutes before trying again.
+  update public.email_campaigns c
+  set next_attempt_at = now() + interval '5 minutes'
+  where c.id in (select x.campaign_id from public.email_campaign_sends x
+                 join jsonb_to_recordset(p_results) as r(id uuid, outcome text) on r.id = x.id
+                 where r.outcome = 'queued');
   return v_count;
 end;
 $$;
@@ -1178,7 +1288,7 @@ language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object(
     'workspace', coalesce(nullif(c.from_name, ''), t.name),
-    'unsubscribed', coalesce(private.list_stopped(s.status), false) or x.unsubscribed_at is not null)
+    'unsubscribed', coalesce(private.list_stopped(s.status), false))
   from public.email_campaign_sends x
   join public.email_campaigns c on c.id = x.campaign_id
   join public.tenants t on t.id = x.tenant_id
@@ -1281,7 +1391,7 @@ begin
     -- Only an address that will never work comes off the list; a full
     -- mailbox or a delay doesn't.
     if coalesce(p_payload ->> 'Type', '') not in ('HardBounce', 'BadEmailAddress', 'ManuallyDeactivated',
-                                      'SpamNotification', 'Blocked') then
+                                                  'SpamNotification') then
       return 'soft bounce';
     end if;
     v_new := 'bounced';

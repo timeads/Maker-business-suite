@@ -62,6 +62,9 @@ export function SendDialog({
   const [step, setStep] = useState<"compose" | "confirm">("compose");
   const [confirmCount, setConfirmCount] = useState<number | null>(null);
   const [campaignId, setCampaignId] = useState<string | null>(null);
+  // One key for this dialog's press: pressing again after a lost answer
+  // finds the same campaign instead of sending a second one.
+  const [requestKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const [testWords, setTestWords] = useState<{ ok: boolean; words: string } | null>(null);
   const [busy, startBusy] = useTransition();
@@ -159,14 +162,21 @@ export function SendDialog({
     if (!audience) return;
     setError("");
     startBusy(async () => {
-      const answer = await sendCampaign(slug, {
-        emailId,
-        campaignId,
-        subject,
-        previewText,
-        audience,
-        when: whenKind === "now" ? { kind: "now" } : { kind: "later", date, time },
-      });
+      let answer: Awaited<ReturnType<typeof sendCampaign>>;
+      try {
+        answer = await sendCampaign(slug, {
+          emailId,
+          campaignId,
+          requestKey,
+          subject,
+          previewText,
+          audience,
+          when: whenKind === "now" ? { kind: "now" } : { kind: "later", date, time },
+        });
+      } catch {
+        setError("We couldn't tell whether that went through. Press again: it won't go twice.");
+        return;
+      }
       if ("error" in answer) {
         if (answer.campaignId) setCampaignId(answer.campaignId);
         setError(answer.error);

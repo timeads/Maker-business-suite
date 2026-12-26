@@ -9,7 +9,7 @@ const accountToken = randomUUID();
 
 type Row = { domain: string; postmark_domain_id: number | null };
 
-/** The settings row, and whether another workspace holds the domain. */
+/** The settings row, and whether another workspace set the domain up. */
 function fakeAdmin(mine: Row | null, others: { tenant_id: string }[] = [], noteError = false) {
   const notes: Record<string, unknown>[] = [];
   const crossChecks: string[] = [];
@@ -40,6 +40,12 @@ function fakeAdmin(mine: Row | null, others: { tenant_id: string }[] = [], noteE
     return chain;
   };
   const rpc = async (fn: string, args: Record<string, unknown>) => {
+    if (fn === "email_domain_claimant") {
+      // Who set the domain up: another workspace, else us if it's our id.
+      const ours =
+        mine?.postmark_domain_id != null && args.p_postmark_domain_id === mine.postmark_domain_id;
+      return { data: others[0]?.tenant_id ?? (ours ? TENANT : null), error: null };
+    }
     expect(fn).toBe("note_email_domain");
     notes.push(args);
     return noteError ? { data: null, error: { message: "nope" } } : { data: null, error: null };
@@ -150,6 +156,22 @@ describe("setUpSendingDomain", () => {
     });
     expect(out).toMatchObject({ ok: false, words: expect.stringContaining("already set up") });
     expect(notes).toHaveLength(0);
+  });
+
+  it("lets a workspace come back to a domain it set up before, even once verified", async () => {
+    // Its settings moved to another sender, but the claim is still its own.
+    const { admin, notes } = fakeAdmin({ domain: "", postmark_domain_id: null }, [
+      { tenant_id: TENANT },
+    ]);
+    const pm = postmark({
+      [LIST]: () => Response.json({ Domains: [{ ID: 42, Name: "alicerugs.com" }] }),
+      "GET /domains/42": () =>
+        Response.json(domain({ DKIMVerified: true, ReturnPathDomainVerified: true })),
+    });
+    expect(
+      (await setUpSendingDomain(TENANT, "hello@alicerugs.com", { admin, fetcher: pm.fetcher })).ok,
+    ).toBe(true);
+    expect(notes).toHaveLength(1);
   });
 
   it("refuses a domain already verified on the account that no workspace set up", async () => {
