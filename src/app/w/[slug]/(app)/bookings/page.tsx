@@ -155,6 +155,8 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
       note: cameShare === null ? "check people in to see this" : "showed up, last 90 days",
     },
   ];
+  const todayKey = localDay(new Date(), tenant.timezone);
+  const tomorrowKey = nextDay(todayKey);
   const byDay = new Map<string, SessionRow[]>();
   for (const s of upcoming) {
     const day = localDay(new Date(s.starts_at), tenant.timezone);
@@ -257,58 +259,91 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
               Nothing on the calendar yet. Add a workshop date or wait for your first appointment.
             </p>
           ) : (
-            <div className="flex flex-col gap-5">
-              {[...byDay].map(([day, list]) => (
-                <section key={day}>
-                  <h3 className="text-sm font-bold">{formatDay(day)}</h3>
-                  <ul className="mt-1 flex flex-col">
-                    {list.map((s) => {
-                      const taken = seats(s);
-                      const fig = figures.get(s.id);
-                      const full = isFull(fig, taken, s.capacity);
-                      const room = sharedWords(fig);
+            <div className="flex flex-col gap-6">
+              {monthsOf([...byDay.keys()]).map(({ month, days: monthDays }) => (
+                <section key={month} aria-label={monthWords(month)}>
+                  <h3 className="font-display text-title-sm border-border border-b pb-1.5">
+                    {monthWords(month)}
+                  </h3>
+                  <ol className="divide-border flex flex-col divide-y">
+                    {monthDays.map((day) => {
+                      const list = byDay.get(day) ?? [];
+                      const near =
+                        day === todayKey ? "Today" : day === tomorrowKey ? "Tomorrow" : null;
                       return (
-                        <li key={s.id}>
-                          <Link
-                            href={`${base}/sessions/${s.id}`}
-                            className="hover:bg-hover -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm px-2 py-2 text-sm"
+                        <li key={day} className="flex gap-4 py-3">
+                          {/* A page off a desk calendar: the weekday over the day's number. */}
+                          <div
+                            aria-label={formatDay(day)}
+                            className={
+                              near
+                                ? "bg-teal flex w-14 shrink-0 flex-col items-center self-start rounded-lg py-1.5 text-white"
+                                : "bg-sunken flex w-14 shrink-0 flex-col items-center self-start rounded-lg py-1.5"
+                            }
                           >
-                            <span className="text-muted-foreground w-20 shrink-0 tabular-nums">
-                              {formatTime(s.starts_at, tenant.timezone)}
+                            <span className="text-tiny font-semibold tracking-wide uppercase">
+                              {weekdayOf(day)}
                             </span>
-                            <span className="min-w-0 flex-1 basis-40 font-semibold">
-                              {s.services?.name}
+                            <span className="font-display text-figure leading-none tabular-nums">
+                              {Number(day.slice(8))}
                             </span>
-                            {s.private && <Badge tone="waiting">Private</Badge>}
-                            {s.bookings_closed && <Badge>Not taking bookings</Badge>}
-                            {room && <Badge>{room}</Badge>}
-                            {s.bookings.some((b) => b.oversold && b.status === "confirmed") ||
-                            overShared(fig) ? (
-                              <Badge tone="bad">Over its limit</Badge>
-                            ) : (
-                              full && s.capacity > 1 && <Badge tone="good">Full</Badge>
-                            )}
-                            <span className="flex w-36 items-center gap-2">
-                              <span
-                                aria-hidden
-                                className="bg-sunken h-1.5 flex-1 overflow-hidden rounded-full"
-                              >
-                                <span
-                                  className="bg-teal block h-full rounded-full"
-                                  style={{
-                                    width: `${Math.min(100, (taken / s.capacity) * 100)}%`,
-                                  }}
-                                />
-                              </span>
-                              <span className="text-muted-foreground tabular-nums">
-                                {taken} of {s.capacity}
-                              </span>
-                            </span>
-                          </Link>
+                          </div>
+                          <ul className="flex min-w-0 flex-1 flex-col gap-1">
+                            {near && <li className="text-meta text-link font-semibold">{near}</li>}
+                            {list.map((s) => {
+                              const taken = seats(s);
+                              const fig = figures.get(s.id);
+                              const full = isFull(fig, taken, s.capacity);
+                              const room = sharedWords(fig);
+                              return (
+                                <li key={s.id}>
+                                  <Link
+                                    href={`${base}/sessions/${s.id}`}
+                                    className="hover:bg-hover -mx-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-2 py-1.5 text-sm sm:grid sm:grid-cols-[4.5rem_minmax(10rem,18rem)_9.5rem_1fr]"
+                                  >
+                                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                                      {formatTime(s.starts_at, tenant.timezone)}
+                                    </span>
+                                    <span className="min-w-0 flex-1 basis-40 font-semibold">
+                                      {s.services?.name}
+                                    </span>
+                                    <span className="flex w-36 items-center gap-2">
+                                      <span
+                                        aria-hidden
+                                        className="bg-sunken h-1.5 flex-1 overflow-hidden rounded-full"
+                                      >
+                                        <span
+                                          className="bg-teal block h-full rounded-full"
+                                          style={{
+                                            width: `${Math.min(100, (taken / s.capacity) * 100)}%`,
+                                          }}
+                                        />
+                                      </span>
+                                      <span className="text-muted-foreground tabular-nums">
+                                        {taken} of {s.capacity}
+                                      </span>
+                                    </span>
+                                    <span className="flex flex-wrap gap-1.5">
+                                      {s.private && <Badge tone="waiting">Private</Badge>}
+                                      {s.bookings_closed && <Badge>Not taking bookings</Badge>}
+                                      {room && <Badge>{room}</Badge>}
+                                      {s.bookings.some(
+                                        (b) => b.oversold && b.status === "confirmed",
+                                      ) || overShared(fig) ? (
+                                        <Badge tone="bad">Over its limit</Badge>
+                                      ) : (
+                                        full && s.capacity > 1 && <Badge tone="good">Full</Badge>
+                                      )}
+                                    </span>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
                         </li>
                       );
                     })}
-                  </ul>
+                  </ol>
                 </section>
               ))}
             </div>
@@ -397,3 +432,28 @@ export default async function BookingsPage({ params }: { params: Promise<{ slug:
     </>
   );
 }
+
+/** Day keys ("2027-01-07") grouped by their month, in order. */
+function monthsOf(days: string[]): { month: string; days: string[] }[] {
+  const out: { month: string; days: string[] }[] = [];
+  for (const day of days) {
+    const month = day.slice(0, 7);
+    const last = out.at(-1);
+    if (last?.month === month) last.days.push(day);
+    else out.push({ month, days: [day] });
+  }
+  return out;
+}
+
+const monthWords = (month: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(
+    new Date(`${month}-01T12:00:00Z`),
+  );
+
+const weekdayOf = (day: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
+
+const nextDay = (day: string) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

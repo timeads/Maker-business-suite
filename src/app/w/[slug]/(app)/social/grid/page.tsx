@@ -5,7 +5,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatTime } from "@/lib/bookings/slots";
 import { ACCOUNT_COLUMNS, accountName, type AccountRow } from "@/lib/social/accounts";
 import { loadPictureUrls } from "@/lib/social/picture-urls";
-import { feedTiles, type FeedPost, type FeedTile } from "@/lib/social/post-pictures";
+import { mergeFeed, sentMediaIds, type GridTile } from "@/lib/social/instagram-feed";
+import { readInstagramGrid } from "@/lib/social/instagram-grid-read";
+import { feedTiles, type FeedPost } from "@/lib/social/post-pictures";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { socialAccess } from "../gate";
@@ -13,7 +15,7 @@ import { socialAccess } from "../gate";
 export const metadata: Metadata = { title: "Instagram grid" };
 
 const COLUMNS =
-  "id, status, review, scheduled_for, planned_for, asset_id, asset_ids, channel_media, slides, slides_key, slides_drawn";
+  "id, status, review, scheduled_for, planned_for, asset_id, asset_ids, channel_media, slides, slides_key, slides_drawn, results";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -79,13 +81,17 @@ export default async function InstagramGridPage({
           .limit(30)
       : Promise.resolve({ data: [] }),
   ]);
-  const tiles = feedTiles([...((sent ?? []) as FeedPost[]), ...((drafts ?? []) as FeedPost[])], {
+  type Row = FeedPost & { results: Record<string, unknown> | null };
+  const ours = feedTiles([...((sent ?? []) as Row[]), ...((drafts ?? []) as Row[])], {
     drafts: showDrafts,
   });
+  // What's already on Instagram, read live; posts that went from here show once, as ours.
+  const live = account ? await readInstagramGrid(tenant.id, account) : { media: [], problem: null };
+  const tiles = mergeFeed(ours, live.media, sentMediaIds((sent ?? []) as Row[], account?.id ?? ""));
   const pictureOf = await loadPictureUrls(
     supabase,
     tenant.id,
-    tiles.flatMap((tile) => (tile.cover ? [tile.cover] : [])),
+    tiles.flatMap((tile) => (tile.from === "here" && tile.cover ? [tile.cover] : [])),
   );
   const coming = tiles.filter((tile) => tile.state !== "posted").length;
 
@@ -94,7 +100,7 @@ export default async function InstagramGridPage({
     month: "short",
     day: "numeric",
   });
-  const whenWords = (tile: FeedTile) =>
+  const whenWords = (tile: GridTile) =>
     `${dayFormat.format(new Date(tile.when))}, ${formatTime(tile.when, tenant.timezone)}`;
   const link = (changes: { account?: string; drafts?: boolean }) => {
     const parts = [
@@ -152,6 +158,52 @@ export default async function InstagramGridPage({
           ) : (
             <ul className="grid grid-cols-3 gap-0.5">
               {tiles.map((tile) => {
+                if (tile.from === "instagram") {
+                  const inner = (
+                    <>
+                      {tile.picture ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- Instagram's own picture server
+                        <img
+                          src={tile.picture}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-muted-foreground text-tiny flex size-full items-center justify-center p-2 text-center">
+                          On Instagram
+                        </span>
+                      )}
+                      {tile.kind !== "photo" && (
+                        <span className="text-tiny absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-0.5 font-medium text-white">
+                          {tile.kind === "video" ? "Reel" : "Carousel"}
+                        </span>
+                      )}
+                    </>
+                  );
+                  const label = `Posted on Instagram ${whenWords(tile)}`;
+                  const box = "bg-muted relative block aspect-[3/4] overflow-hidden";
+                  return (
+                    <li key={tile.id}>
+                      {tile.link ? (
+                        <a
+                          href={tile.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${label} (opens Instagram)`}
+                          className={`${box} focus-visible:outline-2`}
+                        >
+                          {inner}
+                        </a>
+                      ) : (
+                        <span aria-label={label} className={box}>
+                          {inner}
+                        </span>
+                      )}
+                    </li>
+                  );
+                }
                 const picture = tile.cover ? pictureOf.get(tile.cover) : undefined;
                 const video = picture?.video ?? false;
                 return (
@@ -214,8 +266,8 @@ export default async function InstagramGridPage({
             </ul>
           )}
           <p className="text-muted-foreground text-meta">
-            Only posts made here show. Anything you put on Instagram another way isn&apos;t in this
-            grid.
+            {live.problem ??
+              "Your latest 30 posts come straight from Instagram each time you open this page. Tap one of those to open it on Instagram."}
           </p>
         </CardContent>
       </Card>

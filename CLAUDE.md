@@ -1117,7 +1117,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   Previews (read only, nothing stored): the calendar's posts show their pictures and
   open a preview of the whole post (`post-peek.tsx`); Social → Instagram grid
   (`social/grid`) lays an Instagram account's posts out as its grid will look, newest
-  first (posted, scheduled, and drafts pencilled in unless hidden). Which pictures a
+  first (posted, scheduled, and drafts pencilled in unless hidden), with the
+  account's latest 30 posts read live from Instagram each time the page opens
+  (`readInstagramGrid`, its Page's token, posting's `instagram_basic`; a 5 s wait,
+  allowed to fail, nothing stored; pictures only from Meta's file hosts via
+  `metaFileUrl`, links only to instagram.com; `mergeFeed` shows a post that went from
+  here once, as ours, by `results`' media id). Which pictures a
   post shows is ONE rule, `lib/social/post-pictures.ts` (Instagram's own fitted copies
   first; slides not yet drawn have none); addresses come from `loadPictureUrls`.
   Your month (Social → Your month, `social/month`): the month's posts on a
