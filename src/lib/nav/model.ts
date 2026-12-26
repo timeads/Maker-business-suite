@@ -518,6 +518,12 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
             place("social.grid", "Instagram grid", "social/grid"),
             place("social.assets", "Assets", "social/library"),
             place("social.emails", "Emails", "social/emails"),
+            place("social.list", "Your list", "social/emails/list", {
+              keywords: ["subscribers", "mailing list", "newsletter", "unsubscribed", "import"],
+            }),
+            place("social.campaigns", "Campaigns", "social/emails/campaigns", {
+              keywords: ["send email", "newsletter", "schedule email", "email list", "bounced"],
+            }),
             place("social.projects", "Projects", "social/projects"),
             // A place only where an app to make videos from is switched on.
             ...(viewer.videoSources ? [place("social.videos", "Videos", "social/videos")] : []),
