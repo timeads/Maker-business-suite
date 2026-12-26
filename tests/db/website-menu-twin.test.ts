@@ -13,7 +13,7 @@ import { asUser, createTestDb, createUser } from "./harness";
 /**
  * A menu item has ONE rule, written twice: in the database
  * (`private.website_menu_item_ok`,
- * supabase/migrations/20270412000100_website_menu.sql) and in TypeScript
+ * supabase/migrations/20270412000200_website_menu.sql) and in TypeScript
  * (`menuItemProblem`, src/lib/website/menu.ts). Each answers null when the
  * item may be saved, else the refusal's words, the same words on both
  * sides. Both run every case in tests/fixtures/website-menu-cases.json and

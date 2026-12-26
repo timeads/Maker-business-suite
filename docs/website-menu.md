@@ -65,7 +65,7 @@ checked functions, the SQL/TypeScript twins, `_draft` and restore all hold.
   menu. Change it in Website → Menu." (with a link). "Show in the header" on
   "Add a page" now starts unticked.
 
-## Database (`supabase/migrations/20270412000100_website_menu.sql`)
+## Database (`supabase/migrations/20270412000200_website_menu.sql`)
 
 - **Table.** `website_menu_items` as above:
   - RLS;
