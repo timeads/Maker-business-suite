@@ -548,7 +548,8 @@ export function PlanEditor({
               <span className="text-muted-foreground block text-xs">
                 Drafts know your coming classes with places left, what&apos;s back in stock and what
                 people are buying most, and may mention one where it fits. Never prices, place
-                counts or stock levels; a full class is never mentioned.
+                counts or stock levels; a full class is never mentioned. Only for your main
+                brand&apos;s posts.
               </span>
             </span>
           </label>

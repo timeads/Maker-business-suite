@@ -21,6 +21,10 @@
  * 5. "Unpublished changes" when the draft is ahead of the last publish, else
  * 6. "All changes published".
  *
+ * A live preview server (docs/website-v2.md: its `/site-version.json` already
+ * reports the current draft revision) is never "building": it shows each
+ * change as it is saved, so Preview just opens it.
+ *
  * A wait that runs past WAIT_MS falls through to 3–6 with a `note` saying we
  * couldn't confirm it. A hook that failed is the caller's to show
  * (`lastHookError`); the status doesn't pretend a build is running.
@@ -236,6 +240,19 @@ export function statusLine(
   return line("published", note);
 }
 
+/**
+ * The preview address is a live preview server: right now it reports the
+ * draft revision the editor is on (`draft-<draft_revision>`).
+ */
+export function isLivePreview(facts: StatusFacts, preview: SiteVersion | null): boolean {
+  return (
+    facts.preview_url !== null &&
+    preview !== null &&
+    preview.draftRevision !== null &&
+    preview.draftRevision === facts.draft_revision
+  );
+}
+
 /** The whole view the publish bar reads. */
 export function statusView(
   facts: StatusFacts,
@@ -248,6 +265,8 @@ export function statusView(
     ...shown,
     liveUrl: facts.live_url,
     previewUrl: facts.preview_url,
+    livePreview: isLivePreview(facts, preview),
+    canOpenPreview: facts.preview_url !== null,
     unpublished: facts.has_unpublished,
     publishedVersion: facts.published_version,
     draftRevision: facts.draft_revision,

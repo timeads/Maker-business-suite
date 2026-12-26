@@ -74,6 +74,7 @@ describe("settingsNav", () => {
     expect(kids(nav, "social")).toEqual([
       "social.where",
       "social.review",
+      "social.videos",
       "social.style",
       "social.library",
       "social.accounts",

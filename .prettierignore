@@ -6,3 +6,6 @@ playwright-report
 test-results
 AGENTS.md
 .claude/worktrees/
+# The video sources' own pages, kept as their makers wrote them.
+render/sources/*/index.html
+render/sources/*/*.js

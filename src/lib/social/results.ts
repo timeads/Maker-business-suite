@@ -9,7 +9,7 @@ import { inert } from "./style-notes";
  * place, so a quiet account and a busy one are read the same way.
  */
 
-export type ResultPlace = "facebook" | "instagram" | "instagram_story";
+export type ResultPlace = "facebook" | "instagram" | "instagram_story" | "tiktok";
 export type PostKind = "photo" | "carousel" | "video" | "words" | "story";
 
 export type PostResult = {
@@ -35,6 +35,7 @@ export const PLACE_WORDS: Record<ResultPlace, string> = {
   facebook: "Facebook",
   instagram: "Instagram",
   instagram_story: "Instagram Story",
+  tiktok: "TikTok",
 };
 
 export const KIND_WORDS: Record<PostKind, string> = {
@@ -267,7 +268,7 @@ type PostRow = {
 };
 
 const asRows = <T>(data: unknown) => (Array.isArray(data) ? (data as T[]) : []);
-const PLACES: readonly string[] = ["facebook", "instagram", "instagram_story"];
+const PLACES: readonly string[] = ["facebook", "instagram", "instagram_story", "tiktok"];
 
 /**
  * Reads the results of posts published since `since`, joined with what each

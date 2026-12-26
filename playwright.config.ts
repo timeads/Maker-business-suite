@@ -15,11 +15,14 @@ export default defineConfig({
     url: `http://localhost:${PORT}/api/health`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
-    // Placeholder values: these tests only cover signed-out behaviour and
-    // never reach Supabase.
+    // Placeholder values unless a test project is given: the signed-out tests
+    // never reach Supabase. tests/e2e/website-editor.spec.ts runs only with
+    // E2E_SUPABASE_URL / E2E_SUPABASE_PUBLISHABLE_KEY (and its sign-in) set,
+    // and then the app uses that project too.
     env: {
-      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "e2e-placeholder-key",
+      NEXT_PUBLIC_SUPABASE_URL: process.env.E2E_SUPABASE_URL || "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+        process.env.E2E_SUPABASE_PUBLISHABLE_KEY || "e2e-placeholder-key",
       NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
     },
   },

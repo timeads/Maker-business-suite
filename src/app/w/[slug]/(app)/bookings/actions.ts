@@ -18,6 +18,13 @@ import { SHOP_TAGS_KEY, shopTagsSchema } from "@/lib/bookings/shop-tags";
 import { DAILY_KEY, dailyEmailSchema, hourWords } from "@/lib/bookings/daily-config";
 import { DEFAULT_UPCOMING, UPCOMING_KEY, upcomingSchema } from "@/lib/bookings/upcoming";
 import { WEBSITE_KEY, originsFromText, websiteSchema } from "@/lib/bookings/website";
+import {
+  MAX_CUTOFF_MINUTES,
+  ONLINE_CUTOFF_KEY,
+  cutoffFromBoxes,
+  cutoffWords,
+  onlineCutoffSchema,
+} from "@/lib/bookings/online-cutoff";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
 import { sendEmail } from "@/lib/email";
 import { getEntitlements } from "@/lib/entitlements";
@@ -429,6 +436,42 @@ export async function saveWebsite(
       origins.length > 0
         ? "Saved. Booking forms on your website now bring people back to your pages."
         : "Saved. People who book from another website come back to your booking page here.",
+  };
+}
+
+/**
+ * Saves how long before a class starts online booking closes. The database
+ * reads it itself, so it takes effect at once everywhere people book online.
+ */
+export async function saveOnlineCutoff(
+  slug: string,
+  _prev: BookingsState,
+  formData: FormData,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const minutes = cutoffFromBoxes(text(formData, "cutoff_hours"), text(formData, "cutoff_minutes"));
+  if (minutes === null) {
+    return {
+      error: `Use whole hours and minutes, up to ${MAX_CUTOFF_MINUTES / 60} hours (a week) in all.`,
+    };
+  }
+  const parsed = onlineCutoffSchema.safeParse({ version: 1, minutes });
+  if (!parsed.success) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: BOOKINGS_MODULE,
+    p_key: ONLINE_CUTOFF_KEY,
+    p_body: parsed.data,
+  });
+  if (error) return { error: OOPS };
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  revalidatePath(`/w/${slug}/bookings`, "layout");
+  return {
+    message:
+      minutes > 0
+        ? `Saved. Online booking now closes ${cutoffWords(minutes)} before each class starts.`
+        : "Saved. People can book online right up until a class starts.",
   };
 }
 

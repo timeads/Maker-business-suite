@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mega binaural loom</title>
+<meta name="claude:search" content="A binaural beat generator laid out like a loom. Each tone, nature texture and picture is a coloured lane woven across time, and threads widen as the beat slows. A person splits lanes into sections, sets exact tone, beat and volume with sliders, designs the moving op-art visuals, saves pieces, records video with sound and exports MP3 or WAV. Binaural beats app, isochronic tones, soundscape mixer, generative visualizer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"Familjen Grotesk";font-weight:500;src:url(familjen-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Familjen Grotesk";font-weight:600;src:url(familjen-grotesk-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Familjen Grotesk";font-weight:700;src:url(familjen-grotesk-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--ox:#5a1026;--deep:#2a0510;--cream:#fff0ea;--ink:#3a0716;--coral:#ffb8a0;--gold:#ffc24a;--sky:#1c5f94;--crim:#b51f45}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ox);color:var(--cream);font:600 16px/1.3 "Familjen Grotesk","Trebuchet MS",Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+h1,h2,p{margin:0}h2{font-size:20px;line-height:1.15;font-weight:700}p{font-weight:500;text-wrap:pretty}
+button,select,input,textarea{font:inherit;color:inherit;border-radius:0}
+button,.pick{min-height:44px;border:2px solid currentColor;background:transparent;padding:4px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#app{height:100%;display:grid;grid-template:"head head" auto "stage panel" minmax(180px,1fr) "read panel" auto "time panel" auto/minmax(0,1fr) 410px}
+header{grid-area:head;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 24px}
+#name{flex:1 1 140px;border:0;background:transparent;font-size:clamp(22px,3vw,34px);line-height:1.05;font-weight:700;padding:4px 0;height:44px;text-overflow:ellipsis}
+header button,#bar button{border-color:var(--coral)}
+.hot{background:var(--coral);color:var(--ink);font-weight:700}
+#rec[aria-pressed=true]{background:#fff;color:#a80f12;border-color:#fff}
+#stage{grid-area:stage;position:relative;background:var(--deep);overflow:hidden;display:grid;place-items:center}
+#cv{display:block;max-width:100%;max-height:100%}
+#gate{position:absolute;left:20px;bottom:20px;width:min(350px,calc(100% - 40px));background:var(--cream);color:var(--ink);padding:14px 16px 16px;display:grid;gap:10px}
+#gate button{border-color:var(--ink);background:var(--ink);color:var(--cream);font-size:18px}
+#full{position:absolute;right:10px;top:10px;background:var(--deep);border-color:var(--coral);font-size:15px}
+#live{position:absolute;left:10px;top:10px;background:#a80f12;color:#fff;padding:8px 12px}
+.full #app{grid-template:"stage" minmax(0,1fr)/minmax(0,1fr)!important}.full #app>*:not(#stage){display:none!important}#full{transition:opacity .4s}.full.idle #full:not(:focus-visible){opacity:0}.full.idle #stage{cursor:none}
+</style>
+<div id="app">
+<header><input id="name" aria-label="Name of this piece" maxlength="60" autocomplete="off"><button id="undo" aria-label="Undo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true" style="display:block;margin:auto"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="redo" aria-label="Redo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true" style="display:block;margin:auto"><path d="m15 4 5 5-5 5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button><button id="keep">Save</button></header>
+<main id="stage"><canvas id="cv" role="img" aria-label="Moving pattern driven by the sound"></canvas>
+<p id="live" hidden></p><button id="full" aria-pressed="false">Full screen</button>
+<div id="gate"><p>Put headphones on. Each ear gets a slightly different tone, and your brain hears the gap between them as a beat.</p><button id="go">Play this piece</button></div></main>
+
+<style>
+#read{grid-area:read;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
+#read>div{padding:7px 24px 9px;background:var(--sky);color:#fff;font-size:15px}
+#read>div:nth-child(2){background:var(--deep);color:var(--gold);text-align:center}#read>div:nth-child(3){background:var(--crim);text-align:right}
+#read b{display:block;font-size:clamp(24px,3.4vw,40px);line-height:1.05}
+#time{grid-area:time;padding:0 24px 12px;max-height:44vh;overflow-y:auto}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px;position:sticky;top:0;z-index:4;background:var(--ox);padding:8px 0 4px}
+#play{min-width:112px;font-size:18px}#clock{font-variant-numeric:tabular-nums;padding:0 6px;flex:1}
+#more{display:flex;gap:8px}#more[class]{margin-top:12px}#more[class]>*{flex:1}#loop{border-color:var(--coral)}#loop[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+.pick{border-color:var(--coral);appearance:none;-webkit-appearance:none;max-width:150px}
+option,optgroup{background:var(--cream);color:var(--ink)}
+.row{display:grid;grid-template-columns:148px minmax(0,1fr);gap:12px;align-items:center;margin-top:6px}
+.lab{border:0;padding:0;text-align:left;line-height:1.15;min-height:44px;display:block}.lab small{display:block;font-size:14px;font-weight:500}
+.lab b{font-weight:600;font-size:17px;border-bottom:3px solid transparent}.sel .lab b{border-color:var(--gold)}.off .lab b{text-decoration:line-through}.off .band canvas{opacity:.35}
+.band{position:relative;height:42px;touch-action:pan-y;cursor:pointer}.band canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.band u{position:absolute;top:0;bottom:0;border:3px solid #fff;pointer-events:none}
+.band i,#rule i{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#fff;pointer-events:none}
+.cut{position:absolute;top:0;bottom:0;width:30px;min-height:0;margin-left:-15px;border:0;padding:0;cursor:ew-resize;touch-action:none}
+.cut::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:8px;background:var(--cream);border:2px solid var(--deep)}
+#rule{position:relative;height:28px;cursor:pointer;touch-action:none;font-size:14px;border-bottom:2px solid var(--coral)}
+#rule span{position:absolute;transform:translateX(-50%);white-space:nowrap}#rule span:first-child{transform:none}#rule span:last-of-type{transform:translateX(-100%)}
+</style>
+<div id="read"><div><span id="le">Left ear</span><b id="lh">–</b></div><div>Beat<b id="bh">–</b></div><div><span id="re">Right ear</span><b id="rh">–</b></div></div>
+<section id="time" aria-label="Timeline">
+<div id="bar"><button id="play" class="hot">Play</button><button id="rec" aria-pressed="false">Record</button><span id="clock">0:00</span><span id="more"><button id="loop" aria-pressed="false">Loop section</button><select id="add" class="pick" aria-label="Add a lane"></select></span></div>
+<div class="row" style="margin:0"><span></span><div id="rule" role="slider" tabindex="0" aria-label="Position in the piece" aria-valuemin="0"></div></div>
+<div id="lanes"></div></section>
+
+<style>
+#panel{grid-area:panel;background:var(--cream);color:var(--ink);display:flex;flex-direction:column;color-scheme:light}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none}
+#tabs button{border:0;border-bottom:3px solid var(--ink);padding:0;min-height:48px}#tabs button[aria-selected=true]{background:var(--ink);color:var(--cream)}
+#tabs button:focus-visible{outline-offset:-4px}
+#body{flex:1;overflow-y:auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.seg button,.many button{padding:2px 4px;border-color:var(--ox)}
+.many{display:flex;flex-wrap:wrap;gap:8px}.many button{flex:1 1 auto;padding:2px 12px}
+#panel [aria-pressed=true]{background:var(--ox);color:var(--cream);border-color:var(--ox)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;column-gap:4px}
+.sl input[type=number]{width:76px;border:0;border-bottom:2px solid var(--coral);background:transparent;text-align:right;height:30px;padding:0 2px;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.sl input::-webkit-inner-spin-button{display:none}.sl em{font-style:normal;min-width:26px}
+.sl input[type=range]{grid-column:1/-1}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;background:linear-gradient(90deg,var(--ox) var(--p,50%),#e3c3b9 0) center/100% 7px no-repeat;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--ox);border:0}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ox);border:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.grid button{padding:0 0 4px;border-width:3px;border-color:transparent;font-size:14px;background:#f6d9cf;overflow:hidden}.grid img{display:block;width:100%;aspect-ratio:8/5;margin-bottom:3px}
+.pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.pal button{padding:0;display:flex;border:3px solid transparent;min-height:44px}.pal button i{flex:1}#panel .pal [aria-pressed=true]{border-color:var(--ink)}
+.inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.inks input{width:100%;height:44px;padding:0;border:2px solid var(--ink);background:none;cursor:pointer}
+details{border-top:2px solid #e3c3b9}summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:700}summary::after{content:"+";margin-left:auto;font-size:24px}details[open] summary::after{content:"–"}details>div{display:flex;flex-direction:column;gap:14px;padding-bottom:12px}
+.txt,textarea{width:100%;border:2px solid var(--ink);background:#fff;padding:8px 10px;min-height:44px}textarea{height:84px;resize:vertical;font-size:16px;font-weight:500}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}.item>button:first-child{text-align:left;border-color:#e3c3b9;padding:8px 12px;line-height:1.2;overflow-wrap:anywhere}.item small{display:block;font-weight:500;font-size:14px}
+.dark{background:var(--ox);color:var(--cream);border-color:var(--ox)}
+progress{width:100%;height:14px;accent-color:var(--ox)}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--gold);color:var(--ink);padding:12px 18px;z-index:9;max-width:92%;text-align:center}
+#out{position:fixed;inset:0;margin:auto;width:min(540px,94%);height:fit-content;max-height:94%;overflow:auto;background:var(--cream);color:var(--ink);padding:16px;display:grid;gap:12px;z-index:8;box-shadow:0 0 0 100vmax #2a0510cc}
+#vid{width:100%;max-height:56vh;background:var(--deep)}
+@media(max-width:899px){#app{grid-template:"head" auto "stage" 27% "read" auto "work" minmax(0,1fr) "bar" auto/minmax(0,1fr)}
+ #work{grid-area:work;overflow-y:auto;overscroll-behavior:contain}#time{max-height:none;padding:6px 16px 14px;overflow:visible}#panel{display:block}#body{overflow:visible;padding:14px 16px 24px}#tabs{position:sticky;top:0;z-index:3;background:var(--cream)}
+ #bar{grid-area:bar;position:static;margin:0;padding:8px 16px max(8px,env(safe-area-inset-bottom));background:var(--deep);flex-wrap:nowrap}#bar button{padding:4px 10px;flex:1 1 auto}#play{flex:2 1 80px!important;min-width:0}#clock{flex:none!important;padding:0 2px}
+ header{padding:5px 16px;flex-wrap:nowrap}header button{padding:4px 11px}#name{font-size:22px}#read>div{padding:4px 16px 6px;font-size:14px}
+ .row{display:block;margin-top:4px}.lab{min-height:26px;display:flex;justify-content:space-between;width:100%;align-items:center}.lab b{font-size:15px}.band{height:38px}.pick{max-width:none}#gate{left:12px;bottom:12px;padding:10px 12px;gap:8px;width:calc(100% - 24px)}#gate p{font-size:15px;line-height:1.25}#full{min-height:40px;padding:2px 10px}
+ #toast{bottom:76px}}
+@media(max-width:899px) and (max-height:600px){#app{grid-template-rows:auto 34% auto minmax(0,1fr) auto}#read span{display:none}}
+</style>
+<div id="work"><aside id="panel" aria-label="Controls"><div id="tabs" role="tablist"><button role="tab" data-t="lane">Section</button><button role="tab" data-t="mix">Mix</button><button role="tab" data-t="pieces">Pieces</button><button role="tab" data-t="export">Export</button></div><div id="body" role="tabpanel"></div></aside></div>
+</div>
+<p id="toast" role="status" hidden></p>
+<section id="out" hidden aria-label="Your recording"><h2>Your recording</h2><video id="vid" controls playsinline loop></video><p id="omsg" role="status"></p><div class="seg"><button id="ovid" class="dark">Save video</button><button id="oaud">Sound only</button><button id="ox">Close</button></div></section>
+
+<script src="dsp.js"></script>
+<script>
+{
+const filming = self.LOOM_FILM;                          // set only when a video is rendered offline
+const seeded = s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const random = filming ? seeded(filming.seed) : Math.random;
+const $ = i => document.getElementById(i), { min, max, floor, round, sin, cos, exp, log, abs, PI } = Math, TAU = PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, pick = a => a[floor(random() * a.length)], rnd = (a, b) => a + random() * (b - a);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), calm = !filming && matchMedia('(prefers-reduced-motion:reduce)').matches, uid = () => random().toString(36).slice(2, 9);
+const small = matchMedia('(max-width:899px)');
+const mmss = s => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`, hz = v => v >= 100 ? v.toFixed(1) : v.toFixed(v >= 10 ? 1 : 2), num = v => String(+(+v).toFixed(2)), mins = m => m >= 1 || m === 0 ? num(m) + ' min' : round(m * 60) + ' sec';
+
+/* ============ what a piece is made of ============ */
+const SCENES = ['Weave', 'Rings', 'Waves', 'Tiles', 'Plate', 'Tunnel', 'Liquid', 'Seeds', 'Crystal', 'Voice', 'Knot', 'Contours'];
+const PALS = [['#2a0510', '#b51f45', '#ff7d5c', '#fff0ea', '#6fb7e8', '#ffc24a'], ['#ffdbe5', '#f0452f', '#231634', '#009aa0', '#ffd433', '#ffffff'], ['#17130a', '#1746c4', '#c22a12', '#f4b400', '#f58fb0', '#fff3cf'], ['#08343c', '#0f7c86', '#ff6b4a', '#ffd9cc', '#ffb300', '#ffffff'],
+  ['#ffffff', '#111111', '#ffffff', '#111111', '#ffffff', '#111111'], ['#10243f', '#1f5d8c', '#5fb0c9', '#d7f0ea', '#f6c66b', '#e8664a'], ['#2b1a4a', '#6b2f8f', '#e0559a', '#ffb3a7', '#ffe9c9', '#3aa6a0'], ['#1d2b1f', '#3f6b3a', '#a9b84a', '#f2e6b1', '#e2793a', '#7a2c1d'],
+  ['#f7e7c4', '#e8a33d', '#c4502a', '#6d1f2c', '#264653', '#7fb7a6'], ['#0b0b12', '#ff3d6e', '#ffe14a', '#2ad1c4', '#3a4bff', '#f5f3ff'], ['#e9e4f5', '#8c7ae6', '#40327a', '#f5a3c7', '#ffd27a', '#ffffff'], ['#001a1f', '#00545c', '#00a29a', '#9be8c9', '#fff6c7', '#ff8552']];
+const FIN = { none: 'Clean', grain: 'Grain', dots: 'Halftone', tufted: 'Tufted', mosaic: 'Mosaic' }, BLEND = { mix: 'Fade', diff: 'Clash', mult: 'Shade', cut: 'Cut out' };
+const TEX = { rain: 'Rain', ocean: 'Ocean', wind: 'Wind', fire: 'Fire', night: 'Crickets', bowls: 'Bowls', drone: 'Drone', pink: 'Pink noise', brown: 'Brown noise', white: 'White noise' };
+const WAVE = { soft: 'Soft', warm: 'Warm', hollow: 'Hollow', organ: 'Organ', strings: 'Strings' }, MODE = { binaural: 'Binaural', both: 'Both ears', pulsed: 'Pulsed' };
+const PCT = { u: '%', a: 0, b: 100, st: 1 };
+const CT = { tone: { n: 'Tone', a: 40, b: 1200, st: .1, log: 1, u: 'Hz' }, beat: { n: 'Beat', a: 0, b: 45, st: .1, pw: 2, u: 'Hz' }, vol: { n: 'Volume', ...PCT }, bright: { n: 'Brightness', ...PCT }, pitch: { n: 'Pitch', a: 40, b: 440, st: 1, log: 1, u: 'Hz' } };
+const PV = { den: ['Density', 0, 100, 45], wt: ['Weight', 0, 100, 50], spd: ['Speed', 0, 100, 30], warp: ['Warp', 0, 100, 0], spin: ['Spin', -100, 100, 0], zoom: ['Zoom', 25, 400, 100], cx: ['Shift sideways', -100, 100, 0], cy: ['Shift up', -100, 100, 0], edge: ['Hard edges', 0, 100, 92], trail: ['Trails', 0, 100, 0], react: ['React to sound', 0, 100, 50], pulse: ['Pulse with beat', 0, 100, 40], cyc: ['Colour drift', 0, 100, 0], bm: ['Second pattern', 0, 100, 0], fa: ['Finish strength', 0, 100, 60] };
+
+const MIX = { vol: ['Volume', 0, 100, 70, '%'], tone: ['Brightness', 0, 100, 100, '%'], room: ['Echo', 0, 100, 20, '%'], size: ['Echo length', 0, 100, 55, '%'], breath: ['Breathing depth', 0, 100, 0, '%'], brate: ['Breaths a minute', 2, 14, 6, ''], fin: ['Fade in', 0, 30, 2, 's'], fout: ['Fade out', 0, 60, 8, 's'] };
+const pic = (o = {}) => ({ t: 0, glide: false, a: 0, b: 1, bx: 'mix', sym: 1, fin: 'none', pal: [...PALS[0]], ...Object.fromEntries(Object.entries(PV).map(([k, v]) => [k, v[3]])), ...o });
+const ts = (t, tone, beat, vol, glide = false) => ({ t, tone, beat, vol, glide }), xs = (t, vol, bright = 80, glide = false, pitch = 110) => ({ t, vol, bright, pitch, glide });
+const TL = (name, secs, o = {}) => ({ id: uid(), type: 'tone', name, on: true, solo: false, wave: 'soft', mode: 'binaural', wander: 0, wrate: 3, bal: 0, secs, ...o }), XL = (kind, secs) => ({ id: uid(), type: 'tex', kind, name: TEX[kind], on: true, solo: false, secs }), PL = secs => ({ id: uid(), type: 'pic', name: 'Picture', on: true, solo: false, secs });
+const mixOf = (o = {}) => ({ ...Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, v[3]])), swap: false, ...o }), piece = (name, m, end, lanes, mx) => ({ v: 1, name, mins: m, end, mix: mixOf(mx), lanes });
+const START = {
+  'Evening cloth': () => piece('Evening cloth', 30, 'stop', [TL('Low tone', [ts(0, 200, 10, 70), ts(8, 200, 4, 70, true), ts(20, 180, 4, 60, true)]), TL('High tone', [ts(0, 420, 10, 30), ts(12, 400, 6, 26, true)], { wave: 'warm' }), XL('rain', [xs(0, 42), xs(18, 0, 50, true)]), XL('bowls', [xs(0, 45)]), PL([pic(), pic({ t: 18, a: 1, den: 40, pal: [...PALS[0]] })])]),
+  'Twin rings': () => piece('Twin rings', 10, 'loop', [TL('Tone', [ts(0, 200, 6, 75)]), PL([pic({ a: 1, den: 55, pal: [...PALS[1]] })])]),
+  'Rain desk': () => piece('Rain desk', 25, 'stop', [TL('Low', [ts(0, 160, 14, 60)]), TL('Mid', [ts(0, 240, 14, 40)], { wave: 'hollow' }), XL('rain', [xs(0, 65)]), XL('brown', [xs(0, 50, 60)]), PL([pic({ a: 3, den: 25, spd: 35, pal: [...PALS[2]] })])]),
+  'Night swim': () => piece('Night swim', 45, 'stop', [TL('Deep', [ts(0, 140, 7, 65), ts(10, 110, 2, 60, true)], { wander: .3 }), XL('ocean', [xs(0, 65, 60), xs(15, 60, 35, true)]), XL('drone', [xs(0, 25, 50, false, 70)]), PL([pic({ a: 6, b: 11, bm: 35, den: 25, spd: 20, edge: 0, trail: 60, pal: [...PALS[5]] })])], { room: 45, breath: 30, brate: 6 }),
+  'Three stones': () => piece('Three stones', 15, 'loop', [TL('Low stone', [ts(0, 200, 4, 60)]), TL('Middle stone', [ts(0, 240, 14, 45)]), TL('High stone', [ts(0, 340, 7.5, 40)]), PL([pic({ a: 11, den: 45, pal: [...PALS[3]] })])]),
+  'Engine room': () => piece('Engine room', 20, 'stop', [TL('Fast', [ts(0, 220, 40, 60)], { wave: 'strings' }), TL('Slow', [ts(0, 110, 8, 55)]), XL('brown', [xs(0, 60, 50)]), PL([pic({ a: 5, den: 40, pal: [...PALS[9]] })])], { tone: 80 }),
+  'Morning climb': () => piece('Morning climb', 12, 'stop', [TL('Climb', [ts(0, 150, 4, 60), ts(1, 260, 18, 70, true)], { wave: 'warm' }), XL('wind', [xs(0, 45), xs(6, 15, 90, true)]), PL([pic({ a: 7, den: 40, spd: 20, pal: [...PALS[8]] }), pic({ t: 5, a: 8, den: 50, spd: 40, pal: [...PALS[8]], glide: true })])]),
+  'Campfire choir': () => piece('Campfire choir', 30, 'stop', [TL('Bass', [ts(0, 110, 5, 60)], { wave: 'organ' }), TL('Fifth', [ts(0, 165, 5, 45)], { wave: 'organ', wander: .4 }), TL('Octave', [ts(0, 220, 5, 35)], { wave: 'warm', wander: .4 }), XL('fire', [xs(0, 70)]), XL('night', [xs(0, 40)]), PL([pic({ a: 2, den: 45, sym: 6, pal: [...PALS[7]] })])], { room: 40 })
+};
+/* anything loaded from outside is rebuilt field by field */
+function fix(d) {
+  if (!d || !Array.isArray(d.lanes)) throw new Error('not a piece');
+  const n = (v, a, b, q) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : q, s = (v, q) => typeof v === 'string' && v.trim() ? v.slice(0, 60) : q, o = (v, m, q) => Object.hasOwn(m, v) ? v : q;
+  const M = n(d.mins, .5, 180, 30), secs = (l, f) => { const a = (Array.isArray(l.secs) ? l.secs : [{}]).slice(0, 24).map(x => ({ ...f(x || {}), t: n(x && x.t, 0, M, 0), glide: !!(x && x.glide) })).sort((p, q) => p.t - q.t); a[0].t = 0; a[0].glide = false; return a.filter((x, i) => !i || x.t > a[i - 1].t); };
+  const lanes = d.lanes.filter(l => l && ['tone', 'tex', 'pic'].includes(l.type)).slice(0, 18).map(l => {
+    const base = { id: uid(), type: l.type, on: l.on !== false, solo: !!l.solo };
+    if (l.type === 'tone') return { ...base, name: s(l.name, 'Tone'), wave: o(l.wave, WAVE, 'soft'), mode: o(l.mode, MODE, 'binaural'), wander: n(l.wander, 0, 5, 0), wrate: n(l.wrate, .5, 30, 3), bal: n(l.bal, -100, 100, 0), secs: secs(l, x => ({ tone: n(x.tone, 40, 1200, 200), beat: n(x.beat, 0, 45, 6), vol: n(x.vol, 0, 100, 60) })) };
+    if (l.type === 'tex') { const k = o(l.kind, TEX, 'rain'); return { ...base, kind: k, name: s(l.name, TEX[k]), secs: secs(l, x => ({ vol: n(x.vol, 0, 100, 50), bright: n(x.bright, 0, 100, 80), pitch: n(x.pitch, 40, 440, 110) })) }; }
+    return { ...base, name: s(l.name, 'Picture'), secs: secs(l, x => ({ a: round(n(x.a, 0, 11, 0)), b: round(n(x.b, 0, 11, 1)), bx: o(x.bx, BLEND, 'mix'), sym: round(n(x.sym, 1, 16, 1)), fin: o(x.fin, FIN, 'none'), pal: PALS[0].map((c, i) => /^#[0-9a-f]{6}$/i.test(x.pal && x.pal[i]) ? x.pal[i] : c), ...Object.fromEntries(Object.entries(PV).map(([k, v]) => [k, n(x[k], v[1], v[2], v[3])])) })) };
+  });
+  let pics = 0; const L = lanes.filter(l => l.type !== 'pic' || !pics++); if (!pics) L.push(PL([pic()]));
+  return { v: 1, name: s(d.name, 'Untitled'), mins: M, end: o(d.end, { stop: 1, loop: 1, hold: 1 }, 'stop'), mix: { ...Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, n(d.mix && d.mix[k], v[1], v[2], v[3])])), swap: !!(d.mix && d.mix.swap) }, lanes: L };
+}
+
+/* ============ state, undo ============ */
+let P = START['Evening cloth'](), sel = P.lanes[0].id, si = 0, tab = 'lane', T = 0, playing = false, begun = false, loopSec = false, shape = 'Fit', qual = 1080, dirty = true;
+let hist = [JSON.stringify(P)], hi = 0; const HOP = 'mega-binaural';
+const store = { get(k, q) { try { return JSON.parse(localStorage.getItem(HOP + k)) ?? q; } catch (e) { return q; } }, set(k, v) { try { localStorage.setItem(HOP + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+const lane = () => P.lanes.find(l => l.id === sel) || P.lanes[0], sec = () => { const l = lane(); si = clamp(si, 0, l.secs.length - 1); return l.secs[si]; }, endOf = (l, i) => l.secs[i + 1] ? l.secs[i + 1].t : P.mins, picLane = () => P.lanes.find(l => l.type === 'pic');
+let sendQ = 0; const send = m => { if (node) node.send(m); }, touch = () => { dirty = true; if (!sendQ) sendQ = requestAnimationFrame(() => { sendQ = 0; send({ P, loop: loopSpan() }); }); };
+const loopSpan = () => { if (!loopSec) return null; const l = lane(); sec(); return [l.secs[si].t * 60, endOf(l, si) * 60]; };
+function commit() { const j = JSON.stringify(P); touch(); if (j !== hist[hi]) { hist = hist.slice(max(0, hi - 80), hi + 1); hist.push(j); hi = hist.length - 1; } store.set('-now', P); $('undo').disabled = !hi; $('redo').disabled = hi >= hist.length - 1; }
+function travel(d) { if (!hist[hi + d]) return; hi += d; P = JSON.parse(hist[hi]); if (!P.lanes.some(l => l.id === sel)) { sel = P.lanes[0].id; si = 0; } commit(); draw(); }
+function load(p, say) { P = p; sel = P.lanes[0].id; si = 0; T = min(T, P.mins * 60 - 1); seek(0); loopSec = false; tab = 'lane'; commit(); draw(); if (say) toast(say); }
+let tt; const toast = (m, ms = 3200) => { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, ms); };
+
+/* ============ sound out ============ */
+let ac, node, an = [], out, tap; const wave = [new Float32Array(1024), new Float32Array(1024)];
+async function wake() {
+  if (ac) { if (ac.state !== 'running') await ac.resume().catch(() => {}); return; }
+  const X = self.AudioContext || self.webkitAudioContext; if (!X) { toast('This browser can’t make sound. Try Chrome, Edge, Firefox or Safari.', 8000); throw 0; }
+  ac = new X({ latencyHint: 'playback' }); ac.resume();
+  out = ac.createGain(); const sp = ac.createChannelSplitter(2); out.connect(ac.destination); out.connect(sp); an = [0, 1].map(c => { const a = ac.createAnalyser(); a.fftSize = 1024; sp.connect(a, c); return a; });
+  const got = d => { if (d.t !== undefined && performance.now() > hush) T = d.t; if (d.ended) { playing = false; T = 0; if (mr) stopRec(); face(); } };
+  try { await ac.audioWorklet.addModule('dsp.js'); const w = new AudioWorkletNode(ac, 'loom', { numberOfInputs: 0, outputChannelCount: [2] }); w.port.onmessage = e => got(e.data); w.connect(out); node = { send: m => w.port.postMessage(m), kind: 'worklet' }; }
+  catch (e) { // worklets blocked: run the same engine on the page
+    const k = new Loom(ac.sampleRate), s = ac.createScriptProcessor(4096, 0, 2); s.onaudioprocess = e => { const b = e.outputBuffer; k.process(b.getChannelData(0), b.getChannelData(1), b.length); got({ t: k.t, on: k.on, ended: k.ended }); k.ended = false; }; s.connect(out);
+    node = { kind: 'page', send: d => { if (d.P) k.set(d.P); if ('loop' in d) k.loop = d.loop; if (d.seek !== undefined) k.seek(d.seek); if (d.play) k.play(); if (d.stop) k.stop(); } }; }
+  send({ P: JSON.parse(JSON.stringify(P)), loop: loopSpan(), seek: T });
+}
+let hush = 0, starting = false; const seek = t => { T = clamp(t, 0, P.mins * 60 - .05); hush = performance.now() + 140; send({ seek: T }); };
+async function play(on = !playing) { if (starting) return; if (on) { starting = true; try { await wake(); } catch (e) { return; } finally { starting = false; } begun = true; $('gate').hidden = true; } playing = on; send(on ? { P, play: 1 } : { stop: 1 }); if (!on && mr) stopRec(); face(); }
+function face() { $('play').textContent = playing ? 'Pause' : 'Play'; }
+
+/* ============ picture ============ */
+const cv = $('cv'), gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+const VS = `#version 300 es
+in vec2 p;out vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const FS = `#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D wav;uniform vec2 res,F,cen;uniform vec3 C[6];uniform int sa,sb,bx,fin;
+uniform float t,rot,cyc,den,wt,warp,zoom,sym,edge,bm,fa,beat,pul,lev,al,brt;
+const float PI=3.14159265;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float tri(float x){return abs(fract(x)*2.-1.);}
+vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c)*p;}
+float scene(int m,vec2 p){
+ float k=mix(2.5,17.,den),r=length(p),a=atan(p.y,p.x);
+ if(m==0){ // weave: threads widen as the beat slows
+  vec2 q=p*k*.62*(.62+.5*beat);q.x+=.07*lev*sin(q.y*.35+t*.8);q.y+=t*.35;vec2 id=floor(q),f=abs(fract(q)-.5);
+  bool warpUp=mod(id.x+id.y,4.)<2.;float gap=mix(.28,.49,wt);float w=floor(mod(id.x/4.,5.)),e=floor(mod(id.y/4.,3.));
+  if((warpUp?f.x:f.y)>gap)return 0.;return warpUp?(mod(w*2.+2.,5.)+1.)/5.:(e<.5?1.:e<1.5?4.:0.)/5.*(e<1.5?1.:0.)+(e>=1.5?.4:0.);}
+ if(m==1){float d=.34+.12*sin(t*.13),K=k*3.2;float x=sin(length(p-vec2(d,0.))*K*(1.+.22*F.x)-t*1.6),y=sin(length(p+vec2(d,0.))*K*(1.+.22*F.y)+t*1.6);return .5+.5*clamp(x*y*1.5,-1.,1.);}
+ if(m==2){float q=p.y*k*.55+sin(p.x*2.1+t*.7)*(.7+lev)+sin(p.x*4.7-t*.5)*.35;q*=1.+.3*sin(p.x*1.5+t*.3);return tri(q);}
+ if(m==3){vec2 q=p*k*.3;vec2 id=floor(q),f=fract(q)-.5;float n=h(id),s=t*.22+n*4.,g=floor(s)+smoothstep(.0,.3,fract(s));f=turn(f,g*PI*.5);float z=h(id+7.7),c1=floor(h(id+3.1)*6.),c2=mod(c1+1.+floor(h(id+9.3)*5.),6.);bool in1=z<.45?length(f+.5)<1.:z<.65?length(f+vec2(0.,.5))<.5:z<.82?f.x+f.y<0.:fract(length(f+.5)*2.5)<.5;return (in1?c1:c2)/5.;}
+ if(m==4){float n=1.+floor(den*7.)+3.*F.x+.6*sin(t*.11),g=2.+floor(den*5.)+4.*F.y+.6*cos(t*.13);vec2 q=p*PI*.5;float d=cos(n*q.x)*cos(g*q.y)-cos(g*q.x)*cos(n*q.y);return 1.-exp(-abs(d)*1.8);}
+ if(m==5){float l=log(r+1e-4),n=3.+floor(den*9.);return .5+.5*sin(l*k*.75-t*1.4)*sin(a*n+l*2.+t*.2);}
+ if(m==6){vec2 q=p*mix(.6,2.6,den);for(int i=1;i<6;i++){float j=float(i);q+=(.65+.25*lev)/j*sin(j*1.6*q.yx+vec2(t*.4,t*.31)+j*1.7);}return tri((q.x+q.y)*.33);}
+ if(m==7){float N=floor(8.+den*34.),l=log(r+1e-4)*N/(2.*PI)-t*.35,y=floor(l),x=a/(2.*PI)*N+y*.5;vec2 f=vec2(fract(x),fract(l))-.5;float w=.5+.5*sin(y*.55+floor(mod(x,N))*2.*PI/N*3.-t);float R=mix(.12,.36,wt)+.12*w*(.4+lev);return length(f)<R?.2+.8*floor(w*4.99)/4.:0.;}
+ if(m==8){float s=0.;for(int i=0;i<7;i++){float b=float(i)*PI/7.;s+=cos(dot(p,vec2(cos(b),sin(b)))*k*1.35+t*.35*(mod(float(i),2.)*2.-1.));}return .5+.5*sin(s*1.15+t*.2);}
+ if(m==9){float b=abs(a)/PI;vec2 w=texture(wav,vec2(p.y*.35+.5,.5)).rg-.5;float s=smoothstep(-.25,.25,p.x);r+=mix(w.x,w.y,s)*(.55+lev)+.04*sin(b*9.+t);return tri(r*k*.36-t*.25);}
+ if(m==10){float d=9.;vec2 u=vec2(0.);float A=2.+floor(F.x*3.),B=3.+floor(F.y*3.);for(int i=0;i<=80;i++){float s=float(i)/80.*2.*PI;vec2 c=vec2(sin(A*s+t*.25),sin(B*s))*.72;if(i>0){vec2 e=c-u,w=p-u;d=min(d,length(w-e*clamp(dot(w,e)/dot(e,e),0.,1.)));}u=c;}return tri(d*k*.42-t*.2);}
+ float s=0.;for(int i=0;i<5;i++){float j=float(i);vec2 c=vec2(sin(t*.17*(1.+j*.13)+j*2.4),cos(t*.14*(1.+j*.17)+j*1.7))*vec2(.95,.75);s+=exp(-dot(p-c,p-c)*2.6);}return tri(-log(s+.002)*k*.17-t*.18);}
+void main(){
+ vec2 p=(v*res-.5*res)/min(res.x,res.y)*2.;float cell=1.;vec2 lp=vec2(0.);
+ if(fin==3||fin==4){float n=mix(120.,34.,fa);vec2 q=p*n*.5;if(fin==3)q.x+=.5*mod(floor(q.y),2.);vec2 id=floor(q);lp=fract(q)-.5;q=id+.5;if(fin==3)q.x-=.5*mod(id.y,2.);p=q/n*2.;}
+ p-=cen;p=turn(p,rot)/zoom*(1.-.055*pul-.05*brt);
+ if(sym>1.5){float s=2.*PI/sym,a=atan(p.y,p.x);a=abs(mod(a,s)-s*.5);p=vec2(cos(a),sin(a))*length(p);}
+ if(warp>.001)p+=warp*(.35+.35*lev)*vec2(sin(p.y*2.7+t*.6)+.5*sin(p.y*6.1-t*.4),cos(p.x*2.3-t*.5)+.5*cos(p.x*5.3+t*.7));
+ float x=clamp(scene(sa,p),0.,1.);
+ if(bm>.003){float y=clamp(scene(sb,p),0.,1.);x=bx==0?mix(x,y,bm):bx==1?mix(x,abs(x-y),bm):bx==2?mix(x,x*y,bm):(y<bm?y:x);}
+ float w0=mix(.2,.8,wt);x=x/((1./w0-2.)*(1.-x)+1.);
+ float q=x*5.,aa=clamp(fwidth(q)*.75,.001,.5);if(fin>=3)aa=.01;q+=cyc;float i=floor(q),f=q-i,hard=smoothstep(.5-aa,.5+aa,f);f=mix(f,hard,edge);
+ int a=int(mod(i,6.)),b=int(mod(i+1.,6.));vec3 c=mix(C[a],C[b],f);
+ if(fin==1)c+=(h(floor(v*res*.75)+floor(t*3.))-.5)*.34*fa;
+ if(fin==2){float n=min(res.x,res.y)/mix(130.,46.,fa);vec2 g=fract(turn(v*res,.42)/n)-.5;float r=.2+.42*f;c=mix(c,C[b],smoothstep(r+.06,r-.06,length(g))*.75*(1.-hard*edge));c*=1.-.28*fa*smoothstep(.34,.5,length(g));}
+ if(fin==3){float d=length(lp*vec2(1.,1.12));c*=mix(1.16,.42,smoothstep(.12,.62,d));c*=.93+.14*sin(atan(lp.y,lp.x)*3.+d*16.);}
+ if(fin==4){float e=max(abs(lp.x),abs(lp.y));c*=.9+.2*h(floor((v*res)/min(res.x,res.y)*mix(120.,34.,fa)));c=mix(c,C[0]*.6,smoothstep(.41,.47,e));}
+ o=vec4(clamp(c,0.,1.),al);}`;
+const TS = `#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D a,b;uniform float k,z;void main(){vec3 c=texture(a,v).rgb;if(k>.001)c=mix(c,texture(b,(v-.5)*z+.5).rgb,k);o=vec4(c,1.);}`;
+let G, fb = [], wtx; const wbuf = new Uint8Array(256 * 4);
+function prog(fs) { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u }; }
+const tex2 = (w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t; };
+const target = (w, h) => { const t = tex2(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; }, drop = x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); };
+function ready() { G = { s: prog(FS), t: prog(TS) }; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); wtx = tex2(256, 1); fb = []; }
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), hex = c => '#' + c.map(v => round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+const V = { t: 20, rot: 0, cyc: 0, pp: 0, bp: 0, lev: 0, beat: .5, F: [.4, .5], bhz: 6, rl: 0 };
+function paint(c, tg, w, h, al, still) {
+  const { p, u } = G.s, f = (k, x) => gl.uniform1f(u[k], x), i = (k, x) => gl.uniform1i(u[k], x);
+  gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, tg); gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wtx); i('wav', 0);
+  gl.uniform2f(u.res, w, h); gl.uniform2f(u.F, ...(still ? [.4, .5] : V.F)); gl.uniform2f(u.cen, c.cx / 100, c.cy / 100); gl.uniform3fv(u.C, c.pal.flatMap(x => typeof x === 'string' ? rgb(x) : x));
+  i('sa', c.a); i('sb', c.b); i('bx', Object.keys(BLEND).indexOf(c.bx)); i('fin', Object.keys(FIN).indexOf(c.fin));
+  const re = still ? 0 : c.react / 50; f('t', still ? 20 : V.t); f('rot', still ? 0 : V.rot); f('cyc', still ? 0 : V.cyc % 6); f('den', c.den / 100); f('wt', c.wt / 100); f('warp', c.warp / 100); f('zoom', c.zoom / 100); f('sym', c.sym); f('edge', c.edge / 100); f('bm', c.bm / 100); f('fa', c.fa / 100);
+  f('beat', still ? .5 : V.beat); f('pul', still ? 0 : c.pulse / 100 * (.5 - .5 * cos(V.pp * TAU))); f('lev', V.lev * re); f('brt', still ? 0 : P.mix.breath / 100 * (.5 - .5 * cos(V.bp * TAU))); f('al', al);
+  if (al < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+}
+/* which picture belongs at this moment: numbers slide, patterns cross-fade */
+function picAt(m) {
+  const l = picLane(), s = sectionAt(l, m, P.mins), c = l.secs[s.i], q = l.secs[s.i - 1]; if (!q) return { c, m: 1 };
+  const span = s.b - s.a, u = c.glide ? s.u : min(1, (m - s.a) * 60 / min(1.5, span * 30)); if (u >= 1) return { c, m: 1 };
+  const n = {}; for (const k in PV) n[k] = lerp(q[k], c[k], u); n.pal = c.pal.map((x, i) => { const A = rgb(q.pal[i]), B = rgb(x); return A.map((v, j) => lerp(v, B[j], u)); });
+  const same = ['a', 'b', 'bx', 'sym', 'fin'].every(k => q[k] === c[k]); return same ? { c: { ...c, ...n }, m: 1 } : { c: { ...c, ...n }, q: { ...q, ...n }, m: u };
+}
+const RATIO = { Fit: 0, '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 }; let scale = 1, slow = .016, flip = 0;
+function size() {
+  const r = filming ? { width: filming.w, height: filming.h } : $('stage').getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; const ar = RATIO[shape] || r.width / r.height, fitW = min(r.width, r.height * ar), fitH = fitW / ar; let w, h;
+  if (mr) return; if (recWant) { const k = qual / min(ar, 1) / (ar < 1 ? 1 / ar : 1); const s = qual; [w, h] = ar >= 1 ? [s * ar, s] : [s, s / ar]; const top = max(w, h); if (top > 1920) { w *= 1920 / top; h *= 1920 / top; } }
+  else if (filming) { w = filming.w; h = filming.h; }
+  else { const d = min(devicePixelRatio || 1, 2) * scale, k = min(1, (document.body.classList.contains('full') ? 2200 : 1500) / max(fitW * d, fitH * d)); w = fitW * d * k; h = fitH * d * k; }
+  w = max(2, round(w / 2) * 2); h = max(2, round(h / 2) * 2); cv.style.width = fitW + 'px'; cv.style.height = fitH + 'px';
+  if (cv.width !== w || cv.height !== h || !fb.length) { cv.width = w; cv.height = h; if (gl) { fb.forEach(drop); fb = [target(w, h), target(w, h), target(w, h)]; for (const x of fb) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(...rgb(picLane().secs[0].pal[0]), 1); gl.clear(gl.COLOR_BUFFER_BIT); } } }
+}
+function frame(dt) {
+  const s = picAt(T / 60), c = s.c, w = cv.width, h = cv.height, go = calm ? .25 : 1;
+  V.t += dt * go * (c.spd / 100) * 2.2 * (playing || !begun ? 1 : .25); V.rot += dt * go * c.spin / 100 * .5; V.cyc += dt * go * c.cyc / 100 * .5; let b = V.bhz; while (b > 1.6) b /= 2; if (!calm && playing) V.pp = (V.pp + dt * b) % 1; V.bp = (V.bp + dt * P.mix.brate / 60) % 1;   // the pulse is the beat dropped by octaves: always slow, never a strobe
+  if (!gl || gl.isContextLost()) return;
+  for (let i = 0; i < 256; i++) { wbuf[i * 4] = clamp(128 + wave[0][i * 2] * 300, 0, 255); wbuf[i * 4 + 1] = clamp(128 + wave[1][i * 2] * 300, 0, 255); wbuf[i * 4 + 3] = 255; }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wtx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, wbuf);
+  if (s.q) paint(s.q, fb[0].f, w, h, 1); paint(c, fb[0].f, w, h, s.q ? s.m : 1);
+  const A = fb[1 + flip], B = fb[1 + (flip ^= 1)], u = G.t.u, k = c.trail / 100 * .965; gl.useProgram(G.t.p); gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1);
+  const pass = (a, b, f, kk) => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, a); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.uniform1f(u.k, kk); gl.uniform1f(u.z, 1 - .012 * go); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  if (k > .001) { pass(fb[0].t, A.t, B.f, k ** (dt * 60)); pass(B.t, A.t, null, 0); } else pass(fb[0].t, A.t, null, 0);
+}
+function snap(c, w, h, still) { // draw one picture off screen and hand back a canvas
+  const x = target(w, h), px = new Uint8Array(w * h * 4); paint(c, x.f, w, h, 1, still); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); drop(x); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const k = document.createElement('canvas'); k.width = w; k.height = h; const im = new ImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; k.getContext('2d').putImageData(im, 0, 0); return k; }
+const TH = new Map(); function thumb(c) { const k = JSON.stringify([c.a, c.b, c.bx, c.bm, c.sym, c.pal, c.den, c.wt, c.warp, c.zoom, c.edge, c.cx, c.cy, c.fin, c.fa]); if (!TH.has(k)) { if (TH.size > 260) TH.clear(); TH.set(k, gl && !gl.isContextLost() ? snap(c, 128, 80, true) : document.createElement('canvas')); } return TH.get(k); }
+
+/* ============ the timeline ============ */
+const LC = [['#b51f45', '#ffc24a'], ['#1c5f94', '#fff0ea'], ['#3d1a8a', '#ffb8a0'], ['#0c6b66', '#ffe0a3'], ['#ff7d5c', '#3a0716'], ['#d9a21b', '#5a1026'], ['#6fb7e8', '#2a0510'], ['#7a2a6b', '#ffd4e0']], XC = [['#2a0510', '#6fb7e8'], ['#12304a', '#ffb8a0'], ['#33200a', '#ffc24a'], ['#143a30', '#ffe0d6']];
+function note(l) { if (!l.on) return 'Off'; const s = l.secs; if (l.type === 'pic') return [...new Set(s.map(x => SCENES[x.a]))].slice(0, 2).join(', then ').replace(/, then (\w)/, (m, c) => ', then ' + c.toLowerCase()); if (l.type === 'tex') return s.length > 1 ? `${s.length} sections` : `${round(s[0].vol)}%`; const a = s[0], b = s[s.length - 1]; return `${num(a.tone)} Hz` + (s.length > 1 ? `, beat ${num(a.beat)} to ${num(b.beat)}` : `, beat ${num(a.beat)}`); }
+let laneKey = '';
+function lanes() {
+  const key = P.lanes.map(l => [l.id, l.secs.length].join()).join('|') + small.matches;
+  if (key !== laneKey) { laneKey = key; $('lanes').innerHTML = P.lanes.map(l => `<div class="row" data-l="${l.id}"><button class="lab"><b></b><small></small></button><div class="band"><canvas></canvas><u hidden></u><i></i>${l.secs.slice(1).map((_, i) => `<button class="cut" data-c="${i + 1}"></button>`).join('')}</div></div>`).join(''); }
+  const dp = min(devicePixelRatio || 1, 2); let tn = 0, xn = 0;
+  for (const l of P.lanes) {
+    const r = $('lanes').querySelector(`[data-l="${l.id}"]`), b = r.querySelector('.band'), c = b.firstChild, W = b.clientWidth, H = b.clientHeight; if (!W) continue; r.className = 'row' + (l.id === sel ? ' sel' : '') + (l.on ? '' : ' off');
+    r.querySelector('.lab b').textContent = l.name; r.querySelector('.lab small').textContent = note(l) + (l.solo ? ' · Solo' : '');
+    c.width = W * dp; c.height = H * dp; const g = c.getContext('2d'); g.scale(dp, dp); const [bg, fg] = l.type === 'tone' ? LC[tn++ % 8] : l.type === 'tex' ? XC[xn++ % 4] : ['#2a0510', '#fff']; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = fg; const v = {};
+    if (l.type === 'tone') for (let x = 0; x < W;) { valuesAt(l, x / W * P.mins, P.mins, v); const p = clamp(44 / (1 + v.beat * .55), 3.2, 40), k = H * (.16 + .84 * v.vol / 100); if (v.vol > 0) g.fillRect(x, (H - k) / 2, p * .5, k); x += p; }
+    else if (l.type === 'tex') for (let x = 0, i = 0; x < W; i++) { valuesAt(l, x / W * P.mins, P.mins, v); const p = 11 + (100 - v.bright) * .16; g.globalAlpha = v.vol > 0 ? 1 : 0; const k = 2 + 7 * v.vol / 100; g.fillRect(x, H * (.2 + .3 * (i * 2 % 3)) - k / 2, p * .78, k); g.globalAlpha = 1; x += p; }
+    else l.secs.forEach((s, i) => { const x0 = s.t / P.mins * W, x1 = endOf(l, i) / P.mins * W, k = thumb(s), w = H * 1.6; g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, H); g.clip(); for (let x = x0; x < x1; x += w) g.drawImage(k, x, 0, w, H); g.restore(); });
+    const u = b.querySelector('u'); u.hidden = l.id !== sel; if (l.id === sel) { sec(); u.style.left = l.secs[si].t / P.mins * 100 + '%'; u.style.right = 100 - endOf(l, si) / P.mins * 100 + '%'; }
+    b.querySelectorAll('.cut').forEach(k => { const s = l.secs[k.dataset.c]; k.style.left = s.t / P.mins * 100 + '%'; k.setAttribute('aria-label', `${l.name}: section starts at ${mins(s.t)}. Arrow keys move it.`); });
+  }
+  const R = $('rule'), st = [1 / 12, 1 / 6, .5, 1, 2, 5, 10, 15, 30, 60].find(x => P.mins / x <= (small.matches ? 4 : 7)) || 60; let h = ''; for (let m = 0; m < P.mins - st * .4; m += st) h += `<span style="left:${m / P.mins * 100}%">${P.mins < 2 ? round(m * 60) : num(m)}</span>`; R.innerHTML = h + `<span style="left:100%">${P.mins < 2 ? round(P.mins * 60) + " sec" : mins(P.mins)}</span><i></i>`; R.setAttribute('aria-valuemax', round(P.mins * 60)); heads();
+}
+function heads() { const x = T / 60 / P.mins * 100 + '%'; for (const i of document.querySelectorAll('.band i,#rule i')) i.style.left = x; $('clock').textContent = `${mmss(T)} of ${mmss(P.mins * 60)}`; }
+const choose = (id, i) => { sel = id; si = i; tab = 'lane'; if (loopSec) touch(); draw(); };
+$('lanes').addEventListener('click', e => { const r = e.target.closest('.row'); if (!r || e.target.closest('.cut')) return; const l = P.lanes.find(x => x.id === r.dataset.l), b = e.target.closest('.band'); let m = T / 60; if (b) { const q = b.getBoundingClientRect(); m = clamp((e.clientX - q.left) / q.width, 0, 1) * P.mins; seek(m * 60); } choose(l.id, sectionAt(l, m, P.mins).i); });
+const snapT = m => { const st = [1 / 60, 1 / 12, .25, .5, 1].find(x => P.mins / x <= 160) || 1; return round(m / st) * st; };
+function moveCut(l, i, m) { const g = max(1 / 60, P.mins / 200); l.secs[i].t = clamp(m, l.secs[i - 1].t + g, endOf(l, i) - g); touch(); lanes(); }
+$('lanes').addEventListener('pointerdown', e => { const k = e.target.closest('.cut'); if (!k) return; e.preventDefault(); const l = P.lanes.find(x => x.id === k.closest('.row').dataset.l), i = +k.dataset.c, b = k.parentNode.getBoundingClientRect(); sel = l.id; si = i; k.setPointerCapture(e.pointerId); const mv = q => moveCut(l, i, snapT((q.clientX - b.left) / b.width * P.mins)); k.onpointermove = mv; k.onpointerup = k.onpointercancel = () => { k.onpointermove = k.onpointerup = k.onpointercancel = null; tab = 'lane'; commit(); draw(); }; });
+$('lanes').addEventListener('keydown', e => { const k = e.target.closest('.cut'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k || !d) return; e.preventDefault(); e.stopPropagation(); const l = P.lanes.find(x => x.id === k.closest('.row').dataset.l), i = +k.dataset.c; moveCut(l, i, l.secs[i].t + d * P.mins / 100); commit(); });
+{ const R = $('rule'), to = e => { const q = R.getBoundingClientRect(); seek(clamp((e.clientX - q.left) / q.width, 0, 1) * P.mins * 60); heads(); }; R.onpointerdown = e => { R.setPointerCapture(e.pointerId); to(e); R.onpointermove = to; }; R.onpointerup = R.onpointercancel = () => R.onpointermove = null; R.onkeydown = e => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); seek(T + d); heads(); } }; }
+
+/* ============ the panel ============ */
+let binds = [];
+const bind = b => binds.push(b) - 1;
+const toR = (d, v) => d.log ? 1000 * log(v / d.a) / log(d.b / d.a) : d.pw ? 1000 * ((v - d.a) / (d.b - d.a)) ** (1 / d.pw) : 1000 * (v - d.a) / (d.b - d.a), fromR = (d, r) => { r /= 1000; const v = d.log ? d.a * (d.b / d.a) ** r : d.pw ? d.a + (d.b - d.a) * r ** d.pw : d.a + (d.b - d.a) * r, st = d.st || 1; return +(round(v / st) * st).toFixed(3); };
+function sl(d, get, set) { const i = bind({ d, get, set }), v = get(), p = toR(d, v); return `<div class="sl"><label for="n${i}">${d.n}</label><input type="number" id="n${i}" data-n="${i}" min="${d.a}" max="${d.b}" step="any" value="${num(v)}" inputmode="decimal"><em>${d.u ?? ''}</em><input type="range" id="r${i}" data-r="${i}" min="0" max="1000" step="1" value="${p}" style="--p:${p / 10}%" aria-label="${d.n}" aria-valuetext="${num(v)} ${d.u ?? ''}"></div>`; }
+const of = (o, k, d) => sl(d, () => o[k], v => o[k] = v), btn = (t, f, on, cls = '') => `<button data-b="${bind({ f })}" class="${cls}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${t}</button>`;
+const opts = (m, get, set, cls = 'seg') => `<div class="${cls}">${Object.entries(m).map(([k, n]) => btn(n, () => set(k), get() === k)).join('')}</div>`;
+const spec = ([n, a, b], u = '%') => ({ n, a, b, st: 1, u });
+function sentence(l, s, q) {
+  if (l.type === 'pic') return s.glide && q ? `Fades slowly from ${SCENES[q.a].toLowerCase()} to ${SCENES[s.a].toLowerCase()} across the whole section.` : `Shows ${SCENES[s.a].toLowerCase()}${s.bm ? ' with ' + SCENES[s.b].toLowerCase() : ''}.`;
+  if (l.type === 'tex') return s.glide && q ? (s.vol < q.vol ? 'Fades down' : s.vol > q.vol ? 'Builds' : 'Shifts') + ` from ${round(q.vol)}% to ${round(s.vol)}%.` : s.vol ? `Holds at ${round(s.vol)}%.` : 'Silent.';
+  const band = b => b < 4 ? 'delta' : b < 8 ? 'theta' : b < 13 ? 'alpha' : b < 30 ? 'beta' : 'gamma'; return s.glide && q ? `${s.beat < q.beat ? 'Slows' : s.beat > q.beat ? 'Quickens' : 'Stays'} ${s.beat === q.beat ? 'at' : `from ${num(q.beat)} Hz to`} ${num(s.beat)} Hz${s.tone !== q.tone ? ` while the tone moves from ${num(q.tone)} to ${num(s.tone)} Hz` : ''}. Ends in the ${band(s.beat)} range.` : `Holds a ${num(s.beat)} Hz beat, in the ${band(s.beat)} range.`; }
+const redraw = f => () => { f(); commit(); draw(); };
+function laneTab() {
+  const l = lane(), s = sec(), q = l.secs[si - 1], e = endOf(l, si), i0 = si; let h = `<div><h2>${esc(l.name)}, ${num(s.t)} to ${mins(e)}</h2><p id="say">${sentence(l, s, q)}</p></div>`;
+  h += `<div class="seg">${btn('Hold', redraw(() => s.glide = false), !s.glide)}${btn('Glide', () => { if (!si) return toast('The first section has nothing to glide from. Split it first.'); redraw(() => s.glide = true)(); }, s.glide)}${btn('Split', split)}${l.secs.length > 1 ? btn('Remove', redraw(() => { l.secs.splice(si, 1); l.secs[0].t = 0; l.secs[0].glide = false; si = max(0, si - 1); })) : ''}</div>`;
+  if (l.type === 'tone') h += of(s, 'tone', CT.tone) + of(s, 'beat', CT.beat) + of(s, 'vol', CT.vol);
+  if (l.type === 'tex') h += of(s, 'vol', CT.vol) + of(s, 'bright', CT.bright) + (['bowls', 'drone'].includes(l.kind) ? of(s, 'pitch', CT.pitch) : '');
+  if (l.type === 'pic') {
+    const T4 = (k, extra = {}) => `<div class="grid">${SCENES.map((n, i) => `<button data-b="${bind({ f: redraw(() => { s[k] = i; if (k === 'b' && !s.bm) s.bm = 50; }) })}" aria-pressed="${s[k] === i}"><img alt="" src="${thumb(pic({ a: i, pal: s.pal, den: [45, 35, 40, 25, 45, 40, 30, 40, 45, 50, 40, 45][i], ...extra })).toDataURL()}">${n}</button>`).join('')}</div>`, P1 = k => of(s, k, spec(PV[k]));
+    h += T4('a') + ['den', 'wt', 'spd'].map(P1).join('') + `<div class="pal">${PALS.map((p, i) => `<button data-b="${bind({ f: redraw(() => s.pal = [...p]) })}" aria-label="Colour set ${i + 1}" aria-pressed="${p.join() === s.pal.join()}">${p.map(c => `<i style="background:${c}"></i>`).join('')}</button>`).join('')}</div>`
+      + `<div class="inks">${s.pal.map((c, i) => `<input type="color" value="${c}" data-k="${bind({ set: v => s.pal[i] = v })}" id="ink${i}" aria-label="Ink ${i + 1}">`).join('')}</div>${btn('Shuffle colours', redraw(() => s.pal = [...s.pal].sort(() => random() - .5)))}`
+      + ['cyc', 'edge'].map(P1).join('')
+      + fold('move', 'Movement and shape', ['react', 'pulse', 'warp', 'spin', 'trail', 'zoom', 'cx', 'cy'].map(P1).join('') + of(s, 'sym', { n: 'Mirrors', a: 1, b: 16, st: 1, u: '' }))
+      + fold('second', 'Second pattern', of(s, 'bm', spec(['Amount', 0, 100])) + opts(BLEND, () => s.bx, k => redraw(() => s.bx = k)()) + T4('b'))
+      + fold('fin', 'Finish', opts(FIN, () => s.fin, k => redraw(() => s.fin = k)(), 'many') + P1('fa'));
+  }
+  h += btn('Surprise me', redraw(() => surprise(l, s)), undefined, 'dark');
+  let w = `<input class="txt" id="lname" aria-label="Lane name" maxlength="60" value="${esc(l.name)}">`;
+  if (l.type === 'tone') w += opts(MODE, () => l.mode, k => redraw(() => l.mode = k)()) + opts(WAVE, () => l.wave, k => redraw(() => l.wave = k)(), 'many') + of(l, 'wander', { n: 'Beat wander', a: 0, b: 5, st: .1, u: 'Hz' }) + of(l, 'wrate', { n: 'Wander speed', a: .5, b: 30, st: .5, u: '/min' }) + of(l, 'bal', { n: 'Balance, left to right', a: -100, b: 100, st: 1, u: '%' }) + `<p>${{ binaural: 'Binaural sends one tone to each ear, so it needs headphones.', both: 'Both ears mixes the two tones in the air. It works on speakers too.', pulsed: 'Pulsed switches one tone on and off at the beat. It works on speakers too.' }[l.mode]}</p>`;
+  if (l.type === 'tex') w += opts(TEX, () => l.kind, k => redraw(() => { if (l.name === TEX[l.kind]) l.name = TEX[k]; l.kind = k; })(), 'many');
+  if (l.type !== 'pic') w += `<div class="many">${btn(l.on ? 'Turn off' : 'Turn on', redraw(() => l.on = !l.on))}${btn('Solo', redraw(() => l.solo = !l.solo), l.solo)}${btn('Duplicate', redraw(() => { const n = JSON.parse(JSON.stringify(l)); n.id = uid(); n.name = (l.name + ' copy').slice(0, 60); P.lanes.splice(P.lanes.indexOf(l) + 1, 0, n); sel = n.id; }))}${btn('Delete lane', redraw(() => { P.lanes.splice(P.lanes.indexOf(l), 1); sel = P.lanes[0].id; si = 0; toast('Lane deleted. Undo brings it back.'); }))}</div>`;
+  return h + fold('whole', 'Whole lane', w);
+}
+const open = {}; const fold = (k, n, h) => `<details data-d="${k}"${open[k] ? ' open' : ''}><summary>${n}</summary><div>${h}</div></details>`;
+function split() { const l = lane(), s = sec(), e = endOf(l, si), m = T / 60, g = P.mins / 60, at = m > s.t + g && m < e - g ? m : (s.t + e) / 2; if (l.secs.length >= 24 || e - s.t < P.mins / 90) return toast('This section is too short to split.'); const v = l.type === 'pic' ? null : valuesAt(l, at, P.mins, {}), n = JSON.parse(JSON.stringify(s)); n.t = snapT(at) > s.t && snapT(at) < e ? snapT(at) : at; if (v) Object.assign(s, v); l.secs.splice(si + 1, 0, n); si++; commit(); draw(); toast('Split. You’re now editing the second half.'); }
+function surprise(l, s) {
+  if (l.type === 'tone') { s.tone = round(rnd(90, 460)); s.beat = pick([1.5, 3, 4, 5.5, 7, 8, 10, 12, 14, 18, 25, 40]); s.vol = round(rnd(40, 75)); l.wave = pick(Object.keys(WAVE)); l.wander = pick([0, 0, .2, .6]); }
+  else if (l.type === 'tex') { s.vol = round(rnd(30, 75)); s.bright = round(rnd(30, 100)); s.pitch = round(rnd(60, 220)); }
+  else Object.assign(s, { a: floor(rnd(0, 12)), b: floor(rnd(0, 12)), bm: random() < .4 ? round(rnd(25, 80)) : 0, bx: pick(Object.keys(BLEND)), den: round(rnd(15, 75)), wt: round(rnd(30, 70)), spd: round(rnd(15, 50)), warp: random() < .35 ? round(rnd(10, 45)) : 0, spin: random() < .3 ? round(rnd(-30, 30)) : 0, sym: pick([1, 1, 1, 2, 4, 6, 8]), edge: pick([95, 95, 90, 40, 0]), trail: pick([0, 0, 0, 50, 75]), fin: pick(['none', 'none', 'none', 'grain', 'dots', 'tufted', 'mosaic']), zoom: 100, cx: 0, cy: 0, pal: [...pick(PALS)] });
+}
+function mixTab() {
+  const M = P.mix, m = k => of(M, k, { ...spec(MIX[k], MIX[k][4]), st: k === 'brate' || k === 'fin' ? .5 : 1 });
+  return `<h2>Whole piece</h2>` + m('vol') + m('tone') + m('room') + m('size')
+    + sl({ n: 'Length', a: .5, b: 180, st: .5, pw: 2, u: 'min' }, () => P.mins, v => { const k = v / P.mins; for (const l of P.lanes) for (const s of l.secs) s.t *= k; T *= k; P.mins = v; }) + `<p>Changing the length stretches every section to match.</p>`
+    + `<h2>At the end</h2>` + opts({ stop: 'Fade and stop', loop: 'Start again', hold: 'Keep going' }, () => P.end, k => redraw(() => P.end = k)()) + m('fin') + m('fout')
+    + `<h2>Breathing</h2><p>A slow swell in the sound and picture that you can breathe along to.</p>` + m('breath') + m('brate')
+    + btn('Swap left and right ears', redraw(() => M.swap = !M.swap), M.swap) + `<p>Keep it quiet and comfortable, and don’t listen while driving. The names delta to gamma only describe how fast a beat is. Research on whether these beats change mood, focus or sleep is mixed.</p>`;
+}
+let saved = store.get('-saved', []), cloud = null, gone = null; if (!Array.isArray(saved)) saved = [];
+const when = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function pieceTab() {
+  const n = p => `${mins(p.mins)}, ${p.lanes.length} lanes`;
+  return `<h2>Yours</h2>` + (saved.length ? [...saved].sort((a, b) => b.at - a.at).map(s => `<div class="item"><button data-b="${bind({ f: () => { try { load(fix(s.p), `Opened ${s.p.name}.`); } catch (e) { toast('That piece can’t be opened.'); } } })}">${esc(s.p.name)}<small>${n(s.p)}, saved ${when(s.at)}</small></button>${btn('Delete', () => { gone = s; saved = saved.filter(x => x !== s); keepAll(); if (cloud) cloud.doc(s.id).delete().catch(() => {}); draw(); })}</div>`).join('') : `<p>Nothing saved yet. Press Save at the top to keep the piece you’re working on.</p>`)
+    + (gone ? btn(`Bring back ${esc(gone.p.name)}`, () => { saved.push(gone); put(gone); gone = null; keepAll(); draw(); }) : '')
+    + `<h2>Start from</h2>` + Object.entries(START).map(([k, f]) => { const p = f(); return `<div class="item" style="grid-template-columns:1fr"><button data-b="${bind({ f: () => load(f(), `Opened ${k}. Undo goes back to yours.`) })}">${k}<small>${n(p)}</small></button></div>`; }).join('')
+    + btn('Start with a blank cloth', () => load(piece('Untitled', 10, 'stop', [TL('Tone 1', [ts(0, 200, 6, 65)]), PL([pic()])])))
+    + fold('code', 'Move a piece as text', `<p>Copy this piece to paste it into another browser, or send it to someone who has this page.</p>${btn('Copy this piece', async () => { const j = JSON.stringify(P); try { await navigator.clipboard.writeText(j); toast('Copied.'); } catch (e) { $('code').value = j; $('code').select(); toast('Press copy on the selected text.'); } })}<textarea id="code" aria-label="Paste a piece here" placeholder="Paste a piece here"></textarea>${btn('Open pasted piece', () => { try { load(fix(JSON.parse($('code').value)), 'Opened the pasted piece.'); } catch (e) { toast('That text isn’t a complete piece. Copy it again, from the first { to the last }.', 5000); } })}`);
+}
+const keepAll = () => store.set('-saved', saved), put = async s => { if (!cloud) return false; try { await cloud.doc(s.id).set({ json: JSON.stringify(s.p), at: s.at }); return true; } catch (e) { return false; } };
+async function save() { P.name = $('name').value.trim() || 'Untitled'; let s = saved.find(x => x.p.name === P.name); const p = JSON.parse(JSON.stringify(P)); if (s) { s.p = p; s.at = Date.now(); } else saved.push(s = { id: uid() + uid(), p, at: Date.now() }); const a = keepAll(), b = await put(s); toast(b ? `Saved ${P.name} to your account.` : a ? `Saved ${P.name} in this browser.` : 'This browser blocked saving. Use Pieces, Copy this piece instead.'); if (tab === 'pieces') draw(); }
+let xf = 'mp3', xw = 'all', job = null;
+function exportTab() {
+  const l = lane(); sec(); const s = xw === 'all' ? P.mins * 60 : (endOf(l, si) - l.secs[si].t) * 60, mb = s * (xf === 'mp3' ? .04 : .1764);
+  return `<h2>Video with sound</h2><p>Press Record at any time. These settings apply to the next recording.</p>${opts({ Fit: 'Fit', '9:16': '9:16', '4:5': '4:5', '1:1': '1:1', '16:9': '16:9' }, () => shape, k => { shape = k; draw(); })}${opts({ 720: '720p', 1080: '1080p' }, () => String(qual), k => { qual = +k; draw(); })}`
+    + `<h2>Sound file</h2><p>Made faster than real time, so you don’t have to play it through.</p>${opts({ mp3: 'MP3, 320 kbps', wav: 'WAV in a zip' }, () => xf, k => { xf = k; draw(); })}${opts({ all: 'Whole piece', sec: 'This section' }, () => xw, k => { xw = k; draw(); })}<p>${mmss(s)} long, about ${mb < 10 ? mb.toFixed(1) : round(mb)} MB. ${xf === 'wav' ? 'WAV is lossless. Unzip it to play it.' : 'Plays anywhere and keeps the two ears separate.'}</p>`
+    + (job ? `<progress id="prog" max="1" value="${job.p}"></progress>${btn('Cancel', () => { job.kill(); job = null; draw(); })}` : btn('Make sound file', () => render(xw === 'all' ? 0 : l.secs[si].t * 60, s), undefined, 'dark'))
+    + `<h2>Picture</h2>${btn('Save this frame as PNG', still, undefined, 'dark')}`;
+}
+let drawn = '';
+function draw() {
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab)); binds = []; const f = document.activeElement?.id, k = tab + sel + si, top = $('body').scrollTop, wt = $('work').scrollTop;
+  $('body').innerHTML = { lane: laneTab, mix: mixTab, pieces: pieceTab, export: exportTab }[tab](); if (drawn === k) { $('body').scrollTop = top; $('work').scrollTop = wt; } else $('body').scrollTop = 0; drawn = k;
+  if (f && $(f) && document.activeElement !== $(f)) $(f).focus({ preventScroll: true }); if (document.activeElement !== $('name')) $('name').value = P.name; $('loop').setAttribute('aria-pressed', loopSec); dirty = true;
+}
+const B = $('body');
+const show = (i, skip) => { const b = binds[i], v = b.get(), r = $('r' + i), n = $('n' + i), p = toR(b.d, v); if (skip !== r) r.value = p; r.style.setProperty('--p', p / 10 + '%'); r.setAttribute('aria-valuetext', `${num(v)} ${b.d.u ?? ''}`); if (skip !== n) n.value = num(v); const l = lane(); if ($('say')) $('say').textContent = sentence(l, l.secs[si], l.secs[si - 1]); };
+B.addEventListener('input', e => { const d = e.target.dataset; if (d.r) { binds[d.r].set(fromR(binds[d.r].d, +e.target.value)); show(d.r, e.target); touch(); } else if (d.k) { binds[d.k].set(e.target.value); touch(); } else if (e.target.id === 'lname') { lane().name = e.target.value || 'Lane'; dirty = true; } });
+B.addEventListener('change', e => { const d = e.target.dataset; if (d.n) { const b = binds[d.n], v = parseFloat(e.target.value); if (Number.isFinite(v)) b.set(clamp(v, b.d.a, b.d.b)); show(d.n); } if (d.n || d.r || d.k || e.target.id === 'lname') { commit(); if (d.k) draw(); } });
+B.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) binds[b.dataset.b].f(); });
+B.addEventListener('toggle', e => { if (e.target.dataset.d) open[e.target.dataset.d] = e.target.open; }, true);
+$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) { tab = t; draw(); } };
+
+/* ============ files ============ */
+let dl = null; const slug = () => P.name.replace(/[^\p{L}\d _-]+/gu, '').trim() || 'Binaural piece';
+async function give(name, data) {
+  if (!dl) { toast('Saving files isn’t available in this view. Open the page signed in to Claude.', 6000); return false; }
+  try { await dl.save({ filename: name, data }); toast(`Saved ${name}.`); return true; } catch (e) { toast({ declined: 'Not saved.', too_large: 'That file is too big for this app. Export one section, or use MP3.', host_unavailable: 'This app can’t save files. Open the page in a browser.', rate_limited: 'Too many saves at once. Wait a moment and try again.' }[e.code] || 'That didn’t save. Try once more.', 6000); return false; }
+}
+function render(from, secs) {
+  const name = slug(), fmt = xf, parts = []; let head, dead = false, last = 0; const me = job = { p: 0, kill() { dead = true; w && w.terminate(); } }; let w;
+  const eat = d => { if (dead) return; if (d.err) return local(); parts.push(d.out); if (d.head) head = d.head; if (d.tail) parts.push(d.tail); me.p = d.p; if ($('prog')) $('prog').value = d.p; if (d.done) { job = null; me.file = new Blob(head ? [head, ...parts] : parts); if (w) w.terminate(); finish(me.file, `${name}.${fmt === 'mp3' ? 'mp3' : 'zip'}`); } };
+  let went = false; const local = async () => { if (went || dead) return; went = true; if (w) w.terminate(); parts.length = 0; try { if (fmt === 'mp3' && !self.lamejs) await new Promise((y, n) => { const s = document.createElement('script'); s.src = 'lame.min.js'; s.onload = y; s.onerror = n; document.head.append(s); }); const r = new Render(P0, from, secs, fmt, name); (function go() { if (dead) return; const t = performance.now(); let s; do { s = r.step(); eat(s); } while (!s.done && performance.now() - t < 25); if (!s.done) setTimeout(go, 12); })(); } catch (e) { job = null; draw(); toast('The sound file couldn’t be made. Reload the page and try again.', 6000); } };
+  const P0 = JSON.parse(JSON.stringify(P)); draw();
+  try { w = new Worker('dsp.js'); w.onmessage = e => eat(e.data); w.onerror = e => { e.preventDefault(); local(); }; w.postMessage({ P: P0, from, secs, fmt, name, lame: new URL('lame.min.js', location.href).href }); } catch (e) { local(); }
+}
+function finish(blob, name) { $('vid').hidden = true; $('ovid').textContent = 'Save file'; $('ovid').onclick = () => give(name, blob); $('oaud').hidden = true; $('out').querySelector('h2').textContent = 'Your sound file'; $('omsg').textContent = `${name}, ${(blob.size / 1e6).toFixed(1)} MB.`; $('out').hidden = false; $('ovid').focus(); if (tab === 'export') draw(); }
+async function still() { if (!gl) return; const ar = cv.width / cv.height, w = round(ar >= 1 ? 3000 : 3000 * ar), h = round(ar >= 1 ? 3000 / ar : 3000), m = min(1, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 3000), s = picAt(T / 60).c; snap(s, round(w * m), round(h * m)).toBlob(b => give(slug() + '.png', b)); }
+
+let mr = null, ma = null, recWant = false, rt = 0, vurl; const can = t => self.MediaRecorder && MediaRecorder.isTypeSupported(t);
+const vt = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(can), at = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(can);
+async function startRec() {
+  if (!vt || !cv.captureStream) return toast('This browser can’t record video. Sound files under Export still work.', 6000); if (!playing) await play(true); if (!ac || mr) return;
+  if (!tap) { tap = ac.createMediaStreamDestination(); out.connect(tap); } recWant = true; size(); const snd = tap.stream.getAudioTracks(), v = cv.captureStream(30).getVideoTracks(), a = [], b = [];
+  try { mr = new MediaRecorder(new MediaStream([...v, ...snd]), { mimeType: vt, videoBitsPerSecond: qual > 800 ? 14e6 : 8e6, audioBitsPerSecond: 256000 }); } catch (e) { recWant = false; mr = null; return toast('This browser refused to record at that size. Try 720p.', 6000); }
+  try { ma = at ? new MediaRecorder(new MediaStream(snd), { mimeType: at, audioBitsPerSecond: 256000 }) : null; } catch (e) { ma = null; }
+  mr.ondataavailable = e => e.data.size && a.push(e.data); if (ma) ma.ondataavailable = e => e.data.size && b.push(e.data);
+  const both = [mr, ma].filter(Boolean); let left = both.length; both.forEach(m => m.onstop = () => { if (--left) return; v.forEach(t => t.stop()); mr = ma = null; recWant = false; reel(new Blob(a, { type: vt.split(';')[0] }), b.length ? new Blob(b, { type: at.split(';')[0] }) : null); });
+  rt = performance.now(); both.forEach(m => m.start(1000)); $('rec').textContent = 'Stop'; $('rec').setAttribute('aria-pressed', true); $('live').hidden = false;
+}
+function stopRec() { for (const m of [mr, ma]) if (m && m.state !== 'inactive') m.stop(); $('rec').textContent = 'Record'; $('rec').setAttribute('aria-pressed', false); $('live').hidden = true; }
+function reel(v, a) { if (!v.size) return toast('Nothing was recorded. Try again and let it run a few seconds.'); if (vurl) URL.revokeObjectURL(vurl); const x = v.type.includes('mp4') ? 'mp4' : 'webm'; $('vid').hidden = false; $('vid').src = vurl = URL.createObjectURL(v); $('out').querySelector('h2').textContent = 'Your recording'; $('ovid').textContent = 'Save video'; $('ovid').onclick = () => give(`${slug()}.${x}`, v); $('oaud').hidden = !a; $('oaud').onclick = () => give(`${slug()} sound.${a.type.includes('mp4') ? 'm4a' : 'webm'}`, a); $('omsg').textContent = `${(v.size / 1e6).toFixed(1)} MB, picture and sound.`; $('out').hidden = false; }
+$('vid').onplay = () => playing && play(false); $('ox').onclick = () => { $('vid').pause(); $('out').hidden = true; };
+
+/* ============ buttons and keys ============ */
+$('add').innerHTML = `<option value="">Add a lane</option><option value="tone">Tone</option><optgroup label="Textures">${Object.entries(TEX).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</optgroup>`;
+$('add').onchange = e => { const k = e.target.value; e.target.value = ''; if (!k) return; if (P.lanes.length >= 18) return toast('That’s the limit of 18 lanes.'); const n = k === 'tone' ? TL(`Tone ${P.lanes.filter(l => l.type === 'tone').length + 1}`, [ts(0, pick([150, 240, 300, 360, 480]), 6, 45)]) : XL(k, [xs(0, 50)]); P.lanes.splice(P.lanes.indexOf(picLane()), 0, n); sel = n.id; si = 0; tab = 'lane'; commit(); draw(); };
+$('go').onclick = $('play').onclick = () => play(); $('rec').onclick = () => mr ? stopRec() : startRec(); $('undo').onclick = () => travel(-1); $('redo').onclick = () => travel(1); $('keep').onclick = save;
+$('loop').onclick = () => { loopSec = !loopSec; touch(); const s = loopSpan(); if (s && (T < s[0] || T > s[1])) seek(s[0]); draw(); };
+$('name').onchange = () => { P.name = $('name').value.trim() || 'Untitled'; commit(); };
+const full = on => { document.body.classList.toggle('full', on); $('full').textContent = on ? 'Show controls' : 'Full screen'; $('full').setAttribute('aria-pressed', on); try { if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} lk(); }; $('full').onclick = () => full(!document.body.classList.contains('full')); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) full(false); });
+let it = 0; const stir = () => { document.body.classList.remove('idle'); clearTimeout(it); it = setTimeout(() => document.body.classList.add('idle'), 2500); }; for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive: true }); stir();
+let lock = null; const lk = async () => { try { if (document.body.classList.contains('full') && !lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; } else if (!document.body.classList.contains('full') && lock) lock.release(); } catch (e) {} };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('out').hidden) $('ox').click(); else if (document.body.classList.contains('full')) full(false); return; } const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'; if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range') return; if (z) { e.preventDefault(); travel(e.shiftKey ? 1 : -1); } else if (e.ctrlKey || e.metaKey || e.altKey) return; else if (e.key === ' ' && !/BUTTON|SUMMARY|VIDEO/.test(e.target.tagName)) { e.preventDefault(); play(); } else if (e.key === 'r') $('rec').click(); else if (e.key === 'f') $('full').click(); else if (e.key === 's' && tab === 'lane') split(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && ac && ac.state !== 'running') ac.resume(); });
+/* on a phone the timeline scrolls with the panel and the transport sits at the thumb */
+const place = () => { if (small.matches) { $('work').prepend($('time')); $('app').append($('bar')); $('time').append($('more')); $('more').className = 'low'; $('work').style.display = ''; } else { $('time').prepend($('bar')); $('bar').append($('more')); $('more').removeAttribute('class'); $('app').insertBefore($('time'), $('work')); $('work').style.display = 'contents'; } laneKey = ''; dirty = true; }; place(); small.addEventListener('change', place);
+
+/* ============ go ============ */
+let prev = 0, ut = 0;
+function readout(dt) {
+  const tone = lane().type === 'tone' ? lane() : P.lanes.find(l => l.type === 'tone' && l.on), v = tone && valuesAt(tone, T / 60, P.mins, {});
+  if (v) { V.bhz = v.beat; const e = 1 - exp(-dt * 3), nf = x => clamp(log(x / 40) / log(30), 0, 1); V.beat += (clamp(Math.sqrt(v.beat / 20), 0, 1.5) - V.beat) * e; V.F[0] += (nf(max(40, v.tone - v.beat / 2)) - V.F[0]) * e; V.F[1] += (nf(v.tone + v.beat * 3) - V.F[1]) * e; }
+  if (an.length && playing) { let s = 0; an.forEach((a, c) => { a.getFloatTimeDomainData(wave[c]); for (let i = 0; i < 1024; i += 4) s += wave[c][i] ** 2; }); V.lev += (min(1, Math.sqrt(s / 512) * 4) - V.lev) * min(1, dt * 5); } else V.lev *= exp(-dt * 2);
+  if ((ut += dt) < .1) return; ut = 0; const two = v && tone.mode !== 'pulsed', sw = P.mix.swap && tone && tone.mode === 'binaural' ? -1 : 1; $('lh').textContent = v ? hz(two ? v.tone - sw * v.beat / 2 : v.tone) : '–'; $('rh').textContent = v ? hz(two ? v.tone + sw * v.beat / 2 : v.tone) : '–'; $('bh').textContent = v ? num(v.beat.toFixed(1)) : '–'; $('le').textContent = tone && tone.mode === 'both' ? 'Tone one' : 'Left ear'; $('re').textContent = tone && tone.mode === 'both' ? 'Tone two' : 'Right ear'; heads(); $('rule').setAttribute('aria-valuenow', round(T)); $('rule').setAttribute('aria-valuetext', mmss(T)); if (mr) $('live').textContent = `Recording ${mmss((performance.now() - rt) / 1000)}`;
+}
+const loop = ms => { requestAnimationFrame(loop); const raw = (ms - prev) / 1000, dt = clamp(raw, .001, .06); prev = ms; if (raw < .4) slow += (raw - slow) * .03; if (slow > .03 && scale > .4 && !mr) { scale -= .15; slow = .016; } size(); readout(dt); frame(dt); if (dirty) { dirty = false; lanes(); } };
+if (gl) { ready(); cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { ready(); TH.clear(); dirty = true; }); } else { if (filming) console.error('no WebGL'); toast('This browser can’t draw the picture, but the sound works.', 8000); }
+new ResizeObserver(() => dirty = true).observe($('lanes'));
+const boot = d => { try { if (d && d.P) { P = fix(d.P); T = clamp(+d.T || 0, 0, P.mins * 60 - 1); tab = ['lane', 'mix', 'pieces', 'export'].includes(d.tab) ? d.tab : 'lane'; const l = P.lanes[d.li | 0] || P.lanes[0]; sel = l.id; si = d.si | 0; } else { const s = store.get('-now', null); if (s) P = fix(s); sel = P.lanes[0].id; } } catch (e) { P = START['Evening cloth'](); sel = P.lanes[0].id; } hist = [JSON.stringify(P)]; hi = 0; commit(); draw(); };
+draw(); self.claude?.hot?.snapshot?.(() => ({ P, T, tab, li: P.lanes.findIndex(l => l.id === sel), si })); if (self.claude?.hot?.ready) self.claude.hot.ready(boot); else boot(self.claude?.hot?.data);
+if (!filming) requestAnimationFrame(loop);
+(async () => { try { dl = await self.claude?.use?.('downloads') || null; } catch (e) {} })();
+(async () => { try { // keep saved pieces with the account, so phone and computer match
+  const [db, user] = await Promise.all([self.claude?.use?.('db'), self.claude?.use?.('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; const col = db.collection('data/users/' + id); cloud = { doc: k => db.doc(`data/users/${id}/${k}`) }; let first = true;
+  col.onSnapshot(s => { const got = s.docs.map(x => { try { const d = x.data(); return { id: x.id, at: +d.at || 0, p: fix(JSON.parse(d.json)), up: 1 }; } catch (e) { return null; } }).filter(Boolean); if (s.metadata && s.metadata.fromCache) return; const ids = new Set(got.map(x => x.id)); if (first) { first = false; for (const x of saved) if (!ids.has(x.id) && !x.up) { got.push(x); put(x); } } saved = got; keepAll(); if (tab === 'pieces') draw(); }, () => {});
+} catch (e) {} })();
+self.loomTest = { get P() { return P; }, get T() { return T; }, get node() { return node && node.kind; }, V, seek, load, START, get playing() { return playing; }, set scaleTo(v) { scale = v; } };
+if (filming) {                                           // render a finished piece frame by frame, sound included
+  const page = document.createElement('canvas'), g = page.getContext('2d', { alpha: false }), pcm = [], tail = [new Float32Array(2048), new Float32Array(2048)]; page.width = filming.w; page.height = filming.h; let k, n = 0, made = 0;
+  const hear = until => { while (made < until) { const L = new Float32Array(512), R = new Float32Array(512); k.process(L, R, 512); pcm.push([L, R]); made += 512; [L, R].forEach((x, c) => { tail[c].copyWithin(0, 512); tail[c].set(x, 1536); }); } };
+  /* what the seed changes in every video: the key, and where and how thickly the pattern starts */
+  const vary = () => { const up = 2 ** (round(rnd(-3, 3)) / 12); for (const l of P.lanes) for (const s of l.secs) { if (l.type === 'tone') s.tone *= up; else if (l.type === 'tex') s.pitch *= up; else Object.assign(s, { den: clamp(s.den + rnd(-8, 8), 10, 90), spd: max(s.spd, 42) }); } V.t = 20 + rnd(0, 300); };
+  const SHOW = {
+    steady() {},
+    /* the beat slows to a quarter across the video, and the threads widen with it */
+    slows() { P.mins = filming.seconds / 60; for (const l of P.lanes) { const s = { ...l.secs[0], t: 0, glide: false }; l.secs = l.type === 'tone' ? [{ ...s, beat: max(s.beat, 12) }, { ...s, t: P.mins * .08, beat: max(s.beat, 12) / 4, glide: true }] : [s]; } },
+    /* another pattern every few seconds, in the piece's own colours */
+    patterns() { P.mins = filming.seconds / 60; const l = picLane(), first = { ...l.secs[0], t: 0, glide: false }, many = round(filming.seconds / 3.75); for (const x of P.lanes) x.secs = [{ ...x.secs[0], t: 0, glide: false }]; let was = first.a; l.secs = [first]; for (let i = 1; i < many; i++) { const s = { ...first, t: P.mins * i / many }; do surprise(l, s); while (s.a === was); was = s.a; s.pal = [...first.pal]; s.spd = max(s.spd, 25); l.secs.push(s); } },
+  };
+  self.filmStart = () => {
+    if (!START[filming.piece] || !SHOW[filming.show]) throw Error('no such piece'); P = START[filming.piece](); sel = P.lanes[0].id; si = 0; vary(); SHOW[filming.show](); P.end = 'hold'; P.mix.fin = .3; begun = playing = true; an = tail.map((x, c, _, m = new Float32Array(1024)) => ({ getFloatTimeDomainData: w => { let i = 1; while (i < 1024 && !(x[i - 1] < 0 && x[i] >= 0)) i++; for (let j = 0; j < 1024; j++) m[j] += (x[i + j] - m[j]) * .12; w.set(m); } })); // from the start of a wave, and eased: drawn raw, the noise in it makes the Voice pattern flash
+    k = new Loom(44100, 1 + floor(random() * 2 ** 31)); k.set(P); k.seek(0); k.play(); size(); hear(4096); ut = 1; };
+  self.filmFrame = quality => {
+    const dt = 1 / filming.fps; hear(++n * dt * 44100); T = n * dt; readout(dt); frame(dt); if (!quality) return '';
+    const u = filming.w / 1080, w = filming.w, f = (s, b = 700) => g.font = `${b} ${s * u}px "Familjen Grotesk","Liberation Sans",sans-serif`; let y = filming.h * filming.top; g.drawImage(cv, 0, 0); g.textBaseline = 'alphabetic';
+    const say = (t, x, y, c, al) => { g.fillStyle = c; g.textAlign = al; g.fillText(t, x, y); };
+    g.fillStyle = '#5a1026'; g.fillRect(0, y, w, 104 * u); f(58); say(P.name, 48 * u, y + 71 * u, '#fff0ea', 'left'); f(40, 600); say('Headphones on', w - 48 * u, y + 67 * u, '#ffb8a0', 'right'); y += 104 * u;
+    [['le', 'lh', '#1c5f94', '#fff', 'left'], [0, 'bh', '#2a0510', '#ffc24a', 'center'], ['re', 'rh', '#b51f45', '#fff', 'right']].forEach(([a, b, bg, c, al], i) => { const x = w / 3 * i; g.fillStyle = bg; g.fillRect(x, y, w / 3 + 1, 142 * u); const at = i === 1 ? w / 2 : i ? w - 48 * u : 48 * u; f(32, 600); say(a ? $(a).textContent : 'Beat', at, y + 46 * u, c, al); f(68); say($(b).textContent, at, y + 114 * u, c, al); });
+    return page.toDataURL('image/jpeg', quality); };
+  self.filmSound = () => { const o = new Int16Array(made * 2); let i = 0; for (const [l, r] of pcm) for (let j = 0; j < 512; j++) { o[i++] = clamp(l[j], -1, 1) * 32767; o[i++] = clamp(r[j], -1, 1) * 32767; } const u = new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s); };
+  self.filmState = () => ({ T, V, secs: picLane().secs });
+}
+}
+</script>
+</body></html>

@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { drainReelRenders, reelService, runReel, type ClaimedReel } from "./worker";
+import {
+  drainReelRenders,
+  reelService,
+  runReel,
+  runVideo,
+  type ClaimedReel,
+  type ClaimedVideo,
+} from "./worker";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const PROJECT = "22222222-2222-4222-8222-222222222222";
@@ -196,5 +203,81 @@ describe("making a reel", () => {
     expect(
       reelService({ RENDER_URL: "http://render.internal:8080/", RENDER_TOKEN: "t".repeat(32) }),
     ).toEqual(SERVICE);
+  });
+});
+
+describe("making a video from a source", () => {
+  const video: ClaimedVideo = {
+    id: "v1",
+    tenant_id: TENANT,
+    brand_id: null,
+    length_s: 15,
+    requested_by: "u1",
+    source: "unwell-frequencies",
+    recipe: { preset: "night-bus", scene: "drop", seed: 7 },
+  };
+  const finishedAs = (calls: Call[]) => calls.find((c) => c.name === "finish_reel_render")?.args;
+
+  it("sends the recipe and one upload link, notes the checks, then files a draft", async () => {
+    const { admin, calls, removed, signed } = fakeAdmin();
+    const service = answering(200, { ok: true, problems: [], figures: { loudness: -14 } });
+    expect(await runVideo(admin, video, deps(service.fn))).toBe("done");
+    expect(service.sent[0].url).toBe("http://render.internal:8080/film");
+    const body = JSON.parse(String(service.sent[0].init.body));
+    expect(body).toEqual({
+      source: "unwell-frequencies",
+      preset: "night-bus",
+      scene: "drop",
+      seed: 7,
+      length: 15,
+      upload: { url: expect.stringContaining(`https://files.test/upload/${TENANT}/`) },
+    });
+    expect(signed).toEqual([]);
+    expect(removed).toEqual([]);
+    expect(calls.map((c) => c.name)).toEqual([
+      "note_video_checks",
+      "register_social_asset",
+      "file_social_video_draft",
+      "finish_reel_render",
+      "post_app_chat_message",
+    ]);
+    expect(finishedAs(calls)).toMatchObject({ p_ok: true });
+  });
+
+  it("keeps nothing that failed a check, and says which", async () => {
+    const { admin, calls, removed } = fakeAdmin();
+    const service = answering(422, {
+      ok: false,
+      code: "check",
+      problems: ["silent", "flashing"],
+      figures: { flashes: 5 },
+    });
+    expect(await runVideo(admin, video, deps(service.fn))).toBe("failed");
+    expect(calls.map((c) => c.name)).toEqual(["note_video_checks", "finish_reel_render"]);
+    expect(finishedAs(calls)?.p_problem).toMatch(/went silent and it flashed more than is safe/);
+    expect(removed).toHaveLength(1);
+  });
+
+  it("treats a video nobody checked as failed", async () => {
+    for (const service of [answering(200, { ok: true }), answering(422, { code: "check" })]) {
+      const { admin, calls } = fakeAdmin();
+      expect(await runVideo(admin, video, deps(service.fn))).toBe("failed");
+      expect(calls.map((c) => c.name)).toEqual(["finish_reel_render"]);
+      expect(finishedAs(calls)?.p_problem).toMatch(/couldn't be checked/);
+    }
+  });
+
+  it("makes nothing of a source or choice that isn't offered", async () => {
+    for (const odd of [
+      { ...video, source: "gone" },
+      { ...video, recipe: { preset: "gone", scene: "drop", seed: 7 } },
+      { ...video, recipe: null },
+    ]) {
+      const { admin, calls } = fakeAdmin();
+      const service = answering(200, { ok: true, problems: [] });
+      expect(await runVideo(admin, odd, deps(service.fn))).toBe("failed");
+      expect(service.sent).toEqual([]);
+      expect(finishedAs(calls)?.p_problem).toMatch(/isn't offered/);
+    }
   });
 });

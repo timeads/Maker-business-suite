@@ -6,22 +6,34 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
 import { getEntitlements } from "@/lib/entitlements";
-import { loadBrandKit } from "@/lib/brand/brands";
-import { brandBrief } from "@/lib/brand/kit";
+import { loadBrands } from "@/lib/brand/brands";
 import { BANNER_TAG, MAX_DESIGN_SLIDES, ownDesign } from "@/lib/brand/slides";
 import type { SlideDesign } from "@/lib/design/slide-design";
 import { draftCaption } from "@/lib/social/caption";
-import { openingGuide } from "@/lib/social/hooks";
-import { loadLearning } from "@/lib/social/learning";
+import { writingContext } from "@/lib/social/draft-context";
 import { productPhotoTags, productSourceRef, shopPhotoAddress } from "@/lib/social/product-photos";
 import { LOGO_LIGHT_TAG, LOGO_TAG, pickPhoto, type TaggedAsset } from "@/lib/social/photo-match";
-import { PLAN_KEY, SOCIAL_MODULE, parsePlan } from "@/lib/social/plan";
+import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { FIT_PLACES, needsCopy, type FitPlace } from "@/lib/social/fit";
 import { imageSize, type ImageSize } from "@/lib/social/image-size";
 import { takenAtFrom } from "@/lib/social/taken-at";
 import { ASSET_TYPES, MAX_FILES_PER_UPLOAD } from "@/lib/social/asset-limits";
 import type { LibraryFiling } from "@/lib/social/import/plan";
 import { REVIEW_KEY, reviewError, reviewSettingsSchema } from "@/lib/social/review";
+import {
+  AUTOPILOT_KEY,
+  autopilotFor,
+  autopilotSchema,
+  parseAutopilot,
+  type BrandAutopilot,
+} from "@/lib/social/reel/autopilot";
+import { soundKey } from "@/lib/social/reel/learn";
+import {
+  VIDEO_SOURCES,
+  VIDEO_SOURCES_KEY,
+  sourcesOn,
+  videoSourcesSchema,
+} from "@/lib/social/reel/sources";
 import { placeRuleError } from "@/lib/social/networks";
 import { tiktokOptionsSchema, type TikTokOptions } from "@/lib/social/tiktok-options";
 import { publicAssetUrl } from "@/lib/social/worker";
@@ -606,6 +618,110 @@ export async function saveReviewSettings(
   return { message: "Saved." };
 }
 
+/** Settings → Social & emails → Videos from apps. Owners and admins only. */
+export async function saveVideoSources(
+  slug: string,
+  _prev: SocialState,
+  formData: FormData,
+): Promise<SocialState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!canManage(ctx.role)) return { error: "Only owners and admins can change this." };
+  const ticked = formData.getAll("sources").map(String);
+  const parsed = videoSourcesSchema.safeParse({
+    version: 1,
+    sources: VIDEO_SOURCES.map((s) => s.id).filter((id) => ticked.includes(id)),
+  });
+  if (!parsed.success) return { error: OOPS };
+  if (!(await saveSocialConfig(ctx, VIDEO_SOURCES_KEY, parsed.data))) return { error: OOPS };
+  done(slug);
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return { message: "Saved." };
+}
+
+/**
+ * The sounds pinned or banned: fields named "sound:<app>/<sound>". An app that
+ * wasn't on the form keeps what was saved.
+ */
+function soundChoices(formData: FormData, before: BrandAutopilot) {
+  const offered = VIDEO_SOURCES.flatMap((s) => s.presets.map((p) => soundKey(s.id, p.id)));
+  const said = (choice: "often" | "never") =>
+    offered.filter((key) => {
+      const now = formData.get(`sound:${key}`);
+      return now === null ? before[choice].includes(key) : now === choice;
+    });
+  return { often: said("often"), never: said("never") };
+}
+
+/** Whether every sound of an app is banned. */
+const silenced = (id: string, never: string[]) =>
+  VIDEO_SOURCES.find((s) => s.id === id)?.presets.every((p) =>
+    never.includes(soundKey(id, p.id)),
+  ) ?? true;
+
+/**
+ * One brand's autopilot, on "Ask me first" (docs/social-autopilot.md, step 4).
+ * An owner only, which the database holds as well.
+ */
+export async function saveAutopilot(
+  slug: string,
+  brandId: string,
+  _prev: SocialState,
+  formData: FormData,
+): Promise<SocialState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (ctx.role !== "owner") return { error: "Only an owner can change this." };
+  const { data: saved, error: readError } = await ctx.supabase
+    .from("configs")
+    .select("key, body")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("module", SOCIAL_MODULE)
+    .in("key", [AUTOPILOT_KEY, VIDEO_SOURCES_KEY]);
+  if (readError) return { error: OOPS };
+  const body = (key: string) => saved?.find((row) => row.key === key)?.body;
+  const brands = await loadBrands(ctx.supabase, ctx.tenant.id);
+  if (!brands.some((b) => b.id === brandId && !b.archived_at)) {
+    return { error: "That brand isn't here any more." };
+  }
+  const settings = parseAutopilot(body(AUTOPILOT_KEY));
+  const ticked = formData.getAll("sources").map(String);
+  const entry = {
+    brand_id: brandId,
+    on: formData.get("on") === "on",
+    days: formData.getAll("days").map(Number),
+    time: String(formData.get("time") ?? "").slice(0, 5),
+    sources: sourcesOn(body(VIDEO_SOURCES_KEY))
+      .map((s) => s.id)
+      .filter((id) => ticked.includes(id)),
+    length: formData.get("length") === "30" ? 30 : 15,
+    learn: formData.get("learn") === "on",
+    ...soundChoices(formData, autopilotFor(settings, brandId)),
+  };
+  if (
+    entry.on &&
+    entry.sources.length > 0 &&
+    entry.sources.every((id) => silenced(id, entry.never))
+  ) {
+    return { error: "Leave at least one sound that can be used." };
+  }
+  if (entry.on && entry.days.length === 0) return { error: "Pick at least one day." };
+  if (entry.on && entry.sources.length === 0) return { error: "Pick at least one app." };
+  const parsed = autopilotSchema.safeParse({
+    version: 1,
+    brands: [...settings.brands.filter((b) => b.brand_id !== brandId), entry],
+  });
+  if (!parsed.success) return { error: "Check the days and the time, then save again." };
+  if (!(await saveSocialConfig(ctx, AUTOPILOT_KEY, parsed.data))) return { error: OOPS };
+  done(slug);
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return {
+    message: entry.on
+      ? "Saved. The first one will be started within a few minutes of being due."
+      : "Saved.",
+  };
+}
+
 /** Tries a post that didn't fully go out again, for the accounts it didn't reach. */
 export async function retryPost(
   slug: string,
@@ -719,27 +835,16 @@ export async function draftPostCaption(
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
-  const [{ data: usage }, { data: recent }, { data: planRow }, photos] = await Promise.all([
+  const wanted = String(formData.get("brand_id") ?? "");
+  const [{ data: usage }, writing, photos] = await Promise.all([
     ctx.supabase
       .from("usage_events")
       .select("quantity")
       .eq("tenant_id", ctx.tenant.id)
       .eq("type", "ai_tokens")
       .gte("occurred_at", monthStart.toISOString()),
-    ctx.supabase
-      .from("social_posts")
-      .select("caption")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("status", "published")
-      .order("published_at", { ascending: false })
-      .limit(5),
-    ctx.supabase
-      .from("configs")
-      .select("body")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("module", SOCIAL_MODULE)
-      .eq("key", PLAN_KEY)
-      .maybeSingle(),
+    // The brand's own name, voice and earlier captions: never another brand's.
+    writingContext(ctx.supabase, ctx.tenant, UUID.test(wanted) ? wanted : null, null),
     taggedPhotos(ctx),
   ]);
   const used = (usage ?? []).reduce((sum, row) => sum + Number(row.quantity), 0);
@@ -751,7 +856,7 @@ export async function draftPostCaption(
   }
   // A photo is suggested from the tags alone: the brief and the post's topic against the
   // workspace's own tags and names. Claude isn't asked, and nothing is looked up anywhere.
-  const plan = parsePlan(planRow?.body);
+  const { plan, voice } = writing;
   const topic = plan.topics.find((t) => t.id === String(formData.get("topic") ?? ""));
   const match = pickPhoto(photos, `${brief} ${topic ? `${topic.name} ${topic.about}` : ""}`);
   const photo: SuggestedPhoto | undefined = match
@@ -763,23 +868,19 @@ export async function draftPostCaption(
       }
     : undefined;
 
-  const picked = await loadBrandKit(
-    ctx.supabase,
-    ctx.tenant.id,
-    UUID.test(String(formData.get("brand_id") ?? "")) ? String(formData.get("brand_id")) : null,
-  );
   try {
     const draft = await draftCaption({
-      workspaceName: ctx.tenant.name,
+      workspaceName: voice.business,
       brief,
       channels: CAPTION_CHANNELS.filter((c) => formData.get(`channel_${c}`) === "on").map((c) =>
         c === "facebook" ? "Facebook" : "Instagram",
       ),
-      recent: (recent ?? []).map((row) => String(row.caption).slice(0, 600)).filter(Boolean),
-      styleNotes: plan.style_notes,
-      ...(plan.hooks ? { opening: openingGuide() } : {}),
-      brand: brandBrief(picked.kit),
-      ...(await loadLearning(ctx.supabase, ctx.tenant.id, picked.brand)),
+      recent: voice.recent,
+      styleNotes: voice.houseStyle,
+      opening: voice.opening,
+      brand: voice.brand,
+      learned: voice.learned,
+      lessons: voice.lessons,
     });
     // Metered whether or not a draft came back: the tokens were spent.
     const { error: usageError } = await getAdminClient().rpc("record_usage", {

@@ -876,6 +876,14 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `allowedReturnTo`, https only), otherwise exactly as before. That config
   is a person's setting, not the assistant's. Keep
   `tests/db/booking-class-feed.test.ts` and the route tests passing.
+  When online booking closes (config `bookings` / `online_cutoff`, minutes
+  before a class starts, 0 by default, Settings → Bookings;
+  `lib/bookings/online-cutoff.ts`) is read by the database itself
+  (`private.online_booking_closed`): inside it the bookings guard refuses an
+  online booking (`online_closed`), `join_waitlist` and customer moves refuse
+  too, `/book` leaves the date out and the class feed says
+  `bookings_closed: true`. Manual adds, shop orders and Eventbrite are never
+  held by it. Keep `tests/db/booking-online-cutoff.test.ts` passing.
   What a business can vary about the product-page picker is a config
   (`bookings` / `shop_page`, `lib/bookings/shop-page.ts`), set under Settings
   → Bookings → Shop product page, where the two theme snippets are built
@@ -1116,13 +1124,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   Keep `tests/db/social-drafts-again.test.ts` passing.
   Previews (read only, nothing stored): the calendar's posts show their pictures and
   open a preview of the whole post (`post-peek.tsx`); Social → Instagram grid
-  (`social/grid`) lays an Instagram account's posts out as its grid will look, newest
-  first (posted, scheduled, and drafts pencilled in unless hidden), with the
-  account's latest 30 posts read live from Instagram each time the page opens
-  (`readInstagramGrid`, its Page's token, posting's `instagram_basic`; a 5 s wait,
-  allowed to fail, nothing stored; pictures only from Meta's file hosts via
-  `metaFileUrl`, links only to instagram.com; `mergeFeed` shows a post that went from
-  here once, as ours, by `results`' media id). Which pictures a
+  (`social/grid`) shows an Instagram account's page in a phone, as it will look: its
+  photo, counts and posts read live from Instagram (`lib/social/instagram-page.ts`,
+  never stored), with what's scheduled and drafts pencilled in on top. When Instagram
+  can't be read it is the posts made here. Which pictures a
   post shows is ONE rule, `lib/social/post-pictures.ts` (Instagram's own fitted copies
   first; slides not yet drawn have none); addresses come from `loadPictureUrls`.
   Your month (Social → Your month, `social/month`): the month's posts on a
@@ -1152,7 +1157,11 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   count of places or stock level is handed over. The member's drafts read
   as the member; the monthly run reads through `withTenant` only for the
   tools the plan includes, and `factsForPost` suggests a different one per
-  draft. `BUSINESS_RULE` says how Claude may use them.
+  draft. `BUSINESS_RULE` says how Claude may use them. Only the main brand's
+  posts are told (`tellsBusinessFacts`): nothing says which brand a class or
+  a product belongs to. Brands never mix in a draft: the name, voice, earlier
+  captions and lessons are the picked brand's (`writingContext`), and a new
+  brand's kit copies colours and fonts but no words (`newBrandKit`).
   Post results (Social → Results, `lib/social/post-stats.ts`,
   `results.ts`): the worker asks `social_stats_due` which Facebook and
   Instagram targets are due a read (often in the first days, then less, to a
@@ -1210,6 +1219,48 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   away and is written down, never retried without a person. Nothing runs
   without `RENDER_URL` / `RENDER_TOKEN`. Keep
   `tests/db/social-reels.test.ts` and `render/plan.test.mjs` passing.
+  Videos from apps (docs/social-autopilot.md, step 1): a video source is a
+  reviewed folder in `render/sources/<id>` (its page, and `source.json`, the
+  one list of its choices; also a line in `lib/social/reel/sources.ts`),
+  switched on per workspace by the config `social` / `video_sources` (none by
+  default). Social → Videos asks `request_video_render` (a `reel_renders` row
+  with `source` and `recipe`, on the reels' allowance and queue); the service
+  films it offline (`POST /film`), measures the finished file
+  (`render/check.mjs`; what can't be measured fails) and uploads it only when
+  nothing is wrong; `file_social_video_draft` files ONE draft and refuses a
+  video whose `checks` aren't clean. Never an app's name in the suite's code
+  paths. Keep `tests/db/social-video-sources.test.ts`,
+  `render/check.test.mjs` and `render/sources.test.mjs` passing.
+  Step 2, the checks a person sees on it: filing the draft queues one
+  `social_video_reviews` row; the worker (`reel/review-worker.ts`) gets stills
+  from the render service (`POST /look`) and asks `reel/reviewer.ts`, where
+  code (`settle`) decides: anything not wholly looked at is `broken`, never
+  `passed`. A look belongs to a fingerprint of the files and words. Repeats
+  and each place's rules are pure code on read (`reel/repeat.ts`). None of it
+  schedules, posts or changes a post. Keep
+  `tests/db/social-video-reviews.test.ts` and the three `reel/*.test.ts`
+  beside them passing.
+  Step 4, the autopilot on "Ask me first": the config `social` / `autopilot`
+  is an OWNER's alone and never in the assistant's registry (triggers on
+  `configs` and `config_proposals` hold both). `social_autopilot_runs` has one
+  row per brand and day; the worker (`reel/autopilot-worker.ts`) takes one step
+  at a time and code picks (`pickRecipe`) and decides (`nextMove`), three tries
+  at most. A pass waits in Review for a person; `finish_social_autopilot_run`
+  checks the pass again. It never schedules, approves or posts, and never
+  changes a draft a person touched. Posting by itself ("Automatic") is not
+  built and needs the owner's yes to a change of rule 6. Keep
+  `tests/db/social-autopilot.test.ts`, `reel/autopilot*.test.ts` and
+  `send-guard.test.ts` passing.
+  Step 5, the learner (`reel/learn.ts`, pure, no model): each result keeps its
+  figures at two and seven days (`day2`, `day7`), a video is set against its
+  account's usual at the same age (`timesByPost`), nothing is concluded before
+  eight videos or from fewer than three of a kind, and it may only steer
+  `pickRecipe` and `pickOpening`, never the checks, limits, days, time, length
+  or accounts. An owner pins or bans sounds in the autopilot's config (`often`,
+  `never`, `learn`). One note a week per brand (`social_learning_notes`,
+  `reel/learning-notes.ts`). TikTok's numbers (`social/tiktok-stats.ts`) only
+  for logins with `video.list`, asked for only with `TIKTOK_VIDEO_STATS=true`.
+  Keep `tests/db/social-learner.test.ts` and `reel/learn.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

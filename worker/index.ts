@@ -94,6 +94,8 @@ import { tiktokConfigured } from "../src/lib/connections/providers/tiktok";
 import { linkedinConfigured } from "../src/lib/connections/providers/linkedin";
 import { publishDuePosts } from "../src/lib/social/worker";
 import { readDuePostStats } from "../src/lib/social/post-stats";
+import { readDueTikTokStats } from "../src/lib/social/tiktok-stats";
+import { sendLearningNotes } from "../src/lib/social/reel/learning-notes";
 import {
   billsTokenOf,
   processForwardedBill,
@@ -117,6 +119,8 @@ import { drainCalendarSyncs } from "../src/lib/google-calendar/worker";
 import { drainBillsCalendars } from "../src/lib/stock/balance/calendar-worker";
 import { drainStitchDesigns } from "../src/lib/stitch/worker";
 import { drainReelRenders } from "../src/lib/social/reel/worker";
+import { drainAutopilot } from "../src/lib/social/reel/autopilot-worker";
+import { drainVideoReviews } from "../src/lib/social/reel/review-worker";
 
 const POLL_MS = 5_000;
 const SCHEDULE_EVERY_MS = 5 * 60 * 1000;
@@ -652,6 +656,20 @@ const startStitchDesigns = () =>
  * deployment has a render service (RENDER_URL and RENDER_TOKEN).
  */
 const startReelRenders = () => drainReelRenders(getAdminClient());
+
+/**
+ * The reviewer's look at each video made from an app (docs/social-autopilot.md):
+ * writes down what it found, and nothing else. Before the next video is made,
+ * since both need the render service.
+ */
+const startVideoReviews = () => drainVideoReviews(getAdminClient());
+
+/**
+ * The autopilot's next step (docs/social-autopilot.md, step 4), for brands an
+ * owner switched on: chooses, writes and waits for the checks, then leaves the
+ * draft in Review. It never schedules or posts.
+ */
+const startAutopilot = () => drainAutopilot(getAdminClient());
 
 /**
  * Adds deliveries that were checked in to the shop's own count, for
@@ -1371,6 +1389,17 @@ async function readPostStats(): Promise<number> {
   });
 }
 
+/** Reads how public TikTok videos are doing, for the logins that allowed it. */
+async function readTikTokStats(): Promise<number> {
+  if (!tiktokConfigured()) return 0;
+  const admin = getAdminClient();
+  return readDueTikTokStats({
+    admin,
+    moduleOpen: (tenantId) => moduleOpen(tenantId, "social", admin),
+    accessToken: loginAccess("tiktok"),
+  });
+}
+
 async function queueScheduledSyncs() {
   const admin = getAdminClient();
   for (const key of PROVIDER_ORDER) {
@@ -1462,11 +1491,15 @@ async function main() {
       (await attempt(syncBookingCalendars, 0)) +
       (await attempt(syncBillsCalendars, 0)) +
       (await attempt(startStitchDesigns, 0)) +
+      (await attempt(startVideoReviews, 0)) +
+      (await attempt(startAutopilot, 0)) +
       (await attempt(startReelRenders, 0));
 
     if (Date.now() - lastPostStats > POST_STATS_EVERY_MS) {
       lastPostStats = Date.now();
       await attempt(readPostStats, 0);
+      await attempt(readTikTokStats, 0);
+      await attempt(() => sendLearningNotes(getAdminClient()), 0);
     }
 
     if (Date.now() - lastChatSweep > CHAT_SWEEP_EVERY_MS) {

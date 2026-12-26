@@ -18,6 +18,7 @@ import type { Fetch } from "../connections/types";
  *   POST https://open.tiktokapis.com/v2/post/publish/video/init/
  *   PUT  <upload_url TikTok gave, on *.tiktokapis.com>
  *   POST https://open.tiktokapis.com/v2/post/publish/status/fetch/
+ *   POST https://open.tiktokapis.com/v2/video/query/?fields=…   (how videos did)
  *
  * Reads (user info, creator info, publish status) are tried again after a
  * busy answer or a lost connection; writes never are: how a write went is
@@ -29,6 +30,17 @@ export const TIKTOK_AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
 export const TIKTOK_API = "https://open.tiktokapis.com/v2";
 /** What posting needs: who the account is, and publishing straight to it. */
 export const TIKTOK_SCOPES = ["user.info.basic", "video.publish"] as const;
+/** Reading how the account's own videos did. Asked for only where the app has it. */
+export const TIKTOK_STATS_SCOPE = "video.list";
+/** As many videos as one question may name. */
+export const TIKTOK_STATS_MAX = 20;
+/** `TIKTOK_VIDEO_STATS=true` once TikTok has given the app `video.list`. */
+export const tiktokStatsOffered = () => process.env.TIKTOK_VIDEO_STATS === "true";
+/** What a sign-in asks for. Asking for one the app doesn't have fails the whole sign-in. */
+export const tiktokScopes = (): string[] => [
+  ...TIKTOK_SCOPES,
+  ...(tiktokStatsOffered() ? [TIKTOK_STATS_SCOPE] : []),
+];
 /** One chunk can carry a whole video up to this size; bigger ones go in parts. */
 const SINGLE_CHUNK_MAX = 64 * 1024 * 1024;
 const CHUNK_SIZE = 10 * 1024 * 1024;
@@ -128,7 +140,7 @@ export function tiktokAuthorizeUrl(input: {
   const url = new URL(TIKTOK_AUTHORIZE_URL);
   url.searchParams.set("client_key", input.clientKey);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", TIKTOK_SCOPES.join(","));
+  url.searchParams.set("scope", tiktokScopes().join(","));
   url.searchParams.set("redirect_uri", input.redirectUri);
   url.searchParams.set("state", input.state);
   url.searchParams.set("code_challenge", pkceChallenge(input.codeVerifier));
@@ -416,6 +428,38 @@ export function createTikTokClient(accessToken: string, opts: TikTokClientOption
         failReason: text(data.fail_reason, 200),
         postId: first === null || first === undefined ? null : String(first).slice(0, 100),
       };
+    },
+
+    /** The figures of up to twenty of this account's own videos, by id. One it leaves out has none. */
+    async videoFigures(ids: string[]) {
+      const data = dataOf(
+        await read(
+          `${TIKTOK_API}/video/query/?fields=id,view_count,like_count,comment_count,share_count`,
+          json({ filters: { video_ids: ids.slice(0, TIKTOK_STATS_MAX) } }),
+        ),
+      );
+      const count = (value: unknown) =>
+        typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1e9
+          ? value
+          : undefined;
+      return new Map(
+        (Array.isArray(data.videos) ? data.videos : []).flatMap((raw) => {
+          const v = (raw ?? {}) as Record<string, unknown>;
+          const id = String(v.id ?? "");
+          if (!ids.includes(id)) return [];
+          return [
+            [
+              id,
+              {
+                views: count(v.view_count),
+                likes: count(v.like_count),
+                comments: count(v.comment_count),
+                shares: count(v.share_count),
+              },
+            ] as const,
+          ];
+        }),
+      );
     },
   };
 }

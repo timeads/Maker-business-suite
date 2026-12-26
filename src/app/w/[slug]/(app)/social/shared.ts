@@ -186,6 +186,17 @@ export async function reviewFor(supabase: Supabase, tenantId: string, role: Role
   };
 }
 
+/** Words for where a video Claude is making has got to. */
+export const RUN_STATUS = {
+  waiting: { words: "Starting soon", tone: "waiting" },
+  filming: { words: "Being made", tone: "open" },
+  checking: { words: "Being checked", tone: "open" },
+  ready: { words: "Passed its checks", tone: "good" },
+  stuck: { words: "Needs a person", tone: "bad" },
+  skipped: { words: "Not made", tone: "closed" },
+  handed: { words: "Taken over", tone: "closed" },
+} as const;
+
 /** Words for where a draft is in review. */
 export const REVIEW_LABELS: Record<string, string> = {
   waiting: "Waiting for review",
@@ -292,3 +303,11 @@ export function photoReasons(
     matchPhotos(onPost, about, { limit: 10 }).map((match) => [match.asset.id, match.reason]),
   );
 }
+
+/** How a reel or a video being made is getting on. */
+export const REEL_STATUS = {
+  queued: { words: "Waiting its turn", tone: "waiting" },
+  working: { words: "Being made", tone: "open" },
+  done: { words: "Ready", tone: "good" },
+  failed: { words: "Didn't work", tone: "bad" },
+} as const;

@@ -108,7 +108,7 @@ export const HOOK_KINDS: readonly HookKind[] = [
       "Here's what I wish I knew before I started [craft].",
       "This took longer than you'd think. Here's why.",
     ],
-    example: "Here's what nobody tells you about hand-dyed yarn.",
+    example: "Here's what nobody tells you about drying your own flowers.",
   },
   {
     id: "list",
@@ -156,7 +156,7 @@ export const HOOK_KINDS: readonly HookKind[] = [
       "Are you still [common action]?",
       "What would you [do with this]?",
     ],
-    example: "Ever wondered how many hours go into one rug?",
+    example: "Ever wondered how many hours go into one spoon?",
   },
   {
     id: "story",
@@ -254,19 +254,21 @@ export const FILLER_OPENERS = [
 
 /**
  * The guide a drafting prompt carries while hooks are on. `turn` (the
- * draft's place in a batch) adds a suggested kind; without it Claude picks.
+ * draft's place in a batch) or `kind` (one by id) adds a suggested kind;
+ * without either Claude picks.
  * Our own words, not the business's, so nothing here needs marking as data.
  */
-export function openingGuide(options: { turn?: number } = {}): string {
+export function openingGuide(options: { turn?: number; kind?: string } = {}): string {
   const kinds = HOOK_KINDS.map(
     (kind) =>
       `- ${kind.name} (${kind.when}${kind.needsFacts ? "; only with that fact given" : ""}): ${kind.patterns.join(" / ")} e.g. "${kind.example}"`,
   ).join("\n");
+  const named = HOOK_KINDS.find((kind) => kind.id === options.kind);
   const suggested =
-    options.turn === undefined
+    !named && options.turn === undefined
       ? ""
       : (() => {
-          const kind = hookForTurn(options.turn);
+          const kind = named ?? hookForTurn(options.turn ?? 0);
           return `\nFor this draft, lean toward "${kind.name}" if what you were given supports it; otherwise pick the kind that fits best.`;
         })();
   return `<opening_line_guide>
@@ -275,6 +277,7 @@ ${kinds}
 
 Rules for the opening line:
 - Only use a number, name, result, date, opinion or admission that the brief, topic, project, photos or brand gave you. Never invent one to make a hook work; pick a kind that needs none instead. Never leave a [bracket] or a gap in the first line.
+- The examples above are other businesses'. Borrow the shape, never the subject: what the post is about comes only from what you were given.
 - Lead with the most specific, surprising true thing. The strongest word goes first; cut warm-up words like "so", "okay" and "today I want to talk about".
 - It should make sense on its own, read before anything else.
 - One idea. Don't stack two hooks.

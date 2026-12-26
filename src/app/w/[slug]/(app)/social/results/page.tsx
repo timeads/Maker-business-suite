@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Table, TableScroll, Td, Th } from "@/components/ui/table";
+import { TIKTOK_STATS_SCOPE, tiktokStatsOffered } from "@/lib/tiktok/client";
 import { featuresOf } from "@/lib/connections/meta-access";
 import type { TenantSelect } from "@/lib/social/business-facts";
 import {
@@ -39,8 +40,8 @@ type RangeKey = keyof typeof RANGES;
 const num = (n: number | null) => (n === null ? "–" : n.toLocaleString("en-US"));
 
 /**
- * Social → Results: how published Facebook and Instagram posts did, read
- * from Meta by the worker. Each post is set against the business's own
+ * Social → Results: how published Facebook, Instagram and TikTok posts
+ * did, read from each by the worker. Each post is set against the business's own
  * usual on that place, and the posts are grouped by kind, topic and weekday
  * to show what is working. Nothing here is a model's guess.
  */
@@ -64,14 +65,13 @@ export default async function ResultsPage({
     supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
 
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000);
-  const [results, { data: connection }, yearResults, { data: againRows }] = await Promise.all([
+  const [results, { data: connections }, yearResults, { data: againRows }] = await Promise.all([
     loadPostResults(select, since),
     supabase
       .from("connections")
-      .select("scopes")
+      .select("provider, scopes")
       .eq("tenant_id", tenant.id)
-      .eq("provider", "meta")
-      .maybeSingle(),
+      .in("provider", ["meta", "tiktok"]),
     // Posts worth posting again look back a year, whatever range is shown.
     range === "365" ? Promise.resolve(null) : loadPostResults(select, yearAgo).catch(() => []),
     supabase
@@ -89,9 +89,12 @@ export default async function ResultsPage({
   const againDrafts = new Map(
     ((againRows ?? []) as { id: string; again_of: string }[]).map((row) => [row.again_of, row.id]),
   );
-  const scopes = Array.isArray((connection as { scopes?: unknown } | null)?.scopes)
-    ? ((connection as { scopes: unknown[] }).scopes.map(String) as string[])
-    : null;
+  const scopesOf = (provider: string): string[] | null => {
+    const found = connections?.find((c) => c.provider === provider)?.scopes as unknown;
+    return Array.isArray(found) ? found.map(String) : null;
+  };
+  const scopes = scopesOf("meta");
+  const tiktok = scopesOf("tiktok");
   const hasInsights = scopes !== null && featuresOf(scopes).includes("insights");
   const base = `/w/${tenant.slug}/social`;
 
@@ -113,7 +116,7 @@ export default async function ResultsPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Results"
-        description="How your Facebook and Instagram posts are doing, checked often in the first days and then less as they age. Each post is set against your own usual on that place."
+        description="How your Facebook, Instagram and TikTok posts are doing, checked often in the first days and then less as they age. Each post is set against your own usual on that place."
       />
 
       <nav aria-label="How far back" className="flex flex-wrap gap-2 text-sm">
@@ -157,6 +160,21 @@ export default async function ResultsPage({
               </p>
             )}
           </CardContent>
+        </Card>
+      )}
+
+      {tiktok !== null && tiktokStatsOffered() && !tiktok.includes(TIKTOK_STATS_SCOPE) && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">See TikTok&rsquo;s numbers too</CardTitle>
+            <CardDescription>
+              TikTok needs to ask you once more, so we can read how your public videos do.{" "}
+              <Link href={`/w/${tenant.slug}/settings/social/accounts`} className="text-link">
+                Connect your TikTok account again
+              </Link>{" "}
+              and leave everything ticked.
+            </CardDescription>
+          </CardHeader>
         </Card>
       )}
 
@@ -261,7 +279,7 @@ export default async function ResultsPage({
 
           <Section
             title="Every post"
-            description="Newest first. A dash is a number Meta hasn't given."
+            description="Newest first. A dash is a number we weren't given."
           >
             <Card>
               <CardContent className="pt-4">

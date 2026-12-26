@@ -65,11 +65,12 @@ describe("buildNav: the rail", () => {
     ]);
   });
 
-  it("gives Website its four places and its settings, for owners and admins", () => {
+  it("gives Website its five places and its settings, for owners and admins", () => {
     const site = tool(buildNav(viewer()), "website");
     expect(site.menu.flatMap((group) => group.items.map((i) => [i.label, i.to]))).toEqual([
+      ["Pages", "website/pages"],
       ["Pieces", "website"],
-      ["About and site text", "website/about"],
+      ["Site-wide", "website/about"],
       ["Class extras", "website/classes"],
       ["History", "website/history"],
     ]);
@@ -428,6 +429,8 @@ describe("activeIn", () => {
   it("lights a row for the pages beneath it", () => {
     expect(lit("stock", "stock/suppliers/abc").item).toBe("stock.suppliers");
     expect(lit("stock", "stock/balances/invoice/9").item).toBe("stock.balances");
+    expect(lit("website", "website/pages/abc").item).toBe("website.pages");
+    expect(lit("website", "website").item).toBe("website.pieces");
   });
 
   it("lights the tool's first screen for a page no row owns", () => {
@@ -639,6 +642,15 @@ describe("buildNav: Instagram & Facebook in the help desk", () => {
     const desk = tool(buildNav(viewer({ socialInbox: true })), "helpdesk");
     const row = desk.menu.flatMap((group) => group.items).find((i) => i.id === "helpdesk.social")!;
     expect(row).toMatchObject({ label: "Instagram & Facebook", to: "helpdesk?view=social" });
+  });
+});
+
+describe("Social's Videos", () => {
+  it("is a place only where an app to make them from is switched on", () => {
+    const rows = (v: NavViewer) =>
+      tool(buildNav(v), "social").menu.flatMap((group) => group.items.map((item) => item.id));
+    expect(rows(viewer())).not.toContain("social.videos");
+    expect(rows(viewer({ videoSources: true }))).toContain("social.videos");
   });
 });
 

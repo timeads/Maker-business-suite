@@ -27,6 +27,11 @@ import {
 } from "../texts/config";
 import { DEFAULT_UPCOMING, UPCOMING_KEY, upcomingSchema } from "../bookings/upcoming";
 import {
+  DEFAULT_ONLINE_CUTOFF,
+  ONLINE_CUTOFF_KEY,
+  onlineCutoffSchema,
+} from "../bookings/online-cutoff";
+import {
   DEFAULT_EMAIL_WORDS,
   WORDS_KEY,
   emailWordsSchema,
@@ -180,6 +185,13 @@ import {
   styleNotesSchema,
 } from "../social/style-notes";
 import { reviewDayWords } from "../social/month";
+import {
+  DEFAULT_VIDEO_SOURCES,
+  VIDEO_SOURCES,
+  VIDEO_SOURCES_KEY,
+  sourcesOn,
+  videoSourcesSchema,
+} from "../social/reel/sources";
 import { BRAND_MODULE, KIT_KEY, brandKitSchema } from "../brand/kit";
 import {
   DEFAULT_SHIPPING_SETTINGS,
@@ -574,6 +586,16 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
   },
   {
     module: BOOKINGS_MODULE,
+    key: ONLINE_CUTOFF_KEY,
+    feature: "bookings",
+    name: "When online booking closes",
+    description:
+      "How long before a workshop date starts online booking stops (minutes, 0 to 10080, a week; 0 by default, which takes bookings until the start). Inside that time the date takes no booking or waitlist place from the booking pages or the business's own website's forms, can't be moved into from a customer's booking page, and shows as closed in the website's class list. The business can still add people by hand; shop orders and Eventbrite close their own sales (the shop product page has its own cut-off), and appointments are not affected. Takes effect at once.",
+    schema: onlineCutoffSchema,
+    defaultBody: () => DEFAULT_ONLINE_CUTOFF,
+  },
+  {
+    module: BOOKINGS_MODULE,
     key: SHOP_PAGE_KEY,
     feature: "bookings",
     name: "Shop product page",
@@ -736,6 +758,15 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
       "How posts are reviewed before they go out: require_approval (on: only an approver can schedule a post and everyone else sends it for review; off: anyone who can write can schedule) and approvers (the roles that may approve or send back a post: owner, admin, member; owners always may). Approving is always a person's press; this only says who.",
     schema: reviewSettingsSchema,
     defaultBody: () => DEFAULT_REVIEW,
+  },
+  {
+    module: SOCIAL_MODULE,
+    key: VIDEO_SOURCES_KEY,
+    feature: "social",
+    name: "Videos from apps",
+    description: `Which apps short videos can be made from under Social, Videos: sources lists the ids switched on. There are: ${VIDEO_SOURCES.map((s) => `${s.id} (${s.name})`).join(", ")}. Making a video is always a person's press and it arrives as a draft; this never makes or posts one.`,
+    schema: videoSourcesSchema,
+    defaultBody: () => DEFAULT_VIDEO_SOURCES,
   },
   {
     module: BRAND_MODULE,
@@ -1101,6 +1132,12 @@ export function describeConfig(entry: ConfigEntry, body: unknown): string[] {
         : "Anyone who can write can schedule; review is optional",
       `Who approves: ${approverWords(review)}`,
     ];
+  }
+  if (entry.module === SOCIAL_MODULE && entry.key === VIDEO_SOURCES_KEY) {
+    const on = sourcesOn(body);
+    return on.length > 0
+      ? on.map((source) => `Videos can be made from ${source.name}`)
+      : ["No apps are switched on for videos"];
   }
   if (entry.module === SOCIAL_MODULE && entry.key === LINKS_KEY) {
     const links = list("links") as { label: string; url: string }[];

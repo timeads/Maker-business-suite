@@ -25,6 +25,8 @@ export type NavViewer = SettingsViewer & {
   manualName?: string;
   /** Instagram or Facebook messages are switched on for the help desk. */
   socialInbox?: boolean;
+  /** This workspace has switched on an app to make videos from (`social` / `video_sources`). */
+  videoSources?: boolean;
   /**
    * The plan's answer alone (`entitlements.onPlan`). A tool the plan has but
    * `can` refuses is not one of this person's tools (docs/roles.md): it is
@@ -517,6 +519,8 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
             place("social.assets", "Assets", "social/library"),
             place("social.emails", "Emails", "social/emails"),
             place("social.projects", "Projects", "social/projects"),
+            // A place only where an app to make videos from is switched on.
+            ...(viewer.videoSources ? [place("social.videos", "Videos", "social/videos")] : []),
             place("social.results", "Results", "social/results"),
             place("social.plan", "Plan", "social/plan"),
             place("social.links", "Link page", "social/links"),
@@ -536,11 +540,25 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
         {
           id: "website.main",
           items: [
+            // Every page of the site and its sections, home first.
+            place("website.pages", "Pages", "website/pages", {
+              keywords: ["pages", "sections", "home", "header", "menu", "faq", "preview"],
+            }),
             first("website.pieces", "Pieces", "website", {
               keywords: ["pieces", "work", "gallery", "portfolio", "photos", "publish"],
             }),
-            place("website.about", "About and site text", "website/about", {
-              keywords: ["about", "bio", "tagline", "intro", "contact", "seo", "search"],
+            place("website.about", "Site-wide", "website/about", {
+              keywords: [
+                "about",
+                "name",
+                "tagline",
+                "contact",
+                "seo",
+                "search",
+                "footer",
+                "labels",
+                "words",
+              ],
             }),
             place("website.classes", "Class extras", "website/classes", {
               keywords: ["classes", "workshops", "what to bring", "included"],

@@ -1,0 +1,102 @@
+{
+  "name": "Unwell equations",
+  "about": "Eight real chaotic systems drawn as loud screenprint art, each one playing its own music.",
+  "looks": "Flat, loud screenprint colors with a slight grain and inks that don't quite line up. The subject is one of: two cartoon butterflies with looping trails, a pendulum with googly eyes and forty faint copies, rabbit faces hopping along a forked curve, round planets with faces, blotchy mold like leopard spots, dice around lacy triangles or petals, folds like silk sheets, or a spiky fractal. It may be mirrored, tiled in small copies, swirled, melted, sliced, made of halftone dots, or in inverted colors, on purpose, and shapes run off the edges. There can be a lot of plain background, but always a subject on it. Near the top left a dark label has a jokey title in a heavy slanted typeface (such as The guilty butterfly, Forty drunk pendulums, Mold with opinions) with a real equation under it; lower left a second dark label has a short reading such as 'The twins are 0.0012 apart', 'Disagreement 18%' or 'Infestation 48%'. In a meltdown the subject, title and colors change every second or two and can overlap.",
+  "presets": [
+    {
+      "id": "butterfly",
+      "name": "Butterfly",
+      "film": {
+        "world": "lorenz"
+      }
+    },
+    {
+      "id": "pendulums",
+      "name": "Pendulums",
+      "film": {
+        "world": "pend"
+      }
+    },
+    {
+      "id": "rabbits",
+      "name": "Rabbits",
+      "film": {
+        "world": "logi"
+      }
+    },
+    {
+      "id": "three-bodies",
+      "name": "Three bodies",
+      "film": {
+        "world": "bodies"
+      }
+    },
+    {
+      "id": "mold",
+      "name": "Mold",
+      "film": {
+        "world": "mold"
+      }
+    },
+    {
+      "id": "dice",
+      "name": "Dice",
+      "film": {
+        "world": "chaos"
+      }
+    },
+    {
+      "id": "ghost-laundry",
+      "name": "Ghost laundry",
+      "film": {
+        "world": "cliff"
+      }
+    },
+    {
+      "id": "lightning-cauliflower",
+      "name": "Lightning cauliflower",
+      "film": {
+        "world": "julia"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "by-itself",
+      "name": "By itself",
+      "film": {
+        "mad": 0.35
+      }
+    },
+    {
+      "id": "mutating",
+      "name": "Mutating",
+      "film": {
+        "mad": 0.6,
+        "mutate": 3.6,
+        "poke": 5.5
+      }
+    },
+    {
+      "id": "meltdown",
+      "name": "Meltdown",
+      "film": {
+        "mad": 0.8,
+        "melt": 3
+      }
+    }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "EQUATIONS_FILM",
+    "sampleRate": 44100,
+    "settings": {
+      "fps": 30,
+      "w": 1080,
+      "h": 1920,
+      "inner": 960,
+      "top": 0.12,
+      "lift": 0.2
+    }
+  }
+}
