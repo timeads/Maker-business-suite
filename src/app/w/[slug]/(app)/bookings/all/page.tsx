@@ -21,6 +21,7 @@ import {
 } from "@/lib/bookings/all-bookings";
 import { loadReturning } from "@/lib/bookings/runsheet-data";
 import { formatWhen } from "@/lib/bookings/slots";
+import { refundedWords } from "@/lib/bookings/refunds";
 import { formatMoney } from "@/lib/dashboard/format";
 import { shopLinks } from "@/lib/helpdesk/customer";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +40,7 @@ type Row = {
   status: BookingStatus;
   amount_cents: number;
   currency: string;
+  refunded_cents: number | null;
   source: string;
   oversold: boolean;
   shop_order_id: string | null;
@@ -83,7 +85,7 @@ export default async function AllBookingsPage({
   let query = supabase
     .from("bookings")
     .select(
-      "id, created_at, customer_name, customer_email, customer_phone, seats, status, amount_cents, currency, source, oversold, shop_order_id, shop_order_name, session_id, sessions!inner(starts_at, ends_at, service_id, services(name))",
+      "id, created_at, customer_name, customer_email, customer_phone, seats, status, amount_cents, currency, refunded_cents, source, oversold, shop_order_id, shop_order_name, session_id, sessions!inner(starts_at, ends_at, service_id, services(name))",
       { count: "exact" },
     )
     .eq("tenant_id", tenant.id);
@@ -310,6 +312,11 @@ export default async function AllBookingsPage({
                             {row.amount_cents > 0
                               ? formatMoney(row.amount_cents / 100, row.currency)
                               : "–"}
+                            {refundedWords(row.refunded_cents, row.currency) && (
+                              <span className="text-muted-foreground block text-xs">
+                                {refundedWords(row.refunded_cents, row.currency)}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 pr-4">
                             <Badge tone={STATUS_TONES[row.status]}>
