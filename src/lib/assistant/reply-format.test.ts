@@ -56,6 +56,21 @@ describe("reading the assistant's replies", () => {
     expect(numbered).toMatchObject({ kind: "list", ordered: true, start: 1 });
   });
 
+  it("links help articles and pages inside the app, and nothing else", () => {
+    expect(readInline("See [Cancel a booking and refund it](/help/booking-refund).")).toEqual([
+      { text: "See " },
+      { text: "Cancel a booking and refund it", href: "/help/booking-refund" },
+      { text: "." },
+    ]);
+    expect(readInline("[**Bookings**](/w/rugs/bookings/setup#what)")).toEqual([
+      { text: "Bookings", bold: true, href: "/w/rugs/bookings/setup#what" },
+    ]);
+    // Another site, another scheme or a protocol-relative address stays as plain words.
+    for (const href of ["https://example.com", "//example.com/x", "javascript:void"]) {
+      expect(readInline(`[here](${href})`)).toEqual([{ text: "here" }]);
+    }
+  });
+
   it("keeps a table-looking line without its rule as words", () => {
     expect(readReply("| just | a line |").map((b) => b.kind)).toEqual(["paragraph"]);
   });

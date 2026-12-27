@@ -3,7 +3,7 @@ import { Table, TableScroll, Td, Th } from "@/components/ui/table";
 import { readReply, type Inline } from "@/lib/assistant/reply-format";
 import { cn } from "@/lib/utils";
 
-/** Words with their marks, as text nodes only. */
+/** Words with their marks, as text nodes only (and links inside the app). */
 function Words({ parts }: { parts: Inline[] }) {
   return parts.map((part, i) => {
     let node: React.ReactNode = part.text;
@@ -11,6 +11,12 @@ function Words({ parts }: { parts: Inline[] }) {
       node = <code className="bg-muted rounded px-1 py-0.5 font-mono text-[0.92em]">{node}</code>;
     if (part.italic) node = <em>{node}</em>;
     if (part.bold) node = <strong className="font-semibold">{node}</strong>;
+    if (part.href)
+      node = (
+        <a href={part.href} className="text-link font-medium hover:underline">
+          {node}
+        </a>
+      );
     return <Fragment key={i}>{node}</Fragment>;
   });
 }
