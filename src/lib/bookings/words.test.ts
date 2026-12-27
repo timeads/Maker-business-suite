@@ -134,6 +134,50 @@ describe("the business's own words", () => {
   });
 });
 
+describe("a refund sent with the cancellation", () => {
+  const paid = { ...base, amount_cents: 2500 };
+
+  it("says so in place of the payment line, with the amount refunded", () => {
+    const email = bookingEmail("booking_cancelled", paid, none, { refunded_cents: 2500 });
+    expect(email.text).toBe(
+      [
+        "Hi Pat,",
+        "",
+        "The Studio has canceled your booking for Rug tufting on Sat, Mar 6, 10:00 AM – 12:00 PM EST.",
+        "",
+        "We've refunded $25.00 to your card. It can take 5–10 days to show.",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps the old words when nothing was refunded", () => {
+    expect(bookingEmail("booking_cancelled", paid, none, { refunded_cents: null })).toEqual(
+      bookingCancelledEmail(paid),
+    );
+  });
+
+  it("rides on the business's own words wherever they put {{payment_line}}", () => {
+    const own: EmailWords = {
+      version: 1,
+      reply_to: "",
+      messages: {
+        booking_cancelled: {
+          subject: "Canceled",
+          body: "Sorry {{first_name}}.\n{{payment_line}}\nLove, {{business_name}}",
+        },
+      },
+    };
+    expect(bookingEmail("booking_cancelled", paid, own, { refunded_cents: 2500 }).text).toBe(
+      "Sorry Pat.\nWe've refunded $25.00 to your card. It can take 5–10 days to show.\nLove, The Studio",
+    );
+  });
+
+  it("is only ever said in the one-booking cancellation", () => {
+    const email = bookingEmail("session_cancelled", paid, none, { refunded_cents: 2500 });
+    expect(email).toEqual(sessionCancelledEmail(paid));
+  });
+});
+
 describe("checking the words before they are saved", () => {
   it("refuses a fill-in the message doesn't have, and a misspelt one", () => {
     expect(unknownFillIns("reminder", "Your link: {{manage_link}}")).toEqual(["manage_link"]);

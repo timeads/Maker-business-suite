@@ -8,12 +8,14 @@ import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils";
+import type { RefundOffer } from "@/lib/bookings/refunds";
 import type { BookingsState } from "./actions";
 import {
   addPerson,
   cancelBooking,
   emailEveryone,
   moveBooking,
+  refundCancelledBooking,
   resendConfirmation,
   saveBookingContact,
   saveBookingNotes,
@@ -64,6 +66,10 @@ export type RosterPerson = {
   returning?: boolean;
   /** The shop order that made this booking: its number, and its page in the shop when known. */
   order?: { label: string; href: string | null } | null;
+  /** Paid online through Stripe and not refunded: the tick box on the cancel screen. */
+  refund?: RefundOffer | null;
+  /** "Refunded $25.00", once a refund went through. */
+  refunded?: string | null;
 };
 
 /** "Send the confirmation again": one press, and the result said in words. */
@@ -241,11 +247,29 @@ function PersonTools({
               <input type="checkbox" name="tell" defaultChecked />
               Email them to say it&apos;s canceled
             </label>
-            {person.paid && (
-              <p className="text-muted-foreground text-xs">
-                They paid {person.paid}. Refunds aren&apos;t automatic: send it from your Stripe
-                account.
-              </p>
+            {person.refund ? (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="refund"
+                  defaultChecked={person.refund.ticked}
+                  className="mt-1"
+                />
+                <span>
+                  Refund their {person.refund.amount} to their card
+                  {person.refund.why && (
+                    <span className="text-muted-foreground block text-xs">{person.refund.why}</span>
+                  )}
+                </span>
+              </label>
+            ) : (
+              person.paid &&
+              !person.refunded && (
+                <p className="text-muted-foreground text-xs">
+                  They paid {person.paid}. Refunds aren&apos;t automatic: send it from your Stripe
+                  account.
+                </p>
+              )
             )}
             <Result state={cancelled} />
             <SubmitButton variant="danger" size="sm" pendingText="Canceling…" className="w-fit">
@@ -288,6 +312,7 @@ export function Roster({
                 {p.oversold && <Badge tone="bad">Over the limit</Badge>}
                 {p.manual && <Badge>Added by you</Badge>}
                 {p.eventbrite && <Badge tone="open">From Eventbrite</Badge>}
+                {p.refunded && <Badge>{p.refunded}</Badge>}
                 {p.attendance === "attended" && (
                   <Badge tone="good" className="hidden print:inline-flex">
                     Here
@@ -317,6 +342,7 @@ export function Roster({
                   </>
                 )}
                 {p.paid && ` · paid ${p.paid}`}
+                {p.refunded && ` · ${p.refunded.toLowerCase()}`}
                 {p.eventbrite && ` · Eventbrite order ${p.eventbrite}`}
                 {p.order && (
                   <>
@@ -369,6 +395,82 @@ export function Roster({
           {open === p.id && (
             <PersonTools slug={slug} person={p} canManage={canManage} otherDates={otherDates} />
           )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A cancelled booking that was paid online: refunded, or a button to refund it. */
+export type CancelledPaid = {
+  id: string;
+  name: string;
+  email: string;
+  paid: string;
+  /** "Refunded $25.00" once it went through. */
+  refunded: string | null;
+  /** "$25.00": what "Refund" sends back. */
+  amount: string;
+  /** Why the last try didn't go through, in plain words. */
+  problem: string | null;
+};
+
+function RefundButton({ slug, person }: { slug: string; person: CancelledPaid }) {
+  const [state, setState] = useState<BookingsState>({});
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        disabled={pending}
+        onClick={() => start(async () => setState(await refundCancelledBooking(slug, person.id)))}
+      >
+        {pending ? "Refunding…" : `Refund ${person.amount}`}
+      </Button>
+      <Result state={state} />
+    </div>
+  );
+}
+
+/** Canceled bookings paid by card on the booking page, and whether their money went back. */
+export function CancelledPaidList({
+  slug,
+  people,
+  canManage,
+}: {
+  slug: string;
+  people: CancelledPaid[];
+  canManage: boolean;
+}) {
+  return (
+    <ul className="divide-border flex flex-col divide-y">
+      {people.map((p) => (
+        <li
+          key={p.id}
+          className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
+        >
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+              <span className="font-read">{p.name}</span>
+              {p.refunded ? (
+                <Badge tone="good">{p.refunded}</Badge>
+              ) : (
+                <Badge tone="waiting">Not refunded</Badge>
+              )}
+            </p>
+            <p className="text-muted-foreground text-sm">
+              {p.email} · paid {p.paid}
+            </p>
+            {!p.refunded && p.problem && (
+              <p className="text-ochre-text mt-1 text-sm">
+                The last refund didn&apos;t go through: {p.problem}. You can refund them from your
+                Stripe account instead.
+              </p>
+            )}
+          </div>
+          {!p.refunded && canManage && <RefundButton slug={slug} person={p} />}
         </li>
       ))}
     </ul>

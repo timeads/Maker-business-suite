@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { HowWorkedOut } from "@/components/setup/how-worked-out";
 import { readEmailSettings } from "@/lib/bookings/email-settings";
+import { refundOffer, refundedWords } from "@/lib/bookings/refunds";
 import {
   emailTimingExplained,
   oversoldExplained,
@@ -28,10 +29,12 @@ import { CancelSessionForm } from "../../forms";
 import { bookingsAccess } from "../../gate";
 import {
   AddPersonForm,
+  CancelledPaidList,
   EmailEveryoneForm,
   PrintButton,
   Roster,
   SessionSettingsForm,
+  type CancelledPaid,
   type RosterPerson,
 } from "../../roster";
 import { SharedLimitForms, ShareSeatsForm, type SharedDate } from "../../shared-seats";
@@ -60,6 +63,9 @@ type BookingRow = {
   shop_order_id: string | null;
   shop_order_name: string | null;
   eventbrite_order_id: string | null;
+  paid_online: boolean;
+  refunded_cents: number | null;
+  refund_problem: string | null;
 };
 
 const MAIL_WORDS: Record<string, string> = {
@@ -111,7 +117,7 @@ export default async function SessionPage({
     supabase
       .from("bookings")
       .select(
-        "id, customer_name, customer_email, customer_phone, seats, status, oversold, answers, confirmed_at, amount_cents, currency, attendance, notes, tags, source, email_opt_in, shop_order_id, shop_order_name, eventbrite_order_id",
+        "id, customer_name, customer_email, customer_phone, seats, status, oversold, answers, confirmed_at, amount_cents, currency, attendance, notes, tags, source, email_opt_in, shop_order_id, shop_order_name, eventbrite_order_id, paid_online, refunded_cents, refund_problem",
       )
       .eq("session_id", id)
       .order("created_at"),
@@ -265,7 +271,24 @@ export default async function SessionPage({
     mailTrouble: mailTrouble.get(b.id) ?? [],
     returning: returning.has(b.id),
     order: orderLink(b),
+    // No workspace setting holds a cancellation window yet, so the box starts ticked.
+    refund: refundOffer({ ...b, starts_at: session.starts_at }, null),
+    refunded: refundedWords(b.refunded_cents, b.currency),
   }));
+  // Canceled bookings paid by card on the booking page: refunded, or not yet.
+  const cancelledPaid: CancelledPaid[] = bookings
+    .filter(
+      (b) => b.status === "cancelled" && b.paid_online && b.amount_cents > 0 && b.confirmed_at,
+    )
+    .map((b) => ({
+      id: b.id,
+      name: b.customer_name,
+      email: b.customer_email,
+      paid: formatMoney(b.amount_cents / 100, b.currency),
+      refunded: refundedWords(b.refunded_cents, b.currency),
+      amount: formatMoney(b.amount_cents / 100, b.currency),
+      problem: b.refund_problem,
+    }));
   const otherDates = (siblings ?? []).map((s) => ({
     id: s.id as string,
     label: formatWhen(s.starts_at as string, s.ends_at as string, tenant.timezone),
@@ -376,6 +399,25 @@ export default async function SessionPage({
             )}
           </CardContent>
         </Card>
+
+        {cancelledPaid.length > 0 && (
+          <Card className="print:hidden">
+            <CardHeader>
+              <CardTitle as="h3">Canceled after paying by card</CardTitle>
+              <CardDescription>
+                Their places are free again. Refunds go back to the card they paid with, from your
+                own Stripe account.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CancelledPaidList
+                slug={tenant.slug}
+                people={cancelledPaid}
+                canManage={manager && entitlements.canWrite}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         {(waiting ?? []).length > 0 && (
           <Card className="print:hidden">

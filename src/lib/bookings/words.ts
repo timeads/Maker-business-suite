@@ -94,7 +94,7 @@ export const FILL_INS: {
   },
   {
     name: "payment_line",
-    says: "What happens about a payment: you'll be in touch, or nothing to do",
+    says: "What happens about a payment: the refund we sent, you'll be in touch, or nothing to do",
     only: ["booking_cancelled", "session_cancelled"],
   },
   { name: "old_when", says: "The time it was before", only: ["date_changed"] },
@@ -304,6 +304,8 @@ export type Extras = {
   was?: { starts_at: string; ends_at: string };
   /** The note from the timing settings, for the messages that carry one. */
   note?: string;
+  /** A refund that went to their card with this cancellation (booking canceled only). */
+  refunded_cents?: number | null;
 };
 
 type About = Pick<
@@ -319,6 +321,22 @@ type About = Pick<
   Partial<Pick<BookingDetails, "seats" | "amount_cents" | "currency" | "service_kind">>;
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || "there";
+
+const paymentLine = (d: About) =>
+  (d.amount_cents ?? 0) > 0
+    ? `${d.workspace_name} will be in touch about your payment.`
+    : "There's nothing you need to do.";
+
+/**
+ * "We've refunded $25.00 to your card…" in place of the payment line, when a
+ * refund went with this cancellation. It rides on `{{payment_line}}`, so a
+ * business that changed its words keeps them and still says it.
+ */
+export function refundLine(key: MessageKey, d: About, extras: Extras): string | null {
+  const cents = extras.refunded_cents ?? 0;
+  if (key !== "booking_cancelled" || !(cents > 0)) return null;
+  return `We've refunded ${formatMoney(cents / 100, d.currency ?? "USD")} to your card. It can take 5–10 days to show.`;
+}
 
 /** The value of every fill-in for one email. */
 export function fillValues(key: MessageKey, d: About, extras: Extras = {}): Record<string, string> {
@@ -353,10 +371,7 @@ export function fillValues(key: MessageKey, d: About, extras: Extras = {}): Reco
           `Thank you for joining ${d.service_name} with ${d.workspace_name}. We hope you enjoyed it and we'd love to see you again.`
         : note,
     manage_link: extras.link ?? "",
-    payment_line:
-      (d.amount_cents ?? 0) > 0
-        ? `${d.workspace_name} will be in touch about your payment.`
-        : "There's nothing you need to do.",
+    payment_line: refundLine(key, d, extras) ?? paymentLine(d),
     old_when: extras.was ? formatWhen(extras.was.starts_at, extras.was.ends_at, d.timezone) : "",
   };
   const allowed = new Set(fillInsFor(key));

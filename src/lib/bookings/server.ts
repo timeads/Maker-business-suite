@@ -18,7 +18,8 @@ import {
   type BookingForm,
 } from "./config";
 import { manageUrl, ownerNoticeEmail, waitlistEmail, type BookingDetails } from "./emails";
-import type { CheckoutInfo, PaymentDeps } from "./payments";
+import type { ChargeRefund, CheckoutInfo, PaymentDeps } from "./payments";
+import type { RefundDeps, RefundRow } from "./refunds";
 import {
   SHOP_PAGE_KEY,
   parseShopPage,
@@ -688,6 +689,88 @@ export function livePaymentDeps(
     },
     details: (tenantId, bookingId) => getBookingDetails({ tenantId, bookingId }, admin),
     announce: (details, token) => announceBooking(details, token, admin),
+    async retrieveChargeRefund(chargeId, account): Promise<ChargeRefund> {
+      const charge = await stripe().charges.retrieve(chargeId, {}, { stripeAccount: account });
+      const refunds = await stripe().refunds.list(
+        { charge: chargeId, limit: 1 },
+        { stripeAccount: account },
+      );
+      return {
+        payment_intent:
+          typeof charge.payment_intent === "string"
+            ? charge.payment_intent
+            : (charge.payment_intent?.id ?? null),
+        amount_refunded: charge.amount_refunded,
+        latest_refund_id: refunds.data[0]?.id ?? null,
+      };
+    },
+    async recordStripeRefund(account, paymentIntent, refundId, refundedCents) {
+      const { data, error } = await admin.rpc("record_stripe_refund", {
+        p_account: account,
+        p_payment_intent: paymentIntent,
+        p_refund_id: refundId,
+        p_refunded_cents: refundedCents,
+      });
+      must("Could not record refund", error);
+      return String(data);
+    },
+  };
+}
+
+/**
+ * The real thing behind `refundBooking`: direct refunds on the business's own
+ * connected account, with the platform key (as Checkout is made), and the
+ * answer written down through the service-role functions that name the workspace.
+ */
+export function liveRefundDeps(
+  admin: SupabaseClient = getAdminClient(),
+  stripe: () => Stripe = getStripe,
+): RefundDeps {
+  const must = (what: string, error: { message: string } | null) => {
+    if (error) throw new Error(`${what}: ${error.message}`);
+  };
+  return {
+    load: (tenantId, bookingId) =>
+      withTenant(
+        tenantId,
+        async (scope) => {
+          const { data } = await scope
+            .select(
+              "bookings",
+              "status, stripe_payment_intent_id, amount_cents, currency, refunded_cents, refund_tries",
+            )
+            .eq("id", bookingId)
+            .maybeSingle();
+          return (data as RefundRow | null) ?? null;
+        },
+        admin,
+      ),
+    account: async (tenantId) => (await getPayoutAccount(tenantId, admin))?.account ?? null,
+    async createRefund({ account, paymentIntent, cents, idempotencyKey, metadata }) {
+      const refund = await stripe().refunds.create(
+        { payment_intent: paymentIntent, amount: cents, metadata },
+        { stripeAccount: account, idempotencyKey },
+      );
+      return { id: refund.id, status: refund.status, amount: refund.amount };
+    },
+    async record(tenantId, bookingId, refundId, cents) {
+      const { data, error } = await admin.rpc("record_booking_refund", {
+        p_tenant_id: tenantId,
+        p_booking_id: bookingId,
+        p_refund_id: refundId,
+        p_cents: cents,
+      });
+      must("Could not record refund", error);
+      return data === true;
+    },
+    async noteProblem(tenantId, bookingId, words) {
+      const { error } = await admin.rpc("note_booking_refund_problem", {
+        p_tenant_id: tenantId,
+        p_booking_id: bookingId,
+        p_problem: words,
+      });
+      must("Could not note the refund problem", error);
+    },
   };
 }
 

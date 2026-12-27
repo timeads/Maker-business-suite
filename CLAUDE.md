@@ -734,6 +734,20 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   direct charges on the business's own Stripe account (provider `stripe`);
   a Checkout session only counts if it sits on the account the workspace
   connected and is the one we created for that booking (`payments.ts`).
+  Refunds (`lib/bookings/refunds.ts`, pure, Stripe as deps; `liveRefundDeps`
+  in `server.ts`): only a booking with a payment intent and an amount
+  (`bookings.paid_online`, members never read the intent) is offered "Refund
+  their $… to their card" on cancel, and "Refund $…" on the date's page
+  after. The cancel always comes first and stands whatever Stripe says. A
+  full refund on the connected account under the idempotency key
+  `booking-refund-<id>-<refund_tries>` (a double press is one refund; a try
+  after a refusal is a fresh ask; a lost answer counts nothing). Only
+  service-role functions write the result (`record_booking_refund`,
+  `note_booking_refund_problem`, `record_stripe_refund` for `charge.refunded`
+  on the Connect webhook, matched by account + payment intent). The
+  cancellation email says so through `{{payment_line}}` (`refundLine`). No
+  cancellation window setting exists, so the box starts ticked. Keep
+  `tests/db/booking-refunds.test.ts` passing.
   Appointment times come from weekly hours in the workspace's timezone
   (`slots.ts`); keep the daylight-saving tests passing. What the business
   does by hand (add, move or cancel a person, close or hide a date, repeat
