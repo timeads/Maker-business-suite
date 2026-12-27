@@ -25,6 +25,13 @@ import {
   cutoffWords,
   onlineCutoffSchema,
 } from "@/lib/bookings/online-cutoff";
+import {
+  CUSTOMER_REFUNDS_KEY,
+  MAX_REFUND_HOURS,
+  customerRefundsSchema,
+  customerRefundsWords,
+  refundHoursFromBox,
+} from "@/lib/bookings/customer-refunds";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
 import { sendEmail } from "@/lib/email";
 import { getEntitlements } from "@/lib/entitlements";
@@ -473,6 +480,37 @@ export async function saveOnlineCutoff(
         ? `Saved. Online booking now closes ${cutoffWords(minutes)} before each class starts.`
         : "Saved. People can book online right up until a class starts.",
   };
+}
+
+/**
+ * Saves whether customers who cancel from their booking link are refunded by
+ * themselves, and how many hours before the start they must cancel.
+ */
+export async function saveCustomerRefunds(
+  slug: string,
+  _prev: BookingsState,
+  formData: FormData,
+): Promise<BookingsState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const on = formData.get("refund_on") === "on";
+  const hours = refundHoursFromBox(text(formData, "refund_hours") || "0");
+  if (hours === null) {
+    return {
+      error: `Use whole hours, up to ${MAX_REFUND_HOURS} (30 days).`,
+    };
+  }
+  const parsed = customerRefundsSchema.safeParse({ version: 1, on, hours });
+  if (!parsed.success) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("save_config", {
+    p_tenant_id: ctx.tenant.id,
+    p_module: BOOKINGS_MODULE,
+    p_key: CUSTOMER_REFUNDS_KEY,
+    p_body: parsed.data,
+  });
+  if (error) return { error: OOPS };
+  revalidatePath(`/w/${slug}/settings`, "layout");
+  return { message: `Saved. ${customerRefundsWords(parsed.data)}` };
 }
 
 /** Ties a workshop to the shop product that sells it, or unties it. */

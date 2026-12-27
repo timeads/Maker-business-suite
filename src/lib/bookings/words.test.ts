@@ -178,6 +178,30 @@ describe("a refund sent with the cancellation", () => {
   });
 });
 
+describe("the customer's own cancel, refunded by itself", () => {
+  const paid = { ...base, amount_cents: 2500 };
+
+  it("tells them it's canceled and that the refund is on its way", () => {
+    const email = bookingEmail("customer_cancelled", paid, none, { refunded_cents: 2500 });
+    expect(email.subject).toBe("You've canceled: Rug tufting with The Studio");
+    expect(email.text).toBe(
+      [
+        "Hi Pat,",
+        "",
+        "Your booking for Rug tufting on Sat, Mar 6, 10:00 AM – 12:00 PM EST is canceled.",
+        "",
+        "We've refunded $25.00 to your card. It can take 5–10 days to show.",
+      ].join("\n"),
+    );
+  });
+
+  it("says the business will be in touch when the refund didn't go through", () => {
+    expect(bookingEmail("customer_cancelled", paid, none, { refunded_cents: null }).text).toContain(
+      "The Studio will be in touch about your payment.",
+    );
+  });
+});
+
 describe("checking the words before they are saved", () => {
   it("refuses a fill-in the message doesn't have, and a misspelt one", () => {
     expect(unknownFillIns("reminder", "Your link: {{manage_link}}")).toEqual(["manage_link"]);
