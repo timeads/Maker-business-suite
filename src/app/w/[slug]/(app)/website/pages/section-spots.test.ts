@@ -27,18 +27,18 @@ describe("kindsAllowedAt", () => {
     expect(kindsAllowedAt(KINDS, s("hero", "text"), s("hero", "text"), 0)).toContain("text");
   });
 
-  it("offers classes while the page has none, newsletter while the site has none", () => {
+  it("offers classes always (§4.8), newsletter while the site has none", () => {
     const page = s("text");
     expect(kindsAllowedAt(KINDS, page, s("text"), 0)).toEqual(
       expect.arrayContaining(["classes", "newsletter"]),
     );
     const site = s("text", "classes", "newsletter");
     const allowed = kindsAllowedAt(KINDS, page, site, 0);
-    // §4.7: one classes section a page, not a site.
+    // §4.8: any number of classes sections a page.
     expect(allowed).toContain("classes");
     expect(allowed).not.toContain("newsletter");
     expect(allowed).toContain("work");
-    expect(kindsAllowedAt(KINDS, s("text", "classes"), site, 0)).not.toContain("classes");
+    expect(kindsAllowedAt(KINDS, s("text", "classes"), site, 0)).toContain("classes");
   });
 
   it("offers nothing on a full page", () => {
@@ -61,10 +61,10 @@ describe("moves and copies", () => {
     expect(moveTo(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
   });
 
-  it("copies everything but hero, classes and newsletter, on a page with room", () => {
+  it("copies everything but hero and newsletter, on a page with room", () => {
     expect(canDuplicate("text", 3)).toBe(true);
     expect(canDuplicate("hero", 3)).toBe(false);
-    expect(canDuplicate("classes", 3)).toBe(false);
+    expect(canDuplicate("classes", 3)).toBe(true);
     expect(canDuplicate("newsletter", 3)).toBe(false);
     expect(canDuplicate("text", 30)).toBe(false);
   });

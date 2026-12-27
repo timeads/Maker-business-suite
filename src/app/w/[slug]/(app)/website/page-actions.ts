@@ -337,7 +337,7 @@ export async function saveSection(slug: string, input: SectionInput): Promise<Se
 }
 
 /**
- * A copy of a section just below it (not the opening, classes or newsletter),
+ * A copy of a section just below it (not the opening or newsletter section),
  * with the link name the database gave it (e.g. about-2), read back as the member.
  */
 export async function duplicateSection(slug: string, id: string): Promise<DuplicateResult> {

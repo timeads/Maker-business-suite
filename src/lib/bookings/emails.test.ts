@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { confirmationEmail, dateChangedEmail, type BookingDetails } from "./emails";
+import {
+  confirmationEmail,
+  dateChangedEmail,
+  ownerCancelNoticeEmail,
+  type BookingDetails,
+} from "./emails";
 
 const details: BookingDetails = {
   booking_id: "b",
@@ -48,5 +53,30 @@ describe("a date moved to a new time", () => {
     expect(email.text.indexOf("New time:")).toBeLessThan(email.text.indexOf("It was:"));
     expect(email.text).toMatch(/New time: .*13/);
     expect(email.text).toMatch(/It was: .*6/);
+  });
+});
+
+describe("the owner's notice when a customer cancels", () => {
+  it("carries the one refund line", () => {
+    const email = ownerCancelNoticeEmail(
+      details,
+      "owner@studio.example",
+      "https://x/roster",
+      "Refunded $25.00 automatically.",
+    );
+    expect(email.to).toBe("owner@studio.example");
+    expect(email.subject).toBe("Canceled: Rug tufting, Sat, Mar 6, 10:00 AM – 12:00 PM EST");
+    expect(email.text).toBe(
+      [
+        "Pat Example (pat@example.com) canceled their booking for Rug tufting from their booking link.",
+        "",
+        "When: Sat, Mar 6, 10:00 AM – 12:00 PM EST",
+        "Places: 2",
+        "",
+        "Refunded $25.00 automatically.",
+        "",
+        "See who's coming: https://x/roster",
+      ].join("\n"),
+    );
   });
 });

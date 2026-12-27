@@ -520,7 +520,7 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     feature: "bookings",
     name: "Booking email words",
     description:
-      "The business's own words for each booking email (messages: confirmation, reminder, day_of, followup, booking_cancelled, session_cancelled, shop_cancelled, moved, date_changed; each a subject and a plain-text body with fill-ins like {{first_name}}; a message left out uses the standard words) and where customers' replies go (reply_to, an email address, empty for none). These emails go to customers by themselves, so only a person may write their words, under Settings → Bookings → Email words: a proposal must leave messages exactly as they are now, and one that changes any is refused. You can propose reply_to.",
+      "The business's own words for each booking email (messages: confirmation, reminder, day_of, followup, booking_cancelled, customer_cancelled, session_cancelled, shop_cancelled, moved, date_changed; each a subject and a plain-text body with fill-ins like {{first_name}}; a message left out uses the standard words) and where customers' replies go (reply_to, an email address, empty for none). These emails go to customers by themselves, so only a person may write their words, under Settings → Bookings → Email words: a proposal must leave messages exactly as they are now, and one that changes any is refused. You can propose reply_to.",
     schema: emailWordsSchema,
     defaultBody: () => DEFAULT_EMAIL_WORDS,
     // No model writes what goes to customers by itself (CLAUDE.md rule 6).

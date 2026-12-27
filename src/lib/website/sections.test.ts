@@ -77,7 +77,11 @@ describe("the kinds", () => {
     expect(SECTION_INFO.newsletter.defaultWords.button_label).toBe("Sign up");
     expect(SECTION_INFO.hero).toMatchObject({ maxPerPage: 1, firstOnly: true });
     // §4.7: one classes section a page, as many pages as she likes.
-    expect(SECTION_INFO.classes).toMatchObject({ maxPerPage: 1, maxPerSite: null });
+    expect(SECTION_INFO.classes).toMatchObject({
+      maxPerPage: null,
+      maxPerSite: null,
+      duplicable: true,
+    });
     expect(SECTION_INFO.newsletter.maxPerSite).toBe(1);
     expect(THEMES.map((t) => t.name)).toEqual(["Indigo", "Marigold", "Bone"]);
     for (const kind of SECTION_KINDS) {
@@ -102,6 +106,7 @@ describe("the kinds", () => {
       layout: null,
       limit: null,
       button: null,
+      class_type_ids: null,
     });
     expect(emptyFields("text_photo")).toMatchObject({ photo_side: "right", button: null });
     const unfinished = SECTION_KINDS.filter((k) => !sectionFinished(k, {}));

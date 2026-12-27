@@ -4,7 +4,11 @@ import { getSiteUrl } from "@/lib/site-url";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Change or cancel from the customer's own booking link. */
+/**
+ * Change or cancel from the customer's own booking link. The token is the only
+ * authority: which booking, and any refund and its amount, come from what we
+ * stored for it, never from anything else in the form.
+ */
 export async function POST(request: Request) {
   const site = await getSiteUrl();
   const formData = await request.formData();

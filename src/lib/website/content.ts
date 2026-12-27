@@ -15,6 +15,7 @@ import { isSizeLabel, type SizeLabel } from "./limits";
 import { publicMenu, type MenuItem, type MenuRow } from "./menu";
 import { websitePhotoUrl } from "./photo-url";
 import { CATEGORY_LIMITS } from "./categories";
+import { classTypeSlugMap, classTypesOut } from "./class-types";
 import {
   CLASSES_LIMIT_MAX,
   LABEL_KEYS,
@@ -113,6 +114,11 @@ export type SiteSection = SectionBase &
         layout: "rows" | "cards" | null;
         limit: number | null;
         button: SiteButton | null;
+        /**
+         * §4.8: only dates of these class types, by their slugs now. Left out
+         * for every class; `[]` when none of the chosen types is left.
+         */
+        class_types?: string[];
       }
     | {
         type: "work";
@@ -227,9 +233,13 @@ export const notFound: NotFound = Object.freeze({ found: false }) as NotFound;
 /** Turns a storage path in the public `website` bucket into its address (`websitePhotoUrl`). */
 export type PhotoUrl = (path: string) => string;
 
-export type ContentMeta =
+export type ContentMeta = (
   | { draft: false; version: number; published_at: string }
-  | { draft: true; version: number; draft_revision: number; published_at?: string | null };
+  | { draft: true; version: number; draft_revision: number; published_at?: string | null }
+) & {
+  /** §4.8: the workspace's class types now, id → slug (the row's `class_type_slugs`). */
+  classTypes?: ReadonlyMap<string, string>;
+};
 
 type Obj = Record<string, unknown>;
 const obj = (value: unknown): Obj =>
@@ -377,7 +387,12 @@ type Known = Map<string, string>;
  * picture and questions without both halves are left out; a list left empty
  * drops the section.
  */
-function toSection(raw: unknown, photoUrl: PhotoUrl, known: Known): SiteSection | null {
+function toSection(
+  raw: unknown,
+  photoUrl: PhotoUrl,
+  known: Known,
+  classTypes: ReadonlyMap<string, string>,
+): SiteSection | null {
   const s = obj(raw);
   const id = text(s.id);
   const type = s.type;
@@ -403,7 +418,9 @@ function toSection(raw: unknown, photoUrl: PhotoUrl, known: Known): SiteSection 
         alt: text(s.alt),
         caption: text(s.caption),
       };
-    case "classes":
+    case "classes": {
+      // §4.8: stored by id, sent as the slugs they have now; every class: left out.
+      const types = classTypesOut(s.class_type_ids, classTypes);
       return {
         ...base,
         type: "classes",
@@ -412,7 +429,9 @@ function toSection(raw: unknown, photoUrl: PhotoUrl, known: Known): SiteSection 
         layout: s.layout === "rows" || s.layout === "cards" ? s.layout : null,
         limit: howMany(s.limit, CLASSES_LIMIT_MAX),
         button: toButton(s.button),
+        ...(types !== null ? { class_types: types } : {}),
       };
+    }
     case "work":
       return {
         ...base,
@@ -506,8 +525,8 @@ const titleFromSlug = (slug: string) => {
  * answer is schema 1). Home ('') first, then the others in the snapshot's
  * order; a page whose address breaks the contract, or repeats, is left out.
  * On each page: a hero only as its first section, at most 30 sections, an
- * anchor of its own at most once (a repeat is sent without one) and one
- * classes section (§4.7); on the whole site one newsletter section, the
+ * anchor of its own at most once (a repeat is sent without one), any number
+ * of classes sections (§4.8); on the whole site one newsletter section, the
  * first met. `show_filter` (§4.7) stays on for one work section of the site
  * at most, the first met, and never on home or on the page `classes`.
  */
@@ -516,6 +535,7 @@ function toPages(
   displayName: string,
   photoUrl: PhotoUrl,
   known: Known = new Map(),
+  classTypes: ReadonlyMap<string, string> = new Map(),
 ): SitePage[] | null {
   if (!Array.isArray(raw)) return null;
   const seen = new Set<string>();
@@ -530,12 +550,11 @@ function toPages(
     const anchors = new Set<string>();
     const sections: SiteSection[] = [];
     for (const rawSection of list(p.sections)) {
-      const section = toSection(rawSection, photoUrl, known);
+      const section = toSection(rawSection, photoUrl, known, classTypes);
       if (!section) continue;
       // The header lists home's sections only (§4.2): no menu name elsewhere.
       if (slug !== "") section.nav_label = null;
       if (section.type === "hero" && sections.length > 0) continue;
-      if (section.type === "classes" && sections.some((one) => one.type === "classes")) continue;
       if (section.type === "newsletter") {
         if (onSite.has(section.type)) continue;
         onSite.add(section.type);
@@ -678,7 +697,7 @@ export function toPublicContent(
   const site = toSiteText(content.site, photoUrl);
   const categories = toCategories(content.piece_categories);
   const known: Known = new Map(categories.map((c) => [c.id.toLowerCase(), c.id]));
-  const pages = toPages(content.pages, site.display_name, photoUrl, known);
+  const pages = toPages(content.pages, site.display_name, photoUrl, known, meta.classTypes);
   const menu = pages ? toMenu(content.menu) : null;
   const classExtras = list(content.class_extras)
     .map((raw) => toClassExtra(raw, photoUrl, pages !== null))
@@ -731,7 +750,12 @@ export function fromPublishedRow(
   if (!version || version < 1 || !publishedAt) return null;
   return toPublicContent(
     answer.content,
-    { draft: false, version, published_at: publishedAt },
+    {
+      draft: false,
+      version,
+      published_at: publishedAt,
+      classTypes: classTypeSlugMap(answer.class_type_slugs),
+    },
     photoUrl,
   ) as PublishedSiteContent;
 }
@@ -752,6 +776,7 @@ export function fromDraftRow(
       version: wholeNumber(answer.version) ?? 0,
       draft_revision: revision,
       published_at: text(answer.published_at),
+      classTypes: classTypeSlugMap(answer.class_type_slugs),
     },
     photoUrl,
   ) as DraftSiteContent;

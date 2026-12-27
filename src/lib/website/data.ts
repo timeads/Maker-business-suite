@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { SizeLabel } from "@/lib/website/limits";
 import type { MenuRow } from "@/lib/website/menu";
+import type { ClassType } from "@/lib/website/class-types";
 import { websitePhotoUrl } from "@/lib/website/photo-url";
 import {
   LABEL_KEYS,
@@ -674,5 +675,57 @@ export async function loadCategories(supabase: Client, tenantId: string): Promis
     slug: row.slug ?? "",
     name: row.name ?? "",
     description: row.description ?? "",
+  }));
+}
+
+/**
+ * Her class types for a classes section's "Which classes" (§4.8): every
+ * Bookings workshop (a deleted one is simply not here), by name, with whether
+ * it is on the site's class list (active, not sold through the shop, as
+ * `public_class_feed`) and whether it has a public date still to come. Read
+ * as the member: a workspace without Bookings, or a member without it, has
+ * none, and the choice then offers only "All classes".
+ */
+export async function loadClassTypes(supabase: Client, tenantId: string): Promise<ClassType[]> {
+  const { data: services } = await supabase
+    .from("services")
+    .select("id, name, slug, active, shop_product_id")
+    .eq("tenant_id", tenantId)
+    .eq("kind", "workshop")
+    .order("name", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(200);
+  type Row = {
+    id: string;
+    name: string | null;
+    slug: string | null;
+    active: boolean | null;
+    shop_product_id: string | null;
+  };
+  const rows = (services ?? []) as Row[];
+  const offered = (row: Row) => row.active === true && !row.shop_product_id;
+  const now = new Date().toISOString();
+  // One date each is enough: asked per offered type, so a busy one never hides another.
+  const coming = await Promise.all(
+    rows.map(async (row) => {
+      if (!offered(row)) return false;
+      const { data } = await supabase
+        .from("sessions")
+        .select("id")
+        .eq("tenant_id", tenantId)
+        .eq("service_id", row.id)
+        .is("cancelled_at", null)
+        .eq("private", false)
+        .gt("starts_at", now)
+        .limit(1);
+      return (data ?? []).length > 0;
+    }),
+  );
+  return rows.map((row, i) => ({
+    id: row.id,
+    name: row.name ?? "",
+    slug: row.slug ?? "",
+    offered: offered(row),
+    hasComingDates: coming[i] ?? false,
   }));
 }
