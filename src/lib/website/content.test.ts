@@ -375,9 +375,10 @@ describe("schema 2", () => {
     });
     expect(answer.class_extras[1]!.photos).toEqual([]);
     const [home, classes, workPage, other] = answer.pages!;
-    expect(home!.sections.map((s) => s.id)).toEqual(["c1", "w-home"]);
+    // §4.8: several classes sections on a page are sent (the site numbers their anchors).
+    expect(home!.sections.map((s) => s.id)).toEqual(["c1", "c2", "w-home"]);
     expect(home!.sections[0]).toMatchObject({ layout: null, limit: null, button: null });
-    expect(home!.sections[1]).toMatchObject({ show_filter: false, limit: 6, category_id: null });
+    expect(home!.sections[2]).toMatchObject({ show_filter: false, limit: 6, category_id: null });
     expect(classes!.sections[0]).toMatchObject({ layout: "cards", limit: 3 });
     expect(classes!.sections[1]).toMatchObject({ show_filter: false });
     expect(workPage!.sections[0]).toMatchObject({
@@ -602,9 +603,11 @@ describe("schema 2", () => {
       ["t1", "same"],
       ["t2", null],
       ["c1", null],
+      // §4.8: a second classes section is sent too (the site numbers the anchors).
+      ["c2", null],
       ["w", null],
     ]);
-    expect(pages[0]!.sections[3]).toMatchObject({
+    expect(pages[0]!.sections[4]).toMatchObject({
       piece_ids: ["a1b2c3d4-0001-4000-8000-000000000001"],
       show_count: true,
     });
@@ -727,11 +730,138 @@ describe("the contract schema", () => {
     expect(
       passes((a) => page(a, "classes").sections.push({ ...work(a), id: "x", anchor: "w" })),
     ).toBe(false);
-    // One classes section a page, any number of pages.
-    expect(passes((a) => page(a, "classes").sections.push({ ...homeClasses(a), id: "y" }))).toBe(
-      false,
-    );
+    // §4.8: any number of classes sections a page, each anchor once.
+    expect(
+      passes((a) =>
+        page(a, "classes").sections.push({
+          ...homeClasses(a),
+          id: "y",
+          anchor: "printmaking",
+          nav_label: null,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      passes((a) => {
+        page(a, "classes").sections.push({
+          ...homeClasses(a),
+          id: "y",
+          anchor: "printmaking",
+          nav_label: null,
+        });
+        page(a, "classes").sections.push({
+          ...homeClasses(a),
+          id: "z",
+          anchor: "printmaking",
+          nav_label: null,
+        });
+      }),
+    ).toBe(false);
     expect(passes((a) => (homeClasses(a).limit = 50))).toBe(true);
+  });
+});
+
+/* ------------------------------------------------- §4.8 class types -- */
+
+describe("classes sections by class type (§4.8)", () => {
+  const TUFT = "c1a55000-0000-4000-8000-000000000001";
+  const PRINT = "c1a55000-0000-4000-8000-000000000002";
+  const GONE = "c1a55000-0000-4000-8000-0000000000ff";
+  const content = (sections: Record<string, unknown>[]) => ({
+    site: { display_name: "S" },
+    pieces: [],
+    class_extras: [],
+    piece_categories: [],
+    pages: [{ id: "h", slug: "", title: "Home", sections }],
+  });
+  const row = (sections: Record<string, unknown>[], slugs: unknown) => ({
+    version: 4,
+    published_at: "2027-04-15T10:00:00.000Z",
+    content: content(sections),
+    class_type_slugs: slugs,
+  });
+  const classesOf = (answer: { pages?: { sections: unknown[] }[] } | null) =>
+    answer!.pages![0]!.sections as Record<string, unknown>[];
+
+  it("sends the chosen types' slugs as they are now, published and draft", () => {
+    const sections = [
+      { id: "a", type: "classes", heading: "Tufting", class_type_ids: [TUFT] },
+      {
+        id: "b",
+        type: "classes",
+        anchor: "printmaking",
+        heading: "Printmaking",
+        class_type_ids: [PRINT.toUpperCase(), TUFT, PRINT],
+      },
+    ];
+    // Published while the type was "tufting"; renamed since: the slug now is sent.
+    const slugs = { [TUFT]: "punch-needle", [PRINT]: "printmaking" };
+    const published = fromPublishedRow(row(sections, slugs), url);
+    expect(publishedV2Contract.safeParse(published).success).toBe(true);
+    expect(classesOf(published).map((s) => s.class_types)).toEqual([
+      ["punch-needle"],
+      ["printmaking", "punch-needle"],
+    ]);
+    const draft = fromDraftRow(
+      { version: 4, draft_revision: 9, content: content(sections), class_type_slugs: slugs },
+      url,
+    );
+    expect(draftV2Contract.safeParse(draft).success).toBe(true);
+    expect(classesOf(draft).map((s) => s.class_types)).toEqual([
+      ["punch-needle"],
+      ["printmaking", "punch-needle"],
+    ]);
+  });
+
+  it("leaves out a deleted type, sends [] when none is left, and nothing for every class", () => {
+    const answer = fromPublishedRow(
+      row(
+        [
+          { id: "a", type: "classes", class_type_ids: [GONE, TUFT] },
+          { id: "b", type: "classes", anchor: "gone", class_type_ids: [GONE] },
+          { id: "c", type: "classes", anchor: "none", class_type_ids: [] },
+          { id: "d", type: "classes", anchor: "all", class_type_ids: null },
+          { id: "e", type: "classes", anchor: "odd", class_type_ids: "tufting" },
+        ],
+        { [TUFT]: "tufting", nope: "x", [PRINT]: 7 },
+      ),
+      url,
+    );
+    expect(siteContentContract.safeParse(answer).success).toBe(true);
+    const sent = classesOf(answer);
+    expect(sent.map((s) => s.class_types)).toEqual([["tufting"], [], [], undefined, undefined]);
+    // "Every class" is the key left out, as before §4.8.
+    expect(sent[3]).not.toHaveProperty("class_types");
+    expect(sent[4]).not.toHaveProperty("class_types");
+  });
+
+  it("sends nothing it can't map when the row carries no slugs", () => {
+    const answer = fromPublishedRow(
+      row([{ id: "a", type: "classes", class_type_ids: [TUFT] }], undefined),
+      url,
+    );
+    expect(classesOf(answer)[0]!.class_types).toEqual([]);
+  });
+
+  it("holds the contract's rules for class_types", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any part may be changed
+    type Loose = Record<string, any>;
+    const passes = (change: (a: Loose) => void) => {
+      const copy = structuredClone(schema2Fixture) as Loose;
+      change(copy);
+      return siteContentContract.safeParse(copy).success;
+    };
+    const homeClasses = (a: Loose) => a.pages[0].sections[1];
+    expect(passes((a) => (homeClasses(a).class_types = ["tufting", "printmaking"]))).toBe(true);
+    expect(passes((a) => (homeClasses(a).class_types = []))).toBe(true);
+    expect(passes((a) => (homeClasses(a).class_types = null))).toBe(true);
+    expect(passes((a) => (homeClasses(a).class_types = [""]))).toBe(false);
+    expect(passes((a) => (homeClasses(a).class_types = "tufting"))).toBe(false);
+    expect(passes((a) => (homeClasses(a).class_types = [3]))).toBe(false);
+    expect(passes((a) => (homeClasses(a).class_types = ["a", "a"]))).toBe(false);
+    const many = Array.from({ length: 21 }, (_, i) => `t${i}`);
+    expect(passes((a) => (homeClasses(a).class_types = many.slice(0, 20)))).toBe(true);
+    expect(passes((a) => (homeClasses(a).class_types = many))).toBe(false);
   });
 });
 

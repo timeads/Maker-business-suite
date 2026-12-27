@@ -76,6 +76,23 @@ beforeAll(async () => {
     const id = (c.fields as { category_id?: unknown } | null)?.category_id;
     if (typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)) categoryIds.add(id.toLowerCase());
   }
+  // A classes section's class_type_ids (§4.8) are the workspace's class
+  // types (Bookings workshops): every id a case names there is one.
+  const typeIds = new Set<string>();
+  for (const c of cases as Case[]) {
+    const ids = (c.fields as { class_type_ids?: unknown } | null)?.class_type_ids;
+    if (!Array.isArray(ids)) continue;
+    for (const one of ids) {
+      if (typeof one === "string" && /^[0-9a-f-]{36}$/i.test(one)) typeIds.add(one.toLowerCase());
+    }
+  }
+  for (const one of typeIds) {
+    await db.query(
+      `insert into public.services (id, tenant_id, kind, name, slug, duration_minutes)
+       values ($1, $2, 'workshop', 'Class', $3, 60)`,
+      [one, tenant, `t-${one}`],
+    );
+  }
   for (const one of categoryIds) {
     await db.query(
       "insert into public.website_piece_categories (id, tenant_id, position, slug, name) values ($1, $2, 1, $3, 'Category')",

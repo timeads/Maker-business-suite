@@ -94,6 +94,8 @@ export const MAX_WORK_PIECES = 500;
 /** "How many to show" (§4.7): a classes section's dates or class types, a work section's pieces. */
 export const CLASSES_LIMIT_MAX = 50;
 export const WORK_LIMIT_MAX = 200;
+/** A classes section may name at most this many class types (§4.8). */
+export const MAX_CLASS_TYPES = 20;
 /** A class's extra photos (§4.7). */
 export const MAX_CLASS_PHOTOS = 12;
 /** The words when a class's more photos name one photo twice (`website_extra_photos_value`'s). */
@@ -321,6 +323,13 @@ export const SECTION_SCHEMAS = {
       .transform((value): "rows" | "cards" | null => value || null),
     limit: howMany(CLASSES_LIMIT_MAX),
     button,
+    /** §4.8: the class types (Bookings workshops) it shows, by id; null is every class. */
+    class_type_ids: z
+      .array(id)
+      .max(MAX_CLASS_TYPES)
+      .refine((ids) => new Set(ids).size === ids.length, { params: { duplicateType: true } })
+      .nullish()
+      .transform((value) => value ?? null),
   }),
   work: z.strictObject({
     heading,
@@ -418,13 +427,14 @@ export const SECTION_INFO: Record<SectionKind, SectionInfo> = {
   },
   classes: {
     name: "Upcoming classes",
-    explain: "Your classes from Bookings, with dates and seats, kept up to date by themselves.",
+    explain:
+      "Your classes from Bookings, with dates and seats, kept up to date by themselves: all of them, or only some kinds of class.",
     theme: "marigold",
     anchor: "classes",
-    maxPerPage: 1,
+    maxPerPage: null,
     maxPerSite: null,
     firstOnly: false,
-    duplicable: false,
+    duplicable: true,
     required: [],
     defaultWords: { heading: "Upcoming classes" },
   },
@@ -566,12 +576,14 @@ const FIELD_WORDS: Record<string, string> = {
   limit: "How many to show",
   category_id: "The category",
   show_filter: "Showing the categories",
+  class_type_ids: "The kinds of class",
 };
 
 const LINK_HELP =
   "That link won't work on your site. Use a web address starting https://, an email starting mailto:, or one of your pages like /press or /#classes.";
 
 const CATEGORY_GONE = "That category isn't here any more. Pick it again.";
+const CLASS_TYPE_GONE = "That kind of class isn't in Bookings any more. Pick again.";
 
 /** "How many to show" out of range, in the kind's own words. */
 const limitWords = (kind: SectionKind) =>
@@ -594,6 +606,8 @@ function explain(kind: SectionKind, issue: z.core.$ZodIssue): string {
       if (field === "items")
         return `A questions section can hold up to ${MAX_FAQ_ITEMS} questions.`;
       if (field === "piece_ids") return `A work section can pick up to ${MAX_WORK_PIECES} pieces.`;
+      if (field === "class_type_ids")
+        return `A classes section can show up to ${MAX_CLASS_TYPES} kinds of class.`;
       if (field === "limit") return limitWords(kind);
       return `${what} can be up to ${Number(issue.maximum).toLocaleString("en")} characters.`;
     case "too_small":
@@ -602,6 +616,8 @@ function explain(kind: SectionKind, issue: z.core.$ZodIssue): string {
     case "custom":
       if (issue.params?.link) return LINK_HELP;
       if (issue.params?.duplicate) return "A piece is picked twice. Pick each piece once.";
+      if (issue.params?.duplicateType)
+        return "A kind of class is ticked twice. Tick each one once.";
       return `${what} isn't right.`;
     case "invalid_format":
       if (field === "photo_id" || field === "photos")
@@ -609,6 +625,7 @@ function explain(kind: SectionKind, issue: z.core.$ZodIssue): string {
       if (field === "piece_id" || field === "piece_ids")
         return "That piece isn't here any more. Pick it again.";
       if (field === "category_id") return CATEGORY_GONE;
+      if (field === "class_type_ids") return CLASS_TYPE_GONE;
       return `${what} isn't right.`;
     default:
       if (field === "photo_id") return "That photo didn't read. Please add it again.";

@@ -575,31 +575,173 @@ describe("categories", () => {
   });
 });
 
-describe("classes sections: one a page", () => {
-  it("lets two pages have one each, and refuses a second on one page, hidden or shown", async () => {
-    const { owner, tenant } = await freshSite("OnePerPage");
+describe("classes sections: any number a page (§4.8)", () => {
+  it("lets a page have several, each with its own anchor, copied and published", async () => {
+    const { owner, tenant } = await freshSite("ManyPerPage");
     const home = await ensure(owner, tenant);
     const learn = await savePage(owner, null, { slug: "learn", title: "Learn" }, tenant);
     const second = await saveSection(owner, null, learn, { type: "classes" }, tenant);
     expect(await sectionRow(second)).toMatchObject({ type: "classes", hidden: false });
-    await expect(
-      saveSection(owner, null, home, { type: "classes", anchor: "more" }, tenant),
-    ).rejects.toMatchObject(refusal("Your home page already has a classes section"));
-    await saveSection(owner, second, null, { hidden: true }, tenant);
-    await expect(
-      saveSection(owner, null, learn, { type: "classes", anchor: "more" }, tenant),
-    ).rejects.toMatchObject(refusal("Learn already has a classes section"));
-    // Never copied: a copy would be a second on its page.
-    await expect(duplicateSection(owner, second, tenant)).rejects.toMatchObject(
-      refusal("A page can have only one classes section, so it can't be copied"),
+    // A second on home needs an anchor of its own: #classes is home's first one's.
+    await expect(saveSection(owner, null, home, { type: "classes" }, tenant)).rejects.toMatchObject(
+      refusal(/already uses #classes/),
     );
-    // Both shown publish fine.
-    await saveSection(owner, second, null, { hidden: false }, tenant);
+    const print = await saveSection(
+      owner,
+      null,
+      home,
+      { type: "classes", anchor: "printmaking", fields: { heading: "Printmaking" } },
+      tenant,
+    );
+    expect(await sectionRow(print)).toMatchObject({ anchor: "printmaking", hidden: false });
+    await expect(
+      saveSection(owner, null, home, { type: "classes", anchor: "printmaking" }, tenant),
+    ).rejects.toMatchObject(refusal(/already uses #printmaking/));
+    // Copied: the copy gets the first free classes-<n>.
+    const copy = await duplicateSection(owner, second, tenant);
+    expect(await sectionRow(copy)).toMatchObject({ type: "classes", anchor: "classes-2" });
+    // Hidden, then shown again beside the others: fine now.
+    await saveSection(owner, copy, null, { hidden: true }, tenant);
+    await saveSection(owner, copy, null, { hidden: false }, tenant);
     await publish(owner, tenant);
     const snap = await snapshot(tenant);
     expect(snap.pages!.map((p) => p.sections.filter((s) => s.type === "classes").length)).toEqual([
-      1, 1,
+      2, 2,
     ]);
+  });
+});
+
+describe("classes sections: which class types (§4.8)", () => {
+  const addType = async (tenant: string, slug: string, kind = "workshop") =>
+    (
+      await db.query<{ id: string }>(
+        `insert into public.services (tenant_id, kind, name, slug, duration_minutes)
+         values ($1, $2, $3, $4, 60) returning id`,
+        [tenant, kind, slug, slug],
+      )
+    ).rows[0].id;
+
+  it("keeps the workspace's class types by id, and refuses others, repeats and more than 20", async () => {
+    const { owner, tenant } = await freshSite("ClassTypes");
+    const { tenant: tenantB } = await freshSite("ClassTypesB");
+    const home = await ensure(owner, tenant);
+    const classes = await firstOfType(home, "classes");
+    const tufting = await addType(tenant, "tufting");
+    const print = await addType(tenant, "printmaking");
+    const appointment = await addType(tenant, "studio-time", "appointment");
+    const theirs = await addType(tenantB, "theirs");
+    await saveSection(
+      owner,
+      classes.id,
+      null,
+      { fields: { class_type_ids: [print, tufting.toUpperCase()] } },
+      tenant,
+    );
+    expect((await sectionRow(classes.id)).fields.class_type_ids).toEqual([print, tufting]);
+    // [] is kept: the section then shows its "nothing on" words.
+    await saveSection(owner, classes.id, null, { fields: { class_type_ids: [] } }, tenant);
+    expect((await sectionRow(classes.id)).fields.class_type_ids).toEqual([]);
+    // null is every class: left out of what's kept.
+    await saveSection(owner, classes.id, null, { fields: { class_type_ids: null } }, tenant);
+    expect((await sectionRow(classes.id)).fields).not.toHaveProperty("class_type_ids");
+    for (const bad of [[theirs], [appointment]]) {
+      await expect(
+        saveSection(owner, classes.id, null, { fields: { class_type_ids: bad } }, tenant),
+      ).rejects.toMatchObject({ code: "P0002", message: expect.stringMatching(/class types/) });
+    }
+    for (const bad of [[print, print], ["printmaking"], print, [1]]) {
+      await expect(
+        saveSection(owner, classes.id, null, { fields: { class_type_ids: bad } }, tenant),
+      ).rejects.toMatchObject({ code: "22023" });
+    }
+    const many: string[] = [];
+    for (let i = 0; i < 21; i += 1) many.push(await addType(tenant, `type-${i}`));
+    await saveSection(
+      owner,
+      classes.id,
+      null,
+      { fields: { class_type_ids: many.slice(0, 20) } },
+      tenant,
+    );
+    await expect(
+      saveSection(owner, classes.id, null, { fields: { class_type_ids: many } }, tenant),
+    ).rejects.toMatchObject(refusal(/at most 20 class types/));
+  });
+
+  it("doesn't look again for a type already in the list once it's deleted", async () => {
+    const { owner, tenant } = await freshSite("ClassTypesGone");
+    const home = await ensure(owner, tenant);
+    const classes = await firstOfType(home, "classes");
+    const tufting = await addType(tenant, "tufting");
+    const print = await addType(tenant, "printmaking");
+    await saveSection(
+      owner,
+      classes.id,
+      null,
+      { fields: { class_type_ids: [tufting, print] } },
+      tenant,
+    );
+    await db.query("delete from public.services where id = $1", [print]);
+    // The heading changes; the list handed back as kept isn't checked again.
+    await saveSection(
+      owner,
+      classes.id,
+      null,
+      { fields: { heading: "Tufting", class_type_ids: [tufting, print] } },
+      tenant,
+    );
+    // Nor is a deleted type kept from the list when another is taken off.
+    await saveSection(owner, classes.id, null, { fields: { class_type_ids: [print] } }, tenant);
+    expect((await sectionRow(classes.id)).fields.class_type_ids).toEqual([print]);
+  });
+
+  it("answers with the types' slugs as they are now, published and draft", async () => {
+    const { owner, tenant } = await freshSite("ClassTypeSlugs");
+    const home = await ensure(owner, tenant);
+    const classes = await firstOfType(home, "classes");
+    const tufting = await addType(tenant, "tufting");
+    const { tenant: tenantB } = await freshSite("ClassTypeSlugsB");
+    await addType(tenantB, "theirs");
+    await saveSection(owner, classes.id, null, { fields: { class_type_ids: [tufting] } }, tenant);
+    await publish(owner, tenant);
+    await db.query("update public.services set slug = 'punch-needle' where id = $1", [tufting]);
+    const published = await asService(db, async (tx) => {
+      const { rows } = await tx.query<{ c: { class_type_slugs: Record<string, string> } }>(
+        "select public.website_published_content($1) as c",
+        [tenant],
+      );
+      return rows[0].c;
+    });
+    // Only her own class types, under their slugs now.
+    expect(published.class_type_slugs).toEqual({ [tufting]: "punch-needle" });
+    const section = (
+      published as unknown as {
+        content: { pages: { sections: { type: string; class_type_ids: unknown }[] }[] };
+      }
+    ).content.pages[0].sections.find((s) => s.type === "classes")!;
+    expect(section.class_type_ids).toEqual([tufting]);
+    await db.query(
+      "update public.website_sites set draft_token_hash = repeat('a', 64) where tenant_id = $1",
+      [tenant],
+    );
+    const draft = await asService(db, async (tx) => {
+      const { rows } = await tx.query<{ c: { class_type_slugs: Record<string, string> } }>(
+        "select public.website_draft_content($1, repeat('a', 64)) as c",
+        [tenant],
+      );
+      return rows[0].c;
+    });
+    expect(draft.class_type_slugs).toEqual({ [tufting]: "punch-needle" });
+  });
+
+  it("is no one's to read but the server's", async () => {
+    const { owner, tenant } = await freshSite("ClassTypeGrants");
+    await expect(
+      as(owner, "select private.website_class_type_slugs($1)", [tenant]),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      as(owner, "select public.website_published_content($1)", [tenant]),
+    ).rejects.toMatchObject({ code: "42501" });
   });
 
   it("keeps the classes section's new fields and refuses bad ones", async () => {
@@ -879,6 +1021,7 @@ describe("give classes their own page", () => {
         layout: "cards",
         limit: null,
         button: null,
+        class_type_ids: null,
       },
     ]);
   });
@@ -1533,7 +1676,7 @@ describe("restore", () => {
     expect(await extraPhotos(service)).toEqual([{ photo_id: pic }]);
   });
 
-  it("keeps a second classes section on a page hidden, and a second filter hidden, and won't show either while the other shows", async () => {
+  it("keeps a second classes section on a page hidden (on an anchor of its own), and a second filter hidden, and won't show the filter while the other shows", async () => {
     const { owner, tenant } = await freshSite("Kept");
     const home = await ensure(owner, tenant);
     const portfolio = await savePage(
@@ -1576,11 +1719,10 @@ describe("restore", () => {
     await expect(
       saveSection(owner, shopWork, null, { hidden: false }, tenant),
     ).rejects.toMatchObject(refusal(/the one on Portfolio already does/));
-    await expect(
-      saveSection(owner, classes2, null, { hidden: false }, tenant),
-    ).rejects.toMatchObject(
-      refusal("Your home page already shows a classes section: hide it before you show this one"),
-    );
+    // §4.8: a second classes section may show beside the first; its anchor
+    // was moved off the one the version's section uses.
+    expect(await sectionRow(classes2)).toMatchObject({ anchor: "classes-2" });
+    await saveSection(owner, classes2, null, { hidden: false }, tenant);
     // Its words can still change while hidden.
     await saveSection(
       owner,

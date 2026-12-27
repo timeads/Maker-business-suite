@@ -3239,5 +3239,138 @@
     "valid": true,
     "finished": true,
     "note": "link ok: an anchor on the classes page"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": null
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.8: class_type_ids null is every class"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": [
+        "5a1b0c2d-0000-4000-8000-0000000000a1",
+        "5a1b0c2d-0000-4000-8000-0000000000b2"
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.8: two class types by id"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": []
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.8: no class types is kept (the section shows its nothing-on words)"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": [
+        "5a1b0c2d-0000-4000-8000-000000000100",
+        "5a1b0c2d-0000-4000-8000-000000000101",
+        "5a1b0c2d-0000-4000-8000-000000000102",
+        "5a1b0c2d-0000-4000-8000-000000000103",
+        "5a1b0c2d-0000-4000-8000-000000000104",
+        "5a1b0c2d-0000-4000-8000-000000000105",
+        "5a1b0c2d-0000-4000-8000-000000000106",
+        "5a1b0c2d-0000-4000-8000-000000000107",
+        "5a1b0c2d-0000-4000-8000-000000000108",
+        "5a1b0c2d-0000-4000-8000-000000000109",
+        "5a1b0c2d-0000-4000-8000-000000000110",
+        "5a1b0c2d-0000-4000-8000-000000000111",
+        "5a1b0c2d-0000-4000-8000-000000000112",
+        "5a1b0c2d-0000-4000-8000-000000000113",
+        "5a1b0c2d-0000-4000-8000-000000000114",
+        "5a1b0c2d-0000-4000-8000-000000000115",
+        "5a1b0c2d-0000-4000-8000-000000000116",
+        "5a1b0c2d-0000-4000-8000-000000000117",
+        "5a1b0c2d-0000-4000-8000-000000000118",
+        "5a1b0c2d-0000-4000-8000-000000000119"
+      ]
+    },
+    "valid": true,
+    "finished": true,
+    "note": "classes §4.8: twenty class types"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": [
+        "5a1b0c2d-0000-4000-8000-000000000100",
+        "5a1b0c2d-0000-4000-8000-000000000101",
+        "5a1b0c2d-0000-4000-8000-000000000102",
+        "5a1b0c2d-0000-4000-8000-000000000103",
+        "5a1b0c2d-0000-4000-8000-000000000104",
+        "5a1b0c2d-0000-4000-8000-000000000105",
+        "5a1b0c2d-0000-4000-8000-000000000106",
+        "5a1b0c2d-0000-4000-8000-000000000107",
+        "5a1b0c2d-0000-4000-8000-000000000108",
+        "5a1b0c2d-0000-4000-8000-000000000109",
+        "5a1b0c2d-0000-4000-8000-000000000110",
+        "5a1b0c2d-0000-4000-8000-000000000111",
+        "5a1b0c2d-0000-4000-8000-000000000112",
+        "5a1b0c2d-0000-4000-8000-000000000113",
+        "5a1b0c2d-0000-4000-8000-000000000114",
+        "5a1b0c2d-0000-4000-8000-000000000115",
+        "5a1b0c2d-0000-4000-8000-000000000116",
+        "5a1b0c2d-0000-4000-8000-000000000117",
+        "5a1b0c2d-0000-4000-8000-000000000118",
+        "5a1b0c2d-0000-4000-8000-000000000119",
+        "5a1b0c2d-0000-4000-8000-000000000120"
+      ]
+    },
+    "valid": false,
+    "note": "classes §4.8: twenty-one class types is too many"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": [
+        "5a1b0c2d-0000-4000-8000-0000000000a1",
+        "5a1b0c2d-0000-4000-8000-0000000000a1"
+      ]
+    },
+    "valid": false,
+    "note": "classes §4.8: a class type twice"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": ["printmaking"]
+    },
+    "valid": false,
+    "note": "classes §4.8: a slug is not an id"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": "5a1b0c2d-0000-4000-8000-0000000000a1"
+    },
+    "valid": false,
+    "note": "classes §4.8: one id, not a list"
+  },
+  {
+    "type": "classes",
+    "fields": {
+      "class_type_ids": [7]
+    },
+    "valid": false,
+    "note": "classes §4.8: a number in the list"
+  },
+  {
+    "type": "work",
+    "fields": {
+      "class_type_ids": ["5a1b0c2d-0000-4000-8000-0000000000a1"]
+    },
+    "valid": false,
+    "note": "work: doesn't keep class types"
   }
 ]

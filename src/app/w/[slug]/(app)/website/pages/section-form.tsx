@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input, Label, Select } from "@/components/ui/input";
 import { showFilterProblem } from "@/lib/website/categories";
+import { chosenIds, chosenTypesNote, tidyChosen, type ClassType } from "@/lib/website/class-types";
 import type { DraftCategory, DraftPiece } from "@/lib/website/data";
 import {
   CLASSES_LIMIT_MAX,
+  MAX_CLASS_TYPES,
   MAX_FAQ_ITEMS,
   WORK_LIMIT_MAX,
   type FilterSection,
@@ -44,6 +46,8 @@ type FormProps = {
   pieces: DraftPiece[];
   /** The work's categories, in their order (Website → Pieces). */
   categories: DraftCategory[];
+  /** Her class types (Bookings workshops), for "Which classes" (§4.8). */
+  classTypes: ClassType[];
   /** Every section on the site with its page, for the one-a-site rules. */
   siteSections: FilterSection[];
   linkPages: LinkPage[];
@@ -135,6 +139,7 @@ export function SectionForm(props: FormProps) {
       return (
         <div className="flex flex-col gap-4">
           {words("heading", "Heading", HEADING, { help: headingHelp })}
+          <WhichClasses {...props} />
           <ClassesLayout value={cards ? "cards" : "rows"} onChange={(layout) => set({ layout })} />
           {limit(
             "classes",
@@ -622,6 +627,122 @@ function ClassesLayout({
           </label>
         ))}
       </div>
+    </fieldset>
+  );
+}
+
+type WhichTypes = "all" | "ticked";
+
+/**
+ * A classes section's "Which classes" (§4.8): every class (the default), or
+ * only the kinds of class ticked, one box for each class type on the site's
+ * class list (active, not sold through the shop). Kept by id, so renaming a
+ * class in Bookings never breaks the section.
+ */
+function WhichClasses({ slug, section, setFields, classTypes }: FormProps) {
+  const id = useId();
+  const f = section.fields;
+  const picked = chosenIds(f);
+  const which: WhichTypes = picked === null ? "all" : "ticked";
+  const set = (patch: Fields) => setFields({ ...f, ...patch });
+  const offered = classTypes.filter((type) => type.offered);
+  // Picked earlier and still in Bookings, but put away or sold through the shop now.
+  const elsewhere = classTypes.filter(
+    (type) => !type.offered && (picked ?? []).includes(type.id.toLowerCase()),
+  );
+  const tick = (type: ClassType, on: boolean) => {
+    const kept = tidyChosen(picked ?? [], classTypes);
+    const one = type.id.toLowerCase();
+    const next = on ? [...kept.filter((x) => x !== one), one] : kept.filter((x) => x !== one);
+    // In the order of the list, as Pieces does.
+    const order = classTypes.map((x) => x.id.toLowerCase());
+    set({ class_type_ids: next.sort((a, b) => order.indexOf(a) - order.indexOf(b)) });
+  };
+  const full = (picked?.length ?? 0) >= MAX_CLASS_TYPES;
+  const note = chosenTypesNote(f, classTypes);
+  return (
+    <fieldset className="border-border flex flex-col gap-3 rounded-xl border p-3">
+      <legend className="text-label px-1 font-semibold">Which classes</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {(
+          [
+            ["all", "All classes"],
+            ["ticked", "Only these class types"],
+          ] as const
+        ).map(([value, words]) => (
+          <label key={value} className="text-body flex items-center gap-2">
+            <input
+              type="radio"
+              name={`${id}-which`}
+              className="size-4"
+              checked={which === value}
+              onChange={() =>
+                set({
+                  class_type_ids: value === "all" ? null : tidyChosen(picked ?? [], classTypes),
+                })
+              }
+            />
+            {words}
+          </label>
+        ))}
+      </div>
+      {which === "all" && (
+        <p className="text-muted-foreground text-meta">
+          Every class with dates coming up in Bookings, including new kinds you add later.
+        </p>
+      )}
+      {which === "ticked" && (
+        <>
+          {offered.length === 0 && elsewhere.length === 0 ? (
+            <p className="text-muted-foreground text-meta">
+              No classes on your site yet. Add them in{" "}
+              <Link href={`/w/${slug}/bookings`} className="text-link underline">
+                Bookings
+              </Link>
+              .
+            </p>
+          ) : (
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {[...offered, ...elsewhere].map((type) => {
+                const checked = (picked ?? []).includes(type.id.toLowerCase());
+                return (
+                  <li key={type.id}>
+                    <label className="hover:bg-hover flex items-center gap-2 rounded-lg p-1.5">
+                      <input
+                        type="checkbox"
+                        className="size-4 shrink-0"
+                        checked={checked}
+                        disabled={!checked && (full || !type.offered)}
+                        onChange={(event) => tick(type, event.target.checked)}
+                      />
+                      <span className="text-body min-w-0 truncate">
+                        {type.name.trim() || type.slug}
+                        {!type.offered ? (
+                          <span className="text-muted-foreground text-meta">
+                            {" "}
+                            (not on your site&apos;s class list)
+                          </span>
+                        ) : (
+                          !type.hasComingDates && (
+                            <span className="text-muted-foreground text-meta">
+                              {" "}
+                              (no dates coming up)
+                            </span>
+                          )
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-muted-foreground text-meta">
+            Only dates of the ticked kinds show here. Up to {MAX_CLASS_TYPES}.
+          </p>
+        </>
+      )}
+      {note && <p className="text-ochre-text text-meta">{note}</p>}
     </fieldset>
   );
 }
