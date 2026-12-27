@@ -3,7 +3,14 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
-import { loadCategories, loadMenu, loadPages, loadPieces, loadSiteFacts } from "@/lib/website/data";
+import {
+  loadCategories,
+  loadClassTypes,
+  loadMenu,
+  loadPages,
+  loadPieces,
+  loadSiteFacts,
+} from "@/lib/website/data";
 import { websiteAccess } from "../../gate";
 import { PublishBar } from "../../publish-bar";
 import { pagePath } from "../section-spots";
@@ -30,12 +37,13 @@ export default async function WebsitePageEditorPage({
   if (!access.ok) return access.upsell;
   const { tenant, role, entitlements } = access;
   const supabase = await createClient();
-  const [facts, pages, pieces, menu, categories] = await Promise.all([
+  const [facts, pages, pieces, menu, categories, classTypes] = await Promise.all([
     loadSiteFacts(supabase, tenant.id),
     loadPages(supabase, tenant.id),
     loadPieces(supabase, tenant.id),
     loadMenu(supabase, tenant.id),
     loadCategories(supabase, tenant.id),
+    loadClassTypes(supabase, tenant.id),
   ]);
   const page = pages.find((one) => one.id === id);
   if (!page) notFound();
@@ -60,6 +68,7 @@ export default async function WebsitePageEditorPage({
         initialPages={pages}
         pieces={pieces}
         categories={categories}
+        classTypes={classTypes}
         previewUrl={facts.preview_url}
         settingsHref={`${base}/settings/website`}
         canSetUp={canManage(role)}

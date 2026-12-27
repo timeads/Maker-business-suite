@@ -32,6 +32,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import {
+  anchorFromHeading,
+  shownNowhereNote,
+  typesShownNowhere,
+  type ClassType,
+} from "@/lib/website/class-types";
 import type { DraftCategory, DraftPiece } from "@/lib/website/data";
 import { previewBus } from "@/lib/website/preview-bus";
 import {
@@ -138,6 +144,7 @@ export function PageEditor({
   initialPages,
   pieces,
   categories = [],
+  classTypes = [],
   previewUrl,
   settingsHref,
   canSetUp,
@@ -151,6 +158,8 @@ export function PageEditor({
   pieces: DraftPiece[];
   /** The work's categories (Website → Pieces), for the work section and category links. */
   categories?: DraftCategory[];
+  /** Her class types (Bookings workshops), for a classes section's "Which classes" (§4.8). */
+  classTypes?: ClassType[];
   previewUrl: string | null;
   settingsHref: string;
   canSetUp: boolean;
@@ -167,6 +176,16 @@ export function PageEditor({
     return map;
   });
   const [pages, setPages] = useState(() => toLocalPages(initialPages, pictures));
+  // §4.8: classes sections added here beside another, whose link name follows
+  // their heading ("Printmaking" → #printmaking) until it is set by hand.
+  const [following, setFollowing] = useState<ReadonlySet<string>>(() => new Set());
+  const stopFollowing = (id: string) =>
+    setFollowing((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
   const page = pages.find((one) => one.id === pageId)!;
   const sections = page.sections;
   const isHome = page.slug === "";
@@ -381,6 +400,10 @@ export function PageEditor({
           next.splice(at, 0, made);
           return next;
         });
+        if (kind === "classes" && sections.some((s) => s.type === "classes")) {
+          const madeId = done.id;
+          setFollowing((current) => new Set(current).add(madeId));
+        }
         setPicking(null);
         setOpen(done.id);
         noteDraftChanged();
@@ -471,6 +494,8 @@ export function PageEditor({
   const spotKinds = (after: number | null) =>
     kindsAllowedAt(SECTION_KINDS, sections, siteSections, after);
   const pickerKinds = picking ? spotKinds(picking.index) : [];
+  // §4.8: a kind of class with dates coming up that no classes section shows.
+  const nowhere = shownNowhereNote(typesShownNowhere(pages, classTypes));
 
   const editor = (
     <div className="flex min-w-0 flex-col gap-4">
@@ -496,8 +521,13 @@ export function PageEditor({
               ? "Top to bottom, as they show on your home page. The header follows the order of sections on the home page: those shown in the header come first, then your other pages."
               : "Top to bottom, as they show on this page."}{" "}
             A button that goes to /classes takes people to your Classes page if you have one, else
-            to your upcoming classes section.
+            to your first upcoming classes section.
           </p>
+          {nowhere && (
+            <p role="status" className="text-ochre-text text-meta">
+              {nowhere}
+            </p>
+          )}
         </div>
 
         {spotKinds(null).length > 0 && (
@@ -550,6 +580,9 @@ export function PageEditor({
                       addPicture={addPicture}
                       pieces={pieces}
                       categories={categories}
+                      classTypes={classTypes}
+                      followHeading={following.has(section.id)}
+                      onStopFollowing={() => stopFollowing(section.id)}
                       siteSections={sitePlaces}
                       give={canGive(section.type)}
                       giveFacts={give}
@@ -918,6 +951,9 @@ function SectionCard({
   addPicture,
   pieces,
   categories,
+  classTypes,
+  followHeading,
+  onStopFollowing,
   siteSections,
   give,
   giveFacts: facts,
@@ -942,6 +978,10 @@ function SectionCard({
   addPicture: (photo: { id: string; url: string }) => void;
   pieces: DraftPiece[];
   categories: DraftCategory[];
+  classTypes: ClassType[];
+  /** §4.8: a classes section added beside another, its link name following its heading. */
+  followHeading: boolean;
+  onStopFollowing: () => void;
   siteSections: FilterSection[];
   /** A helper to offer on this card (home's classes or work section, with no such page yet). */
   give: GiveKind | null;
@@ -980,7 +1020,8 @@ function SectionCard({
   });
 
   const setFields = (next: Fields | ((current: Fields) => Fields)) => {
-    const fields = typeof next === "function" ? next(latest.current) : next;
+    const before = latest.current;
+    const fields = typeof next === "function" ? next(before) : next;
     latest.current = fields;
     onLocal((s) => ({ ...s, fields }));
     // Only what the site can take goes to the server (a link it can't use, words over the cap).
@@ -990,6 +1031,20 @@ function SectionCard({
       return;
     }
     setRefused(null);
+    // §4.8: a new classes section beside another takes its link name from its heading.
+    const heading = typeof fields.heading === "string" ? fields.heading : "";
+    if (followHeading && section.type === "classes" && heading !== before.heading) {
+      const taken = new Set(
+        siblings
+          .filter((s) => s.id !== section.id)
+          .map((s) => effectiveAnchor(s))
+          .filter((a): a is string => Boolean(a)),
+      );
+      const anchor = anchorFromHeading(heading, taken);
+      onLocal((s) => ({ ...s, anchor }));
+      autosave.set({ fields, anchor });
+      return;
+    }
     autosave.set({ fields });
   };
   const setOwn = (patch: SectionPatch) => {
@@ -1115,6 +1170,7 @@ function SectionCard({
             addPicture={addPicture}
             pieces={pieces}
             categories={categories}
+            classTypes={classTypes}
             siteSections={siteSections}
             linkPages={linkPages}
             fromSlug={pageSlug}
@@ -1148,7 +1204,10 @@ function SectionCard({
             <InHeader
               section={section}
               siblings={siblings}
-              onChange={(patch) => setOwn(patch)}
+              onChange={(patch) => {
+                onStopFollowing();
+                setOwn(patch);
+              }}
               onBlur={blur}
             />
           )}
@@ -1156,7 +1215,10 @@ function SectionCard({
             section={section}
             siblings={siblings}
             pageSlug={pageSlug}
-            onChange={(anchor) => setOwn({ anchor })}
+            onChange={(anchor) => {
+              onStopFollowing();
+              setOwn({ anchor });
+            }}
             onBlur={blur}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">

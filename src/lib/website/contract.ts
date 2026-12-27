@@ -4,8 +4,9 @@
  * docs/website-v2.md), published and draft, and `{found: false}`. The tests
  * hold every answer `toPublicContent` makes to it, and the site's repo can
  * check `tests/fixtures/site-content-schema2.json` against the same rules.
- * §4.7's additions (categories, class photos, the new section fields) are in
- * the schema-2 answer only; schema 1 is unchanged.
+ * §4.7's additions (categories, class photos, the new section fields) and
+ * §4.8's (a classes section's `class_types`, several classes sections on a
+ * page) are in the schema-2 answer only; schema 1 is unchanged.
  *
  * Strict everywhere: a key the contract doesn't name fails, as the site's
  * build does. Empty strings are never sent (null instead), except the
@@ -19,6 +20,7 @@ import {
   CLASSES_LIMIT_MAX,
   LABEL_KEYS,
   MAX_CLASS_PHOTOS,
+  MAX_CLASS_TYPES,
   MAX_FAQ_ITEMS,
   MAX_GALLERY_PHOTOS,
   MAX_PAGES,
@@ -153,6 +155,13 @@ export const sectionContract = z.discriminatedUnion("type", [
     layout: z.enum(["rows", "cards"]).nullable(),
     limit: z.number().int().min(1).max(CLASSES_LIMIT_MAX).nullable(),
     button: buttonContract.nullable(),
+    // §4.8: class types' slugs; null or absent is every class, [] none.
+    class_types: z
+      .array(words)
+      .max(MAX_CLASS_TYPES)
+      .refine((slugs) => new Set(slugs).size === slugs.length, "a class type repeats")
+      .nullable()
+      .optional(),
   }),
   z.strictObject({
     ...base,
@@ -241,9 +250,6 @@ export const pageContract = z
     const anchors = page.sections.map((s) => s.anchor).filter((a): a is string => a !== null);
     if (new Set(anchors).size !== anchors.length) {
       ctx.addIssue({ code: "custom", message: "an anchor repeats on its page" });
-    }
-    if (page.sections.filter((s) => s.type === "classes").length > 1) {
-      ctx.addIssue({ code: "custom", message: "more than one classes section on a page" });
     }
     if (
       (page.slug === "" || page.slug === "classes") &&
