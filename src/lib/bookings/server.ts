@@ -17,9 +17,24 @@ import {
   type BookingEmails,
   type BookingForm,
 } from "./config";
-import { manageUrl, ownerNoticeEmail, waitlistEmail, type BookingDetails } from "./emails";
+import { customerCancel } from "./customer-cancel";
+import {
+  CUSTOMER_REFUNDS_KEY,
+  ownerRefundLine,
+  parseCustomerRefunds,
+  type CustomerCancelResult,
+  type CustomerRefunds,
+  type PaymentFacts,
+} from "./customer-refunds";
+import {
+  manageUrl,
+  ownerCancelNoticeEmail,
+  ownerNoticeEmail,
+  waitlistEmail,
+  type BookingDetails,
+} from "./emails";
 import type { ChargeRefund, CheckoutInfo, PaymentDeps } from "./payments";
-import type { RefundDeps, RefundRow } from "./refunds";
+import { refundBooking, type RefundDeps, type RefundOutcome, type RefundRow } from "./refunds";
 import {
   SHOP_PAGE_KEY,
   parseShopPage,
@@ -774,18 +789,104 @@ export function liveRefundDeps(
   };
 }
 
-/** Cancels from the customer's link and tells anyone waiting for a place. */
-export async function cancelByToken(token: string): Promise<"cancelled" | "too_late" | "missing"> {
-  const admin = getAdminClient();
-  const details = await getBookingDetails({ token }, admin);
-  if (!details) return "missing";
-  const { data, error } = await admin.rpc("cancel_booking_by_token", { p_manage_token: token });
-  if (error) return error.code === "P0002" ? "missing" : "too_late";
-  const link = `${siteUrl()}/book/${details.workspace_slug}`;
-  for (const entry of (data ?? []) as { customer_name: string; customer_email: string }[]) {
-    await sendEmail(waitlistEmail(entry, details, link));
+/** Whether a customer's own cancel refunds them by itself, and how close to the start. */
+export async function getCustomerRefunds(
+  tenantId: string,
+  admin: SupabaseClient = getAdminClient(),
+): Promise<CustomerRefunds> {
+  return withTenant(
+    tenantId,
+    async (scope) => {
+      const { data } = await scope
+        .select("configs", "body")
+        .eq("module", BOOKINGS_MODULE)
+        .eq("key", CUSTOMER_REFUNDS_KEY)
+        .maybeSingle();
+      return parseCustomerRefunds((data as { body?: unknown } | null)?.body);
+    },
+    admin,
+  );
+}
+
+/** What we stored about a booking's payment (never the payment intent itself). */
+export async function getPaymentFacts(
+  tenantId: string,
+  bookingId: string,
+  admin: SupabaseClient = getAdminClient(),
+): Promise<(PaymentFacts & { refund_problem: string | null }) | null> {
+  return withTenant(
+    tenantId,
+    async (scope) => {
+      const { data } = await scope
+        .select("bookings", "paid_online, amount_cents, currency, refunded_cents, refund_problem")
+        .eq("id", bookingId)
+        .maybeSingle();
+      return (data as (PaymentFacts & { refund_problem: string | null }) | null) ?? null;
+    },
+    admin,
+  );
+}
+
+/** Lets the workspace's owners know a customer canceled, and how the refund went. */
+async function tellOwnersOfCancel(
+  details: BookingDetails,
+  outcome: RefundOutcome,
+  admin: SupabaseClient,
+): Promise<void> {
+  const line = ownerRefundLine(outcome);
+  if (!line) return;
+  const site = siteUrl();
+  const roster = `${site}/w/${details.workspace_slug}/bookings/sessions/${details.session_id}`;
+  await postAlert(
+    admin,
+    details.tenant_id,
+    "bookings",
+    `${details.customer_name} canceled ${details.service_name} for ${formatWhen(details.starts_at, details.ends_at, details.timezone)}. ${line}`,
+  );
+  const { data: owners } = await admin.rpc("tenant_owner_emails", {
+    p_tenant_id: details.tenant_id,
+  });
+  for (const { email } of (owners ?? []) as { email: string }[]) {
+    await sendEmail(ownerCancelNoticeEmail(details, email, roster, line));
   }
-  return "cancelled";
+}
+
+/**
+ * Cancels from the customer's link, tells anyone waiting for a place, and
+ * refunds the customer by itself when the workspace's setting says so
+ * (`customerCancel`). The token is the only thing read from the request.
+ */
+export async function cancelByToken(token: string): Promise<CustomerCancelResult> {
+  const admin = getAdminClient();
+  return customerCancel(token, {
+    details: (t) => getBookingDetails({ token: t }, admin),
+    payment: (tenantId, bookingId) => getPaymentFacts(tenantId, bookingId, admin),
+    settings: (tenantId) => getCustomerRefunds(tenantId, admin),
+    async cancel(t) {
+      const { data, error } = await admin.rpc("cancel_booking_by_token", { p_manage_token: t });
+      if (error) return { ok: false, why: error.code === "P0002" ? "missing" : "too_late" };
+      return {
+        ok: true,
+        waitlist: (data ?? []) as { customer_name: string; customer_email: string }[],
+      };
+    },
+    async tellWaitlist(entries, details) {
+      const link = `${siteUrl()}/book/${details.workspace_slug}`;
+      for (const entry of entries) await sendEmail(waitlistEmail(entry, details, link));
+    },
+    refund: (tenantId, bookingId) => refundBooking(tenantId, bookingId, liveRefundDeps(admin)),
+    async emailCustomer(details, refundedCents) {
+      // Held, like the confirmation, while the business has paused messages.
+      if ((await getBookingEmails(details.tenant_id)).paused) return;
+      const words = await getEmailWords(details.tenant_id);
+      await sendEmail(
+        bookingEmail("customer_cancelled", details, words, { refunded_cents: refundedCents }),
+      );
+    },
+    tellOwners: (details, outcome) => tellOwnersOfCancel(details, outcome, admin),
+    now: () => new Date(),
+    log: (what, err) => console.error(what, err instanceof Error ? err.message : err),
+  });
 }
 
 export async function moveByToken(

@@ -13,11 +13,17 @@ import {
 } from "@/lib/bookings/config";
 import { WEBSITE_KEY, parseWebsite } from "@/lib/bookings/website";
 import { ONLINE_CUTOFF_KEY, cutoffWords, parseOnlineCutoff } from "@/lib/bookings/online-cutoff";
+import {
+  CUSTOMER_REFUNDS_KEY,
+  customerRefundsWords,
+  parseCustomerRefunds,
+} from "@/lib/bookings/customer-refunds";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import {
   BookingEmailsForm,
   BookingQuestionsForm,
+  CustomerRefundsForm,
   OnlineCutoffForm,
   WebsiteForm,
 } from "../../bookings/forms";
@@ -41,12 +47,13 @@ export default async function BookingSettingsPage({
     .select("key, body")
     .eq("tenant_id", tenant.id)
     .eq("module", BOOKINGS_MODULE)
-    .in("key", [FORM_KEY, EMAILS_KEY, WEBSITE_KEY, ONLINE_CUTOFF_KEY]);
+    .in("key", [FORM_KEY, EMAILS_KEY, WEBSITE_KEY, ONLINE_CUTOFF_KEY, CUSTOMER_REFUNDS_KEY]);
   const body = (key: string) => (data ?? []).find((row) => row.key === key)?.body;
   const form = parseBookingForm(body(FORM_KEY));
   const emails = parseBookingEmails(body(EMAILS_KEY));
   const website = parseWebsite(body(WEBSITE_KEY));
   const cutoff = parseOnlineCutoff(body(ONLINE_CUTOFF_KEY));
+  const refunds = parseCustomerRefunds(body(CUSTOMER_REFUNDS_KEY));
   const canEdit = canManage(role) && entitlements.canWrite;
 
   return (
@@ -95,6 +102,24 @@ export default async function BookingSettingsPage({
               {cutoff.minutes > 0
                 ? `Online booking closes ${cutoffWords(cutoff.minutes)} before each class starts. An owner or admin can change this.`
                 : "People can book online right up until a class starts. An owner or admin can change this."}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>When customers cancel</CardTitle>
+          <CardDescription>
+            People can cancel from the link in their confirmation email. Give them their money back
+            by themselves when they cancel in good time.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {canEdit ? (
+            <CustomerRefundsForm slug={tenant.slug} on={refunds.on} hours={refunds.hours} />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              {customerRefundsWords(refunds)} An owner or admin can change this.
             </p>
           )}
         </CardContent>

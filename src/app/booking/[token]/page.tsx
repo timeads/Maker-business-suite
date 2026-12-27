@@ -7,8 +7,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { Select } from "@/components/ui/input";
 import {
+  afterCancelWords,
+  beforeCancelWords,
+  customerRefundChoice,
+  type RefundChoice,
+} from "@/lib/bookings/customer-refunds";
+import {
   bookingsConfigured,
   getBookingDetails,
+  getCustomerRefunds,
+  getPaymentFacts,
   getSessionAvailability,
 } from "@/lib/bookings/server";
 import { formatWhen, isUpcoming } from "@/lib/bookings/slots";
@@ -22,7 +30,6 @@ export const metadata: Metadata = {
 
 const NOTES: Record<string, { kind: "error" | "success"; text: string }> = {
   moved: { kind: "success", text: "Done. Your booking has been moved." },
-  cancelled: { kind: "success", text: "Your booking has been canceled." },
   full: { kind: "error", text: "Sorry, that date doesn't have enough places left." },
   unavailable: { kind: "error", text: "That date isn't available. Pick another one." },
   too_late: {
@@ -54,7 +61,31 @@ export default async function ManageBookingPage({
           (s) => s.session_id !== booking.session_id && s.seats_left >= booking.seats,
         )
       : [];
-  const note = NOTES[query.note ?? ""];
+  // What we stored about the payment: the refund words come from it, never
+  // from the address alone.
+  const payment =
+    booking.amount_cents > 0 ? await getPaymentFacts(booking.tenant_id, booking.booking_id) : null;
+  const choice: RefundChoice =
+    canChange && payment
+      ? customerRefundChoice(
+          payment,
+          booking.starts_at,
+          await getCustomerRefunds(booking.tenant_id),
+        )
+      : { kind: "none" };
+  const refundWords = beforeCancelWords(choice, booking.workspace_name, booking.service_kind);
+  const note =
+    NOTES[query.note ?? ""] ??
+    (booking.status === "cancelled"
+      ? afterCancelWords(
+          query.note ?? "",
+          {
+            refunded_cents: payment?.refunded_cents ?? null,
+            currency: payment?.currency ?? booking.currency,
+          },
+          booking.workspace_name,
+        )
+      : null);
   // Just booked: say again that they'll hear news, when the business adds people who book.
   const listNotice = query.new === "1" && confirmed ? await getListNotice(booking.tenant_id) : null;
   const when = formatWhen(booking.starts_at, booking.ends_at, booking.timezone);
@@ -142,8 +173,10 @@ export default async function ManageBookingPage({
           <h2 className="text-lg font-semibold">Can&apos;t make it?</h2>
           <p className="text-muted-foreground text-sm">
             Canceling frees your place for someone else.
-            {booking.amount_cents > 0 &&
-              ` Refunds are handled by ${booking.workspace_name}, so get in touch with them about your payment.`}
+            {refundWords
+              ? ` ${refundWords}`
+              : booking.amount_cents > 0 &&
+                ` Refunds are handled by ${booking.workspace_name}, so get in touch with them about your payment.`}
           </p>
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="intent" value="cancel" />

@@ -745,9 +745,25 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   service-role functions write the result (`record_booking_refund`,
   `note_booking_refund_problem`, `record_stripe_refund` for `charge.refunded`
   on the Connect webhook, matched by account + payment intent). The
-  cancellation email says so through `{{payment_line}}` (`refundLine`). No
-  cancellation window setting exists, so the box starts ticked. Keep
-  `tests/db/booking-refunds.test.ts` passing.
+  cancellation email says so through `{{payment_line}}` (`refundLine`). The
+  owner's cancel box still starts ticked (it doesn't read the setting below).
+  Keep `tests/db/booking-refunds.test.ts` passing.
+  A customer's own cancel (`/api/book/manage`, `cancelByToken` →
+  `customerCancel` in `lib/bookings/customer-cancel.ts`, pure with deps) is
+  refunded by itself when config `bookings` / `customer_refunds`
+  (`lib/bookings/customer-refunds.ts`, Settings → Bookings → When customers
+  cancel; on, 24 hours by default) says so: only a booking this press
+  cancels that was confirmed and `paid_online`, nothing refunded yet, the
+  start at least `hours` away (exactly N counts), decided on the server's
+  clock before the cancel. The token is the only authority; booking, amount
+  and payment are read from what is stored. The cancel always stands; the
+  refund is `refundBooking` with `liveRefundDeps` (same key, so a double
+  submit is one refund). A refusal is noted as for the owner; an unsure
+  answer is NOT noted (that would move the key on). Then the customer gets
+  `customer_cancelled` (held while paused) and the owners
+  `ownerCancelNoticeEmail` with `ownerRefundLine`. The booking page's
+  words before and after are `beforeCancelWords` / `afterCancelWords`, from
+  what is stored, never from `?note=` alone.
   Appointment times come from weekly hours in the workspace's timezone
   (`slots.ts`); keep the daylight-saving tests passing. What the business
   does by hand (add, move or cancel a person, close or hide a date, repeat

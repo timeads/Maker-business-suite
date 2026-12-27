@@ -13,6 +13,7 @@ import {
   saveAvailability,
   saveBookingForm,
   saveService,
+  saveCustomerRefunds,
   saveOnlineCutoff,
   saveWebsite,
   type BookingsState,
@@ -499,6 +500,58 @@ export function OnlineCutoffForm({ slug, minutes }: { slug: string; minutes: num
         Leave both at 0 to take bookings right up until the start. Up to a week. You can still add
         people yourself from a class&apos;s list. Your Eventbrite listings close their own sales,
         and classes sold in your shop use the cut-off under Shop product page.
+      </p>
+      <Result state={state} />
+      <SaveButton pendingText="Saving…" className="sm:w-fit">
+        Save
+      </SaveButton>
+    </form>
+  );
+}
+
+/** "Customers who cancel get their money back automatically if they cancel at least … hours before". */
+export function CustomerRefundsForm({
+  slug,
+  on,
+  hours,
+}: {
+  slug: string;
+  on: boolean;
+  hours: number;
+}) {
+  const [state, action] = useActionState(saveCustomerRefunds.bind(null, slug), {});
+  const [ticked, setTicked] = useState(on);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          name="refund_on"
+          checked={ticked}
+          onChange={(e) => setTicked(e.target.checked)}
+        />
+        Customers who cancel get their money back automatically
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="refund-hours">if they cancel at least</Label>
+        <Input
+          id="refund-hours"
+          name="refund_hours"
+          type="number"
+          min={0}
+          max={720}
+          step={1}
+          defaultValue={hours}
+          disabled={!ticked}
+          className="w-24"
+        />
+        <span className="text-sm">hours before the start</span>
+      </div>
+      {!ticked && <input type="hidden" name="refund_hours" value={hours} />}
+      <p className="text-muted-foreground text-xs">
+        Only for bookings paid by card on your booking page. The full amount goes back to their card
+        from your Stripe account, and you get an email saying so. Closer to the start, their booking
+        page asks them to get in touch with you. Untick it to refund people yourself.
       </p>
       <Result state={state} />
       <SaveButton pendingText="Saving…" className="sm:w-fit">

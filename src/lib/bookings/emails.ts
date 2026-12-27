@@ -177,6 +177,34 @@ export function ownerNoticeEmail(d: BookingDetails, to: string, link: string): E
   };
 }
 
+/**
+ * A customer canceled from their own booking link and the automatic refund
+ * was tried: the same note as a new booking's, with one line about the refund
+ * (`ownerRefundLine`: refunded, or needs doing by hand).
+ */
+export function ownerCancelNoticeEmail(
+  d: BookingDetails,
+  to: string,
+  link: string,
+  refundLine: string,
+): Email {
+  return {
+    to,
+    subject: `Canceled: ${d.service_name}, ${when(d)}`,
+    text: [
+      `${d.customer_name} (${d.customer_email}) canceled their booking for ${d.service_name} from their booking link.`,
+      "",
+      `When: ${when(d)}`,
+      ...whereLines(d),
+      `Places: ${d.seats}`,
+      "",
+      refundLine,
+      "",
+      `See who's coming: ${link}`,
+    ].join("\n"),
+  };
+}
+
 export function followupEmail(d: BookingDetails, message?: string): Email {
   return {
     to: d.customer_email,

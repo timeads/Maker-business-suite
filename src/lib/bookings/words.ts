@@ -29,6 +29,7 @@ export const MESSAGE_KEYS = [
   "day_of",
   "followup",
   "booking_cancelled",
+  "customer_cancelled",
   "session_cancelled",
   "shop_cancelled",
   "moved",
@@ -47,6 +48,10 @@ export const MESSAGE_INFO: Record<MessageKey, { name: string; when: string }> = 
   booking_cancelled: {
     name: "Booking canceled",
     when: "When you cancel one person's booking and tick to email them.",
+  },
+  customer_cancelled: {
+    name: "They canceled and were refunded",
+    when: "When someone cancels from their booking link in time for an automatic refund.",
   },
   session_cancelled: {
     name: "Date canceled",
@@ -95,7 +100,7 @@ export const FILL_INS: {
   {
     name: "payment_line",
     says: "What happens about a payment: the refund we sent, you'll be in touch, or nothing to do",
-    only: ["booking_cancelled", "session_cancelled"],
+    only: ["booking_cancelled", "customer_cancelled", "session_cancelled"],
   },
   { name: "old_when", says: "The time it was before", only: ["date_changed"] },
 ];
@@ -242,6 +247,16 @@ export const DEFAULT_WORDS: Record<MessageKey, MessageWords> = {
       "{{payment_line}}",
     ].join("\n"),
   },
+  customer_cancelled: {
+    subject: "You've canceled: {{workshop}} with {{business_name}}",
+    body: [
+      "Hi {{first_name}},",
+      "",
+      "Your booking for {{workshop}} on {{when}} is canceled.",
+      "",
+      "{{payment_line}}",
+    ].join("\n"),
+  },
   session_cancelled: {
     subject: "Canceled: {{workshop}} with {{business_name}}",
     body: [
@@ -304,7 +319,7 @@ export type Extras = {
   was?: { starts_at: string; ends_at: string };
   /** The note from the timing settings, for the messages that carry one. */
   note?: string;
-  /** A refund that went to their card with this cancellation (booking canceled only). */
+  /** A refund that went to their card with this cancellation (one person's booking only). */
   refunded_cents?: number | null;
 };
 
@@ -334,7 +349,7 @@ const paymentLine = (d: About) =>
  */
 export function refundLine(key: MessageKey, d: About, extras: Extras): string | null {
   const cents = extras.refunded_cents ?? 0;
-  if (key !== "booking_cancelled" || !(cents > 0)) return null;
+  if ((key !== "booking_cancelled" && key !== "customer_cancelled") || !(cents > 0)) return null;
   return `We've refunded ${formatMoney(cents / 100, d.currency ?? "USD")} to your card. It can take 5–10 days to show.`;
 }
 
@@ -468,5 +483,7 @@ export function sampleExtras(
         ? { starts_at: earlier(sample.starts_at), ends_at: earlier(sample.ends_at) }
         : undefined,
     note,
+    // The sample booking's own amount, so the preview shows the refund line.
+    refunded_cents: key === "customer_cancelled" ? 15000 : undefined,
   };
 }
