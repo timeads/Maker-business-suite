@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { zonedTimeToUtc } from "../bookings/slots";
 import type { ModuleKey } from "../modules";
 import { BUSINESS_TOOLS, runBusinessTool } from "./business-tools";
+import { HELP_TOOLS, runHelpTool } from "./help-tools";
 import { DEBT_TOOLS, MONEY_TOOLS, runMoneyTool } from "./money-tools";
 import { CONFIG_REGISTRY, configJsonSchema, findConfig, validateConfig } from "./registry";
 import { SETUP_TOOLS, SETUP_TOOL_MODULE, runSetupTool } from "./setup-tools";
@@ -157,6 +158,8 @@ export function toolsFor(
     ),
     ...SETUP_TOOLS.filter((tool) => opens(SETUP_TOOL_MODULE[tool.name])),
     ...STOCK_TOOLS.filter((tool) => opens(STOCK_TOOL_MODULE[tool.name])),
+    // The help articles are for everyone; each answer leaves out tools they can't open.
+    ...HELP_TOOLS,
   ];
 }
 
@@ -186,6 +189,8 @@ export async function runTool(
   if (!toolsFor(ctx).some((tool) => tool.name === name)) {
     return fail(`There is no tool called ${name}.`);
   }
+  const help = runHelpTool(name, args, ctx);
+  if (help) return help;
   const money = await runMoneyTool(name, args, ctx);
   if (money) return money;
   const business = await runBusinessTool(name, args, ctx);

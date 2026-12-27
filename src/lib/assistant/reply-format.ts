@@ -2,11 +2,19 @@
  * The assistant's replies, read into a few kinds of block so they can be
  * drawn with some shape: headings, paragraphs, lists and tables. Claude
  * writes them in Markdown; only the handful of marks below are read, and
- * everything else stays plain text. Pure: the page draws the blocks as
+ * everything else stays plain text. Links are kept only when they point
+ * inside the app. Pure: the page draws the blocks as
  * React nodes (never as HTML), so nothing in a reply can become markup.
  */
 
-export type Inline = { text: string; bold?: boolean; italic?: boolean; code?: boolean };
+export type Inline = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  code?: boolean;
+  /** A link inside this app (a help article, a page in the workspace). Never another site. */
+  href?: string;
+};
 
 export type ReplyBlock =
   | { kind: "heading"; text: Inline[] }
@@ -19,19 +27,26 @@ export type ReplyBlock =
       numeric: boolean[];
     };
 
-/** `**bold**`, `*italic*` / `_italic_` and `` `code` `` within a line. */
+/** Only a path in this app: one slash, then plain path characters. */
+const IN_APP = /^\/(?!\/)[\w\-./#?=&%]*$/;
+
+/** `[words](/help/slug)`, `**bold**`, `*italic*` / `_italic_` and `` `code` `` within a line. */
 export function readInline(line: string): Inline[] {
   const out: Inline[] = [];
   const marks =
-    /\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)/g;
+    /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)/g;
   let at = 0;
   for (const match of line.matchAll(marks)) {
     const index = match.index ?? 0;
     if (index > at) out.push({ text: line.slice(at, index) });
-    if (match[1] !== undefined)
-      out.push(...readInline(match[1]).map((p) => ({ ...p, bold: true })));
-    else if (match[2] !== undefined) out.push({ text: match[2], code: true });
-    else out.push(...readInline(match[3] ?? match[4]).map((p) => ({ ...p, italic: true })));
+    if (match[1] !== undefined) {
+      // A link elsewhere stays as its words: replies only ever point inside the app.
+      const href = IN_APP.test(match[2]) ? match[2] : undefined;
+      out.push(...readInline(match[1]).map((p) => (href ? { ...p, href } : p)));
+    } else if (match[3] !== undefined)
+      out.push(...readInline(match[3]).map((p) => ({ ...p, bold: true })));
+    else if (match[4] !== undefined) out.push({ text: match[4], code: true });
+    else out.push(...readInline(match[5] ?? match[6]).map((p) => ({ ...p, italic: true })));
     at = index + match[0].length;
   }
   if (at < line.length) out.push({ text: line.slice(at) });
