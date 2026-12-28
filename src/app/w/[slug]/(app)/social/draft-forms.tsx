@@ -87,7 +87,7 @@ export function RedraftForm({
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="seen" value={seen} />
       <div>
-        <SubmitButton variant="outline" size="sm" pendingText="Writing it again…">
+        <SubmitButton variant="outline" pendingText="Writing it again…">
           Write it again
         </SubmitButton>
       </div>

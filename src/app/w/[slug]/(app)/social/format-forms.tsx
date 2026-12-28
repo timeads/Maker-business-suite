@@ -102,10 +102,13 @@ export function PostAgainForm({
   slug,
   postId,
   label = "Post it again",
+  size,
 }: {
   slug: string;
   postId: string;
   label?: string;
+  /** "sm" in a list of posts; the post's own page keeps every button the same size. */
+  size?: "sm";
 }) {
   const [state, action] = useActionState<FormatState, FormData>(
     postAgain.bind(null, slug, postId),
@@ -114,7 +117,7 @@ export function PostAgainForm({
   return (
     <form action={action} className="flex flex-col gap-2">
       <div>
-        <SubmitButton variant="outline" size="sm" pendingText="Writing…">
+        <SubmitButton variant="outline" size={size} pendingText="Writing…">
           {label}
         </SubmitButton>
       </div>
