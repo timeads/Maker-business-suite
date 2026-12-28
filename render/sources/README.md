@@ -71,12 +71,13 @@ flowers and wave figures, in three files.
   and `draw()` makes the picture, so any page with an analyser can use it. A new
   flower is one line of numbers in `SHAPES`, a new set of colours one line in
   `PALETTES`. It reads no clock and no random numbers but its seed.
-- `score.js` is the music it plays when nothing else does: plain arithmetic, so
-  the same seed gives the same sound everywhere.
+- `score.js` is the music its films have: plain arithmetic, so the same seed
+  gives the same sound everywhere. The live page plays the sounds every picture
+  page shares (`sound.js`, below).
 - `index.html` is both the live page and the film. Inside the owner's artifact
   "Unwell studio" it is the "Blooms" tab: it loads the studio's `bridge.js`,
   listens to the other machines there and records into its takes. On its own it
-  plays its own music or a sound file.
+  plays the shared sounds or a sound file.
 - The words on the picture are only what the engine measured: florets open and
   the loudest pitches. "Shatters on hits" can only burst again once the last
   burst has settled, which keeps it within the flashing limit.
@@ -92,11 +93,12 @@ them to sound, and a sound engine of thumps, clicks, tape and static.
 - `signals.js` is the sound: plain arithmetic, a step at a time, so the same
   seed gives the same sound in a film and live. A kind of sound is one entry in
   `STYLES`, an effect one entry in `FX`.
-- `pictures/` and `pictures.js` are the library: 75 pictures from Smithsonian
+- `pictures/` and `pictures.js` are the library: 313 pictures from Smithsonian
   Open Access, each marked CC0 there, most with the background taken away. The
   words on the picture are only what the museum's record says. Left out on
-  purpose: sacred objects, and portraits of real people. At most 36 pictures are
-  used at once. To add one: its file, its line with the record's own words, and
+  purpose: sacred objects, and portraits of real people. `Archive.of` deals up to
+  36 of them at a time, a different hand for every seed, so "Shuffle" brings in
+  pictures not seen yet; only those are downloaded. To add one: its file, its line with the record's own words, and
   `kind` `cut` (transparent background), `pattern` or `whole`.
 - `index.html` is the live page and the film; `signals.html` plays the sound
   engine as an instrument and is never filmed. `player.js` and `look.css` are
@@ -116,8 +118,14 @@ them to sound, and a sound engine of thumps, clicks, tape and static.
   slip (`torn` in the shader); Negative turns pieces of a picture round, a bar
   or two at a time, because flicking the whole picture would be a strobe. What a look sets is in its `next`, so each one is
   a set of rules over whatever pictures it is given, never one fixed scene.
-- `ear.js` (what a picture hears), `signals.js`, `player.js` and `look.css` are
-  also used by `unwell-systems`, which loads them from this folder.
+- `sound.js` is the sound side of every picture page: one list of what to listen
+  to (the kinds in `signals.js`, the studio's other sound apps, a file), and one
+  panel of effects and knobs. What a person picks is kept in the browser and
+  follows them from page to page. Add a kind of sound to `STYLES` and all of
+  them have it.
+- `ear.js` (what a picture hears), `sound.js`, `signals.js`, `player.js` and
+  `look.css` are also used by `unwell-systems`, and all but the ear by
+  `unwell-blooms`; both load them from this folder.
 
 ## unwell-systems
 

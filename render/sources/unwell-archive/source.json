@@ -92,6 +92,201 @@
         "fault": "Fields",
         "negative": "Film"
       }
+    },
+    {
+      "id": "mixed",
+      "name": "A bit of everything",
+      "film": {
+        "theme": "mixed",
+        "collage": "Night",
+        "signal": "Signal",
+        "tape": "Film",
+        "sound": 0,
+        "print": "Riso",
+        "bits": "Film",
+        "fault": "Atlas",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "birds",
+      "name": "Birds",
+      "film": {
+        "theme": "birds",
+        "collage": "Harbor",
+        "signal": "Night",
+        "tape": "Paper",
+        "sound": 1,
+        "print": "Process",
+        "bits": "Film",
+        "fault": "Fields",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "animals",
+      "name": "Animals",
+      "film": {
+        "theme": "animals",
+        "collage": "Atlas",
+        "signal": "Moss",
+        "tape": "Film",
+        "sound": 0,
+        "print": "Riso",
+        "bits": "Marigold",
+        "fault": "Atlas",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "insects",
+      "name": "Beetles and moths",
+      "film": {
+        "theme": "insects",
+        "collage": "Moss",
+        "signal": "Acid",
+        "tape": "Film",
+        "sound": 0,
+        "print": "Press",
+        "bits": "Moss",
+        "fault": "Paper",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "shells",
+      "name": "Shells and coral",
+      "film": {
+        "theme": "shells",
+        "collage": "Poppy",
+        "signal": "Harbor",
+        "tape": "Paper",
+        "sound": 1,
+        "print": "Press",
+        "bits": "Poppy",
+        "fault": "Harbor",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "stones",
+      "name": "Crystals and fossils",
+      "film": {
+        "theme": "stones",
+        "collage": "Night",
+        "signal": "Moss",
+        "tape": "Film",
+        "sound": 0,
+        "print": "Process",
+        "bits": "Signal",
+        "fault": "Atlas",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "skies",
+      "name": "Skies and seas",
+      "film": {
+        "theme": "skies",
+        "collage": "Marigold",
+        "signal": "Signal",
+        "tape": "Film",
+        "sound": 1,
+        "print": "Riso",
+        "bits": "Night",
+        "fault": "Harbor",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "glass",
+      "name": "Glass and china",
+      "film": {
+        "theme": "glass",
+        "collage": "Harbor",
+        "signal": "Signal",
+        "tape": "Film",
+        "sound": 1,
+        "print": "Process",
+        "bits": "Night",
+        "fault": "Fields",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "rooms",
+      "name": "Chairs and lamps",
+      "film": {
+        "theme": "rooms",
+        "collage": "Acid",
+        "signal": "Poppy",
+        "tape": "Paper",
+        "sound": 0,
+        "print": "Press",
+        "bits": "Paper",
+        "fault": "Atlas",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "jewels",
+      "name": "Jewels",
+      "film": {
+        "theme": "jewels",
+        "collage": "Night",
+        "signal": "Poppy",
+        "tape": "Film",
+        "sound": 1,
+        "print": "Riso",
+        "bits": "Poppy",
+        "fault": "Harbor",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "purses",
+      "name": "Beaded purses",
+      "film": {
+        "theme": "purses",
+        "collage": "Fields",
+        "signal": "Night",
+        "tape": "Marigold",
+        "sound": 0,
+        "print": "Process",
+        "bits": "Paper",
+        "fault": "Fields",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "trinkets",
+      "name": "Pocket things",
+      "film": {
+        "theme": "trinkets",
+        "collage": "Acid",
+        "signal": "Signal",
+        "tape": "Film",
+        "sound": 0,
+        "print": "Riso",
+        "bits": "Signal",
+        "fault": "Atlas",
+        "negative": "Film"
+      }
+    },
+    {
+      "id": "cards",
+      "name": "Old playing cards",
+      "film": {
+        "theme": "cards",
+        "collage": "Paper",
+        "signal": "Poppy",
+        "tape": "Paper",
+        "sound": 1,
+        "print": "Press",
+        "bits": "Marigold",
+        "fault": "Atlas",
+        "negative": "Film"
+      }
     }
   ],
   "scenes": [

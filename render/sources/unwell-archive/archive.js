@@ -231,7 +231,7 @@ const LOOKS = {
     next(a, st) { const r = st.r, order = ['plain', 'dots', 'plain', 'small', 'close', 'coarse']; st.kind = order[st.n++ % 6]; st.at = a.time; st.dark = !st.dark; st.pic = r() < .7 || !a.wholes.length ? a.cut(r) : r.pick(a.wholes); st.two = a.cut(r); a.title(st.pic); st.cx = .5 + r.in(-.06, .06); st.cy = .5 + r.in(-.06, .06); st.way = r.sign(); st.big = r.in(1, 1.25); st.side = r.sign(); st.seed = r.int(900); if (st.kind === 'close') { st.cx = r.in(.35, .65); st.cy = r.in(.35, .65); st.big = r.in(2.2, 3.6); } st.bars = []; for (let i = Math.round(2 + 4 * a.dense); i--; ) st.bars.push(this.bar(a, st)); },
     /* a bar is a piece of the picture turned round, knocked sideways, or painted over; only one or two change at once, so the whole picture never flickers */
     bar(a, st) { const r = st.r, tall = r() < .16; return { at: a.time, kind: r.pick(['turn', 'turn', 'turn', 'shift', 'shift', 'ink', 'ink', 'line']), x: r() < .5 ? 0 : r.in(-.7, .7) * a.W, y: r.in(-.95, .95) * a.H, w: tall ? r.in(.12, .4) * a.W : r.pick([2, 2, 1.1, .8]) * a.W, h: tall ? r.in(.4, .8) * a.H : r.in(.03, .2) * a.H, off: r.in(-.3, .3), ink: r() < .5 ? 0 : 4, seed: r.int(900) }; },
-    draw(a, st) { const e = a.ear, r = st.r, W = a.W, H = a.H, long = a.time - st.at; if ((e.count !== st.seen && long > 1.5 / a.speed && e.power > .3) || long > 2.8 / a.speed) { this.next(a, st); a.knock = .8; } else if (e.count !== st.seen && st.bars.length) { st.bars[r.int(st.bars.length)] = this.bar(a, st); if (r() < .35) st.slip = 1; if (r() < .08) st.roll = 1; } st.seen = e.count; const dt = a.time - (st.last ?? a.time); st.last = a.time; st.slip *= Math.exp(-dt * 7); st.roll *= Math.exp(-dt * 5);
+    draw(a, st) { const e = a.ear, r = st.r, W = a.W, H = a.H, long = a.time - st.at; if ((e.count !== st.seen && long > 1.5 / a.speed && e.power > .3) || long > 2.8 / a.speed) { this.next(a, st); a.knock = .8; } else if (e.count !== st.seen && st.bars.length && a.time - (st.swap ?? -9) > .34) { st.swap = a.time; st.bars[r.int(st.bars.length)] = this.bar(a, st); if (r() < .35) st.slip = 1; if (r() < .08) st.roll = 1; } st.seen = e.count; const dt = a.time - (st.last ?? a.time); st.last = a.time; st.slip *= Math.exp(-dt * 7); st.roll *= Math.exp(-dt * 5);
       const t = a.time - st.at, lo = st.dark ? 0 : 4, hi = 4 - lo, small = st.kind === 'small', ar = a.ar(st.pic), dot = (W * 2) / Math.round(220 * 4 ** (.5 - a.grain)), tick = Math.floor(a.time * 11), tall = (small ? .52 : 1) * st.big * (1 + .035 * t * st.way + .05 * e.hit * a.react) * Math.max(H * 1.5 < (W * 1.7) / ar ? H * 1.5 : (W * 1.7) / ar, st.kind === 'close' ? H * 2 : 0), wide = tall * ar, oy = small ? -H * .12 : 0;
       a.put({ x: 0, y: 0, w: W * 2, h: H * 2, mode: 1, lo });
       const part = (x, y, w, h, turned, off = 0, slip = 0) => { const X0 = Math.max(-W, x - w / 2), X1 = Math.min(W, x + w / 2), Y0 = Math.max(-H, y - h / 2), Y1 = Math.min(H, y + h / 2); if (X1 <= X0 || Y1 <= Y0) return; const l = turned ? hi : lo, k = turned ? lo : hi, u = v => st.cx + v / wide + off, v = y => st.cy + (y - oy) / tall + st.roll * .7, box = { x: (X0 + X1) / 2, y: (Y0 + Y1) / 2, w: X1 - X0, h: Y1 - Y0, pic: st.pic, crop: [u(X0), v(Y0), u(X1), v(Y1)] };
@@ -320,12 +320,14 @@ self.Archive = class Archive {
   }
 };
 
+const Archive = self.Archive;
 /* a file beside the page, whether the page came from a server or a disk */
 const bytes = url => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'blob'; x.onload = () => (x.response?.size ? ok(x.response) : no(Error('no ' + url))); x.onerror = () => no(Error('no ' + url)); x.send(); });
 /* and where a page may not read files, it can still show pictures */
 const shown = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('no ' + url)); i.src = url; }), picture = url => bytes(url).catch(() => shown(url)).then(x => createImageBitmap(x, { premultiplyAlpha: 'none' }));
 const kept = new Map();
-Archive.load = list => Promise.all(list.map(async p => { if (!kept.has(p.id)) kept.set(p.id, picture(`pictures/${p.id}.webp`)); try { return { ...p, image: await kept.get(p.id) }; } catch (e) { kept.delete(p.id); throw e; } }));
+/* only the pictures in use are held on to: the whole library would fill a phone's memory */
+Archive.load = list => { for (const id of kept.keys()) if (kept.size > N * 2 && !list.some(p => p.id === id)) kept.delete(id); return Promise.all(list.map(async p => { if (!kept.has(p.id)) kept.set(p.id, picture(`pictures/${p.id}.webp`)); try { return { ...p, image: await kept.get(p.id) }; } catch (e) { kept.delete(p.id); throw e; } })); };
 
 /* Somebody's own picture. One plain color all round it is taken away, so it can be used as a cut-out. */
 Archive.own = async (file, title) => {
@@ -335,7 +337,13 @@ Archive.own = async (file, title) => {
   return { kind, title, image: c };
 };
 Archive.PALETTES = PALETTES; Archive.LOOKS = LOOKS; Archive.MOST = N;
-Archive.THEMES = { eyes: 'Eyes', flowers: 'Wildflowers', wings: 'Wings', hands: 'Hands', instruments: 'Instruments', keepsakes: 'Buttons and fans' };
-/* what one theme uses: its own cut-outs, and the patterns and whole pictures all of them share */
-Archive.of = (list, theme) => list.filter(p => p.kind !== 'cut' || p.theme === theme || (theme === 'hands' && ['eye-04', 'eye-00', 'eye-25'].includes(p.id)));
+Archive.THEMES = { mixed: 'A bit of everything', eyes: 'Eyes', flowers: 'Wildflowers', wings: 'Wings', birds: 'Birds', animals: 'Animals', insects: 'Beetles and moths', shells: 'Shells and coral', stones: 'Crystals and fossils', skies: 'Skies and seas', hands: 'Hands', instruments: 'Instruments', glass: 'Glass and china', rooms: 'Chairs and lamps', jewels: 'Jewels', purses: 'Beaded purses', trinkets: 'Pocket things', cards: 'Old playing cards', keepsakes: 'Buttons and fans' };
+/* One hand of pictures: up to 36 dealt from the library, a different set for every seed. Mostly the theme's own
+   cut-outs, with patterns and a few whole pictures from all of them. A small theme borrows a few from its neighbors. */
+const LENDS = { hands: ['eyes', 'jewels'], skies: ['birds', 'insects', 'shells'] };
+Archive.of = (list, theme, seed = 1) => {
+  const r = dice(seed), deal = (a, n) => { const d = [...a]; for (let i = d.length; i-- > 1; ) { const j = r.int(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d.slice(0, n); }, kind = k => list.filter(p => p.kind === k), cuts = kind('cut'), sky = theme === 'skies';
+  let own = deal(theme === 'mixed' ? cuts : cuts.filter(p => p.theme === theme), 20); if (own.length < 12) own = [...own, ...deal(cuts.filter(p => LENDS[theme]?.includes(p.theme)), sky ? 14 : 4)];
+  return [...own, ...deal(kind('pattern'), sky ? 8 : 12), ...deal(kind('whole'), sky ? 14 : 4)].slice(0, N);
+};
 }
