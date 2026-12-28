@@ -83,7 +83,8 @@ describe("the sources", () => {
   it("credits every museum picture, and has a cut-out for every subject", () => {
     const { dir, presets } = sources["unwell-archive"];
     const page = {};
-    new Function("self", readFileSync(join(dir, "pictures.js"), "utf8"))(page);
+    for (const file of ["pictures.js", "archive.js"])
+      new Function("self", readFileSync(join(dir, file), "utf8"))(page);
     const pictures = page.ARCHIVE_PICTURES;
     for (const p of pictures) {
       expect(existsSync(join(dir, "pictures", `${p.id}.webp`)), p.id).toBe(true);
@@ -91,10 +92,19 @@ describe("the sources", () => {
       expect(p.record, p.id).toMatch(/^https?:\/\//);
     }
     expect(readdirSync(join(dir, "pictures"))).toHaveLength(pictures.length);
+    expect(presets.map((p) => p.film.theme).sort()).toEqual(
+      Object.keys(page.Archive.THEMES).sort(),
+    );
     for (const { film } of presets) {
-      const used = pictures.filter((p) => p.kind !== "cut" || p.theme === film.theme);
-      expect(used.some((p) => p.kind === "cut")).toBe(true);
-      expect(used.length).toBeLessThanOrEqual(36);
+      const deal = (seed) => page.Archive.of(pictures, film.theme, seed).map((p) => p.id);
+      const hand = deal(7);
+      expect(hand.length).toBeLessThanOrEqual(36);
+      expect(new Set(hand).size).toBe(hand.length);
+      expect(deal(7)).toEqual(hand);
+      expect(deal(8)).not.toEqual(hand);
+      const cuts = pictures.filter((p) => hand.includes(p.id) && p.kind === "cut");
+      expect(cuts.length, film.theme).toBeGreaterThanOrEqual(8);
+      expect(pictures.some((p) => hand.includes(p.id) && p.kind === "pattern")).toBe(true);
     }
   });
 

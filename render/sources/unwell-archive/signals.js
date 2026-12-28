@@ -9,7 +9,8 @@
      s.knobs.drive = .8;  s.style('ticks');  s.fx('boom');  s.hold(true);
 
    A new style is one entry in STYLES: its speed, what is always there (`bed`)
-   and what a sixteenth note adds (`step`). */
+   and what a sixteenth note adds (`step`). `way` turns a voice round the two
+   ears, one way or the other; a `clean` style stays pure until Drive is up. */
 {
 const TAU = Math.PI * 2;
 const euclid = (k, n, s = 0) => Array.from({ length: n }, (_, i) => ((i + s) * k) % n < k);
@@ -100,6 +101,23 @@ const STYLES = {
     bed: m => [[m.key * .75, .045], [m.key / 2, .05]], hiss: .006,
     step(m, i, t) { const s = i % 16, bar = (i >> 4) % 4, six = m.sixteenth / m.rate; if (s === 0) m.add({ t, len: 1.5, f: m.key * 2, a: .23, fall: 3.2, attack: .001, over: [.12], pan: bar % 2 ? .3 : -.3 }); if (m.at8[s] && s) m.add({ t, len: .22, f: m.key * m.ask[s % 8], a: .16, fall: 13, attack: .002, over: [.2, .1], pan: s % 3 - 1 });
       if (m.maybe(.35)) click(m, t, .07, m.rnd() * 2 - 1, 2600); if (bar % 2 === 1 && s === 8) hiss(m, t, six * 8, .17, { low: .75, attack: six * 7.6 }); if (bar % 2 === 0 && s === 0) { m.add({ t, len: 1.6, f: 38, slide: 60, bend: 9, a: .44, fall: 2.2, attack: .002 }); hiss(m, t, .1, .1, { low: .3, fall: 30 }); } if (bar === 1 && s % 2 === 0) m.add({ t, len: six * .8, f: m.key * 2, a: .08, fall: 9, attack: .001, pan: s % 4 ? .7 : -.7 }); if (bar === 3 && s === 4) m.fx('swoop', .55, t); } },
+
+  /* slow chords and plucked bells, one turning each way round the two ears */
+  garden: { name: 'Garden', about: 'Slow warm chords and plucked bells', bpm: 80, clean: true,
+    start(m) { m.root = 55 * 2 ** (m.pick([0, 2, 3, 5, 7, 9]) / 12); m.off = m.int(4); m.pat = euclid(m.pick([5, 7, 9]), 16, m.int(16)); m.at = 3; },
+    bed: () => [], hiss: .002,
+    step(m, i, t) { const s = i % 16, bar = i >> 4, beat = (m.sixteenth * 4) / m.rate, TUNE = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
+      if (s === 0 && bar % 2 === 0) { const C = [[1, 5 / 4, 3 / 2, 15 / 8], [5 / 6, 1, 5 / 4, 3 / 2], [2 / 3, 1, 4 / 3, 5 / 3], [3 / 4, 9 / 8, 5 / 4, 3 / 2]][((bar >> 1) + m.off) % 4]; C.forEach((k, j) => { for (const way of [1, -1]) m.add({ t, len: beat * 8 + .7, f: m.root * 2 * k * (1 + way * .0012), a: .062, way, attack: .8, tail: .7, over: [.06], sway: .1 + j * .03 }); }); m.add({ t, len: beat * 8, f: m.root * C[0], a: .15, attack: .1, fall: .25, way: 1 }); }
+      if (s === 0) kick(m, t, .3, { f: 46, from: 176, fall: 9, len: .4 }); if (bar % 2 && s === 10) kick(m, t, .2, { f: 46, from: 176, fall: 9, len: .4 });
+      if (m.pat[s] && m.maybe(.86)) { m.at = Math.max(0, Math.min(7, m.at + m.pick([-2, -1, -1, 1, 1, 2]))); m.add({ t, len: 1.6, f: m.root * 4 * TUNE[m.at], a: .1 + .07 * m.rnd(), way: s % 2 ? -1 : 1, fall: 3.6, over: [.22, .06], pan: Math.sin(s * 1.3) * .6, attack: .005 }); } } },
+
+  /* two tones in a whole-number ratio, turning opposite ways, so left drawn against right is a rose */
+  tones: { name: 'Pure tones', about: 'Pairs of pure tones that fit together, one in each direction round your ears', bpm: 112, clean: true,
+    start(m) { m.base = 110 * 2 ** (m.pick([0, 2, 3, 5, 7, 9]) / 12); m.hits = euclid(m.pick([5, 7]), 16, m.int(16)); m.low = euclid(m.pick([3, 4, 5]), 16); m.two = [1, 2]; },
+    bed: () => [], hiss: .001,
+    step(m, i, t) { const s = i % 16, all = i % 32, beat = (m.sixteenth * 4) / m.rate;
+      if (all === 0) { const was = m.two; do m.two = m.pick([[1, 2], [2, 3], [3, 4], [4, 5], [3, 5], [5, 6], [2, 5], [1, 3]]); while (m.two[0] === was[0] && m.two[1] === was[1]); m.two.forEach((k, j) => m.add({ t: t + j * 2 * m.sixteenth, len: beat * (8 - j * .5) + .25, f: m.base * k, a: .34 / Math.sqrt(1 + j), way: j ? -1 : 1, attack: .35, tail: .35, sway: .12 + m.rnd() * .2 })); }
+      if (m.low[s]) kick(m, t, s ? .3 : .42, { f: 46, from: 176, fall: 9, len: .4 }); if (m.hits[s] && all > 3 && m.maybe(1)) m.add({ t, len: .32, f: m.base * m.pick(m.two) * m.pick([1, 2]), a: .06 + .05 * m.rnd(), way: m.rnd() < .5 ? -1 : 1, fall: 13 }); if (s % 4 === 2) hiss(m, t, .06, .03, { low: 1, fall: 60, pan: m.rnd() - .5 }); } },
 };
 
 /* sounds a person drops in */
@@ -129,14 +147,14 @@ self.Signals = ({ style = 'rumble', seed = 1, rate = 44100, knobs = {} } = {}) =
       while (due < end) { m.sixteenth = (rate * 60) / S.bpm / 4 / K.speed; S.step(m, i, Math.round(due)); i++; due += m.sixteenth; }
       /* the motor: down to nothing in half a second, and back */
       const motor = new Float32Array(n); for (let j = 0; j < n; j++) { const at = now + j; while (m.stops.length && m.stops[0] <= at) stopAt = m.stops.shift(); const s = stopAt < 0 ? 9 : (at - stopAt) / rate; tape = s < .6 ? Math.max(.02, 1 - (s / .6) ** 1.5) : s < .95 ? Math.min(1, .02 + ((s - .6) / .35) ** 2) : 1; motor[j] = tape; }
-      for (let v = live.length; v--; ) { const o = live[v]; if (o.t0 >= end) continue; const from = Math.max(0, o.t0 - now), to = Math.min(n, o.t1 - now), lg = Math.min(1, 1 - o.pan) * o.a, rg = Math.min(1, 1 + o.pan) * o.a, tail = Math.min(.02, o.len * .3) * rate;
-        for (let j = from; j < to; j++) { const at = now + j, s = (at - o.t0) / rate, env = (o.attack ? Math.min(1, s / o.attack) : 1) * (o.fall ? Math.exp(-s * o.fall) : 1) * Math.min(1, (o.t1 - at) / tail); let x;
+      for (let v = live.length; v--; ) { const o = live[v]; if (o.t0 >= end) continue; const from = Math.max(0, o.t0 - now), to = Math.min(n, o.t1 - now), lg = Math.min(1, 1 - o.pan) * o.a, rg = Math.min(1, 1 + o.pan) * o.a, tail = (o.tail || Math.min(.02, o.len * .3)) * rate;
+        for (let j = from; j < to; j++) { const at = now + j, s = (at - o.t0) / rate, env = (o.attack ? Math.min(1, s / o.attack) : 1) * (o.fall ? Math.exp(-s * o.fall) : 1) * Math.min(1, (o.t1 - at) / tail) * (o.sway ? .8 + .2 * Math.sin(s * TAU * o.sway) : 1); let x, y;
           if (o.noise) { nz = (Math.imul(nz, 1664525) + 1013904223) | 0; o.lp += (nz / 2147483648 - o.lp) * o.noise; x = o.lp / Math.sqrt(o.noise); }
-          else { if (o.path) { if (--o.left < 0 && o.k < o.path.length - 1) { o.k++; o.left = o.steps[o.k]; } o.now += (o.path[o.k] - o.now) * .0009; } const f = (o.path ? o.now : o.f + o.slide * Math.exp(-s * o.bend)) * (1 + o.shake * Math.sin(s * 33)); o.ph += (TAU * f * motor[j]) / rate; x = Math.sin(o.ph); if (o.over) for (let h = 0; h < o.over.length; h++) x += o.over[h] * Math.sin(o.ph * (h + 2)); }
-          x *= env * (motor[j] < .99 ? .35 + .65 * motor[j] : 1); L[j] += x * lg; R[j] += x * rg; }
+          else { if (o.path) { if (--o.left < 0 && o.k < o.path.length - 1) { o.k++; o.left = o.steps[o.k]; } o.now += (o.path[o.k] - o.now) * .0009; } const f = (o.path ? o.now : o.f + o.slide * Math.exp(-s * o.bend)) * (1 + o.shake * Math.sin(s * 33)); o.ph += (TAU * f * motor[j]) / rate; x = Math.sin(o.ph); if (o.over) for (let h = 0; h < o.over.length; h++) x += o.over[h] * Math.sin(o.ph * (h + 2)); if (o.way) { y = Math.cos(o.ph) * o.way; if (o.over) for (let h = 0; h < o.over.length; h++) y += o.over[h] * Math.cos(o.ph * (h + 2)) * o.way; } }
+          const loud = env * (motor[j] < .99 ? .35 + .65 * motor[j] : 1); L[j] += x * loud * lg; R[j] += (y ?? x) * loud * rg; }
         if (o.t1 <= end) live.splice(v, 1); }
       const bed = S.bed(m), noise = (S.hiss || .006) * K.dirt * 3; bed.forEach(([f, a], b) => { let p = bedPh[b] || 0; for (let j = 0; j < n; j++) { p += (TAU * f * motor[j]) / rate; const s = Math.min(1, (now + j) / rate / .4) * a; L[j] += Math.sin(p) * s; R[j] += Math.sin(p + .7) * s; } bedPh[b] = p % TAU; });
-      const push = 1 + K.drive * K.drive * 9, back = 1 / Math.tanh(.55 * push) * .55, wet = K.space * .2, cut = Math.min(1, .015 + K.tone * K.tone * .985), step = K.dirt > .6 ? 1 + Math.round((K.dirt - .6) * 22) : 1;
+      const drive = S.clean ? Math.max(0, K.drive - .3) / .7 : K.drive, push = 1 + drive * drive * 9, back = 1 / Math.tanh(.55 * push) * .55, wet = K.space * .2, cut = Math.min(1, .015 + K.tone * K.tone * .985), step = K.dirt > .6 ? 1 + Math.round((K.dirt - .6) * 22) : 1;
       for (let j = 0; j < n; j++) { const at = now + j; nz = (Math.imul(nz, 1664525) + 1013904223) | 0; const a = nz / 2147483648; nz = (Math.imul(nz, 1664525) + 1013904223) | 0; const b = nz / 2147483648; hum += TAU * .37 / rate; const sea = noise * (.8 + .2 * Math.sin(hum)); hL += (a - hL) * .42; hR += (b - hR) * .42;
         let x = Math.tanh((L[j] + hL * sea) * push) * back, y = Math.tanh((R[j] + hR * sea) * push) * back; if (step > 1) { if (crush-- <= 0) { crush = step; cL = Math.round(x * 24) / 24; cR = Math.round(y * 24) / 24; } x = cL; y = cR; }
         for (const [side, room] of rooms.entries()) { const dry = side ? y : x; let w = 0; for (const c of room) { const e = c.b[c.i]; c.l += (e - c.l) * .4; c.b[c.i] = dry * .5 + c.l * c.fb; if (++c.i >= c.b.length) c.i = 0; w += e; } if (side) y += w * wet; else x += w * wet; }

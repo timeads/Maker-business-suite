@@ -100,6 +100,25 @@ describe("the Story beside a post", () => {
     expect(JSON.stringify(draft.slides)).not.toContain("elsewhere.test");
   });
 
+  it("a photo put away since, and slides with no kit, still make a Story", () => {
+    const put = storyFor(
+      { ...base, asset_ids: ["p1"] },
+      { kit, assets: [{ ...photo("p1"), hidden: true }], assetUrl: url, home: HOME },
+    );
+    expect(put?.kind).toBe("slide");
+    if (put?.kind === "slide") expect(put.pictured_ids).toEqual([]);
+    const slides: SlideDesign = {
+      v: 1,
+      format: "4:5",
+      slides: [buildSlide("statement", { headline: "Tip one", brand: kit }, "4:5", "s1")],
+    };
+    const bare = storyFor(
+      { ...base, slides, asset_ids: ["d1"], slide_asset_ids: ["d1"] },
+      { kit: null, assets: [{ ...photo("d1"), hidden: true }], assetUrl: url, home: HOME },
+    );
+    expect(JSON.stringify(bare)).toContain("Tip one");
+  });
+
   it("nothing to show, no Story", () => {
     expect(
       storyFor({ ...base, asset_ids: [] }, { kit, assets: [], assetUrl: url, home: HOME }),

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
+import { DuplicateForm, type CopyOf } from "./format-forms";
 
 export type PeekPicture = { url: string; video: boolean };
 
@@ -20,6 +21,8 @@ export type PeekPost = {
   /** Slides still to be made into pictures (a draft), shown as a count. */
   slidesToDraw: number;
   chipClass: string;
+  /** What "Duplicate" copies; null where the person can't change anything. */
+  copy: CopyOf | null;
 };
 
 /**
@@ -27,7 +30,7 @@ export type PeekPost = {
  * preview of the whole post (every picture, the words, where it goes) without leaving
  * the calendar; "Open the post" goes to the post itself.
  */
-export function PostPeek({ post }: { post: PeekPost }) {
+export function PostPeek({ slug, post }: { slug: string; post: PeekPost }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const cover = post.pictures[0];
   const titleId = `peek-${post.id}`;
@@ -105,6 +108,16 @@ export function PostPeek({ post }: { post: PeekPost }) {
           <p className="font-read text-read whitespace-pre-wrap">
             {post.caption || "No words, just the pictures."}
           </p>
+          {post.copy && (
+            <details className="border-border border-t pt-3">
+              <summary className="text-link cursor-pointer text-sm font-medium">
+                Duplicate this post
+              </summary>
+              <div className="pt-3">
+                <DuplicateForm slug={slug} of={post.copy} />
+              </div>
+            </details>
+          )}
           <div className="flex justify-end">
             <Link href={post.href} className="text-link text-sm font-medium hover:underline">
               Open the post

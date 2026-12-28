@@ -47,9 +47,9 @@ export function HowToCard({ slug }: { slug: string }) {
                   Approve, change the words or press &ldquo;Write it again&rdquo;.
                 </li>
                 <li>
-                  Extras as you like: &ldquo;Add a Story&rdquo; beside a post, &ldquo;Make a
-                  reel&rdquo; on a project, &ldquo;Post it again&rdquo; from{" "}
-                  {link(`${social}/results`, "Results")}.
+                  Extras as you like: &ldquo;Add a Story&rdquo; beside a post,
+                  &ldquo;Duplicate&rdquo; any post at another size, &ldquo;Make a reel&rdquo; on a
+                  project, &ldquo;Post it again&rdquo; from {link(`${social}/results`, "Results")}.
                 </li>
               </ol>
             </section>

@@ -16,7 +16,7 @@ import { Composer, DeletePostForm, RetryPostForm, SettleTargetForm } from "../co
 import { socialAccess } from "../gate";
 import { SendBackForm } from "../review-forms";
 import { RedraftForm, RestoreVersionForm } from "../draft-forms";
-import { AddStoryForm, PostAgainForm } from "../format-forms";
+import { AddStoryForm, DuplicateForm, PostAgainForm } from "../format-forms";
 import { VideoChecksCard } from "../video-checks";
 import {
   REVIEW_LABELS,
@@ -29,6 +29,7 @@ import {
   postTargets,
   reviewFor,
 } from "../shared";
+import { pictureCount } from "@/lib/social/reshape";
 import { NETWORK_LABELS, PLACE_RULES, isPlace, placeNetwork } from "@/lib/social/networks";
 import { postTargets as postTargetsOf, targetLabel, type PostAccount } from "@/lib/social/targets";
 
@@ -70,10 +71,11 @@ export default async function PostPage({
     restored?: string;
     story?: string;
     again?: string;
+    copied?: string;
   }>;
 }) {
   const { slug, id } = await params;
-  const { brand: wanted, drafted, rewritten, restored, story, again } = await searchParams;
+  const { brand: wanted, drafted, rewritten, restored, story, again, copied } = await searchParams;
   const access = await socialAccess(slug, `/w/${slug}/social/${id}`);
   if (!access.ok) return access.upsell;
   const { tenant, entitlements, role } = access;
@@ -84,7 +86,7 @@ export default async function PostPage({
     supabase
       .from("social_posts")
       .select(
-        "id, caption, captions, channels, account_ids, brand_id, status, scheduled_for, planned_for, published_at, results, error, asset_id, asset_ids, project_id, topic, ai_draft, review, review_note, slides, slide_asset_ids, target_options, photos_show, updated_at, story_of, again_of",
+        "id, caption, captions, channels, account_ids, brand_id, status, scheduled_for, planned_for, published_at, results, error, asset_id, asset_ids, project_id, topic, ai_draft, review, review_note, slides, slide_asset_ids, target_options, photos_show, updated_at, story_of, again_of, copy_of",
       )
       .eq("id", id)
       .eq("tenant_id", tenant.id)
@@ -266,12 +268,33 @@ export default async function PostPage({
         </Card>
       )}
 
+      {copied && (
+        <FormMessage kind="success">
+          {Number(copied) > 1
+            ? `Here's the first of ${Math.min(Number(copied), 10)} Stories, one for each picture. The others are with your drafts on the calendar page. Check each one, then schedule it.`
+            : "Here's your copy. It's a draft: change anything you like, then schedule it like any other post."}
+          {post.slides && kit
+            ? " To move a photo or change the words on it, press Edit the slides below."
+            : ""}
+        </FormMessage>
+      )}
+
       {(story || again) && (
         <FormMessage kind="success">
           {story
             ? "Here's the Story to go beside that post. It's a draft: check it, then send it for review or schedule it like any other post."
             : "Claude wrote this one again with the same pictures. Read it through and change anything you like; nothing goes out until you schedule it."}
         </FormMessage>
+      )}
+
+      {post.copy_of && (
+        <p className="text-muted-foreground text-sm">
+          Copied from{" "}
+          <Link className="text-link" href={`/w/${tenant.slug}/social/${post.copy_of as string}`}>
+            another post
+          </Link>
+          .
+        </p>
       )}
 
       {(post.story_of || post.again_of) && (
@@ -309,6 +332,28 @@ export default async function PostPage({
           checks={videoChecks}
           canAsk={entitlements.canWrite && ["draft", "scheduled"].includes(post.status as string)}
         />
+      )}
+
+      {entitlements.canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">Duplicate this post</CardTitle>
+            <CardDescription>
+              Use it again as a new draft, as it is or at another size. This post stays as it is.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DuplicateForm
+              slug={tenant.slug}
+              of={{
+                postId: post.id as string,
+                copyKey: crypto.randomUUID(),
+                video: postPhotos.some((photo) => photo?.mime_type?.startsWith("video/")),
+                pictures: pictureCount(post),
+              }}
+            />
+          </CardContent>
+        </Card>
       )}
 
       {entitlements.canWrite &&

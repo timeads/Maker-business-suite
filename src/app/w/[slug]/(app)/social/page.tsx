@@ -20,6 +20,7 @@ import { loadPictureUrls, type PictureUrl } from "@/lib/social/picture-urls";
 import { AllowMetaAccess } from "../settings/helpdesk/channels/form";
 import { socialAccess } from "./gate";
 import { PostFilterBar, filterQuery, narrow, postFilterOf } from "./post-filter";
+import { pictureCount } from "@/lib/social/reshape";
 import { PostPeek } from "./post-peek";
 import { REVIEW_LABELS, STATUS_LABELS, socialChannels } from "./shared";
 
@@ -102,7 +103,7 @@ export default async function SocialPage({
 
   const supabase = await createClient();
   const columns =
-    "id, caption, channels, status, scheduled_for, planned_for, updated_at, review, asset_id, asset_ids, slides, slides_key, slides_drawn";
+    "id, caption, channels, status, scheduled_for, planned_for, updated_at, review, asset_id, asset_ids, slide_asset_ids, slides, slides_key, slides_drawn";
   const [{ data: inMonth }, { data: drafts }, { data: failed }, channels, setupItems] =
     await Promise.all([
       narrow(supabase.from("social_posts").select(columns).eq("tenant_id", tenant.id), filter)
@@ -172,6 +173,7 @@ export default async function SocialPage({
     return (
       <PostPeek
         key={post.id}
+        slug={tenant.slug}
         post={{
           id: post.id,
           href: `${base}/${post.id}`,
@@ -191,6 +193,14 @@ export default async function SocialPage({
                   .filter((picture): picture is PictureUrl => !!picture),
           slidesToDraw,
           chipClass: CHIP[post.status] ?? CHIP.scheduled,
+          copy: entitlements.canWrite
+            ? {
+                postId: post.id,
+                copyKey: crypto.randomUUID(),
+                video: picturesFor(post).some((id) => pictureOf.get(id)?.video),
+                pictures: pictureCount(post),
+              }
+            : null,
         }}
       />
     );
