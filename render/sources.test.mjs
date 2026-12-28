@@ -15,6 +15,17 @@ const request = (more = {}) => ({
   ...more,
 });
 
+/** The sound machines as the stage knows them. */
+function guests(dir) {
+  const page = { Pictures: {} };
+  new Function("self", "Pictures", "matchMedia", readFileSync(join(dir, "guests.js"), "utf8"))(
+    page,
+    page.Pictures,
+    () => ({ matches: false }),
+  );
+  return page.Pictures.MACHINES;
+}
+
 describe("the sources", () => {
   it("each have a page that reaches for nothing, and choices with names", () => {
     for (const [id, source] of Object.entries(sources)) {
@@ -53,6 +64,7 @@ describe("the sources", () => {
     const holder = {};
     new Function("self", read("scenes.js"))(holder);
     const lead = { archive: "look", systems: "system", blooms: "shape" };
+    const machines = guests(dir);
     const engines = {
       archive: read("archive.js"),
       systems: read("../unwell-systems/engine.js"),
@@ -61,10 +73,71 @@ describe("the sources", () => {
     expect(holder.SCENES.length).toBeGreaterThan(5);
     expect(new Set(holder.SCENES.map((s) => s.id)).size).toBe(holder.SCENES.length);
     for (const scene of holder.SCENES) {
+      const sound = `${scene.sound.src.slice(4)}: {`;
+      expect(read("signals.js"), scene.id).toContain(sound);
+      expect(scene.pic, scene.id).toMatch(/^data:image\/jpeg;base64,[\w+/=]+$/);
+      const machine = machines[scene.engine];
+      if (machine) {
+        expect(Object.keys(machine.colors), scene.id).toContain(scene.picture.pal);
+        for (const [key, [, of]] of Object.entries(machine.picks))
+          expect(Object.keys(of), scene.id).toContain(scene.picture[key]);
+        continue;
+      }
       expect(engines[scene.engine], scene.id).toContain(`${scene.picture[lead[scene.engine]]}:`);
       expect(engines[scene.engine], scene.id).toContain(`${scene.picture.pal}: [`);
-      expect(read("signals.js"), scene.id).toContain(`${scene.sound.src.slice(4)}: {`);
-      expect(scene.pic, scene.id).toMatch(/^data:image\/jpeg;base64,[\w+/=]+$/);
+    }
+  });
+
+  it("borrows the four sound machines by names their own pages really have", () => {
+    const dir = sources["unwell-archive"].dir;
+    const stage = readFileSync(join(dir, "stage.html"), "utf8");
+    const home = {};
+    new Function("self", stage.match(/self\.STAGE_MACHINES = \{.*\};/)[0])(home);
+    const machines = guests(dir);
+    expect(Object.keys(home.STAGE_MACHINES).sort()).toEqual(Object.keys(machines).sort());
+    const page = Object.fromEntries(
+      Object.entries(home.STAGE_MACHINES).map(([id, at]) => [
+        id,
+        readFileSync(join(dir, at), "utf8"),
+      ]),
+    );
+    for (const [id, text] of Object.entries(page)) {
+      expect(text, id).toContain("self.guest=guest".replace("=", id === "loom" ? " = " : "="));
+      expect(text, id).not.toMatch(/(?:src|href)\s*=\s*["']?https?:|url\(["']?https?:|@import/i);
+      for (const [, file] of text.matchAll(/url\(([\w./-]+)\)/g))
+        expect(existsSync(join(dir, home.STAGE_MACHINES[id], "..", file)), file).toBe(true);
+    }
+    const names = (id, key) =>
+      Object.keys(machines[id].picks[key][1]).filter((name) => name !== "none");
+    for (const world of names("equations", "world"))
+      expect(page.equations).toContain(`{ id:'${world}',`);
+    for (const twist of names("equations", "twist"))
+      expect(page.equations).toContain(`['${twist}','`);
+    expect(page.frequencies).toContain(
+      `const FORMS=[${names("frequencies", "form").map((form) => `'${form}'`)}]`,
+    );
+    for (const mood of names("frequencies", "mood"))
+      expect(page.frequencies).toMatch(new RegExp(`const SCENES=\\{.*\\b${mood}:`));
+    for (const world of names("critical", "world"))
+      expect(page.critical).toContain(`\n'${world}':\``);
+    expect(page.loom).toContain(
+      `const SCENES = [${Object.values(machines.loom.picks.a[1])
+        .map((name) => `'${name}'`)
+        .join(", ")}]`,
+    );
+    for (const key of ["bx", "fin"])
+      for (const name of names("loom", key)) expect(page.loom).toMatch(new RegExp(`\\b${name}: '`));
+    const inks = { equations: 4, frequencies: 4, critical: 6, loom: 6 };
+    const styles = readFileSync(join(dir, "signals.js"), "utf8");
+    for (const [id, machine] of Object.entries(machines)) {
+      for (const colors of Object.values(machine.colors)) {
+        expect(colors).toHaveLength(inks[id]);
+        for (const color of colors) expect(color).toMatch(/^#[0-9a-f]{6}$/);
+      }
+      for (const color of Object.values(machine.goes ?? {}))
+        expect(Object.keys(machine.colors)).toContain(color);
+      for (const sound of [...Object.values(machine.sound), machine.fits].filter(Boolean))
+        expect(styles).toContain(`\n  ${sound}: { name: `);
     }
   });
 

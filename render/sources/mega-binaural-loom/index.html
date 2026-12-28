@@ -116,6 +116,7 @@ progress{width:100%;height:14px;accent-color:var(--ox)}
 const filming = self.LOOM_FILM;                          // set only when a video is rendered offline
 const seeded = s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const random = filming ? seeded(filming.seed) : Math.random;
+const guest=(()=>{try{return frameElement&&'guest'in frameElement.dataset?{dice:Math.random,w:640,h:640}:null}catch(e){return null}})();   // the stage borrows this page's picture, without its sound or its buttons
 const $ = i => document.getElementById(i), { min, max, floor, round, sin, cos, exp, log, abs, PI } = Math, TAU = PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, u) => a + (b - a) * u, pick = a => a[floor(random() * a.length)], rnd = (a, b) => a + random() * (b - a);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), calm = !filming && matchMedia('(prefers-reduced-motion:reduce)').matches, uid = () => random().toString(36).slice(2, 9);
@@ -265,10 +266,11 @@ function picAt(m) {
 }
 const RATIO = { Fit: 0, '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 }; let scale = 1, slow = .016, flip = 0;
 function size() {
-  const r = filming ? { width: filming.w, height: filming.h } : $('stage').getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; const ar = RATIO[shape] || r.width / r.height, fitW = min(r.width, r.height * ar), fitH = fitW / ar; let w, h;
+  const r = filming || guest ? { width: (filming || guest).w, height: (filming || guest).h } : $('stage').getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; const ar = RATIO[shape] || r.width / r.height, fitW = min(r.width, r.height * ar), fitH = fitW / ar; let w, h;
   if (mr) return; if (recWant) { const k = qual / min(ar, 1) / (ar < 1 ? 1 / ar : 1); const s = qual; [w, h] = ar >= 1 ? [s * ar, s] : [s, s / ar]; const top = max(w, h); if (top > 1920) { w *= 1920 / top; h *= 1920 / top; } }
   else if (filming) { w = filming.w; h = filming.h; }
   else { const d = min(devicePixelRatio || 1, 2) * scale, k = min(1, (document.body.classList.contains('full') ? 2200 : 1500) / max(fitW * d, fitH * d)); w = fitW * d * k; h = fitH * d * k; }
+  if (guest) { w = guest.w; h = guest.h; }
   w = max(2, round(w / 2) * 2); h = max(2, round(h / 2) * 2); cv.style.width = fitW + 'px'; cv.style.height = fitH + 'px';
   if (cv.width !== w || cv.height !== h || !fb.length) { cv.width = w; cv.height = h; if (gl) { fb.forEach(drop); fb = [target(w, h), target(w, h), target(w, h)]; for (const x of fb) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(...rgb(picLane().secs[0].pal[0]), 1); gl.clear(gl.COLOR_BUFFER_BIT); } } }
 }
@@ -455,10 +457,21 @@ function readout(dt) {
 }
 const loop = ms => { requestAnimationFrame(loop); const raw = (ms - prev) / 1000, dt = clamp(raw, .001, .06); prev = ms; if (raw < .4) slow += (raw - slow) * .03; if (slow > .03 && scale > .4 && !mr) { scale -= .15; slow = .016; } size(); readout(dt); frame(dt); if (dirty) { dirty = false; lanes(); } };
 if (gl) { ready(); cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { ready(); TH.clear(); dirty = true; }); } else { if (filming) console.error('no WebGL'); toast('This browser can’t draw the picture, but the sound works.', 8000); }
+/* on the stage: another page's sound, this page's picture */
+if (guest) {
+  const key = c => [c.a, c.b, c.bx, c.sym, c.fin].join(); let now = null; playing = begun = true; P = piece('Stage', 180, 'hold', [PL([pic()])]); T = 40;
+  Object.assign(guest, { canvas: cv, resize: size,
+    show(s) { const c = pic({ ...s.pic, react: 50, pulse: 100 }), l = picLane(); if (now && key(now) !== key(c)) { l.secs = [{ ...now, t: 0 }, { ...c, t: .5 }]; T = 30; } else Object.assign(l.secs[l.secs.length - 1], c, { t: l.secs[l.secs.length - 1].t }); now = c; guest.s = s; },
+    bump() { guest.knock = 1; }, turn(dx, dy) { V.rot += dx * 2; guest.lift = clamp((guest.lift || 0) - dy, -.5, .5); },
+    draw(dt, ear) { const r = guest.s.react / 55, e = 1 - exp(-dt * 4); T = min(T + dt, 40); guest.knock = (guest.knock || 0) * exp(-dt * 4); V.bhz = 0; V.pp = .5 * min(1, max(guest.knock, ear.hit * r)); V.lev = min(1.4, ear.level * r); V.beat += (min(1.5, .3 + ear.mid * r) - V.beat) * e; V.F[0] += (.25 + .4 * ear.low * r - V.F[0]) * e; V.F[1] += (.45 + .4 * ear.high * r + (guest.lift || 0) - V.F[1]) * e;
+      for (let i = 0; i < 512; i++) wave[0][i] = wave[1][511 - i] = ear.wave[i] * .4 * min(1.5, r); frame(dt * (.6 + .8 * r * ear.level)); } });
+  if (gl) self.guest = guest;
+} else {
 new ResizeObserver(() => dirty = true).observe($('lanes'));
 const boot = d => { try { if (d && d.P) { P = fix(d.P); T = clamp(+d.T || 0, 0, P.mins * 60 - 1); tab = ['lane', 'mix', 'pieces', 'export'].includes(d.tab) ? d.tab : 'lane'; const l = P.lanes[d.li | 0] || P.lanes[0]; sel = l.id; si = d.si | 0; } else { const s = store.get('-now', null); if (s) P = fix(s); sel = P.lanes[0].id; } } catch (e) { P = START['Evening cloth'](); sel = P.lanes[0].id; } hist = [JSON.stringify(P)]; hi = 0; commit(); draw(); };
 draw(); self.claude?.hot?.snapshot?.(() => ({ P, T, tab, li: P.lanes.findIndex(l => l.id === sel), si })); if (self.claude?.hot?.ready) self.claude.hot.ready(boot); else boot(self.claude?.hot?.data);
 if (!filming) requestAnimationFrame(loop);
+} // not a guest
 (async () => { try { dl = await self.claude?.use?.('downloads') || null; } catch (e) {} })();
 (async () => { try { // keep saved pieces with the account, so phone and computer match
   const [db, user] = await Promise.all([self.claude?.use?.('db'), self.claude?.use?.('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; const col = db.collection('data/users/' + id); cloud = { doc: k => db.doc(`data/users/${id}/${k}`) }; let first = true;

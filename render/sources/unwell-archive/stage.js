@@ -1,4 +1,4 @@
-/* The picture side of the stage: three engines behind one set of words, so the
+/* The picture side of the stage: its own three engines (guests.js adds the four sound machines) behind one set of words, so the
    page can switch between them, and write any picture down as a few numbers.
 
      const p = Pictures.archive(canvas, small);        // made once, when first asked for
