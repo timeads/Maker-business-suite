@@ -1,0 +1,170 @@
+{
+  "name": "Unwell blooms",
+  "about": "Flowers and wave figures made of particles, drawn by the sound as it plays.",
+  "looks": "One subject floats a little above the middle on a plain ground in one flat color (black, near-white, yellow, dark red, purple, blue or orange-red), with small specks of dust around it. It is either a flower head or a cluster of flower heads made of many small petals or balls, or a figure made of thin lines or fine points: a bell or tube of loops, a tangle of rings, field lines like a butterfly, a spiral galaxy, a stack of rounded forms standing in ripples, a coiled shell, a pattern of curved lines on a square, or a dented sphere. It turns slowly, grows from a point, folds up to a point, bursts into loose dots or changes from one form into another, on purpose, so a still can show only a small seed, a cloud of dots, or two forms at once. Lower left has its name in bold (such as Agapanthus or Bell) with three short lines of small text beside it, whose numbers change from still to still. The bottom third is empty on purpose.",
+  "presets": [
+    {
+      "id": "bell",
+      "name": "Bell",
+      "film": {
+        "shape": "bell",
+        "palette": "Paper"
+      }
+    },
+    {
+      "id": "orbit",
+      "name": "Orbit",
+      "film": {
+        "shape": "orbit",
+        "palette": "Chalk"
+      }
+    },
+    {
+      "id": "magnet",
+      "name": "Magnet",
+      "film": {
+        "shape": "magnet",
+        "palette": "Ultraviolet"
+      }
+    },
+    {
+      "id": "galaxy",
+      "name": "Galaxy",
+      "film": {
+        "shape": "galaxy",
+        "palette": "Chalk"
+      }
+    },
+    {
+      "id": "column",
+      "name": "Column",
+      "film": {
+        "shape": "column",
+        "palette": "Marigold"
+      }
+    },
+    {
+      "id": "shell",
+      "name": "Shell",
+      "film": {
+        "shape": "shell",
+        "palette": "Oxblood"
+      }
+    },
+    {
+      "id": "plate",
+      "name": "Plate",
+      "film": {
+        "shape": "plate",
+        "palette": "Cobalt"
+      }
+    },
+    {
+      "id": "cell",
+      "name": "Cell",
+      "film": {
+        "shape": "cell",
+        "palette": "Tomato"
+      }
+    },
+    {
+      "id": "agapanthus",
+      "name": "Agapanthus",
+      "film": {
+        "shape": "agapanthus",
+        "palette": "Verdigris"
+      }
+    },
+    {
+      "id": "gypsophila",
+      "name": "Gypsophila",
+      "film": {
+        "shape": "gypsophila",
+        "palette": "Chalk"
+      }
+    },
+    {
+      "id": "taraxacum",
+      "name": "Taraxacum",
+      "film": {
+        "shape": "taraxacum",
+        "palette": "Paper"
+      }
+    },
+    {
+      "id": "allium",
+      "name": "Allium",
+      "film": {
+        "shape": "allium",
+        "palette": "Ultraviolet"
+      }
+    },
+    {
+      "id": "daucus",
+      "name": "Daucus",
+      "film": {
+        "shape": "daucus",
+        "palette": "Verdigris"
+      }
+    },
+    {
+      "id": "chrysanthemum",
+      "name": "Chrysanthemum",
+      "film": {
+        "shape": "chrysanthemum",
+        "palette": "Oxblood"
+      }
+    },
+    {
+      "id": "hydrangea",
+      "name": "Hydrangea",
+      "film": {
+        "shape": "hydrangea",
+        "palette": "Cobalt"
+      }
+    },
+    {
+      "id": "echinops",
+      "name": "Echinops",
+      "film": {
+        "shape": "echinops",
+        "palette": "Marigold"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "grows",
+      "name": "Grows and folds",
+      "film": {
+        "show": "grows"
+      }
+    },
+    {
+      "id": "changes",
+      "name": "Changes shape",
+      "film": {
+        "show": "changes"
+      }
+    },
+    {
+      "id": "shatters",
+      "name": "Shatters on hits",
+      "film": {
+        "show": "shatters"
+      }
+    }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "BLOOMS_FILM",
+    "sampleRate": 44100,
+    "settings": {
+      "fps": 30,
+      "w": 1080,
+      "h": 1920,
+      "points": 200000,
+      "lift": 0.225
+    }
+  }
+}

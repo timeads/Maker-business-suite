@@ -60,3 +60,23 @@ The owner's artifact "Mega binaural loom", as published on 24 Dec 2026, with its
 - The sound wave is eased before it reaches the picture. Drawn raw, noise made
   the Voice pattern flash 7 times a second; the limit is 3.
 - Its name, description and choices make no claims about health.
+
+## unwell-blooms
+
+Made here, not taken from an artifact: a particle engine that draws sound as
+flowers and wave figures, in three files.
+
+- `engine.js` draws. It knows nothing about where the sound comes from:
+  `hear(left, right, sampleRate, seconds)` takes the newest 4,096 stereo samples
+  and `draw()` makes the picture, so any page with an analyser can use it. A new
+  flower is one line of numbers in `SHAPES`, a new set of colours one line in
+  `PALETTES`. It reads no clock and no random numbers but its seed.
+- `score.js` is the music it plays when nothing else does: plain arithmetic, so
+  the same seed gives the same sound everywhere.
+- `index.html` is both the live page and the film. Inside the owner's artifact
+  "Unwell studio" it is the "Blooms" tab: it loads the studio's `bridge.js`,
+  listens to the other machines there and records into its takes. On its own it
+  plays its own music or a sound file.
+- The words on the picture are only what the engine measured: florets open and
+  the loudest pitches. "Shatters on hits" can only burst again once the last
+  burst has settled, which keeps it within the flashing limit.

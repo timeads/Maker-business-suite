@@ -67,7 +67,7 @@ config. Code is never uploaded or fetched while rendering, which keeps the
 safety rule in [reels-plan.md](reels-plan.md).
 
 - **Unwell frequencies**, **Unwell equations** and **Mega binaural loom** are
-  all there. What was changed in each page is in `render/sources/README.md`.
+  all there, and later **Unwell blooms**, which was made here. What was changed in each page is in `render/sources/README.md`.
 - The loom's name, description and captions make no claims about sleep, focus,
   anxiety or health.
 

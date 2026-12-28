@@ -38,10 +38,12 @@ describe("the sources", () => {
       "unwell-frequencies": (film) => `'${film.patch}':`,
       "unwell-equations": (film) => `{ id:'${film.world}',`,
       "mega-binaural-loom": (film) => `'${film.piece}': () =>`,
+      "unwell-blooms": (film) => `\n  ${film.shape}:`,
     };
     expect(Object.keys(names).sort()).toEqual(Object.keys(sources).sort());
     for (const [id, name] of Object.entries(names)) {
-      const page = readFileSync(join(sources[id].dir, "index.html"), "utf8");
+      const file = id === "unwell-blooms" ? "engine.js" : "index.html";
+      const page = readFileSync(join(sources[id].dir, file), "utf8");
       for (const preset of sources[id].presets) expect(page).toContain(name(preset.film));
     }
   });
@@ -50,6 +52,14 @@ describe("the sources", () => {
     const source = sources["mega-binaural-loom"];
     const page = readFileSync(join(source.dir, "index.html"), "utf8");
     for (const scene of source.scenes) expect(page).toContain(`\n    ${scene.film.show}() {`);
+  });
+
+  it("names scenes and colors the blooms really have", () => {
+    const source = sources["unwell-blooms"];
+    const page = readFileSync(join(source.dir, "index.html"), "utf8");
+    const engine = readFileSync(join(source.dir, "engine.js"), "utf8");
+    for (const scene of source.scenes) expect(page).toContain(`\n    ${scene.film.show}(`);
+    for (const preset of source.presets) expect(engine).toContain(`\n  ${preset.film.palette}: [`);
   });
 
   it("say nothing about health where the words can reach a caption", () => {
