@@ -113,6 +113,8 @@ export interface Slide {
   imageDim: number;
   /** Vertical focus of a cover-fitted photo, 0 (top) to 100 (bottom). */
   imageY: number;
+  /** Sideways focus, 0 (left) to 100 (right). Absent means the middle. */
+  imageX?: number;
   layers: TextLayer[];
   /** Framed photos, drawn over the background and under the text. */
   pics: Pic[];
@@ -344,6 +346,7 @@ function normalizeSlide(raw: unknown): Slide | null {
     image,
     imageDim: clamp(r.imageDim, 0, 0.85, image ? 0.35 : 0),
     imageY: clamp(r.imageY, 0, 100, 50),
+    ...(image && clamp(r.imageX, 0, 100, 50) !== 50 ? { imageX: clamp(r.imageX, 0, 100, 50) } : {}),
     layers,
     pics: (Array.isArray(r.pics) ? r.pics : [])
       .slice(0, 8)
@@ -525,6 +528,7 @@ export function designKey(design: SlideDesign | null): string {
             s.panel ?? "",
           ]
         : []),
+      ...((s.imageX ?? 50) !== 50 ? [`x${s.imageX}`] : []),
     ]),
   };
   const str = JSON.stringify(visible);
@@ -891,7 +895,7 @@ export function drawSlide(
     const scale = Math.max(W / image.width, H / image.height);
     const sw = W / scale;
     const sh = H / scale;
-    const sx = (image.width - sw) / 2;
+    const sx = (image.width - sw) * ((slide.imageX ?? 50) / 100);
     const sy = (image.height - sh) * (slide.imageY / 100);
     ctx.drawImage(image, sx, sy, sw, sh, 0, 0, W, H);
     if (slide.imageDim > 0) {

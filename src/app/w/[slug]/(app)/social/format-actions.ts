@@ -17,6 +17,7 @@ import {
   meter,
   writingContext,
 } from "@/lib/social/draft-context";
+import { isCopySize, reshapePost, type CopyAsset } from "@/lib/social/reshape";
 import { storyFor, storyPayload, type StoryAsset } from "@/lib/social/story";
 import { publicAssetUrl } from "@/lib/social/worker";
 import { writeDraft } from "@/lib/social/write-draft";
@@ -24,9 +25,10 @@ import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenants";
 
 /**
- * One post, more formats: "Add a Story" beside a feed post (made by rule
+ * One post, more formats: "Duplicate" (as it is, or at another size, by rule),
+ * "Add a Story" beside a feed post (made by rule
  * from the post, no model) and "Post it again" for a post that did well
- * (the same pictures, fresh words from Claude). Both only ever file a draft
+ * (the same pictures, fresh words from Claude). All only ever file a draft
  * through a checked database function; nothing here schedules or posts.
  */
 
@@ -87,20 +89,18 @@ export async function addStory(
     ownIds.length
       ? ctx.supabase
           .from("social_assets")
-          .select("id, storage_path, mime_type")
+          .select("id, storage_path, mime_type, hidden, design")
           .eq("tenant_id", ctx.tenant.id)
-          .eq("hidden", false)
           .in("id", ownIds)
       : Promise.resolve({ data: [] }),
     post.slides ? libraryPhotos(ctx.supabase, ctx.tenant.id) : Promise.resolve([]),
   ]);
-  const assets = [
-    ...new Map(
-      [...((own ?? []) as StoryAsset[]), ...library].map((asset) => [
-        asset.id,
-        { id: asset.id, storage_path: asset.storage_path, mime_type: asset.mime_type },
-      ]),
-    ).values(),
+  const mine = (own ?? []) as StoryAsset[];
+  const assets: StoryAsset[] = [
+    ...mine,
+    ...library
+      .filter((asset) => !mine.some((each) => each.id === asset.id))
+      .map(({ id, storage_path, mime_type }) => ({ id, storage_path, mime_type })),
   ];
   const story = storyFor(
     {
@@ -132,6 +132,100 @@ export async function addStory(
   }
   revalidatePath(`/w/${slug}/social`, "layout");
   redirect(`/w/${slug}/social/${id as string}?story=1`);
+}
+
+const COPY_ERRORS: Record<string, string> = {
+  slides_not_valid: "Those pictures couldn't be laid out at that size. Please try again.",
+  "Post not found": "That post wasn't found.",
+};
+
+/**
+ * "Duplicate": a new draft from any post, one that went out included, as it is or with its
+ * pictures at another size. Opens the copy; the post itself is never changed. A Story is one
+ * picture, so every picture of a carousel makes a Story each.
+ */
+export async function duplicatePost(
+  slug: string,
+  postId: string,
+  key: string,
+  _prev: FormatState,
+  formData: FormData,
+): Promise<FormatState> {
+  if (!UUID.test(postId) || !UUID.test(key)) return { error: "That post wasn't found." };
+  const size = formData.get("size");
+  if (!isCopySize(size)) return { error: "Pick a size for the copy." };
+  const first = formData.get("pictures") === "first";
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: String(ctx.error) };
+
+  let place: "same" | "feed" | "story" = "same";
+  let designs: SlideDesign[] = [];
+  if (size !== "same") {
+    place = size === "9:16" ? "story" : "feed";
+    const { data: post } = await ctx.supabase
+      .from("social_posts")
+      .select("asset_id, asset_ids, slide_asset_ids, slides, brand_id")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("id", postId)
+      .maybeSingle();
+    if (!post) return { error: "That post wasn't found." };
+    const ids = ((post.asset_ids as string[] | null) ?? []).length
+      ? (post.asset_ids as string[])
+      : post.asset_id
+        ? [post.asset_id as string]
+        : [];
+    const [picked, { data: rows }] = await Promise.all([
+      loadBrandKit(ctx.supabase, ctx.tenant.id, (post.brand_id as string | null) ?? null),
+      ids.length
+        ? ctx.supabase
+            .from("social_assets")
+            .select("id, storage_path, mime_type, design")
+            .eq("tenant_id", ctx.tenant.id)
+            .in("id", ids)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const assets = (rows ?? []) as CopyAsset[];
+    if (assets.some((asset) => asset.mime_type.startsWith("video/"))) {
+      if (place === "feed") {
+        return { error: "A video keeps its own shape. Duplicate it as it is, or as a Story." };
+      }
+    } else {
+      const design = reshapePost(
+        {
+          asset_ids: ids,
+          slide_asset_ids: (post.slide_asset_ids as string[] | null) ?? [],
+          slides: (post.slides as SlideDesign | null) ?? null,
+        },
+        size,
+        {
+          kit: picked.kit ? toDesignKit(picked.kit) : null,
+          assets,
+          assetUrl: publicAssetUrl,
+          home: publicAssetUrl(`${ctx.tenant.id}/`),
+          first,
+        },
+      );
+      if (!design) {
+        return { error: "This post has no picture to put at another size. Duplicate it as it is." };
+      }
+      designs =
+        place === "story"
+          ? design.slides.map((slide) => ({ ...design, slides: [slide] }))
+          : [design];
+    }
+  }
+
+  const { data, error } = await ctx.supabase.rpc("file_social_post_copies", {
+    p_tenant_id: ctx.tenant.id,
+    p_post_id: postId,
+    p_key: `${key}.${size.replace(":", "x")}.${first ? "first" : "all"}`,
+    p_place: place,
+    p_designs: designs,
+  });
+  const made = (data as string[] | null) ?? [];
+  if (error || made.length === 0) return { error: wordsFor(COPY_ERRORS, error?.message ?? "") };
+  revalidatePath(`/w/${slug}/social`, "layout");
+  redirect(`/w/${slug}/social/${made[0]}?copied=${made.length}`);
 }
 
 const AGAIN_ERRORS: Record<string, string> = {

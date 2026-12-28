@@ -1,7 +1,7 @@
-import { kitSlide, ownDesign, photoLayout, relayoutIn } from "../brand/slides";
-import type { BrandKit, LayoutId } from "../design/brands";
-import { normalizeDesign, type SlideDesign } from "../design/slide-design";
-import { LAYOUT_IDS } from "../design/slide-layouts";
+import { kitSlide, ownDesign, photoLayout } from "../brand/slides";
+import type { BrandKit } from "../design/brands";
+import { normalizeDesign, type Slide, type SlideDesign } from "../design/slide-design";
+import { photoSlide, reshapeSlide, wholePictureSlide } from "./reshape";
 import { openingLine } from "./results";
 
 /**
@@ -21,7 +21,15 @@ import { openingLine } from "./results";
 
 export const STORY_HEADLINE_MAX = 70;
 
-export type StoryAsset = { id: string; storage_path: string; mime_type: string };
+export type StoryAsset = {
+  id: string;
+  storage_path: string;
+  mime_type: string;
+  /** Put away out of the library: still on its post, but it can only be used on a slide. */
+  hidden?: boolean;
+  /** The design a finished picture was made from, when it was made in the designer. */
+  design?: unknown;
+};
 
 export type StorySource = {
   caption: string;
@@ -51,7 +59,9 @@ const isImage = (asset: StoryAsset) => asset.mime_type.startsWith("image/");
 function pictured(design: SlideDesign, assets: StoryAsset[], assetUrl: StoryContext["assetUrl"]) {
   const text = JSON.stringify(design);
   return assets
-    .filter((asset) => isImage(asset) && text.includes(assetUrl(asset.storage_path)))
+    .filter(
+      (asset) => isImage(asset) && !asset.hidden && text.includes(assetUrl(asset.storage_path)),
+    )
     .map((asset) => asset.id);
 }
 
@@ -65,52 +75,48 @@ export function storyFor(post: StorySource, context: StoryContext): StoryDraft |
   const { kit, assets, assetUrl, home } = context;
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const drawn = new Set(post.slide_asset_ids);
-  const own = post.asset_ids
-    .filter((id) => !drawn.has(id))
+  const all = post.asset_ids
     .map((id) => byId.get(id))
     .filter((asset): asset is StoryAsset => !!asset);
+  const own = all.filter((asset) => !drawn.has(asset.id));
+  const asSlide = (slide: Slide): StoryDraft | null => {
+    const design = oneSlide({ v: 1, format: "9:16", slides: [slide] }, home);
+    return design
+      ? { kind: "slide", slides: design, pictured_ids: pictured(design, assets, assetUrl) }
+      : null;
+  };
 
   // A designed post: its cover, laid out again at Story size.
   const cover = post.slides?.slides[0];
-  if (cover && kit) {
-    const wanted = (cover.layout ?? "") as LayoutId;
-    const layout: LayoutId =
-      LAYOUT_IDS.includes(wanted) && kit.layouts.includes(wanted)
-        ? wanted
-        : cover.image
-          ? photoLayout(kit, "photo", 1)
-          : (kit.layouts[0] ?? "statement");
-    const design = oneSlide(
-      { v: 1, format: "9:16", slides: [relayoutIn(kit, cover, layout, "9:16")] },
-      home,
-    );
-    if (design)
-      return { kind: "slide", slides: design, pictured_ids: pictured(design, assets, assetUrl) };
+  if (cover) {
+    const draft = asSlide(reshapeSlide(kit, cover, "9:16"));
+    if (draft) return draft;
   }
 
-  const video = own.find(isVideo);
+  const video = own.find((asset) => isVideo(asset) && !asset.hidden);
   if (video) return { kind: "file", asset_id: video.id };
 
   const photo = own.find(isImage);
-  if (!photo) return null;
+  if (!photo) {
+    // Only the pictures its slides were made into are left: the first, shown whole.
+    const picture = all.find(isImage);
+    return picture ? asSlide(wholePictureSlide(assetUrl(picture.storage_path))) : null;
+  }
+  // A finished picture with its own words on it is laid out again, never written over.
+  const made = normalizeDesign(photo.design)?.slides[0];
+  if (made) {
+    const draft = asSlide(reshapeSlide(kit, made, "9:16"));
+    if (draft) return draft;
+  }
+  const url = assetUrl(photo.storage_path);
   const headline = openingLine(post.caption, STORY_HEADLINE_MAX);
   if (kit && headline) {
-    const url = assetUrl(photo.storage_path);
-    const design = oneSlide(
-      {
-        v: 1,
-        format: "9:16",
-        slides: [
-          kitSlide(kit, photoLayout(kit, "photo", 1), { headline, photos: [url] }, "9:16", "s1"),
-        ],
-      },
-      home,
+    const draft = asSlide(
+      kitSlide(kit, photoLayout(kit, "photo", 1), { headline, photos: [url] }, "9:16", "s1"),
     );
-    if (design && design.slides[0].image === url) {
-      return { kind: "slide", slides: design, pictured_ids: [photo.id] };
-    }
+    if (draft?.kind === "slide" && draft.slides.slides[0].image === url) return draft;
   }
-  return { kind: "file", asset_id: photo.id };
+  return photo.hidden ? asSlide(photoSlide(url)) : { kind: "file", asset_id: photo.id };
 }
 
 /** What `file_social_story_draft` takes. */

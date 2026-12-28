@@ -1010,12 +1010,20 @@ export function SlideStudio({
                     onChange={(imageDim) => updateSlide({ imageDim })}
                   />
                   <Range
-                    label="Which part of the photo shows"
+                    label="Move the photo up or down"
                     value={slide.imageY}
                     min={0}
                     max={100}
                     step={1}
                     onChange={(imageY) => updateSlide({ imageY })}
+                  />
+                  <Range
+                    label="Move the photo left or right"
+                    value={slide.imageX ?? 50}
+                    min={0}
+                    max={100}
+                    step={1}
+                    onChange={(imageX) => updateSlide({ imageX })}
                   />
                 </>
               )}
