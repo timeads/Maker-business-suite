@@ -4,6 +4,7 @@ import unwellArchive from "../../../../render/sources/unwell-archive/source.json
 import unwellBlooms from "../../../../render/sources/unwell-blooms/source.json";
 import unwellEquations from "../../../../render/sources/unwell-equations/source.json";
 import unwellFrequencies from "../../../../render/sources/unwell-frequencies/source.json";
+import unwellSystems from "../../../../render/sources/unwell-systems/source.json";
 
 /**
  * The video sources this deployment has (docs/social-autopilot.md): each is a
@@ -30,6 +31,7 @@ export const VIDEO_SOURCES: readonly VideoSource[] = Object.entries({
   "mega-binaural-loom": megaBinauralLoom,
   "unwell-blooms": unwellBlooms,
   "unwell-archive": unwellArchive,
+  "unwell-systems": unwellSystems,
 }).map(([id, body]) => ({ id, ...sourceSchema.parse(body) }));
 
 export const VIDEO_SOURCES_KEY = "video_sources";

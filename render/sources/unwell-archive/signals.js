@@ -26,6 +26,12 @@ const STYLES = {
     bed: m => [[m.low * 1.9, .05], [m.low * 2.8, .06]],
     step(m, i, t) { const s = i % 16, bar = i >> 4, thin = bar % 8 === 7; if (m.run[s] && !(thin && s > 3 && s < 12)) kick(m, t, s % 4 ? .5 + m.rnd() * .16 : .82, { f: m.low * (bar % 4 === 3 && s > 7 ? 1.19 : 1), from: 86 + m.rnd() * 22, fall: s % 4 ? 9 : 6 }); if (m.maybe(.1)) click(m, t, .08, m.rnd() * 2 - 1, 1500); if (thin && s === 12) m.fx('swoop', .5, t); } },
 
+  /* a low engine that never stops, with air passing slowly over it */
+  motor: { name: 'Motor', about: 'A deep, even beat with a low line rolling under it, and air that slowly opens and closes', bpm: 137,
+    start(m) { m.root = 41 * 2 ** (m.int(6) / 12); m.roll = m.pick([[1, 1, 1], [0, 1, 1], [1, 0, 1], [0, 1, .6]]); m.air = 5 + m.int(5); },
+    bed: m => [[m.root, .035]], hiss: .006,
+    step(m, i, t) { const s = i % 16, bar = i >> 4, q = s % 4, open = .5 - .5 * Math.cos((i / (16 * m.air)) * TAU), gap = bar % 8 === 7 && s > 11; if (!q && !gap) kick(m, t, .85, { f: m.root * 1.1, from: 150, fall: 7, len: .3 }); if (q && m.roll[q - 1]) m.add({ t, len: .1, f: m.root * (bar % 4 === 3 && s > 8 ? 2.38 : 2), a: .2 * m.roll[q - 1], fall: 14, attack: .004, over: [.5 + .3 * open, .2 + .4 * open, .3 * open] }); hiss(m, t, .018 + .05 * open, .07, { low: .25 + .7 * open, fall: 26, pan: s % 2 ? .5 : -.5 }); if (q === 2) hiss(m, t, .05, .05, { low: 1, fall: 45 }); if (gap && s === 12) m.fx('swoop', .4, t); } },
+
   /* long low tones that swell at different times in each ear, and dry clicks */
   ticks: { name: 'Ticks', about: 'Long low tones, a little apart in each ear, and dry clicks on a steady beat', bpm: 120,
     start(m) { m.root = 46.25 * 2 ** (m.pick([0, 0, 2, -2, 3, 5]) / 12); m.grid = euclid(m.pick([5, 7, 9]), 16, m.int(16)); m.two = euclid(m.pick([3, 5]), 16, m.int(16)); m.third = 5; },
@@ -62,6 +68,38 @@ const STYLES = {
     start(m) { m.key = 55 * 2 ** (m.int(7) / 12); m.set = m.pick([[1, 1.25, 1.5, 1.875, 2.25], [1, 1.2, 1.5, 1.8, 2.7], [1, 1.125, 1.5, 1.6875, 2.25]]); },
     bed: m => [[m.key, .055], [m.key * 1.5, .03]],
     step(m, i, t) { const s = i % 16, sea = .5 - .5 * Math.cos(i / 128 * TAU), n = 1 + Math.round((1 + 6 * sea) * m.knobs.density * 1.4); for (let k = 0; k < n; k++) m.add({ t: t + m.rnd() * m.sixteenth, len: .05 + .09 * m.rnd(), f: m.key * m.pick([4, 8, 8, 16]) * m.pick(m.set), a: .035 + .055 * m.rnd(), fall: 26, pan: m.rnd() * 2 - 1, attack: .003 }); if (s === 0 || (s === 7 && m.maybe(.5))) kick(m, t, .5, { f: m.key * .75, from: 110, fall: 5, len: .45 }); if (i % 64 === 0) m.set = m.pick([[1, 1.25, 1.5, 1.875, 2.25], [.889, 1.2, 1.333, 1.8, 2.667], [1, 1.125, 1.5, 1.6875, 2.25]]); } },
+
+  /* a bright, rubbery line that keeps opening and closing */
+  acid: { name: 'Rubber', about: 'A rubbery line that opens and closes over a steady kick', bpm: 126,
+    start(m) { m.key = 55 * 2 ** ((m.int(8) - 3) / 12); m.line = Array.from({ length: 16 }, (_, i) => ({ on: i % 4 === 0 ? m.rnd() < .7 : m.rnd() < .68, n: m.pick([0, 0, 0, 0, 3, 5, 7, 10, 12, 12]), loud: m.rnd() < .3, slide: m.rnd() < .25 })); m.wide = 4 + m.int(5); },
+    bed: () => [], hiss: .008,
+    step(m, i, t) { const s = i % 16, bar = i >> 4, o = m.line[s], six = m.sixteenth / m.rate; if (s === 0 && bar % 4 === 3) { const at = m.int(16); m.line[at] = { ...m.line[at], on: true, n: m.pick([0, 3, 7, 10, 12]) }; }
+      if (o.on) { const open = 2.2 + m.wide * (.5 - .5 * Math.cos((i / (16 * m.wide)) * TAU)) + (o.loud ? 2.5 : 0), f = m.key * 2 * 2 ** (o.n / 12), over = Array.from({ length: 11 }, (_, h) => { const k = h + 2; return ((1 / k) * (k < open ? 1 : (open / k) ** 3) + .42 * Math.exp(-((k - open) ** 2) * .9)) * (k & 1 ? -1 : 1); }); m.add({ t, len: six * (o.slide ? 1.5 : .85), f, slide: o.slide ? f * .5 : 0, bend: 30, a: o.loud ? .24 : .17, fall: o.slide ? 3 : 9, attack: .002, over, pan: s % 3 ? .15 : -.15 }); }
+      if (s % 4 === 0 && !(bar % 8 === 7 && s > 7)) kick(m, t, .72, { f: 47, from: 190, fall: 11, len: .26 }); if (s % 4 === 2) hiss(m, t, .07, .13, { low: 1, fall: 34, pan: .2 }); if (m.maybe(.3)) hiss(m, t, .02, .05, { low: 1, fall: 90, pan: -.4 }); if (s === 4 || s === 12) hiss(m, t, .12, .17, { low: .55, fall: 24 }); } },
+
+  /* an old machine counting out loud */
+  chip: { name: 'Arcade', about: 'Square tones running up and down, a falling kick, and a drop every few bars', bpm: 135,
+    start(m) { m.key = 220 * 2 ** (m.int(7) / 12); m.up = Array.from({ length: 8 }, () => m.pick([1, 1.2, 1.5, 1.8, 2, 2.4, 3])); m.low = euclid(m.pick([5, 7, 11]), 16, m.int(16)); },
+    bed: () => [], hiss: .006,
+    step(m, i, t) { const SQ = [0, .33, 0, .2, 0, .14], s = i % 16, bar = (i >> 4) % 4, six = m.sixteenth / m.rate, gone = bar === 3 && s > 7; if (s === 0 && bar === 0 && i) m.up[m.int(8)] = m.pick([1, 1.2, 1.5, 1.8, 2, 2.4, 3]);
+      if (!gone && s % 4 === 0) kick(m, t, .74, { f: 44, from: 620, fall: 10, len: .28 }); if (!gone && m.low[s]) m.add({ t, len: six * .8, f: m.key / 4 * (bar === 2 ? .8 : 1), a: .2, fall: 4, over: SQ, attack: .002 });
+      if (gone || m.maybe(.5)) m.add({ t, len: six * .9, f: m.key * m.up[s % 8] * (gone && s > 11 ? 2 : 1), a: gone ? .15 : .085, fall: gone ? 5 : 12, over: SQ, attack: .001, pan: s % 2 ? .45 : -.45 }); if (!gone && s % 4 === 2) hiss(m, t, .04, .11, { low: 1, fall: 50 }); if (bar === 1 && s > 7 && m.maybe(.8)) m.add({ t, len: six * .5, f: s % 3 ? 1400 : 2300, a: .03, fall: 0, attack: .001, over: SQ, pan: .3 });
+      if (bar === 3 && s === 4) { m.add({ t, len: six * 5, f: 60, slide: 900, bend: 5, a: .26, fall: 1.2, over: SQ, attack: .002 }); hiss(m, t, six * 4, .1, { low: .7, fall: 3 }); } } },
+
+  /* wide warm chords over a slow pulse */
+  tide: { name: 'Tide', about: 'Wide warm chords that swell over a slow, deep pulse', bpm: 96,
+    start(m) { m.key = 110 * 2 ** ((m.int(8) - 3) / 12); m.turn = m.int(4); m.pulse = m.pick([[0, 6, 11], [0, 5, 10], [0, 8, 14]]); },
+    bed: m => [[m.key / 2, .05]], hiss: .012,
+    step(m, i, t) { const s = i % 16, bar = i >> 4, six = m.sixteenth / m.rate, C = [[1, 1.2, 1.5, 1.8, 2.25], [.8, 1.2, 1.5, 2, 2.4], [.889, 1.333, 1.6, 2, 2.667], [.667, 1, 1.5, 1.8, 2.4]][((bar >> 1) + m.turn) % 4];
+      if (bar % 2 === 0 && s === 0) C.forEach((k, j) => [0, 1].forEach(e => m.add({ t, len: six * 33, f: m.key * k * 2 * (e ? 1.004 : .997), a: .05, fall: .1, attack: .5, over: [.45, .2, .1], shake: .002, pan: (e ? .7 : -.7) * (j % 2 ? 1 : .6) })));
+      if (m.pulse.includes(s)) kick(m, t, s ? .5 : .74, { f: m.key * C[0] / 2 > 58 ? m.key * C[0] / 4 : m.key * C[0] / 2, from: 88, fall: 4.5, len: .75 }); if (m.maybe(.42)) m.add({ t, len: .5, f: m.key * 4 * m.pick(C), a: .035, fall: 8, attack: .004, over: [.3], pan: m.rnd() * 1.6 - .8 }); if (s % 4 === 2) hiss(m, t, .06, .045, { low: 1, fall: 40, pan: .3 }); } },
+
+  /* somebody looking for something, a ping at a time */
+  sonar: { name: 'Sonar', about: 'Pings and small questions, air rushing up, then a deep drop', bpm: 116,
+    start(m) { m.key = 466 * 2 ** (m.int(6) / 12); m.ask = Array.from({ length: 8 }, () => m.pick([1, 1, .75, 1.125, 1.5, .5])); m.at8 = euclid(m.pick([5, 7]), 16, m.int(16)); },
+    bed: m => [[m.key * .75, .045], [m.key / 2, .05]], hiss: .006,
+    step(m, i, t) { const s = i % 16, bar = (i >> 4) % 4, six = m.sixteenth / m.rate; if (s === 0) m.add({ t, len: 1.5, f: m.key * 2, a: .23, fall: 3.2, attack: .001, over: [.12], pan: bar % 2 ? .3 : -.3 }); if (m.at8[s] && s) m.add({ t, len: .22, f: m.key * m.ask[s % 8], a: .16, fall: 13, attack: .002, over: [.2, .1], pan: s % 3 - 1 });
+      if (m.maybe(.35)) click(m, t, .07, m.rnd() * 2 - 1, 2600); if (bar % 2 === 1 && s === 8) hiss(m, t, six * 8, .17, { low: .75, attack: six * 7.6 }); if (bar % 2 === 0 && s === 0) { m.add({ t, len: 1.6, f: 38, slide: 60, bend: 9, a: .44, fall: 2.2, attack: .002 }); hiss(m, t, .1, .1, { low: .3, fall: 30 }); } if (bar === 1 && s % 2 === 0) m.add({ t, len: six * .8, f: m.key * 2, a: .08, fall: 9, attack: .001, pan: s % 4 ? .7 : -.7 }); if (bar === 3 && s === 4) m.fx('swoop', .55, t); } },
 };
 
 /* sounds a person drops in */

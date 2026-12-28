@@ -1,7 +1,7 @@
 {
   "name": "Unwell archive",
   "about": "Museum pictures in the public domain, cut up and moved by the sound.",
-  "looks": "Old museum pictures (painted eyes and glass beads, wildflower paintings, birds and butterflies, plaster hands, flight instruments, buttons and fans) cut out of their backgrounds and used as collage on purpose, often in two flat colors that are nothing like the original. One of three looks. Collage: very crowded, with one cut-out repeated many times along a curve like scales, rings, columns, beads, grid lines and small framed boxes, all overlapping and cropped by the edges. Signal: a few framed rectangles over long stretched stripes of color, with one cut-out running down into streaks. Worn tape: mostly two colors, one large picture or a grid of them, or a plain card of typewriter text under a very large year, with scan lines, white specks, short white dashes and edges that wobble or tear sideways. Slices of the picture are knocked sideways for a moment on purpose. A flat strip in the lower half gives the museum's own title, maker, date and museum name in small text, except while the card is showing; the title may end in an ellipsis. Pictures change every few seconds.",
+  "looks": "Old museum pictures (painted eyes and glass beads, wildflower paintings, birds and butterflies, plaster hands, flight instruments, buttons and fans) cut up and rearranged on purpose, often in colors that are nothing like the original. One of seven looks. Collage: very crowded, one cut-out repeated many times like scales, rings, columns and beads, with grid lines and small framed boxes, overlapping and cropped by the edges. Signal: framed rectangles over long stretched stripes of color, with one cut-out running down into streaks. Worn tape: mostly two colors, one large picture, a grid of them, or a card of typewriter text under a very large year, with scan lines, specks and edges that wobble or tear. Print: the picture in three inks and black, made of visible worms and lines, with solid strips of each ink round it, cut into rectangles that slide, repeat, zoom very close or show a single ink, on white or on black. Bits: coarse black and white (or two-color) square dots, in windows of patterns, columns of marks and pictures, sometimes with a white bar moving down. Fault: natural-looking pieces of pictures and flat ink with stepped, broken edges, rows that have slipped or smeared into lines, narrow strips sliding past and small blocks of marks that look like text but are not. Negative: stark black and white pictures, large, with bars and rows of the same picture turned to negative or slipped sideways, solid black or white bars, sometimes built from big round dots or coarse squares, sometimes small in a frame with four little pictures under it. A flat strip in the lower half often gives the museum's own title, maker, date and museum name in small text; the title may end in an ellipsis. Pictures change every few seconds.",
   "presets": [
     {
       "id": "eyes",
@@ -11,7 +11,11 @@
         "collage": "Night",
         "signal": "Signal",
         "tape": "Film",
-        "sound": 0
+        "sound": 0,
+        "print": "Riso",
+        "bits": "Film",
+        "fault": "Atlas",
+        "negative": "Film"
       }
     },
     {
@@ -22,7 +26,11 @@
         "collage": "Poppy",
         "signal": "Moss",
         "tape": "Paper",
-        "sound": 1
+        "sound": 1,
+        "print": "Process",
+        "bits": "Paper",
+        "fault": "Fields",
+        "negative": "Film"
       }
     },
     {
@@ -33,7 +41,11 @@
         "collage": "Acid",
         "signal": "Signal",
         "tape": "Film",
-        "sound": 0
+        "sound": 0,
+        "print": "Process",
+        "bits": "Signal",
+        "fault": "Harbor",
+        "negative": "Film"
       }
     },
     {
@@ -44,7 +56,11 @@
         "collage": "Marigold",
         "signal": "Poppy",
         "tape": "Film",
-        "sound": 1
+        "sound": 1,
+        "print": "Press",
+        "bits": "Film",
+        "fault": "Atlas",
+        "negative": "Film"
       }
     },
     {
@@ -55,7 +71,11 @@
         "collage": "Paper",
         "signal": "Signal",
         "tape": "Marigold",
-        "sound": 1
+        "sound": 1,
+        "print": "Riso",
+        "bits": "Marigold",
+        "fault": "Harbor",
+        "negative": "Film"
       }
     },
     {
@@ -66,7 +86,11 @@
         "collage": "Moss",
         "signal": "Night",
         "tape": "Film",
-        "sound": 0
+        "sound": 0,
+        "print": "Press",
+        "bits": "Night",
+        "fault": "Fields",
+        "negative": "Film"
       }
     }
   ],
@@ -90,6 +114,34 @@
       "name": "Worn tape",
       "film": {
         "look": "tape"
+      }
+    },
+    {
+      "id": "print",
+      "name": "Print",
+      "film": {
+        "look": "print"
+      }
+    },
+    {
+      "id": "bits",
+      "name": "Bits",
+      "film": {
+        "look": "bits"
+      }
+    },
+    {
+      "id": "fault",
+      "name": "Fault",
+      "film": {
+        "look": "fault"
+      }
+    },
+    {
+      "id": "negative",
+      "name": "Negative",
+      "film": {
+        "look": "negative"
       }
     }
   ],

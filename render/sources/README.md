@@ -111,3 +111,27 @@ them to sound, and a sound engine of thumps, clicks, tape and static.
   are drawn as 8 × 8 squares with the empty ones left out, and `inner` in
   `source.json` draws the pictures at 80% before the last pass. Time a full-size
   30-second Collage after changing any of it: a film has 15 minutes.
+- Seven looks. Print and Bits draw with grains made once at the start (`grains`:
+  worms, flowing lines, dots); Fault breaks windows of a picture along rows that
+  slip (`torn` in the shader); Negative turns pieces of a picture round, a bar
+  or two at a time, because flicking the whole picture would be a strobe. What a look sets is in its `next`, so each one is
+  a set of rules over whatever pictures it is given, never one fixed scene.
+- `ear.js` (what a picture hears), `signals.js`, `player.js` and `look.css` are
+  also used by `unwell-systems`, which loads them from this folder.
+
+## unwell-systems
+
+Made here: geometric patterns that follow rules, with no pictures.
+
+- `engine.js` holds three systems. Glow sets a shape, a layout and a motion
+  against each other and passes colors through them. Trace draws figures from
+  equations with threads, dots or hoops, and turns one into another. Two sides
+  is a board of cells under a rule (`RULES`) with pieces moving over it: low
+  sounds push for one side, high sounds for the other, and the percent on the
+  picture is counted from the board.
+- `SYSTEMS` is the one list of choices and knobs. The page builds its controls
+  from it, Shuffle picks from it, and a preset in `source.json` sets any of it by
+  name (a knob is a number from 0 to 1). A new shape, figure or rule is its name
+  there and one line in the shader (or in `RULES`) in the same place.
+- When filmed, one choice changes at a time, on a hit, never sooner than a
+  system's `every` seconds, which keeps it within the flashing limit.
