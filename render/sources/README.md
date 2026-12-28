@@ -105,3 +105,9 @@ them to sound, and a sound engine of thumps, clicks, tape and static.
   live page: they stay in that browser and are never fetched from an address.
 - Nothing changes the whole picture more often than about every second and a
   half, which keeps it within the flashing limit.
+- The render service has no graphics card, and hundreds of pieces lie on top of
+  each other, so `draw` goes over them twice: solid parts from the front, so
+  what they hide is never worked out, then soft edges from the back. Cut-outs
+  are drawn as 8 × 8 squares with the empty ones left out, and `inner` in
+  `source.json` draws the pictures at 80% before the last pass. Time a full-size
+  30-second Collage after changing any of it: a film has 15 minutes.

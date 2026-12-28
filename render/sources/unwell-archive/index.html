@@ -23,12 +23,16 @@ try { if (parent !== self && parent.hub) document.write('<script src="../bridge.
 const $ = i => document.getElementById(i), film = self.ARCHIVE_FILM, { PALETTES, LOOKS, THEMES } = Archive, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SAMPLES = 4096;
 const L = new Float32Array(SAMPLES), R = new Float32Array(SAMPLES), slide = (to, x) => { const n = Math.min(x.length, SAMPLES); to.copyWithin(0, n); to.set(x.subarray(x.length - n), SAMPLES - n); };
 
+/* the letters have to be here before anything is written with them */
+const letters = () => Promise.all(['500 31px "Familjen Grotesk"', '600 46px "Familjen Grotesk"', '700 400px "Familjen Grotesk"', '66px VT323'].map(async f => { if (!(await document.fonts.load(f)).length) throw Error('no letters: ' + f); }));
+
 if (film) {
   /* ---------- a finished video, one frame at a time ---------- */
   let a, s, n = 0; const pcm = [], sr = 44100, dt = 1 / film.fps;
   self.filmStart = async () => {
     const palette = film[film.look]; if (!THEMES[film.theme] || !LOOKS[film.look] || !PALETTES[palette]) throw Error('no such picture');
-    a = new Archive($('cv'), { seed: film.seed, keep: true }); a.at = -2 * film.lift; a.palette(palette); a.look(film.look); a.resize(film.w, film.h);
+    await letters();
+    a = new Archive($('cv'), { seed: film.seed, keep: true }); a.at = -2 * film.lift; a.palette(palette); a.look(film.look); a.resize(film.w, film.h, Math.round(film.w * film.inner));
     a.pictures(await Archive.load(Archive.of(ARCHIVE_PICTURES, film.theme))); s = Signals({ style: LOOKS[film.look].sounds[film.sound], seed: film.seed, rate: sr });
   };
   self.filmFrame = quality => {
@@ -41,7 +45,7 @@ if (film) {
   const S = { look: 'collage', theme: 'eyes', pal: 'Night', frame: 'fill', auto: false, words: true, react: calm ? 20 : 55, dense: 100, speed: calm ? 25 : 50, natural: 50, tape: calm ? 0 : 35 }; try { const o = JSON.parse(localStorage.getItem('unwell-archive')); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (!LOOKS[S.look]) S.look = 'collage'; if (!PALETTES[S.pal]) S.pal = LOOKS[S.look].palette;
   const keep = () => { try { localStorage.setItem('unwell-archive', JSON.stringify(S)); } catch (e) {} };
   let a, sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
-  try { a = new Archive($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9), size: small ? 640 : 900 }); a.look(S.look); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
+  try { a = new Archive($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9), size: small ? 640 : 900 }); a.look(S.look); letters().then(() => { a.said = null; }, () => {}); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
   if (a) {
   const FRAMES = { tall: 9 / 16, square: 1 }, P = Player(); let q = 1, live = false, src = 'own:' + LOOKS[S.look].sounds[0], tap, fileNode, fileBuf, fileName = '', autoAt = 0, heardAt = 0, preview = Signals({ style: LOOKS[S.look].sounds[0], seed: 5 });
 
