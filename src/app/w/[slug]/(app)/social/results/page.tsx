@@ -255,7 +255,7 @@ export default async function ResultsPage({
                           Open the draft
                         </Link>
                       ) : entitlements.canWrite ? (
-                        <PostAgainForm slug={tenant.slug} postId={c.postId} />
+                        <PostAgainForm slug={tenant.slug} postId={c.postId} size="sm" />
                       ) : null}
                     </div>
                   ))}

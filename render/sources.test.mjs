@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkFilm, joinArgs, loadSources } from "./sources.mjs";
@@ -22,7 +22,9 @@ describe("the sources", () => {
       const page = readFileSync(join(source.dir, "index.html"), "utf8");
       expect(page, id).toContain(source.film.global);
       expect(page, id).not.toMatch(/(?:src|href)\s*=\s*["']?https?:|url\(["']?https?:|@import/i);
-      for (const file of page.matchAll(/(?:url\(|<script src=")([\w.-]+)[)"]/g)) {
+      for (const file of page.matchAll(/(?:url\(|<script src=")([\w./-]+)[)"]/g)) {
+        // Only there inside the owner's studio, and only asked for there.
+        if (file[1] === "../bridge.js") continue;
         expect(existsSync(join(source.dir, file[1])), file[1]).toBe(true);
       }
       for (const choice of [...source.presets, ...source.scenes]) {
@@ -38,10 +40,19 @@ describe("the sources", () => {
       "unwell-frequencies": (film) => `'${film.patch}':`,
       "unwell-equations": (film) => `{ id:'${film.world}',`,
       "mega-binaural-loom": (film) => `'${film.piece}': () =>`,
+      "unwell-blooms": (film) => `\n  ${film.shape}:`,
+      "unwell-archive": (film) => `${film.theme}: '`,
+      "unwell-systems": (film) => `\n  ${film.palette}: [`,
     };
     expect(Object.keys(names).sort()).toEqual(Object.keys(sources).sort());
     for (const [id, name] of Object.entries(names)) {
-      const page = readFileSync(join(sources[id].dir, "index.html"), "utf8");
+      const file =
+        {
+          "unwell-blooms": "engine.js",
+          "unwell-archive": "archive.js",
+          "unwell-systems": "engine.js",
+        }[id] ?? "index.html";
+      const page = readFileSync(join(sources[id].dir, file), "utf8");
       for (const preset of sources[id].presets) expect(page).toContain(name(preset.film));
     }
   });
@@ -50,6 +61,107 @@ describe("the sources", () => {
     const source = sources["mega-binaural-loom"];
     const page = readFileSync(join(source.dir, "index.html"), "utf8");
     for (const scene of source.scenes) expect(page).toContain(`\n    ${scene.film.show}() {`);
+  });
+
+  it("names scenes and colors the blooms really have", () => {
+    const source = sources["unwell-blooms"];
+    const page = readFileSync(join(source.dir, "index.html"), "utf8");
+    const engine = readFileSync(join(source.dir, "engine.js"), "utf8");
+    for (const scene of source.scenes) expect(page).toContain(`\n    ${scene.film.show}(`);
+    for (const preset of source.presets) expect(engine).toContain(`\n  ${preset.film.palette}: [`);
+  });
+
+  it("names looks and colors the archive really has", () => {
+    const { dir, presets, scenes } = sources["unwell-archive"];
+    const engine = readFileSync(join(dir, "archive.js"), "utf8");
+    for (const { film } of scenes) {
+      expect(engine).toContain(`\n  ${film.look}: { name: `);
+      for (const preset of presets) expect(engine).toContain(`\n  ${preset.film[film.look]}: [`);
+    }
+  });
+
+  it("credits every museum picture, and has a cut-out for every subject", () => {
+    const { dir, presets } = sources["unwell-archive"];
+    const page = {};
+    for (const file of ["pictures.js", "archive.js"])
+      new Function("self", readFileSync(join(dir, file), "utf8"))(page);
+    const pictures = page.ARCHIVE_PICTURES;
+    for (const p of pictures) {
+      expect(existsSync(join(dir, "pictures", `${p.id}.webp`)), p.id).toBe(true);
+      expect(p.title && p.museum && p.no, p.id).toBeTruthy();
+      expect(p.record, p.id).toMatch(/^https?:\/\//);
+    }
+    expect(readdirSync(join(dir, "pictures"))).toHaveLength(pictures.length);
+    expect(presets.map((p) => p.film.theme).sort()).toEqual(
+      Object.keys(page.Archive.THEMES).sort(),
+    );
+    for (const { film } of presets) {
+      const deal = (seed) => page.Archive.of(pictures, film.theme, seed).map((p) => p.id);
+      const hand = deal(7);
+      expect(hand.length).toBeLessThanOrEqual(36);
+      expect(new Set(hand).size).toBe(hand.length);
+      expect(deal(7)).toEqual(hand);
+      expect(deal(8)).not.toEqual(hand);
+      const cuts = pictures.filter((p) => hand.includes(p.id) && p.kind === "cut");
+      expect(cuts.length, film.theme).toBeGreaterThanOrEqual(8);
+      expect(pictures.some((p) => hand.includes(p.id) && p.kind === "pattern")).toBe(true);
+    }
+  });
+
+  it("offers only what the systems really have, and rules that fill a board the same way twice", () => {
+    const { dir, presets, scenes } = sources["unwell-systems"];
+    const page = {};
+    new Function("self", readFileSync(join(dir, "engine.js"), "utf8"))(page);
+    const { SYSTEMS, RULES } = page.Systems;
+    expect(scenes.map((s) => s.film.system)).toEqual(Object.keys(SYSTEMS));
+    for (const { film } of presets) {
+      for (const [id, system] of Object.entries(SYSTEMS)) {
+        expect(system.sounds[film.sound]).toBeTruthy();
+        for (const [key, value] of Object.entries(film[id])) {
+          if (system.knobs[key]) expect(value >= 0 && value <= 1, key).toBe(true);
+          else expect(system.choices[key].of[value], `${id} ${key}`).toBeTruthy();
+        }
+      }
+    }
+    expect(Object.keys(RULES)).toEqual(Object.keys(SYSTEMS.two.choices.rule.of));
+    for (const [id, rule] of Object.entries(RULES)) {
+      const play = () => {
+        let n = 5;
+        const r = () => (n = (n * 48271) % 2147483647) / 2147483647;
+        r.int = (k) => Math.floor(r() * k);
+        r.sign = () => (r() < 0.5 ? -1 : 1);
+        r.pick = (list) => list[r.int(list.length)];
+        let board = Uint8Array.from({ length: 24 * 42 }, () => (r() < 0.5 ? 1 : 0));
+        let other = new Uint8Array(board.length);
+        const state = { code: 30, kick: 1 };
+        for (let i = 0; i < 20; i++) {
+          rule(board, other, 24, 42, r, 0, state);
+          [board, other] = [other, board];
+        }
+        return [...board];
+      };
+      const once = play();
+      expect(once, id).toEqual(play());
+      expect(new Set(once), id).toEqual(new Set([0, 1]));
+    }
+  });
+
+  it("makes the same archive sound from the same seed, and never too loud", () => {
+    const page = {};
+    const code = readFileSync(join(sources["unwell-archive"].dir, "signals.js"), "utf8");
+    new Function("self", code)(page);
+    for (const style of Object.keys(page.Signals.STYLES)) {
+      const play = (seed) => {
+        const engine = page.Signals({ style, seed, rate: 8000 });
+        for (const effect of Object.keys(page.Signals.FX)) engine.fx(effect);
+        return [...engine.next(12000)[0], ...engine.next(12000)[1]];
+      };
+      const once = play(7);
+      expect(once, style).toEqual(play(7));
+      expect(once, style).not.toEqual(play(8));
+      expect(once.every((x) => Math.abs(x) < 1)).toBe(true);
+      expect(once.some((x) => Math.abs(x) > 0.05)).toBe(true);
+    }
   });
 
   it("say nothing about health where the words can reach a caption", () => {

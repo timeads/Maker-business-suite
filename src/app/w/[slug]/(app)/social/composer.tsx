@@ -1114,7 +1114,7 @@ export function RetryPostForm({ slug, postId }: { slug: string; postId: string }
   return (
     <form action={action} className="flex flex-col gap-2">
       <FormMessage>{state.error}</FormMessage>
-      <SubmitButton variant="outline" size="sm" pendingText="Trying again…" className="w-fit">
+      <SubmitButton variant="outline" pendingText="Trying again…" className="w-fit">
         Try the rest again
       </SubmitButton>
       <p className="text-muted-foreground text-xs">
@@ -1150,12 +1150,12 @@ export function SettleTargetForm({
       <p className="text-xs">Look on {network}. Is the post there?</p>
       <div className="flex flex-wrap gap-2">
         <form action={went}>
-          <SubmitButton variant="outline" size="sm" pendingText="Saving…">
+          <SubmitButton variant="outline" pendingText="Saving…">
             Yes, it&apos;s there
           </SubmitButton>
         </form>
         <form action={notThere}>
-          <SubmitButton variant="ghost" size="sm" pendingText="Saving…">
+          <SubmitButton variant="ghost" pendingText="Saving…">
             No, it isn&apos;t
           </SubmitButton>
         </form>
@@ -1171,7 +1171,7 @@ export function DeletePostForm({ slug, postId }: { slug: string; postId: string 
   return (
     <form action={action} className="flex flex-col gap-2">
       <FormMessage>{state.error}</FormMessage>
-      <SubmitButton variant="danger" size="sm" pendingText="Deleting…" className="w-fit">
+      <SubmitButton variant="danger" pendingText="Deleting…" className="w-fit">
         Delete this post
       </SubmitButton>
     </form>

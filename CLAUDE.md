@@ -1223,6 +1223,15 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `<post_again>` as material) and `file_social_again_draft` files a draft
   (`again_of`; one open draft per post). Both only ever make drafts. Keep
   `tests/db/social-more-formats.test.ts` passing.
+  "Duplicate" (`duplicatePost`, on every post's page and in the calendar's
+  preview, any status, posts that went out included) files a new draft with
+  no day on it: as it is, or its pictures at 9:16 / 4:5 / 1:1 by rule
+  (`lib/social/reshape.ts`, no model: slides laid out again, a designed
+  picture from its own design, a photo filling the slide with `imageX` /
+  `imageY` to move it), a Story per picture. `file_social_post_copies` is
+  the only writer (`copy_of`, once per press); it reads the words, places
+  and accounts from the stored post and never changes it. A video keeps its
+  shape. Keep `tests/db/social-post-copies.test.ts` passing.
   Opening lines and grading (adapted from Blotato's ContentSkills, MIT;
   the notice is in `hooks.ts`): while the plan's `hooks` is on (the
   default), every caption prompt carries `openingGuide()` (kinds of

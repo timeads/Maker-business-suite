@@ -1,0 +1,197 @@
+{
+  "name": "Unwell systems",
+  "about": "Geometric patterns that follow rules, and move with the sound.",
+  "looks": "Moving geometry in a small set of colors, made by rules. One of three. Glow: many copies of a simple shape (dots, squares, flowers, leaves, stars and so on) in rows, rings, a fan or a spiral, with soft bands of color passing through the shapes and the space between them; rows may meet in hard seams on purpose, shapes are cropped by the edges, and a new pattern comes in behind a thin bright circle. Trace: one figure from an equation, drawn with hundreds of thin see-through threads, dots or hoops, that slowly turns and changes into another; its name, a short equation, a line of words, corner marks, three small sound bars and a wave line are drawn round it. The threads may look like a tangle while one figure changes into the next, and the picture is sometimes dark on light. Two sides: a board of small cells in two flat colors, with outlined pieces moving over it and thin bars between some of them, often cut into several tilted windows, and large blocky percent figures showing how much of the board each side has. It is stark, crowded and pixelated on purpose, and windows change every few seconds.",
+  "presets": [
+    {
+      "id": "lagoon",
+      "name": "Lagoon",
+      "film": {
+        "palette": "Lagoon",
+        "sound": 0,
+        "glow": {
+          "shape": "dot",
+          "layout": "brick",
+          "motion": "slide",
+          "size": 0.95,
+          "count": 0.06
+        },
+        "trace": {
+          "figure": "bell",
+          "line": "threads",
+          "turns": 0.3,
+          "petals": 0.35
+        },
+        "two": {
+          "rule": "crowd",
+          "cell": "square",
+          "piece": "circle"
+        }
+      }
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "film": {
+        "palette": "Ember",
+        "sound": 1,
+        "glow": {
+          "shape": "petal",
+          "layout": "rings",
+          "motion": "turn",
+          "size": 0.85,
+          "count": 0.2
+        },
+        "trace": {
+          "figure": "knot",
+          "line": "threads",
+          "turns": 0.1,
+          "petals": 0.1
+        },
+        "two": {
+          "rule": "chance",
+          "cell": "diamond",
+          "piece": "square"
+        }
+      }
+    },
+    {
+      "id": "meadow",
+      "name": "Meadow",
+      "film": {
+        "palette": "Meadow",
+        "sound": 0,
+        "glow": {
+          "shape": "leaf",
+          "layout": "spiral",
+          "motion": "turn",
+          "size": 0.85,
+          "count": 0.15
+        },
+        "trace": {
+          "figure": "rose",
+          "line": "hoops",
+          "turns": 0.3,
+          "petals": 0.6
+        },
+        "two": {
+          "rule": "triangles",
+          "cell": "square",
+          "piece": "triangle"
+        }
+      }
+    },
+    {
+      "id": "sherbet",
+      "name": "Sherbet",
+      "film": {
+        "palette": "Sherbet",
+        "sound": 1,
+        "glow": {
+          "shape": "any",
+          "layout": "grid",
+          "motion": "breathe",
+          "size": 0.9,
+          "count": 0.12
+        },
+        "trace": {
+          "figure": "wing",
+          "line": "threads",
+          "turns": 0.2,
+          "petals": 0.4
+        },
+        "two": {
+          "rule": "life",
+          "cell": "dot",
+          "piece": "hex"
+        }
+      }
+    },
+    {
+      "id": "copper",
+      "name": "Copper",
+      "film": {
+        "palette": "Copper",
+        "sound": 0,
+        "glow": {
+          "shape": "diamond",
+          "layout": "wave",
+          "motion": "ripple",
+          "size": 0.95,
+          "count": 0.3
+        },
+        "trace": {
+          "figure": "shell",
+          "line": "dots",
+          "turns": 0.7,
+          "petals": 0.3
+        },
+        "two": {
+          "rule": "sand",
+          "cell": "lined",
+          "piece": "square"
+        }
+      }
+    },
+    {
+      "id": "ink",
+      "name": "Ink",
+      "film": {
+        "palette": "Ink",
+        "sound": 1,
+        "glow": {
+          "shape": "hex",
+          "layout": "fan",
+          "motion": "orbit",
+          "size": 0.95,
+          "count": 0.45
+        },
+        "trace": {
+          "figure": "field",
+          "line": "threads",
+          "turns": 0.5,
+          "petals": 0.5
+        },
+        "two": {
+          "rule": "drift",
+          "cell": "hatch",
+          "piece": "square"
+        }
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "glow",
+      "name": "Glow",
+      "film": {
+        "system": "glow"
+      }
+    },
+    {
+      "id": "trace",
+      "name": "Trace",
+      "film": {
+        "system": "trace"
+      }
+    },
+    {
+      "id": "two",
+      "name": "Two sides",
+      "film": {
+        "system": "two"
+      }
+    }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "SYSTEMS_FILM",
+    "sampleRate": 44100,
+    "settings": {
+      "fps": 30,
+      "w": 1080,
+      "h": 1920,
+      "lift": 0.045
+    }
+  }
+}
