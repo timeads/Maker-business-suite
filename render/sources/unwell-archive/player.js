@@ -11,14 +11,19 @@ self.Player = () => {
   setInterval(() => { const ac = p.ac; if (!p.engine || !ac || ac.state !== 'running') return; if (at < ac.currentTime) { at = ac.currentTime + .03; ahead = Math.min(.7, ahead * 1.5); } for (let i = 0; i < 12 && at < ac.currentTime + ahead; i++) { const n = Math.round(ac.sampleRate * .04), [l, r] = p.engine.next(n), b = ac.createBuffer(2, n, ac.sampleRate), s = ac.createBufferSource(), own = nodes; b.copyToChannel(l, 0); b.copyToChannel(r, 1); s.buffer = b; s.connect(p.out); s.start(at); own.add(s); s.onended = () => own.delete(s); at += n / ac.sampleRate; } }, 25);
   return p;
 };
-/** The Record button: the canvas and whatever is playing, as one film. */
+/** How long a recording is so far: 0:07, 12:30, 1:02:05. */
+self.clockWords = s => { const n = Math.max(0, Math.floor(s)), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, two = x => String(x).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(n % 60)}` : `${m}:${two(n % 60)}`; };
+/** The Record button: the canvas and whatever is playing, as one film. The clock sits over the canvas, so it is seen and never filmed. */
 self.Recorder = ({ canvas, button, sound, name, say, hub }) => {
-  const type = self.MediaRecorder && ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); let mr = null;
-  const face = on => { button.textContent = on ? 'Stop' : 'Record'; button.setAttribute('aria-pressed', on); }, stop = () => { if (mr && mr.state !== 'inactive') mr.stop(); mr = null; face(false); };
+  const type = self.MediaRecorder && ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); let mr = null, from = 0, tick = 0;
+  const clock = Object.assign(document.createElement('div'), { className: 'recclock', hidden: true }), dot = document.createElement('i'), time = document.createElement('b'); clock.setAttribute('role', 'timer'); clock.setAttribute('aria-label', 'Length of the recording'); clock.append(dot, time);
+  clock.style.cssText = 'position:fixed;z-index:20;transform:translateX(-50%);align-items:center;gap:9px;padding:7px 14px 7px 12px;border-radius:99px;background:#0b0a16e6;color:#fff;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;pointer-events:none'; dot.style.cssText = 'width:11px;height:11px;border-radius:50%;background:#ff4d5e'; time.style.fontWeight = 700; document.body.append(clock);
+  const long = () => (performance.now() - from) / 1000, count = () => { const r = canvas.getBoundingClientRect(); time.textContent = clockWords(long()); clock.style.left = `${r.left + r.width / 2}px`; clock.style.top = `${Math.max(0, r.top) + 12}px`; };
+  const face = on => { button.textContent = on ? 'Stop' : 'Record'; button.setAttribute('aria-pressed', on); clearInterval(tick); clock.hidden = !on; clock.style.display = on ? 'flex' : 'none'; if (on) { from = performance.now(); count(); tick = setInterval(count, 200); } }, stop = () => { if (mr && mr.state !== 'inactive') { mr.ran = long(); mr.stop(); } mr = null; face(false); };
   button.onclick = () => {
     if (mr) return stop(); if (!type || !canvas.captureStream) return say('This browser can’t record. Try Chrome, Edge or Safari.');
     const bits = [], snd = sound()?.getAudioTracks() || []; mr = new MediaRecorder(new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...snd]), { mimeType: type, videoBitsPerSecond: 14e6 }); mr.ondataavailable = e => e.data.size && bits.push(e.data);
-    mr.onstop = async () => { const blob = new Blob(bits, { type: type.split(';')[0] }), url = URL.createObjectURL(blob); if (blob.size < 2000) return say('Nothing was recorded. Try again for a little longer.'); if (hub) return say('Your recording is in Takes.'); const a = document.createElement('a'); a.href = url; a.download = `${name()}.${type.includes('mp4') ? 'mp4' : 'webm'}`; a.click(); };
+    const me = mr; let length = ''; me.addEventListener('stop', () => { length = clockWords(me.ran ?? long()); if (mr === me) { mr = null; face(false); } }); mr.onstop = async () => { const blob = new Blob(bits, { type: type.split(';')[0] }), url = URL.createObjectURL(blob); if (blob.size < 2000) return say('Nothing was recorded. Try again for a little longer.'); if (hub) return say(`Your recording is in Takes. It’s ${length} long.`); const a = document.createElement('a'); a.href = url; a.download = `${name()}.${type.includes('mp4') ? 'mp4' : 'webm'}`; a.click(); };
     mr.start(1000); face(true);
   };
   return { stop, get on() { return !!mr; } };
