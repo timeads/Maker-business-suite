@@ -28,8 +28,14 @@ SOFTWARE.
 sources/unwell-frequencies carries IBM Plex Mono, Copyright 2017 IBM Corp.,
 under the SIL Open Font License 1.1 (ibm-plex-mono-LICENSE.txt beside it).
 
-sources/unwell-equations, sources/mega-binaural-loom and sources/unwell-blooms
-carry Familjen Grotesk,
+sources/unwell-equations, sources/mega-binaural-loom, sources/unwell-blooms and
+sources/unwell-archive carry Familjen Grotesk,
 Copyright 2021 The Familjen Grotesk Project Authors, and sources/unwell-equations
 carries Shrikhand, Copyright 2015 Jonny Pinhorn, both under the SIL Open Font
 License 1.1 (familjen-grotesk-LICENSE.txt and shrikhand-LICENSE.txt beside them).
+
+sources/unwell-archive also carries VT323, Copyright 2011 The VT323 Project
+Authors, under the SIL Open Font License 1.1 (vt323-LICENSE.txt beside it).
+Its pictures are from Smithsonian Open Access (https://www.si.edu/openaccess),
+each marked CC0 there; sources/unwell-archive/pictures.js lists every one with
+its title, maker, date, museum, number and a link to its record.

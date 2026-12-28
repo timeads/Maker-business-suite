@@ -1,5 +1,6 @@
 import { z } from "zod";
 import megaBinauralLoom from "../../../../render/sources/mega-binaural-loom/source.json";
+import unwellArchive from "../../../../render/sources/unwell-archive/source.json";
 import unwellBlooms from "../../../../render/sources/unwell-blooms/source.json";
 import unwellEquations from "../../../../render/sources/unwell-equations/source.json";
 import unwellFrequencies from "../../../../render/sources/unwell-frequencies/source.json";
@@ -28,6 +29,7 @@ export const VIDEO_SOURCES: readonly VideoSource[] = Object.entries({
   "unwell-equations": unwellEquations,
   "mega-binaural-loom": megaBinauralLoom,
   "unwell-blooms": unwellBlooms,
+  "unwell-archive": unwellArchive,
 }).map(([id, body]) => ({ id, ...sourceSchema.parse(body) }));
 
 export const VIDEO_SOURCES_KEY = "video_sources";

@@ -80,3 +80,28 @@ flowers and wave figures, in three files.
 - The words on the picture are only what the engine measured: florets open and
   the loudest pitches. "Shatters on hits" can only burst again once the last
   burst has settled, which keeps it within the flashing limit.
+
+## unwell-archive
+
+Made here: a picture engine that cuts up public domain museum pictures and moves
+them to sound, and a sound engine of thumps, clicks, tape and static.
+
+- `archive.js` draws, with the same `hear` and `draw` as the blooms' engine.
+  Everything on the picture is one flat piece (`put`). A look is one entry in
+  `LOOKS`, a part of the collage one entry in `PARTS`.
+- `signals.js` is the sound: plain arithmetic, a step at a time, so the same
+  seed gives the same sound in a film and live. A kind of sound is one entry in
+  `STYLES`, an effect one entry in `FX`.
+- `pictures/` and `pictures.js` are the library: 75 pictures from Smithsonian
+  Open Access, each marked CC0 there, most with the background taken away. The
+  words on the picture are only what the museum's record says. Left out on
+  purpose: sacred objects, and portraits of real people. At most 36 pictures are
+  used at once. To add one: its file, its line with the record's own words, and
+  `kind` `cut` (transparent background), `pattern` or `whole`.
+- `index.html` is the live page and the film; `signals.html` plays the sound
+  engine as an instrument and is never filmed. `player.js` and `look.css` are
+  what the two pages share. Inside the owner's artifact "Unwell studio" they are
+  the "Archive" and "Signals" tabs. A person can add their own pictures on the
+  live page: they stay in that browser and are never fetched from an address.
+- Nothing changes the whole picture more often than about every second and a
+  half, which keeps it within the flashing limit.
