@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Unwell signals</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* inside the studio, its bridge has to be in place before anything else runs; on its own there is none */
+try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="signals"><\/script>'); } catch (e) {}</script>
+<link rel="stylesheet" href="look.css">
+<style>:root{--bg:#ff6a2b;--ink:#1a0803}#pads button{flex:1 0 auto;font-weight:700}#about{margin:0;padding:8px 14px 0;font-weight:500}</style>
+</head><body>
+<main id="stage"><canvas id="cv" aria-label="The sound as it plays: low notes on the left, high on the right, newest at the bottom."></canvas>
+<section id="gate"><h1>Unwell signals</h1><p id="gp">Thumps, clicks, tape and static that write themselves. Pick a kind, turn the knobs, drop in effects.</p><div id="gb"><button id="go" class="hot">Play</button></div></section>
+<p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
+<div id="bar"><div id="kinds" class="tabs" role="group" aria-label="Kind of sound"></div><p id="about"></p>
+<div class="row" id="pads" role="group" aria-label="Effects"></div>
+<div class="knobs" id="more"></div>
+<div class="row"><button id="stop">Pause</button><button id="new">Write a new one</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide controls</button></div></div>
+<script src="signals.js"></script><script src="player.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), { STYLES, FX } = Signals, hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), START = { speed: 50, density: 70, drive: 30, dirt: 30, space: 25, tone: 80 };
+const S = { style: 'rumble', seed: 7, ...START }; try { const o = JSON.parse(localStorage.getItem('unwell-signals')); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (!STYLES[S.style]) S.style = 'rumble';
+const keep = () => { try { localStorage.setItem('unwell-signals', JSON.stringify(S)); } catch (e) {} }; let sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
+const P = Player(), cv = $('cv'), g = cv.getContext('2d'), knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100 }), playing = () => !!P.engine && P.ac?.state === 'running';
+const begin = () => P.play(Signals({ style: S.style, seed: S.seed, rate: P.ac.sampleRate, knobs: knobs() })), rec = Recorder({ canvas: cv, button: $('rec'), sound: () => P.stream(), name: () => `unwell-signals-${S.style}`, say, hub });
+const face = () => { for (const x of $('kinds').children) x.setAttribute('aria-pressed', x.dataset.k === S.style); $('about').textContent = STYLES[S.style].about; };
+$('go').onclick = () => { $('gate').hidden = true; P.wake(); if (!P.engine) begin(); }; $('stop').onclick = () => { rec.stop(); P.ac?.suspend(); hold(false); $('gate').hidden = false; $('go').focus(); };
+$('new').onclick = () => { S.seed = 1 + Math.floor(Math.random() * 1e9); keep(); hold(false); if (P.engine) begin(); };
+for (const k in STYLES) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = STYLES[k].name; x.onclick = () => { S.style = k; keep(); face(); P.engine?.style(k); }; $('kinds').append(x); }
+for (const k in FX) { const x = document.createElement('button'); x.textContent = FX[k].name; x.onclick = () => (playing() ? P.engine.fx(k) : say('Press Play first.')); $('pads').append(x); }
+const hb = document.createElement('button'); hb.textContent = 'Stutter'; hb.setAttribute('aria-pressed', false); const hold = on => { hb.setAttribute('aria-pressed', !!(on && P.engine)); P.engine?.hold(on); }; hb.onclick = () => hold(hb.getAttribute('aria-pressed') !== 'true'); $('pads').append(hb);
+for (const [k, t] of [['speed', 'Speed'], ['density', 'Busyness'], ['drive', 'Drive'], ['dirt', 'Dirt'], ['space', 'Room'], ['tone', 'Brightness']]) { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.id = 's-' + k; i.min = 0; i.max = 100; i.value = S[k]; i.oninput = () => { S[k] = +i.value; if (P.engine) Object.assign(P.engine.knobs, knobs()); keep(); }; i.ondblclick = () => { i.value = START[k]; i.oninput(); }; l.append(t, i); $('more').append(l); }
+const bare = on => { document.body.classList.toggle('bare', on); $('bar').hidden = on; $('show').hidden = !on; (on ? $('show') : $('hide')).focus({ preventScroll: true }); if (on) setTimeout(() => $('show').style.opacity = .25, 1500); else $('show').style.opacity = 1; }; $('hide').onclick = () => bare(true); $('show').onclick = () => bare(false);
+addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|BUTTON/.test(e.target.tagName)) return; const f = Object.keys(FX)[+e.key - 1]; if (f && playing()) P.engine.fx(f); else if (e.key === ' ') { e.preventDefault(); playing() ? $('stop').click() : $('go').click(); } else if (e.key === 'Escape' || e.key === 'h') bare(!$('bar').hidden); });
+
+/* ---------- the picture: a strip of paper the sound burns itself into, a line at a time ---------- */
+const paper = document.createElement('canvas'), pg = paper.getContext('2d'), BINS = 220, bins = new Float32Array(2048), wave = new Float32Array(4096), wr = new Float32Array(4096), line = pg.createImageData(BINS, 1); paper.width = BINS; paper.height = 260; let pic = null, inks = ['#ff6a2b', '#1a0803'], tint = document.createElement('canvas');
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+/* a picture handed over by the studio: behind the paper, showing through the marks, or on its own */
+self.setPicture = p => { pic = p; inks = p?.ink ? [p.ink[0], p.ink[3]] : ['#ff6a2b', '#1a0803']; hub?.tint?.('signals', [inks[0], inks[1], inks[0]]); const s = document.documentElement.style; s.setProperty('--bg', inks[0]); s.setProperty('--ink', inks[1]); };
+function size() { if (rec.on) return; const r = $('stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2e6 / Math.max(1, r.width * r.height))); cv.width = Math.max(2, Math.round(r.width * k / 2) * 2); cv.height = Math.max(2, Math.round(r.height * k / 2) * 2); } new ResizeObserver(size).observe($('stage')); size();
+/* the picture in bands, each pushed sideways by the sound at that height */
+function lay(to, w, h, alpha) { const side = Math.max(w, h * pic.ia) / pic.rep, tall = side / pic.ia, n = 64, push = w * .12 * pic.move; to.globalAlpha = alpha; for (let i = 0; i < n; i++) { const y = i * h / n, d = playing() ? wave[(i * 61) % 4096] * push : 0, v = (y / tall) % 1, sh = Math.min(1 - v, h / n / tall), x0 = (w - side) / 2 % side; for (let x = x0 - side * Math.ceil((x0 + push) / side); x < w + push; x += side) { to.drawImage(pic.src, 0, v * pic.src.height, pic.src.width, Math.max(1, sh * pic.src.height), x + d, y, side + 1, h / n + 1); if (sh * tall < h / n - .5) to.drawImage(pic.src, 0, 0, pic.src.width, Math.max(1, (h / n / tall - sh) * pic.src.height), x + d, y + sh * tall, side + 1, h / n - sh * tall + 1); } } to.globalAlpha = 1; }
+let due = 0; const loop = ms => {
+  requestAnimationFrame(loop); const w = cv.width, h = cv.height, on = playing(); if (on && ms > due) { due = ms + 30; P.read(wave, wr); P.taps[0].getFloatFrequencyData(bins); const hz = P.ac.sampleRate / 4096, d = line.data, c = rgb(inks[1]); for (let i = 0; i < BINS; i++) { const f = 28 * (9000 / 28) ** (i / BINS), f2 = 28 * (9000 / 28) ** ((i + 1) / BINS); let m = -140; for (let b = Math.floor(f / hz); b <= Math.max(Math.floor(f / hz), f2 / hz); b++) m = Math.max(m, bins[b]); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255 * Math.min(1, Math.max(0, (m + 70 + i * .1) / 46)) ** 1.7; } pg.globalCompositeOperation = 'copy'; pg.drawImage(paper, 0, -1); pg.globalCompositeOperation = 'source-over'; pg.putImageData(line, 0, paper.height - 1); }
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = inks[0]; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = false; const mode = pic ? pic.mode : -1; if (mode === 0 || mode === 2) lay(g, w, h, pic.on);
+  if (mode === 1) { tint.width = w; tint.height = h; const t = tint.getContext('2d'); t.imageSmoothingEnabled = false; t.drawImage(paper, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; lay(t, w, h, pic.on); g.drawImage(tint, 0, 0); } else if (mode !== 2) g.drawImage(paper, 0, 0, w, h);
+};
+requestAnimationFrame(loop); face(); document.addEventListener('visibilitychange', () => { if (!P.ac) return; if (document.hidden) { P._on = P.ac.state === 'running'; rec.stop(); P.ac.suspend(); } else if ($('gate').hidden) P.ac.resume(); });
+self.signals = P;
+}
+</script></body></html>

@@ -80,3 +80,58 @@ flowers and wave figures, in three files.
 - The words on the picture are only what the engine measured: florets open and
   the loudest pitches. "Shatters on hits" can only burst again once the last
   burst has settled, which keeps it within the flashing limit.
+
+## unwell-archive
+
+Made here: a picture engine that cuts up public domain museum pictures and moves
+them to sound, and a sound engine of thumps, clicks, tape and static.
+
+- `archive.js` draws, with the same `hear` and `draw` as the blooms' engine.
+  Everything on the picture is one flat piece (`put`). A look is one entry in
+  `LOOKS`, a part of the collage one entry in `PARTS`.
+- `signals.js` is the sound: plain arithmetic, a step at a time, so the same
+  seed gives the same sound in a film and live. A kind of sound is one entry in
+  `STYLES`, an effect one entry in `FX`.
+- `pictures/` and `pictures.js` are the library: 75 pictures from Smithsonian
+  Open Access, each marked CC0 there, most with the background taken away. The
+  words on the picture are only what the museum's record says. Left out on
+  purpose: sacred objects, and portraits of real people. At most 36 pictures are
+  used at once. To add one: its file, its line with the record's own words, and
+  `kind` `cut` (transparent background), `pattern` or `whole`.
+- `index.html` is the live page and the film; `signals.html` plays the sound
+  engine as an instrument and is never filmed. `player.js` and `look.css` are
+  what the two pages share. Inside the owner's artifact "Unwell studio" they are
+  the "Archive" and "Signals" tabs. A person can add their own pictures on the
+  live page: they stay in that browser and are never fetched from an address.
+- Nothing changes the whole picture more often than about every second and a
+  half, which keeps it within the flashing limit.
+- The render service has no graphics card, and hundreds of pieces lie on top of
+  each other, so `draw` goes over them twice: solid parts from the front, so
+  what they hide is never worked out, then soft edges from the back. Cut-outs
+  are drawn as 8 × 8 squares with the empty ones left out, and `inner` in
+  `source.json` draws the pictures at 80% before the last pass. Time a full-size
+  30-second Collage after changing any of it: a film has 15 minutes.
+- Seven looks. Print and Bits draw with grains made once at the start (`grains`:
+  worms, flowing lines, dots); Fault breaks windows of a picture along rows that
+  slip (`torn` in the shader); Negative turns pieces of a picture round, a bar
+  or two at a time, because flicking the whole picture would be a strobe. What a look sets is in its `next`, so each one is
+  a set of rules over whatever pictures it is given, never one fixed scene.
+- `ear.js` (what a picture hears), `signals.js`, `player.js` and `look.css` are
+  also used by `unwell-systems`, which loads them from this folder.
+
+## unwell-systems
+
+Made here: geometric patterns that follow rules, with no pictures.
+
+- `engine.js` holds three systems. Glow sets a shape, a layout and a motion
+  against each other and passes colors through them. Trace draws figures from
+  equations with threads, dots or hoops, and turns one into another. Two sides
+  is a board of cells under a rule (`RULES`) with pieces moving over it: low
+  sounds push for one side, high sounds for the other, and the percent on the
+  picture is counted from the board.
+- `SYSTEMS` is the one list of choices and knobs. The page builds its controls
+  from it, Shuffle picks from it, and a preset in `source.json` sets any of it by
+  name (a knob is a number from 0 to 1). A new shape, figure or rule is its name
+  there and one line in the shader (or in `RULES`) in the same place.
+- When filmed, one choice changes at a time, on a hit, never sooner than a
+  system's `every` seconds, which keeps it within the flashing limit.
