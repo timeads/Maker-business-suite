@@ -27,6 +27,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "playwright-report/**",
     ".claude/worktrees/**",
+    // Other people's libraries, kept as they came.
+    "render/studio/loom/lame.min.js",
+    "render/studio/apps/mp4-muxer.js",
   ]),
 ]);
 

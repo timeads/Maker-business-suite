@@ -313,6 +313,10 @@ describe("buildNav: each tool's menu", () => {
       "Workshops & dates",
     );
     expect(placeName(tool(tools, "social"), at("social/setup"))).toBe("Set up");
+    // Places only where a video app is switched on.
+    const filming = tool(buildNav(viewer({ videoSources: true, studio: true })), "social");
+    expect(labels(filming)).toEqual(expect.arrayContaining(["Videos", "Studio"]));
+    expect(placeName(filming, at("social/studio"))).toBe("Studio");
     // The list and its campaigns light their own rows, not "Emails".
     expect(placeName(tool(tools, "social"), at("social/emails"))).toBe("Emails");
     expect(placeName(tool(tools, "social"), at("social/emails/list"))).toBe("Your list");

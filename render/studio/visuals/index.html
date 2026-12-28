@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<script src="../bridge.js" data-app="visuals"></script>
+<title>Unwell visuals</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#141414;--pop:#ff6fae;--line:#141414;--soft:#ececea}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:500 16px/1.35 "Familjen Grotesk","Trebuchet MS",sans-serif;overflow:hidden;overscroll-behavior:none;display:grid;grid-template:"art side" minmax(0,1fr)/minmax(0,1fr) 400px}
+h2{margin:0;font-size:19px;line-height:1.15}p{margin:0}
+button,select,.btn{font:700 15px/1.1 "Familjen Grotesk","Trebuchet MS",sans-serif;color:inherit;background:#fff;border:2px solid var(--ink);border-radius:0;min-height:44px;padding:4px 12px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button[aria-pressed=true]{background:var(--ink);color:#fff}button.go{background:var(--pop)}button:disabled{opacity:.4;cursor:default}
+:focus-visible,.btn:focus-within{outline:3px solid #2b59ff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#art{grid-area:art;background:var(--soft);display:flex;flex-direction:column}
+#hold{flex:1;min-height:0;display:grid;place-items:center;padding:20px;position:relative}
+#cv{display:block;max-width:100%;max-height:100%;touch-action:none}
+#cv.paint{cursor:crosshair}#cv:not(.paint){touch-action:auto}
+#tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 16px;justify-content:center}
+#brush{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:0 16px 12px}
+#side{grid-area:side;border-left:2px solid var(--ink);display:flex;flex-direction:column;min-height:0}
+#scroll{flex:1;overflow-y:auto;overscroll-behavior:contain}
+section{padding:14px 16px 16px;border-bottom:2px solid var(--ink)}section h2{margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:14px;padding:4px 10px}
+#kinds{padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:6px}
+#sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;padding:12px 16px 16px;border-bottom:2px solid var(--ink);align-items:start}
+#sets button{display:block;padding:0;border:0;min-height:0;font-size:13px;font-weight:600;line-height:1.15;text-align:left}#sets canvas{display:block;width:100%;aspect-ratio:1;margin-bottom:4px;outline:2px solid transparent;outline-offset:2px}#sets button[aria-pressed=true]{background:none;color:inherit}#sets button[aria-pressed=true] canvas{outline:4px solid var(--pop)}
+.row{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:10px;min-height:44px}.row output{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.lab{margin:10px 0 6px;font-weight:700}
+input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--ink)}input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border-radius:50%;background:var(--pop);border:2px solid var(--ink);margin-top:-10px}
+input[type=range]::-moz-range-track{height:4px;background:var(--ink)}input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--pop);border:2px solid var(--ink)}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.sw input{appearance:none;width:100%;height:48px;padding:0;border:2px solid var(--ink);background:none;cursor:pointer}.sw input::-webkit-color-swatch-wrapper{padding:0}.sw input::-webkit-color-swatch{border:0}.sw input::-moz-color-swatch{border:0}
+#pals{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}#pals button{display:block;padding:0;border:0;font-size:13px;font-weight:600;text-align:left;min-height:44px}#pals i{display:flex;height:26px;margin-bottom:3px}#pals u{flex:1}
+#dabs{display:flex;gap:4px}#dabs button{width:44px;padding:0}#dabs button[aria-pressed=true]{outline:4px solid var(--pop);outline-offset:0}
+#saved{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}#saved div{position:relative}#saved canvas{display:block;width:100%;height:92px;object-fit:contain;background:var(--soft)}#saved button{padding:0;border:0;width:100%;font-size:13px;min-height:36px}
+#bar{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;padding:12px 16px;border-top:2px solid var(--ink);margin-top:-2px;background:#fff}
+#send{position:fixed;inset:0;z-index:5;background:#141414cc;display:grid;place-items:center;padding:16px;overflow:auto}
+#send>div{background:#fff;width:min(440px,100%);padding:18px 16px;display:grid;gap:10px}#send .to{justify-content:space-between;border:0;min-height:56px;font-size:17px;padding:4px 16px}
+#say{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;font-weight:600;z-index:6;width:max-content;max-width:calc(100% - 32px)}
+#drop{position:absolute;inset:20px;display:grid;place-items:center;align-content:center;gap:12px;text-align:center;background:#fff;border:2px dashed var(--ink);padding:16px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+@media(max-width:799px){body{grid-template:"art" auto "side" minmax(0,1fr)/minmax(0,1fr)}#side{border-left:0;border-top:2px solid var(--ink)}#hold{padding:10px;height:38vh;flex:none}#tools{padding:0 10px 10px;gap:6px;flex-wrap:nowrap}#tools button{flex:auto;padding:4px 8px;font-size:14px}#brush{padding:0 10px 8px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}#brush button,#dabs{flex:none}#brush>button{padding:4px 9px;font-size:14px}#dabs button{width:36px}
+#kinds{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#kinds button{flex:none}#sets{display:flex;align-items:flex-start;overflow-x:auto;scrollbar-width:none}#sets button{flex:none;width:84px}#bar{padding:10px 12px}}
+@media(max-height:480px) and (max-width:999px){body{grid-template:"art side" minmax(0,1fr)/minmax(0,1fr) minmax(300px,46%)}#side{border-top:0;border-left:2px solid var(--ink)}#hold{height:auto;flex:1;padding:8px}}
+</style></head><body>
+<main id="art"><div id="hold"><canvas id="cv" aria-label="Your picture"></canvas><div id="drop" hidden><p>Choose a photo or picture to work from. It stays on this device.</p><label class="btn">Choose a photo<input type="file" id="file1" accept="image/*"></label></div></div>
+<div id="brush" hidden><div id="dabs" role="group" aria-label="Paint color"></div><button id="each" aria-pressed="false">Every match</button><button id="clean">Clear</button></div>
+<div id="tools"><button id="roll" class="go">Surprise me</button><button id="paint" aria-pressed="false">Paint</button><button id="undo">Undo</button><button id="redo">Redo</button></div></main>
+<aside id="side"><div id="scroll">
+<div id="kinds" role="group" aria-label="Kind of picture"></div><div id="sets" role="group" aria-label="Design"></div>
+<section id="pat"><h2>Pattern</h2><div id="sliders"></div><div id="arrs"><p class="lab">Block layout</p><div class="chips" data-k="arr"></div></div><div id="syms"><p class="lab">Symmetry</p><div class="chips" data-k="sym"></div></div><p class="lab">Picture shape</p><div class="chips" data-k="shape"></div><p style="margin-top:12px"><label class="btn" id="swap" hidden>Use a different photo<input type="file" id="file2" accept="image/*"></label></p></section>
+<section><h2>Colors</h2><div class="sw" id="sw"></div><div class="chips" style="margin-top:10px"><button id="mixc">Shuffle colors</button><label class="btn">Colors from a photo<input type="file" id="file3" accept="image/*"></label></div><div id="pals"></div></section>
+<section><h2>Finish</h2><div class="chips" data-k="fin"></div><div id="fas"></div></section>
+<section><h2>Saved pictures</h2><p id="nos">Nothing saved yet.</p><div id="saved"></div></section>
+<section style="border:0"><h2>Download</h2><div class="chips"><button id="png">PNG, print size</button><button id="svg">SVG for editing</button></div></section>
+</div><div id="bar"><button id="keep">Save</button><button id="to" class="go">Send to a sound app</button></div></aside>
+<div id="send" role="dialog" aria-modal="true" aria-labelledby="sh" hidden><div><h2 id="sh">Send this picture to</h2><div id="tos" style="display:grid;gap:8px"></div><button id="all">All four</button><button id="shut">Done</button></div></div>
+<p id="say" role="status" hidden></p>
+<script src="engine.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), P = Pictures, hub = (() => { try { return parent !== self ? parent.hub : null; } catch (e) { return null; } })(), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const { floor, round, min, max, random } = Math, pick = a => a[floor(random() * a.length)];
+let R = P.fresh(), art = null, img = null, imgId = null, hist = [], hi = -1, brush = 1, each = false, painting = false, dirty = 0; R.pal = [...P.PALETTES.Memphis]; R.set = 'Sampler'; R.seed = 21; R.mix = 60;
+let sayT; const say = (t, ms = 2600) => { $('say').textContent = t; $('say').hidden = false; clearTimeout(sayT); sayT = setTimeout(() => $('say').hidden = true, ms); };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+/* ---------- drawing ---------- */
+const cv = $('cv'), box = () => { const h = $('hold'), s = getComputedStyle(h), w = h.clientWidth - parseFloat(s.paddingLeft) * 2, t = h.clientHeight - parseFloat(s.paddingTop) * 2, a = P.SHAPES[R.shape]; const W = min(w, t * a); return [max(40, W), max(40, W / a)]; };
+function render() { const [w, h] = box(), d = min(devicePixelRatio || 1, 2, 1600 / max(w, h)); cv.style.width = w + 'px'; cv.style.height = h + 'px'; art = P.draw(cv, R, photo(), round(w * d), round(h * d)); $('drop').hidden = !(R.kind === 'photo' && !photo()); cv.style.visibility = $('drop').hidden ? '' : 'hidden'; }
+const photo = () => R.photo && imgId === R.photo ? img : null;
+const redraw = () => { if (!dirty) dirty = requestAnimationFrame(() => { dirty = 0; render(); }); };
+function commit() { const s = JSON.stringify(R); if (hist[hi] === s) return; hist = hist.slice(max(0, hi - 60), hi + 1); hist.push(s); hi = hist.length - 1; store.set('unwell-visuals', R); $('undo').disabled = hi < 1; $('redo').disabled = true; }
+async function travel(d) { if (!hist[hi + d]) return; hi += d; R = JSON.parse(hist[hi]); await need(); panel(); redraw(); store.set('unwell-visuals', R); $('undo').disabled = hi < 1; $('redo').disabled = hi >= hist.length - 1; }
+const change = (o, keepPaint) => { Object.assign(R, o); if (!keepPaint) R.paint = {}; commit(); panel(); redraw(); };
+
+/* ---------- the panel ---------- */
+const CH = { arr: { straight: 'Straight', alternate: 'Turned', random: 'Random', rings: 'Rings' }, sym: { none: 'None', mirror: 'Mirror', four: 'Four-way', turn: 'Rotate' }, shape: { square: 'Square', tall: 'Tall', wide: 'Wide' }, fin: P.FINISH };
+for (const e of document.querySelectorAll('[data-k]')) { const k = e.dataset.k; e.innerHTML = Object.entries(CH[k]).map(([v, n]) => `<button data-v="${v}">${n}</button>`).join(''); e.onclick = q => { const v = q.target.dataset.v; if (v) change({ [k]: v }, k === 'fin'); }; }
+$('kinds').innerHTML = Object.entries(P.KINDS).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('');
+$('kinds').onclick = e => { const k = e.target.dataset.v; if (!k || k === R.kind) return; const K = P.KINDS[k]; change({ kind: k, set: k === 'photo' ? 'Quilt patches' : K.set[0], n: K.n, photo: imgId || undefined }); };
+$('sets').onclick = e => { const b = e.target.closest('button'); if (b) change({ set: b.dataset.v }); };
+const slide = (id, k, name, a, b, soft) => `<div class="row"><label for="r-${id}">${name}</label><input type="range" id="r-${id}" data-s="${k}" data-soft="${soft ? 1 : ''}" min="${a}" max="${b}" value="${R[k]}"><output>${R[k]}</output></div>`;
+document.addEventListener('input', e => { const k = e.target.dataset.s; if (!k) return; R[k] = +e.target.value; e.target.nextElementSibling.value = R[k]; if (!e.target.dataset.soft) R.paint = {}; redraw(); });
+document.addEventListener('change', e => { if (e.target.dataset.s) { commit(); thumbs(); } });
+$('sw').innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<input type="color" id="c${i}" aria-label="${i ? 'Color ' + i : 'Background color'}">`).join('');
+$('sw').oninput = e => { R.pal[+e.target.id[1]] = e.target.value; redraw(); }; $('sw').onchange = () => { commit(); panel(); };
+$('pals').innerHTML = Object.entries(P.PALETTES).map(([n, c]) => `<button data-v="${n}"><i>${c.map(x => `<u style="background:${x}"></u>`).join('')}</i>${n}</button>`).join('');
+$('pals').onclick = e => { const b = e.target.closest('button'); if (b) change({ pal: [...P.PALETTES[b.dataset.v]] }, true); };
+$('mixc').onclick = () => { const p = [...R.pal]; for (let i = 5; i > 0; i--) { const j = floor(random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } change({ pal: p }, true); };
+let built = '', key = '';
+function panel() {
+  const K = P.KINDS[R.kind], id = R.kind; for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.dataset.v === R.kind);
+  if (built !== id) { built = id; $('sliders').innerHTML = slide('n', 'n', R.kind === 'photo' ? 'Detail' : 'How many', 2, R.kind === 'photo' ? 24 : 16) + (K.mix ? slide('mix', 'mix', K.mix, 0, 100) : '') + (K.wt ? slide('wt', 'wt', K.wt, 0, 100) : ''); $('fas').innerHTML = slide('fa', 'fa', 'Strength', 0, 100, 1); $('sets').innerHTML = K.set.map(s => `<button data-v="${esc(s)}"><canvas width="164" height="164"></canvas>${esc(s)}</button>`).join(''); key = ''; }
+  for (const i of document.querySelectorAll('[data-s]')) { i.value = R[i.dataset.s]; i.nextElementSibling.value = R[i.dataset.s]; }
+  for (const b of $('sets').children) b.setAttribute('aria-pressed', b.dataset.v === R.set);
+  for (const e of document.querySelectorAll('[data-k]')) for (const b of e.children) b.setAttribute('aria-pressed', R[e.dataset.k] === b.dataset.v);
+  $('arrs').hidden = !K.arr || ['Hexagon garden', 'Wedding ring', 'Crazy patch'].includes(R.set); $('syms').hidden = !K.sym; $('fas').hidden = R.fin === 'flat'; $('swap').hidden = R.kind !== 'photo' || !photo();
+  R.pal.forEach((c, i) => $('c' + i).value = c); $('dabs').innerHTML = R.pal.map((c, i) => `<button data-i="${i}" style="background:${c}" aria-label="Paint with color ${i + 1}" aria-pressed="${i === brush}"></button>`).join('');
+  $('each').setAttribute('aria-pressed', each); $('paint').disabled = R.kind === 'photo' && (R.set === 'As it is' || !photo()); if ($('paint').disabled && painting) setPaint(false); thumbs();
+}
+let thumbT; function thumbs() { const k = JSON.stringify([R.kind, R.pal, R.seed, R.kind === 'photo' ? imgId : 0]); if (k === key) return; key = k; clearTimeout(thumbT); const q = [...$('sets').children]; const go = () => { const b = q.shift(); if (!b || key !== k) return; const K = P.KINDS[R.kind]; P.draw(b.firstChild, P.fix({ ...R, set: b.dataset.v, shape: 'square', n: R.kind === 'photo' ? 10 : max(2, K.n - 2), fin: 'flat', sym: 'none', paint: {} }), photo(), 164, 164); thumbT = setTimeout(go, 0); }; go(); }
+
+/* ---------- buttons ---------- */
+$('roll').onclick = () => { const kinds = ['quilt', 'iso', 'rug', 'weave', 'op', 'shapes'], k = R.kind === 'photo' ? 'photo' : random() < .55 ? R.kind : pick(kinds), K = P.KINDS[k]; change({ kind: k, set: k === 'photo' ? pick(K.set.slice(1)) : pick(K.set), n: k === 'photo' ? 8 + floor(random() * 14) : max(2, K.n - 2 + floor(random() * 6)), mix: floor(random() * 100), wt: 15 + floor(random() * 75), sym: K.sym ? pick(['none', 'none', 'mirror', 'four', 'turn']) : 'none', arr: pick(['straight', 'alternate', 'random', 'rings']), seed: floor(random() * 1e6), pal: random() < .7 ? [...pick(Object.values(P.PALETTES))] : R.pal, fin: random() < .6 ? 'flat' : pick(Object.keys(P.FINISH)) }); };
+$('undo').onclick = () => travel(-1); $('redo').onclick = () => travel(1);
+const setPaint = on => { painting = on; $('paint').setAttribute('aria-pressed', on); $('brush').hidden = !on; cv.classList.toggle('paint', on); redraw(); }; $('paint').onclick = () => { setPaint(!painting); if (painting) say('Pick a color, then tap any piece.'); };
+$('dabs').onclick = e => { if (e.target.dataset.i) { brush = +e.target.dataset.i; panel(); } }; $('each').onclick = () => { each = !each; panel(); say(each ? 'Now one tap colors every matching piece.' : 'Now one tap colors one piece.'); }; $('clean').onclick = () => change({ paint: {} });
+let last = null; const dab = e => { const r = cv.getBoundingClientRect(), s = P.hit(art, (e.clientX - r.left) / r.width * art.w, (e.clientY - r.top) / r.height * art.h); if (!s) return; const k = each && s.m ? 'm' + s.m : 'i' + s.k; if (k === last) return; last = k; if (each) for (const q of art.shapes) if (q.m === s.m) delete R.paint['i' + q.k]; if (Object.keys(R.paint).length < 3900) R.paint[k] = brush; redraw(); };
+cv.onpointerdown = e => { if (!painting) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); last = null; dab(e); }; cv.onpointermove = e => { if (painting && cv.hasPointerCapture(e.pointerId)) dab(e); }; cv.onpointerup = cv.onpointercancel = () => { if (painting) commit(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('send').hidden) $('shut').click(); else if (painting) setPaint(false); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); travel(e.shiftKey ? 1 : -1); } });
+
+/* ---------- photos ---------- */
+async function take(file) { try { const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = min(1, 1600 / max(b.width, b.height)), c = document.createElement('canvas'); c.width = max(1, round(b.width * k)); c.height = max(1, round(b.height * k)); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c; } catch (e) { say('That file couldn’t be opened as a picture. Try a JPEG or PNG.', 5000); return null; } }
+const newPhoto = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const c = await take(f); if (!c) return; img = c; imgId = 'p' + Date.now().toString(36); hub?.photos?.put(imgId, c); const pal = P.colours(c); built = ''; change({ photo: imgId, ...(pal ? { pal } : {}) }); };
+$('file1').onchange = $('file2').onchange = newPhoto; $('file3').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; const c = f && await take(f), pal = c && P.colours(c); if (pal) change({ pal }, true); };
+async function need() { if (R.kind === 'photo' && R.photo && R.photo !== imgId) { const c = await hub?.photos?.get(R.photo).catch(() => null); if (c) { img = c; imgId = R.photo; } } }
+
+/* ---------- saving, sending, downloading ---------- */
+const lib = hub?.library, mine = []; let localSaved = [];
+function gallery(list) { $('nos').hidden = !!list.length; const el = $('saved'); for (const d of [...el.children]) if (!list.some(x => x.id === d.dataset.id)) d.remove(); list.forEach((x, i) => { if (el.querySelector(`[data-id="${CSS.escape(x.id)}"]`)) return; const d = document.createElement('div'); d.dataset.id = x.id; d.innerHTML = '<button aria-label="Open this picture"><canvas></canvas></button><button>Delete</button>'; el.insertBefore(d, el.children[i] || null); (async () => { const q = P.fix(x.r), im = q.photo && q.kind === 'photo' ? await hub?.photos?.get(q.photo).catch(() => null) : null, a = P.SHAPES[q.shape]; P.draw(d.querySelector('canvas'), q, im, round(180 * min(1, a)), round(180 * min(1, 1 / a))); })(); }); }
+$('saved').onclick = async e => { const d = e.target.closest('[data-id]'), b = e.target.closest('button'); if (!b) return; const list = lib ? lib.list() : localSaved, x = list.find(z => z.id === d.dataset.id); if (!x) return; if (b.textContent === 'Delete') { b.textContent = 'Really?'; setTimeout(() => b.textContent = 'Delete', 2500); return; } if (b.textContent === 'Really?') { if (lib) lib.remove(x.id); else { localSaved = localSaved.filter(z => z !== x); gallery(localSaved); } return; } R = P.fix(x.r); await need(); built = ''; commit(); panel(); redraw(); if (R.kind === 'photo' && !photo()) say('This one was made from a photo on another device.', 5000); $('scroll').scrollTo({ top: 0 }); };
+$('keep').onclick = () => { if (R.kind === 'photo' && !photo()) return say('Choose a photo first.'); const r = JSON.parse(JSON.stringify(R)); if (lib) lib.save(r); else { localSaved.unshift({ id: 'l' + Date.now(), r }); gallery(localSaved); } say('Saved.'); }; lib?.watch(gallery);
+const big = n => { const a = P.SHAPES[R.shape], c = document.createElement('canvas'); P.draw(c, R, photo(), round(a >= 1 ? n : n * a), round(a >= 1 ? n / a : n)); return c; };
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `unwell-${R.set.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+const down = async (name, data) => { try { const d = await (hub ? hub.use('downloads') : self.claude?.use?.('downloads')); if (!d) return say('This view can’t save files. Open the page in a browser, signed in to Claude.', 5000); await d.save({ filename: name, data }); say('Saved to your device.'); } catch (e) { say({ declined: 'Not saved.', too_large: 'That file is too big for this app. Try it in a browser.', rate_limited: 'One at a time. Wait a moment, then try again.' }[e && e.code] || 'That didn’t save. Try once more.', 5000); } };
+const ok = () => R.kind !== 'photo' || photo() ? true : (say('Choose a photo first.'), false);
+$('png').onclick = () => ok() && big(3000).toBlob(b => down(stamp() + '.png', b), 'image/png'); $('svg').onclick = () => { if (!ok()) return; if (R.kind === 'photo' && R.set === 'As it is') return say('Pick one of the redrawn versions first. A plain photo has no shapes to edit.', 5000); down(stamp() + '.svg', new Blob([P.svg(R, photo())], { type: 'image/svg+xml' })); };
+const apps = hub?.sounds || []; $('tos').innerHTML = apps.map(a => `<button class="to" data-id="${a.id}" style="background:${a.c[0]};color:${a.c[1]}"><span>${esc(a.name)}</span><span></span></button>`).join(''); if (!apps.length) $('to').hidden = true;
+$('to').onclick = () => { if (!ok()) return; $('send').hidden = false; for (const b of $('tos').children) { b.lastChild.textContent = 'Send'; b.dataset.done = ''; } $('all').hidden = false; $('tos').firstChild.focus(); };
+const post = ids => { hub.sendPicture(ids, { canvas: big(hub.texture), tile: !!art.tile, name: R.set, recipe: JSON.parse(JSON.stringify(R)) }); for (const b of $('tos').children) if (ids.includes(b.dataset.id)) { b.lastChild.textContent = 'Sent. Open it'; b.dataset.done = 1; } };
+$('tos').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.done) { $('send').hidden = true; hub.go(b.dataset.id); } else post([b.dataset.id]); }; $('all').onclick = () => { post(apps.map(a => a.id)); $('all').hidden = true; }; $('shut').onclick = () => { $('send').hidden = true; $('to').focus(); }; $('send').onclick = e => { if (e.target === $('send')) $('shut').click(); };
+
+/* ---------- go ---------- */
+new ResizeObserver(redraw).observe($('hold'));
+(async () => { const s = store.get('unwell-visuals'); if (s) R = P.fix(s); await need(); commit(); panel(); render(); })();
+}
+</script></body></html>

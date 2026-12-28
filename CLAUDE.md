@@ -1300,6 +1300,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `reel/learning-notes.ts`). TikTok's numbers (`social/tiktok-stats.ts`) only
   for logins with `video.list`, asked for only with `TIKTOK_VIDEO_STATS=true`.
   Keep `tests/db/social-learner.test.ts` and `reel/learn.test.ts` passing.
+  The studio (docs/social-studio.md; Social → Studio, only with one of its
+  apps on): `render/studio` plus `render/sources`, served by
+  `/w/<slug>/studio/…` (`studio-files.ts`: listed kinds of file only, under
+  `STUDIO_POLICY`, no outside scripts). A recording goes to Assets only on a
+  person's "Send to Assets", through `startUpload` / `finishUpload`. Keep
+  `studio-files.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure
