@@ -35,6 +35,39 @@ describe("the sources", () => {
     }
   });
 
+  it("have a stage whose files are all here, and that asks nobody else for anything", () => {
+    const dir = sources["unwell-archive"].dir;
+    const page = readFileSync(join(dir, "stage.html"), "utf8");
+    expect(page).not.toMatch(/(?:src|href)\s*=\s*["']?https?:|url\(["']?https?:|@import/i);
+    const files = [...page.matchAll(/<(?:script src|link rel="stylesheet" href)="([\w./-]+)"/g)];
+    expect(files.length).toBeGreaterThan(8);
+    for (const [, file] of files) {
+      if (file === "../bridge.js") continue;
+      expect(existsSync(join(dir, file)), file).toBe(true);
+    }
+  });
+
+  it("starts the stage with scenes the engines and sounds really have", () => {
+    const dir = sources["unwell-archive"].dir;
+    const read = (file) => readFileSync(join(dir, file), "utf8");
+    const holder = {};
+    new Function("self", read("scenes.js"))(holder);
+    const lead = { archive: "look", systems: "system", blooms: "shape" };
+    const engines = {
+      archive: read("archive.js"),
+      systems: read("../unwell-systems/engine.js"),
+      blooms: read("../unwell-blooms/engine.js"),
+    };
+    expect(holder.SCENES.length).toBeGreaterThan(5);
+    expect(new Set(holder.SCENES.map((s) => s.id)).size).toBe(holder.SCENES.length);
+    for (const scene of holder.SCENES) {
+      expect(engines[scene.engine], scene.id).toContain(`${scene.picture[lead[scene.engine]]}:`);
+      expect(engines[scene.engine], scene.id).toContain(`${scene.picture.pal}: [`);
+      expect(read("signals.js"), scene.id).toContain(`${scene.sound.src.slice(4)}: {`);
+      expect(scene.pic, scene.id).toMatch(/^data:image\/jpeg;base64,[\w+/=]+$/);
+    }
+  });
+
   it("names presets its page really has", () => {
     const names = {
       "unwell-frequencies": (film) => `'${film.patch}':`,
