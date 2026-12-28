@@ -1,0 +1,84 @@
+/* The picture side of the stage: its own three engines (guests.js adds the four sound machines) behind one set of words, so the
+   page can switch between them, and write any picture down as a few numbers.
+
+     const p = Pictures.archive(canvas, small);        // made once, when first asked for
+     await p.show(state);                               // `state` is plain data: keep it, bring it back
+     p.hear(L, R, rate, dt); p.draw(dt, { live, tall, screen });
+     p.groups(state), p.knobs(state), p.toggles(state)  // what a person can turn, for the page to draw */
+self.Pictures = (() => {
+const roll = () => 1 + Math.floor(Math.random() * 1e9), any = l => l[Math.floor(Math.random() * l.length)], some = (a, b) => Math.round(a + Math.random() * (b - a)), named = o => Object.entries(o).map(([k, v]) => [k, v.name || v]), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const colors = (o, of) => ({ key: 'pal', name: 'Color', swatch: true, options: Object.entries(o).map(([k, v]) => [k, k, of(v)]) });
+/* numbers and names from outside are only used where this list has a place for them */
+const tidy = (start, o) => Object.fromEntries(Object.entries(start).map(([k, v]) => [k, o && typeof o[k] === typeof v && (typeof v !== 'number' || Number.isFinite(o[k])) ? o[k] : v]));
+
+function archive(canvas, small) {
+  const { LOOKS, THEMES, PALETTES } = Archive, a = new Archive(canvas, { seed: roll(), size: small ? 640 : 900 }); let own = [], db = null, shown = '', asked = 0, autoAt = 0;
+  const START = { look: 'collage', theme: 'mixed', pal: 'Night', seed: 7, words: true, auto: false, react: calm ? 20 : 55, speed: calm ? 25 : 50, dense: 100, natural: 50, grain: 50, tape: calm ? 0 : 35 };
+  const store = (mode, f) => new Promise((ok, no) => { if (!db) return no(); const t = db.transaction('own', mode), r = f(t.objectStore('own')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = no; });
+  const take = async (files, save) => { let n = 0; for (const f of files) try { own.push(await Archive.own(f, (f.name || '').replace(/\.\w+$/, '').slice(0, 80))); n++; if (save) store('readwrite', s => s.add(f)).catch(() => {}); } catch (e) {} own = own.slice(-24); return n; };
+  /* the same store as the Archive page, so pictures added in either are in both */
+  const ready = new Promise(ok => { try { const r = indexedDB.open('unwell-archive', 1); r.onupgradeneeded = () => r.result.createObjectStore('own', { autoIncrement: true }); r.onerror = e => { e.preventDefault(); ok(); }; r.onsuccess = async () => { db = r.result; try { await take(await store('readonly', s => s.getAll()), false); } catch (e) {} ok(); }; } catch (e) { ok(); } });
+  return {
+    name: 'Archive', canvas, ear: a.ear, credits: true,
+    fix(o) { const s = tidy(START, o); if (!LOOKS[s.look]) s.look = 'collage'; if (!THEMES[s.theme] && s.theme !== 'own') s.theme = 'mixed'; if (!PALETTES[s.pal]) s.pal = LOOKS[s.look].palette; return s; },
+    title: s => `${LOOKS[s.look].name}, ${(THEMES[s.theme] || 'your pictures').toLowerCase()}`, sound: s => LOOKS[s.look].sounds[0],
+    groups: () => [{ key: 'look', name: 'Look', options: named(LOOKS) }, { key: 'theme', name: 'Subject', options: [...Object.entries(THEMES), ...(own.length ? [['own', `Yours (${own.length})`]] : [])] }, colors(PALETTES, v => v)],
+    toggles: () => [['words', 'Words'], ['auto', 'Change by itself']], knobs: () => [['react', 'Follows sound'], ['speed', 'Speed'], ['dense', 'Layers'], ['natural', 'Real colors'], ['grain', 'Fine grain'], ['tape', 'Wear']],
+    /* a new look brings its own colors with it */
+    set(s, k, v) { s[k] = v; if (k === 'look') s.pal = LOOKS[v].palette; if (k === 'theme') s.seed = roll(); }, shuffle(s) { s.seed = roll(); },
+    surprise(s) { s.look = any(Object.keys(LOOKS)); s.theme = any(Object.keys(THEMES)); s.pal = Math.random() < .6 ? LOOKS[s.look].palette : any(Object.keys(PALETTES)); s.seed = roll(); s.dense = some(55, 100); s.natural = some(25, 75); s.speed = calm ? 25 : some(35, 65); },
+    async show(s) {
+      a.react = s.react / 55; a.dense = .3 + .7 * s.dense / 100; a.speed = Math.max(.15, (s.speed / 50) ** 1.3); a.natural = s.natural / 100; a.grain = s.grain / 100; a.tape = s.tape / 100; this.words = s.words; this.s = s; if (a.pal !== s.pal) a.palette(a.pal = s.pal);
+      const hand = s.theme + s.seed + (s.theme === 'own' ? own.length : ''); if (hand === shown) { if (a.name !== s.look) a.look(s.look); return; }
+      const me = ++asked; await ready; const mine = s.theme === 'own' && own.length, deal = Archive.of(ARCHIVE_PICTURES, THEMES[s.theme] ? s.theme : 'mixed', s.seed), pics = mine ? [...own, ...(await Archive.load(deal.filter(p => p.kind === 'pattern')))] : await Archive.load(deal);
+      if (me !== asked) return; shown = hand; autoAt = a.time; a.name = s.look; a.pictures(pics); a.again(s.seed);
+    },
+    resize(w, h, tall) { a.resize(w, h); a.at = tall ? -.45 : .04; }, hear: (...x) => a.hear(...x), bump: () => a.bump(), again() { a.said = null; },
+    draw(dt, { live }) { a.words = this.words && live; a.draw(); }, due: s => a.time - autoAt > 13 && a.ear.since < .05,
+    next(s) { autoAt = a.time; s.look = any(Object.keys(LOOKS).filter(k => k !== s.look)); s.pal = LOOKS[s.look].palette; s.seed = roll(); },
+    async add(files) { await ready; return take([...files].slice(0, 24), true); }, mine: () => own.length, clear() { own = []; store('readwrite', s => s.clear()).catch(() => {}); },
+  };
+}
+
+function systems(canvas) {
+  const { SYSTEMS, PALETTES } = Systems, a = new Systems(canvas, { seed: roll() }), START = { system: 'glow', pal: 'Lagoon', auto: false, react: calm ? 20 : 55 };
+  const own = s => SYSTEMS[s.system], first = (sys, s) => { for (const k in sys.choices) if (!sys.choices[k].of[s[k]]) s[k] = Object.keys(sys.choices[k].of)[0]; for (const k in sys.knobs) if (!(s[k] >= 0 && s[k] <= 100)) s[k] = Math.round(sys.knobs[k][1] * 100); return s; };
+  const knobs = s => Object.fromEntries(Object.keys(own(s).knobs).map(k => [k, s[k] / 100]));
+  return {
+    name: 'Systems', canvas, ear: a.ear,
+    fix(o) { const s = tidy(START, o); if (!SYSTEMS[s.system]) s.system = 'glow'; if (!PALETTES[s.pal]) s.pal = own(s).palette; for (const k of [...Object.keys(own(s).choices), ...Object.keys(own(s).knobs)]) if (o) s[k] = o[k]; return first(own(s), s); },
+    title: s => { const c = Object.entries(own(s).choices)[0]; return `${own(s).name}, ${c[1].of[s[c[0]]].toLowerCase()}`; }, sound: s => own(s).sounds[0],
+    groups: s => [{ key: 'system', name: 'System', options: named(SYSTEMS) }, ...Object.entries(own(s).choices).map(([key, c]) => ({ key, name: c.name, options: Object.entries(c.of) })), colors(PALETTES, v => v)],
+    toggles: () => [['auto', 'Change by itself']], knobs: s => [['react', 'Follows sound'], ...Object.entries(own(s).knobs).map(([k, v]) => [k, v[0]])],
+    set(s, k, v) { s[k] = v; if (k === 'system') { s.pal = own(s).palette; for (const x in own(s).knobs) s[x] = undefined; first(own(s), s); } else if (k !== 'pal') s.auto = false; },
+    shuffle(s) { for (const [k, c] of Object.entries(own(s).choices)) s[k] = any(Object.keys(c.of)); for (const k in own(s).knobs) s[k] = some(15, 85); }, surprise(s) { this.set(s, 'system', any(Object.keys(SYSTEMS))); this.shuffle(s); s.pal = any(Object.keys(PALETTES)); },
+    async show(s) { this.s = s; a.react = s.react / 55; a.auto = s.auto; a.palette(s.pal); if (this.on !== s.system) { this.on = s.system; a.system(s.system, { ...s, ...knobs(s) }); } else { Object.assign(a.knobs, knobs(s)); for (const k in own(s).choices) a.set(k, s[k]); } },
+    resize(w, h, tall) { a.resize(w, h); a.lift = tall ? .045 : 0; }, hear: (...x) => a.hear(...x), bump() { a.bump(); this.took(); }, again() {},
+    /* what it changed by itself is written back, so the buttons and a saved scene stay true */
+    took() { Object.assign(this.s, a.choice); }, draw() { a.draw(); }, due: () => a.auto && a.changed === a.time, next() { this.took(); },
+  };
+}
+
+function blooms(canvas, small) {
+  const { SHAPES, PALETTES } = Blooms, { strip, caption, shatter, pairUp } = BloomWords, b = new Blooms(canvas, { at: 0 }); let thin = 1, autoAt = 0, tall = false;
+  const START = { shape: 'agapanthus', pal: 'Verdigris', words: true, broke: false, auto: false, points: small ? 45 : 70, react: calm ? 35 : 60, loose: 0, speed: 50, glow: 50, zoom: 50 }, points = s => { b.points = Math.round((20000 + 580000 * (s.points / 100) ** 1.6) * thin); };
+  return {
+    name: 'Blooms', canvas, ear: b.ear, turns: true,
+    fix(o) { const s = tidy(START, o); if (!SHAPES[s.shape]) s.shape = 'agapanthus'; if (!PALETTES[s.pal]) s.pal = 'Verdigris'; return s; }, title: s => SHAPES[s.shape].name, sound: s => (SHAPES[s.shape].flower ? 'garden' : 'tones'),
+    groups: () => [{ key: 'shape', name: 'Shape', options: named(SHAPES) }, colors(PALETTES, v => v)], toggles: () => [['words', 'Words'], ['broke', 'Shatter on hits'], ['auto', 'Change by itself']],
+    knobs: () => [['react', 'Follows sound'], ['points', 'Points'], ['loose', 'Looseness'], ['speed', 'Speed'], ['glow', 'Glow'], ['zoom', 'Size']],
+    set(s, k, v) { s[k] = v; }, shuffle(s) { s.shape = any(Object.keys(SHAPES).filter(k => k !== s.shape)); }, surprise(s) { this.shuffle(s); s.pal = any(Object.keys(PALETTES)); s.broke = Math.random() < .3; s.glow = some(35, 70); },
+    async show(s) { const o = this.s; this.s = s; if (b.colors !== s.pal) b.palette(s.pal, !o); if (!o) b.show(s.shape, { now: true, grow: .6 }); else if (b.shape !== s.shape) { b.show(s.shape); autoAt = b.time; } if (!o || o.points !== s.points || this.was !== s.points) { this.was = s.points; points(s); } b.react = s.react / 60; b.speed = (s.speed / 50) ** 1.4; b.glow = s.glow / 50 * .55; if (this.size !== s.zoom) { this.size = s.zoom; b.zoom = 2 ** ((s.zoom - 50) / 40); } },
+    resize(w, h, t) { b.resize(w, h); tall = t; b.at = t ? .16 : .06; caption.was = ''; }, hear: (...x) => b.hear(...x), bump: () => b.hit(1), again() { caption.was = ''; },
+    turn(x, y) { b.turn[0] += x * .008; b.turn[1] = Math.min(1.4, Math.max(-1.4, b.turn[1] + y * .008)); }, grow(k) { b.zoom = Math.min(3, Math.max(.4, b.zoom * k)); },
+    lighter() { if (thin < .3) return false; thin *= .8; points(this.s); return true; },
+    draw(dt, { live, screen }) {
+      const s = this.s, w = b.w, h = b.h; shatter(b, dt, s.broke, (s.loose / 100) ** 1.5 * .8);
+      if (s.words && live) { const wide = tall ? .85 : Math.min(1, 900 / screen[0]) * (w > h ? .42 : .92), px = Math.round(w * wide); caption(b, px); b.words = strip; b.box = [tall ? .075 : (1 - wide) / 2, tall ? .225 : screen[2] / screen[1], wide, px * 132 / 1080 / h]; } else b.words = null;
+      b.draw();
+    },
+    due: () => b.time - autoAt > 9 && b.ear.hits[0]?.age < .06, next(s) { s.shape = pairUp(b.shape, Math.random); },
+  };
+}
+return { archive, systems, blooms };
+})();
