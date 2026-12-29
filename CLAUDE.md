@@ -1320,10 +1320,20 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   engine in `lib/stock/engine` (ported from TuftStock with its tests; change
   a formula only with its test) through `buildStockRows()`; nothing derived
   is stored. Sales are matched to an item by SKU, else by product and option.
-  A sync only ever reads the shop's count. The one write to a shop is adding
-  a checked-in delivery (`stock_receipts` -> worker -> `shopify-stock.ts`):
-  add-only, tried once, and refused when the shop has more than one
-  location. A delivery is checked in whole through `receive_delivery` with a
+  A sync only ever reads the shop's count. The writes to a shop's stock are
+  two: adding a checked-in delivery (`stock_receipts` -> worker ->
+  `shopify-stock.ts`): add-only, tried once, and refused when the shop has
+  more than one location; and an item's COST, only on an owner's or admin's
+  press on Stock → Costs on the shelf (the owner's choice): the figure is
+  worked out again on the server, never taken from the browser, and each
+  item is begun (`begin_stock_cost_updates`, request key) and finished
+  (`finish_stock_cost_update`, service role) in `stock_cost_updates`. Cost
+  on the shelf (`lib/stock/landed.ts`, pure, whole cents) is the supplier's
+  price on the latest order an item arrived on plus its share of that
+  order's shipping, shared by weight (`stock_items.weight_grams`, the shop's,
+  written by the sync through `set_stock_item_weights`), by units when any
+  line has none; worked out on read, never stored. Keep
+  `tests/db/stock-shelf-costs.test.ts` passing. A delivery is checked in whole through `receive_delivery` with a
   request key, so a second press finds the first. A failed receipt can be
   offered to the shop again only by a manager's press (`retry_stock_receipt`)
   and only when the shop certainly added nothing (`shop_can_retry`; an

@@ -249,6 +249,9 @@ function stockMenu(viewer: NavViewer): NavGroup[] {
     items.push(
       place("stock.balances", "Balances", "stock/balances"),
       place("stock.spend", "Spend", "stock/spend"),
+      place("stock.costs", "Costs on the shelf", "stock/costs", {
+        keywords: ["cost", "landed", "shipping", "freight", "weight", "shopify cost"],
+      }),
       place("stock.stock-or-debt", "Stock or debt", "stock/stock-or-debt", {
         keywords: ["debt", "interest", "return", "budget", "margin", "inventory"],
       }),
