@@ -1,7 +1,7 @@
 /* The picture side of the stage: its own four engines (guests.js adds the four sound machines) behind one set of words, so the
    page can switch between them, and write any picture down as a few numbers.
 
-     const p = Pictures.archive(canvas, small);        // made once, when first asked for
+     const p = Pictures.archive(canvas, small, seed);  // made once, when first asked for. The same seed makes the same picture
      await p.show(state);                               // `state` is plain data: keep it, bring it back
      p.hear(L, R, rate, dt); p.draw(dt, { live, tall, screen });
      p.groups(state), p.knobs(state), p.toggles(state)  // what a person can turn, for the page to draw */
@@ -11,8 +11,8 @@ const colors = (o, of) => ({ key: 'pal', name: 'Color', swatch: true, options: O
 /* numbers and names from outside are only used where this list has a place for them */
 const tidy = (start, o) => Object.fromEntries(Object.entries(start).map(([k, v]) => [k, o && typeof o[k] === typeof v && (typeof v !== 'number' || Number.isFinite(o[k])) ? o[k] : v]));
 
-function archive(canvas, small) {
-  const { LOOKS, THEMES, PALETTES } = Archive, a = new Archive(canvas, { seed: roll(), size: small ? 640 : 900 }); let own = [], db = null, shown = '', asked = 0, autoAt = 0;
+function archive(canvas, small, seed = roll()) {
+  const { LOOKS, THEMES, PALETTES } = Archive, a = new Archive(canvas, { seed, size: small ? 640 : 900 }); let own = [], db = null, shown = '', asked = 0, autoAt = 0;
   const START = { look: 'collage', theme: 'mixed', pal: 'Night', seed: 7, words: true, auto: false, react: calm ? 20 : 55, speed: calm ? 25 : 50, dense: 100, natural: 50, grain: 50, tape: calm ? 0 : 35 };
   const store = (mode, f) => new Promise((ok, no) => { if (!db) return no(); const t = db.transaction('own', mode), r = f(t.objectStore('own')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = no; });
   const take = async (files, save) => { let n = 0; for (const f of files) try { own.push(await Archive.own(f, (f.name || '').replace(/\.\w+$/, '').slice(0, 80))); n++; if (save) store('readwrite', s => s.add(f)).catch(() => {}); } catch (e) {} own = own.slice(-24); return n; };
@@ -40,8 +40,8 @@ function archive(canvas, small) {
   };
 }
 
-function systems(canvas) {
-  const { SYSTEMS, PALETTES } = Systems, a = new Systems(canvas, { seed: roll() }), START = { system: 'glow', pal: 'Lagoon', auto: false, react: calm ? 20 : 55 };
+function systems(canvas, small, seed = roll()) {
+  const { SYSTEMS, PALETTES } = Systems, a = new Systems(canvas, { seed }), START = { system: 'glow', pal: 'Lagoon', auto: false, react: calm ? 20 : 55 };
   const own = s => SYSTEMS[s.system], first = (sys, s) => { for (const k in sys.choices) if (!sys.choices[k].of[s[k]]) s[k] = Object.keys(sys.choices[k].of)[0]; for (const k in sys.knobs) if (!(s[k] >= 0 && s[k] <= 100)) s[k] = Math.round(sys.knobs[k][1] * 100); return s; };
   const knobs = s => Object.fromEntries(Object.keys(own(s).knobs).map(k => [k, s[k] / 100]));
   return {
@@ -59,8 +59,8 @@ function systems(canvas) {
   };
 }
 
-function blooms(canvas, small) {
-  const { SHAPES, PALETTES } = Blooms, { strip, caption, shatter, pairUp } = BloomWords, b = new Blooms(canvas, { at: 0 }); let thin = 1, autoAt = 0, tall = false;
+function blooms(canvas, small, seed = roll()) {
+  const { SHAPES, PALETTES } = Blooms, { strip, caption, shatter, pairUp } = BloomWords, b = new Blooms(canvas, { at: 0, seed: seed % 1000 }); let thin = 1, autoAt = 0, tall = false;
   const START = { shape: 'agapanthus', pal: 'Verdigris', words: true, broke: false, auto: false, points: small ? 45 : 70, react: calm ? 35 : 60, loose: 0, speed: 50, glow: 50, zoom: 50 }, points = s => { b.points = Math.round((20000 + 580000 * (s.points / 100) ** 1.6) * thin); };
   return {
     name: 'Blooms', dye: 'blooms', sets: PALETTES, canvas, ear: b.ear, turns: true,
@@ -80,8 +80,8 @@ function blooms(canvas, small) {
     due: () => b.time - autoAt > 9 && b.ear.hits[0]?.age < .06, next(s) { s.shape = pairUp(b.shape, Math.random); },
   };
 }
-function words(canvas) {
-  const { MIXES, PALETTES } = Words, { THEMES } = Archive, a = new Words(canvas, { seed: roll() }), other = s => { const was = s.word; while (s.word === was) s.word = Words.any(Math.random); }, START = { word: Words.any(Math.random), mix: 'all', theme: 'mixed', pal: 'Kiosk', seed: 7, auto: false, pace: calm ? 5 : 55, size: 50, move: calm ? 20 : 50, react: calm ? 20 : 55 };
+function words(canvas, small, seed = roll()) {
+  const { MIXES, PALETTES } = Words, { THEMES } = Archive, a = new Words(canvas, { seed }), other = s => { const was = s.word; while (s.word === was) s.word = Words.any(Math.random); }, START = { word: Words.any(Math.random), mix: 'all', theme: 'mixed', pal: 'Kiosk', seed: 7, auto: false, pace: calm ? 5 : 55, size: 50, move: calm ? 20 : 50, react: calm ? 20 : 55 };
   let hand = '', asked = 0, autoAt = 0; Words.ready().then(() => { a.sizes.clear(); a.blocks.clear(); a.lay(); }, () => {});
   return {
     name: 'Words', dye: 'words', sets: PALETTES, canvas, ear: a.ear, credits: true, write: 'word', other,
@@ -98,8 +98,8 @@ function words(canvas) {
   };
 }
 
-function scenes(canvas) {
-  const { MIXES, PLACES, PALETTES } = Scenes, { THEMES } = Archive, a = new Scenes(canvas, { seed: roll() }), START = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', seed: 7, auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 };
+function scenes(canvas, small, seed = roll()) {
+  const { MIXES, PLACES, PALETTES } = Scenes, { THEMES } = Archive, a = new Scenes(canvas, { seed }), START = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', seed: 7, auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 };
   let hand = '', film = '', asked = 0, autoAt = 0; Scenes.at = '../unwell-scenes/'; Scenes.rest = true;
   return {
     name: 'Film scenes', dye: 'scenes', sets: PALETTES, canvas, ear: a.ear, credits: true, film: SCENE_CLIPS,

@@ -70,12 +70,13 @@ const MACHINES = {
 MACHINES.loom.picks.b[1] = MACHINES.loom.picks.a[1]; MACHINES.critical.picks.also[1] = { none: 'Nothing', ...MACHINES.critical.picks.world[1] };
 
 /* the machine's page, out of sight but still able to draw */
-const open = src => new Promise((ok, no) => {
+const dice = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const open = (src, seed) => new Promise((ok, no) => {
   const f = Object.assign(document.createElement('iframe'), { title: '', tabIndex: -1 }); f.dataset.guest = ''; f.setAttribute('aria-hidden', 'true'); f.inert = true; f.style.cssText = 'position:fixed;left:0;top:0;width:640px;height:640px;border:0;visibility:hidden;pointer-events:none;z-index:-1'; f.src = src;
-  const late = setTimeout(() => { f.remove(); no(Error('slow')); }, 30000), done = () => { clearTimeout(late); let g; try { g = f.contentWindow.guest; } catch (e) {} if (g) ok(g); else { f.remove(); no(Error('no picture')); } }; f.onload = done; f.onerror = done; document.body.append(f);
+  const late = setTimeout(() => { f.remove(); no(Error('slow')); }, 30000), done = () => { clearTimeout(late); let g; try { g = f.contentWindow.guest; if (g && seed) f.contentWindow.Math.random = dice(seed); } catch (e) {} if (g) { g.leave = () => f.remove(); ok(g); } else { f.remove(); no(Error('no picture')); } }; f.onload = done; f.onerror = done; document.body.append(f);
 });
 
-function machine(id, canvas, small) {
+function machine(id, canvas, small, seed) {
   const M = MACHINES[id], lead = Object.keys(M.picks)[0], names = Object.keys(M.picks[lead][1]), MOST = small ? 1100 : 1500; let guest = null, coming = null, scale = 1, size = [640, 640], shown = null, since = 0, asked = 0;
   const fit = () => { if (!guest) return; const [w, h] = size, k = Math.min(1, MOST / Math.max(w, h)) * scale; guest.w = Math.max(2, Math.round(w * k / 2) * 2); guest.h = Math.max(2, Math.round(h * k / 2) * 2); guest.resize(); };
   const steady = Steady();
@@ -87,14 +88,14 @@ function machine(id, canvas, small) {
     toggles: () => [...M.toggles, ['auto', 'Change by itself']], knobs: () => M.knobs,
     set(s, k, v) { s[k] = v; if (k === lead && M.goes) s.pal = M.goes[v]; }, shuffle: s => M.shuffle(s),
     surprise(s) { s[lead] = any(names); M.shuffle(s); M.surprise(s); s.pal = any(Object.keys(M.colors)); s.auto = false; },
-    async show(s) { const me = ++asked; if (!guest) { try { guest = await (coming ||= open(self.STAGE_MACHINES[id])); } catch (e) { coming = null; throw e; } fit(); } if (me !== asked) return; guest.show(M.pass ? { react: s.react, ...M.pass(s) } : { ...s, ink: M.colors[s.pal] }); this.s = s; },
+    async show(s) { const me = ++asked; if (!guest) { try { guest = await (coming ||= open(self.STAGE_MACHINES[id], seed)); } catch (e) { coming = null; throw e; } fit(); } if (me !== asked) return; guest.show(M.pass ? { react: s.react, ...M.pass(s) } : { ...s, ink: M.colors[s.pal] }); this.s = s; },
     resize(w, h) { if (w === size[0] && h === size[1]) return; size = [w, h]; fit(); }, hear(...x) { this.ear.hear(...x); }, bump() { guest?.bump(); }, again() {},
-    turn(x, y) { guest?.turn(x / innerWidth, y / innerHeight); }, grow() {},
+    turn(x, y) { guest?.turn(x / innerWidth, y / innerHeight); }, grow() {}, free() { asked++; guest?.leave(); guest = null; coming = null; },
     lighter() { if (scale < .55) return false; scale *= .85; fit(); return true; },
     draw(dt) { since += dt; if (!guest?.s) return; guest.draw(dt, this.ear); shown = steady.pass(guest.canvas, dt); }, due() { return since > 14 && this.ear.since < .05; },
     next(s) { since = 0; s[lead] = any(names.filter(k => k !== s[lead])); if (M.goes) s.pal = M.goes[s[lead]]; if ('seed' in s) s.seed = roll(); },
   };
 }
-for (const id in MACHINES) Pictures[id] = (canvas, small) => machine(id, canvas, small);
+for (const id in MACHINES) Pictures[id] = (canvas, small, seed) => machine(id, canvas, small, seed);
 Pictures.MACHINES = MACHINES;
 }

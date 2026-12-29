@@ -16,6 +16,8 @@ export type PublishInput = {
   imagesFor?: Partial<Record<Channel, string[]>>;
   /** A video to post instead of photos. It goes out as a Reel on Instagram. */
   videoUrl?: string | null;
+  /** The moment of the video its cover comes from, where a person picked one. */
+  coverMs?: number | null;
   channels: Channel[];
   /** Channels that already went out on an earlier try; never sent again. */
   alreadySent: Channel[];
@@ -128,6 +130,7 @@ export async function publishPost(
           media_type: "REELS",
           video_url: input.videoUrl,
           caption: words("instagram"),
+          ...(input.coverMs ? { thumb_offset: String(input.coverMs) } : {}),
         });
         // A video takes Instagram a while to prepare: up to about four minutes here.
         if (!(await ready(reel.id, 48, 5_000))) {
