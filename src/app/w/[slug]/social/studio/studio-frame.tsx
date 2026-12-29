@@ -3,13 +3,25 @@
 import { useEffect, useRef } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { finishUpload, startUpload } from "../../(app)/social/actions";
+import { draftStudioFilm, keepStudioDoc, loadStudioKept, type KeptDoc } from "./actions";
 
 type Sent = { ok: true } | { error: string };
+type Drafted = { ok: true; url: string } | { error: string };
+/** The workspace's main brand, as the studio draws with it. `logo` is a picture as text. */
+type StudioBrand = { name: string; colors: string[] | null; logo?: string };
 /** What the studio's page finds on the window around it (`host` in `render/studio/index.html`). */
-type StudioHost = { send?: (film: Blob, title: string) => Promise<Sent> };
+type StudioHost = {
+  send?: (film: Blob, title: string) => Promise<Sent>;
+  draft?: (
+    film: Blob,
+    about: { title: string; caption: string; cover: number },
+  ) => Promise<Drafted>;
+  brand?: StudioBrand;
+  use?: (name: string) => unknown;
+};
 
-/** One recording into Assets: a one-time link, straight to storage, then checked on the server. */
-async function sendToAssets(slug: string, film: Blob, title: string): Promise<Sent> {
+/** One recording to storage: a one-time link, then straight there. What arrived is checked after. */
+async function upload(slug: string, film: Blob): Promise<{ path: string } | { error: string }> {
   // The recorder's type names its codecs too; storage and the checks want the plain one.
   const type = film.type.split(";")[0];
   const started = await startUpload(slug, [{ type, size: film.size }]);
@@ -21,29 +33,134 @@ async function sendToAssets(slug: string, film: Blob, title: string): Promise<Se
       contentType: type,
     });
   if (error) return { error: "That didn't upload. Check your connection and try again." };
-  const filed = await finishUpload(slug, [{ path: ticket.path, title }], null, "recording");
+  return { path: ticket.path };
+}
+
+async function sendToAssets(slug: string, film: Blob, title: string): Promise<Sent> {
+  const sent = await upload(slug, film);
+  if ("error" in sent) return sent;
+  const filed = await finishUpload(slug, [{ path: sent.path, title }], null, "recording");
   return "error" in filed ? filed : { ok: true };
+}
+
+/** The logo as a small PNG in text, so the studio (which fetches nothing) can draw it. */
+async function logoText(address: string): Promise<string | undefined> {
+  try {
+    const picture = new Image();
+    picture.crossOrigin = "anonymous";
+    picture.src = address;
+    await picture.decode();
+    for (const most of [640, 420, 260]) {
+      const k = Math.min(1, most / Math.max(picture.naturalWidth, picture.naturalHeight, 1));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(picture.naturalWidth * k));
+      canvas.height = Math.max(1, Math.round(picture.naturalHeight * k));
+      canvas.getContext("2d")?.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const text = canvas.toDataURL("image/png");
+      if (text.length < 300_000) return text;
+    }
+  } catch {
+    // No logo then; the person can still add one there.
+  }
+  return undefined;
+}
+
+/**
+ * The studio keeps a person's scenes and films through a small store of documents under
+ * `data/users/<them>/lists/<list>`. Here that is `social_studio_kept`, which only ever answers
+ * for the person signed in.
+ */
+function keeper(slug: string) {
+  const listOf = (path: string) => /\/lists\/([a-z]+)(?:\/(.+))?$/.exec(path);
+  return {
+    collection: (path: string) => ({
+      onSnapshot(
+        tell: (all: { docs: { id: string; data: () => Record<string, unknown> }[] }) => void,
+        trouble?: () => void,
+      ) {
+        const list = listOf(path)?.[1] ?? "";
+        let over = false;
+        const read = () =>
+          loadStudioKept(slug, list).then(
+            (rows: KeptDoc[] | null) => {
+              if (over) return;
+              if (!rows) return trouble?.();
+              tell({ docs: rows.map((row) => ({ id: row.id, data: () => row.body })) });
+            },
+            () => trouble?.(),
+          );
+        void read();
+        // Coming back to this window is when another device may have changed something.
+        let last = Date.now();
+        const back = () => {
+          if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+          last = Date.now();
+          void read();
+        };
+        document.addEventListener("visibilitychange", back);
+        return () => {
+          over = true;
+          document.removeEventListener("visibilitychange", back);
+        };
+      },
+    }),
+    doc(path: string) {
+      const [, list = "", id = ""] = listOf(path) ?? [];
+      const put = async (body: Record<string, unknown> | null) => {
+        // A plain copy: what the studio hands over belongs to its own window.
+        const plain = body && (JSON.parse(JSON.stringify(body)) as Record<string, unknown>);
+        if (!(await keepStudioDoc(slug, list, id, plain))) throw new Error("not kept");
+      };
+      return { set: put, delete: () => put(null) };
+    },
+  };
 }
 
 export function StudioFrame({
   slug,
   name,
   canSend,
+  brand,
 }: {
   slug: string;
   name: string;
   canSend: boolean;
+  brand: { name: string; colors: string[] | null; logoUrl: string | null };
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const { name: brandName, colors, logoUrl } = brand;
+  const inks = colors?.join();
   useEffect(() => {
     // The studio looks for its host as it opens, so the host is there before the page is asked for.
     const holder = window as Window & { studioHost?: StudioHost };
-    holder.studioHost = canSend ? { send: (film, title) => sendToAssets(slug, film, title) } : {};
+    const own: StudioBrand = { name: brandName, colors: inks ? inks.split(",") : null };
+    if (logoUrl) void logoText(logoUrl).then((logo) => Object.assign(own, logo ? { logo } : {}));
+    const store = keeper(slug);
+    holder.studioHost = {
+      ...(own.colors || logoUrl ? { brand: own } : {}),
+      ...(canSend
+        ? {
+            send: (film, title) => sendToAssets(slug, film, title),
+            draft: async (film, about) => {
+              const sent = await upload(slug, film);
+              return "error" in sent
+                ? sent
+                : draftStudioFilm(slug, {
+                    path: sent.path,
+                    title: about.title,
+                    caption: about.caption,
+                    cover: about.cover,
+                  });
+            },
+            use: (what) => (what === "db" ? store : what === "user" ? { id: () => "me" } : null),
+          }
+        : {}),
+    };
     if (frame.current && !frame.current.src) frame.current.src = `/w/${slug}/studio/index.html`;
     return () => {
       delete holder.studioHost;
     };
-  }, [slug, canSend]);
+  }, [slug, canSend, brandName, inks, logoUrl]);
   return (
     <iframe
       ref={frame}

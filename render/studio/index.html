@@ -79,7 +79,7 @@ $('tabs').innerHTML = APPS.map(a => `<button role="tab" id="t-${a.id}" data-id="
 /* inside the suite, the page around this one takes a film straight into its library, and saving is an ordinary download */
 let host = null; try { host = parent !== self && parent.studioHost || null; } catch (e) {}
 const disk = { save: async ({ filename, data }) => { const a = document.createElement('a'), u = URL.createObjectURL(data); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
-const use = n => { if (host) return Promise.resolve(n === 'downloads' ? disk : null); try { return Promise.resolve(self.claude?.use ? self.claude.use(n) : null); } catch (e) { return Promise.reject(e); } }; let dlp; const dl = () => dlp ||= use('downloads');
+const use = n => { if (host) return Promise.resolve(n === 'downloads' ? disk : host.use?.(n) || null); try { return Promise.resolve(self.claude?.use ? self.claude.use(n) : null); } catch (e) { return Promise.reject(e); } }; let dlp; const dl = () => dlp ||= use('downloads');
 
 /* ---------- switching ---------- */
 const bring = a => { if (a.f) return; const f = a.f = document.createElement('iframe'); f.title = full(a); f.allow = 'autoplay; fullscreen; screen-wake-lock; clipboard-write'; f.src = a.src; f.inert = true; $('stage').prepend(f); };
@@ -187,6 +187,8 @@ self.hub = {
     if (n === 'db') { const d = await use('db'); return d && { collection: p => d.collection(p), doc: p => { const x = d.doc(p); return { set: v => x.set({ ...v }), delete: () => x.delete(), get: () => x.get() }; } }; }
     return use(n);
   },
+  /* inside the suite: the workspace's brand, and a film onto a draft post */
+  get brand() { return host?.brand || null; }, get draft() { return host?.draft ? (b, o) => host.draft(b, o) : null; },
   film: Film, take: add, look, go, library, photos, sendPicture: hand, texture: innerWidth > 900 ? 2048 : 1024, sounds: APPS.filter(a => !a.pics && !a.ears).map(a => ({ id: a.id, name: full(a), c: a.c })), kept: i => hot[i], snapshot: (i, f) => { snaps[i] = f; },
   touched() { drawer(false); },
   /* for Blooms and Archive: which tab it hears, that tab's sound, and colors for the bar */

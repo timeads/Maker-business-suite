@@ -90,7 +90,7 @@ async function send(
     Array.isArray(ids) ? ids.map(String) : [],
   );
   const accountIds = post.account_ids ?? [];
-  const { connection, storagePaths, photoKinds, videoPath, videoKind, copies, accounts } =
+  const { connection, storagePaths, photoKinds, videoPath, videoKind, coverMs, copies, accounts } =
     await withTenant(
       post.tenant_id,
       async (scope) => {
@@ -98,7 +98,10 @@ async function send(
           scope.select("connections", "metadata, scopes").eq("provider", "meta").maybeSingle(),
           assetIds.length || copyIds.length
             ? scope
-                .select("social_assets", "id, storage_path, mime_type, fitted_from, fitted_for")
+                .select(
+                  "social_assets",
+                  "id, storage_path, mime_type, fitted_from, fitted_for, cover_ms",
+                )
                 .in("id", [...new Set([...assetIds, ...copyIds])])
             : Promise.resolve({ data: [] }),
           accountIds.length
@@ -116,6 +119,7 @@ async function send(
           mime_type: string;
           fitted_from: string | null;
           fitted_for: string | null;
+          cover_ms?: number | null;
         }[];
         const rows = all.filter((asset) => assetIds.includes(asset.id));
         const paths = new Map(rows.map((asset) => [asset.id, asset.storage_path]));
@@ -135,6 +139,7 @@ async function send(
             : assetIds.flatMap((id) => (paths.has(id) ? [kinds.get(id) ?? "image/jpeg"] : [])),
           videoPath: video?.storage_path ?? null,
           videoKind: video?.mime_type ?? null,
+          coverMs: video?.cover_ms ?? null,
           copies: new Map(
             all.filter((asset) => asset.fitted_from).map((asset) => [asset.id, asset]),
           ),
@@ -183,6 +188,7 @@ async function send(
       assetIds,
       storagePaths,
       videoPath,
+      coverMs,
       copies,
     });
     Object.assign(results, meta.results);
@@ -196,7 +202,7 @@ async function send(
     mimeType: photoKinds[index] ?? "image/jpeg",
   }));
   const video = videoPath
-    ? { url: publicAssetUrl(videoPath), mimeType: videoKind ?? "video/mp4" }
+    ? { url: publicAssetUrl(videoPath), mimeType: videoKind ?? "video/mp4", coverMs }
     : null;
   for (const { account, places } of targets) {
     if (!account || META_NETWORKS.includes(account.network)) continue;
@@ -228,7 +234,7 @@ async function sendOther(
   place: Place,
   key: string,
   photos: { url: string; mimeType: string }[],
-  video: { url: string; mimeType: string } | null,
+  video: { url: string; mimeType: string; coverMs?: number | null } | null,
 ): Promise<TargetResult | null> {
   const network = account.network as Exclude<Network, "facebook" | "instagram">;
   const label = NETWORK_LABELS[network] ?? network;
@@ -289,13 +295,14 @@ async function sendMeta(
     assetIds: string[];
     storagePaths: string[];
     videoPath: string | null;
+    coverMs: number | null;
     copies: Map<
       string,
       { storage_path: string; fitted_from: string | null; fitted_for: string | null }
     >;
   },
 ): Promise<{ results: Record<string, StoredResult>; retry: boolean; failed: boolean }> {
-  const { connection, assetIds, storagePaths, videoPath, copies } = media;
+  const { connection, assetIds, storagePaths, videoPath, coverMs, copies } = media;
   const waitingKeys = targets.flatMap((t) => t.places.filter((p) => open(p.key)).map((p) => p.key));
   let stored: StoredToken;
   try {
@@ -371,6 +378,7 @@ async function sendMeta(
         Object.entries(imagesFor).map(([place, paths]) => [place, paths.map(publicAssetUrl)]),
       ),
       videoUrl: videoPath ? publicAssetUrl(videoPath) : null,
+      coverMs,
       channels: waiting.map((p) => p.place),
       alreadySent: [],
       pageId,
