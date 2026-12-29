@@ -26,6 +26,7 @@ import { MANUAL_KEY, parseManual } from "@/lib/helpdesk/manual/config";
 import { PANEL_COOKIE, buildNav } from "@/lib/nav/model";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
+import { hasStudio } from "@/lib/social/studio-files";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, getTenantContext, listMyTenants } from "@/lib/tenants";
 
@@ -145,6 +146,7 @@ export default async function WorkspaceLayout({
   const deskSetting = (key: string) => (deskRows ?? []).find((row) => row.key === key)?.body;
   const manual = { body: deskSetting(MANUAL_KEY) };
   const channels = parseChannelSettings(deskSetting(CHANNELS_KEY));
+  const videoApps = sourcesOn(videoSources?.body);
   // The rail and every tool's menu, decided in one place for this person.
   const tools = buildNav(
     {
@@ -161,7 +163,8 @@ export default async function WorkspaceLayout({
         channels.facebook ||
         channels.instagram_comments ||
         channels.facebook_comments,
-      videoSources: sourcesOn(videoSources?.body).length > 0,
+      videoSources: videoApps.length > 0,
+      studio: hasStudio(videoApps),
     },
     attention,
   );

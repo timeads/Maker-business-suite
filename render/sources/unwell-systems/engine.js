@@ -21,6 +21,11 @@ const PALETTES = {
   Sherbet: ['#2a0d3f', '#ff4f8b', '#ffb02e', '#fff1a8', '#33c6c0', '#fffaf2'],
   Copper: ['#0b1418', '#0e5a63', '#c0632b', '#f2c48a', '#4a2a5e', '#f7efe2'],
   Ink: ['#050505', '#3a3a3a', '#8d8d8d', '#dcdcdc', '#5e5e5e', '#ffffff'],
+  Persimmon: ['#1a1a16', '#f2501e', '#1f4a7a', '#9ab1b7', '#f2a7bd', '#dce8d8'],
+  Afterglow: ['#140329', '#b9ff2c', '#8d45ff', '#d0b2ff', '#ff5fae', '#f4edff'],
+  Glacier: ['#08202e', '#0b6db3', '#ff6f4d', '#edc3ba', '#86c7d3', '#e4f0f4'],
+  Rust: ['#1a0f0a', '#dd5c2b', '#ebba74', '#f5dcb8', '#4f8f8a', '#fbeedd'],
+  Candy: ['#2b0a2e', '#dd1068', '#0097b8', '#a6bed3', '#ffcb33', '#ffd3e2'],
 };
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 

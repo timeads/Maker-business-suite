@@ -149,6 +149,8 @@ describe("the sources", () => {
       "unwell-blooms": (film) => `\n  ${film.shape}:`,
       "unwell-archive": (film) => `${film.theme}: '`,
       "unwell-systems": (film) => `\n  ${film.palette}: [`,
+      "unwell-words": (film) => `\n  ${film.palette}: [`,
+      "unwell-scenes": (film) => `\n  ${film.palette}: [`,
     };
     expect(Object.keys(names).sort()).toEqual(Object.keys(sources).sort());
     for (const [id, name] of Object.entries(names)) {
@@ -157,6 +159,8 @@ describe("the sources", () => {
           "unwell-blooms": "engine.js",
           "unwell-archive": "archive.js",
           "unwell-systems": "engine.js",
+          "unwell-words": "engine.js",
+          "unwell-scenes": "engine.js",
         }[id] ?? "index.html";
       const page = readFileSync(join(sources[id].dir, file), "utf8");
       for (const preset of sources[id].presets) expect(page).toContain(name(preset.film));
@@ -212,6 +216,99 @@ describe("the sources", () => {
       expect(cuts.length, film.theme).toBeGreaterThanOrEqual(8);
       expect(pictures.some((p) => hand.includes(p.id) && p.kind === "pattern")).toBe(true);
     }
+  });
+
+  it("offers only what the words really have, and every card belongs to a mix", () => {
+    const { dir, presets, scenes } = sources["unwell-words"];
+    const page = { Steady: () => ({}), Ear: class {} };
+    for (const file of [
+      "../unwell-archive/pictures.js",
+      "../unwell-archive/archive.js",
+      "engine.js",
+    ])
+      new Function("self", readFileSync(join(dir, file), "utf8"))(page);
+    const { Words, Archive } = page;
+    const signals = readFileSync(join(dir, "../unwell-archive/signals.js"), "utf8");
+    expect(scenes.map((s) => s.film.mix)).toEqual(Object.keys(Words.MIXES));
+    for (const { film } of presets) {
+      expect(Object.keys(Archive.THEMES)).toContain(film.theme);
+      expect(signals).toContain(`\n  ${film.sound}: { name: `);
+    }
+    for (const [id, card] of Object.entries(Words.CARDS))
+      for (const mix of card.of) expect(Object.keys(Words.MIXES), id).toContain(mix);
+    for (const mix of ["letters", "pictures", "print"])
+      expect(Object.values(Words.CARDS).filter((c) => c.of.includes(mix)).length).toBeGreaterThan(
+        5,
+      );
+  });
+
+  it("has every film loop with its outline, its record and its rights, and scenes it can put together", () => {
+    const { dir, presets, scenes } = sources["unwell-scenes"];
+    const page = { Ear: class {} };
+    for (const file of [
+      "../unwell-archive/pictures.js",
+      "../unwell-archive/archive.js",
+      "clips.js",
+      "engine.js",
+    ])
+      new Function("self", readFileSync(join(dir, file), "utf8"))(page);
+    const { Scenes, Archive, SCENE_CLIPS } = page;
+    const wanted = [];
+    for (const clip of SCENE_CLIPS) {
+      wanted.push(`${clip.id}.webp`);
+      expect(clip.id).toMatch(/^[\w-]+$/);
+      expect(clip.title.length, clip.id).toBeGreaterThan(0);
+      expect(clip.record, clip.id).toMatch(/^https:\/\//);
+      expect(clip.rights, clip.id).toMatch(/^Public domain/);
+      const outlined = clip.kind === "land" || clip.kind === "sea";
+      if (outlined) {
+        wanted.push(`${clip.id}-land.webp`);
+        expect(clip.y, clip.id).toBeGreaterThan(0.05);
+        expect(clip.y, clip.id).toBeLessThan(0.95);
+      } else {
+        expect(["sky", "stuff", "machine"], clip.id).toContain(clip.kind);
+        expect(clip.y, clip.id).toBeUndefined();
+      }
+    }
+    expect(readdirSync(join(dir, "clips")).sort()).toEqual(wanted.sort());
+    expect(new Set(wanted).size).toBe(wanted.length);
+
+    const signals = readFileSync(join(dir, "../unwell-archive/signals.js"), "utf8");
+    expect(scenes.map((s) => s.film.mix)).toEqual(Object.keys(Scenes.MIXES));
+    for (const { film } of presets) {
+      expect(Object.keys(Archive.THEMES)).toContain(film.theme);
+      expect(Object.keys(Scenes.PLACES)).toContain(film.place);
+      expect(signals).toContain(`\n  ${film.sound}: { name: `);
+    }
+    for (const [id, world] of Object.entries(Scenes.WORLDS))
+      for (const mix of world.of) expect(Object.keys(Scenes.MIXES), id).toContain(mix);
+    for (const place of Object.keys(Scenes.PLACES)) {
+      const hand = Scenes.of(SCENE_CLIPS, place, 7);
+      expect(hand).toEqual(Scenes.of(SCENE_CLIPS, place, 7));
+      expect(hand.filter((c) => c.y !== undefined)).toHaveLength(4);
+      expect(hand.filter((c) => c.y === undefined)).toHaveLength(2);
+      if (place !== "any")
+        expect(hand.every((c) => c.y === undefined || c.kind === place)).toBe(true);
+      // At sea too, every kind of scene has something it can be.
+      const dry = hand.some((c) => c.kind === "land" && !c.wet);
+      for (const mix of ["giants", "skies", "doors"])
+        expect(
+          Object.values(Scenes.WORLDS).filter((w) => w.of.includes(mix) && (dry || !w.dry)).length,
+        ).toBeGreaterThan(2);
+    }
+  });
+
+  it("takes a word as a person types it, on one line and not too long", () => {
+    const page = { Steady: () => ({}), Ear: class {} };
+    const dir = sources["unwell-words"].dir;
+    new Function("self", readFileSync(join(dir, "engine.js"), "utf8"))(page);
+    const { tidy, any, RANDOM } = page.Words;
+    expect(tidy("  slow\n\tbloom ")).toBe("slow bloom");
+    expect(tidy("é".repeat(40))).toHaveLength(24);
+    expect(tidy(" \u0000 ")).toBe("");
+    expect(tidy(null)).toBe("");
+    expect(RANDOM.every((w) => tidy(w) === w)).toBe(true);
+    expect(any(() => 0.9999)).toBe(RANDOM.at(-1));
   });
 
   it("offers only what the systems really have, and rules that fill a board the same way twice", () => {

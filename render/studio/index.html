@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Unwell studio</title>
+<meta name="claude:search" content="A stage that puts sound, picture, saved scenes and recording on one screen, then five sound machines, a picture maker and three music visualizers, with tabs to switch between them: Unwell equations, Unwell frequencies, Critically unwell, a binaural beat loom, Unwell signals, Visuals, Unwell blooms, Unwell archive and Unwell systems. Signals makes low thumps, clicks, tape hiss and static, with knobs and effects. Blooms, Archive and Systems listen to any sound machine, or a sound file: Blooms draws it as growing flowers and wave figures made of particles, Archive cuts up public domain museum pictures, or your own, into moving collages, prints, square dots and broken maps, and Systems sets shapes, equations and board rules moving, with controls for each. A person draws quilts, isometric blocks, rugs, weaves and op art, or imports an image, then sends it into any sound machine, where the music bends it. Recordings from every tab land in one list to replay and save. Generative music studio, audio visualizer, pattern generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1b1230;--ink:#ffcf1f;--on:#1b1230}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:600 15px/1.35 "Familjen Grotesk","Trebuchet MS",sans-serif;overflow:hidden;overscroll-behavior:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid currentColor;outline-offset:-4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+nav{flex:none;display:flex;background:var(--bg);transition:background .25s,opacity .4s}
+nav button{white-space:nowrap}
+#tabs{display:flex;flex:1}#tabs button{font-weight:700;opacity:.72}#tabs button:hover{opacity:1}
+#tabs button[aria-selected=true]{background:var(--ink);color:var(--on);opacity:1}
+#tabs span{display:none}#tabs i{font-style:normal}
+nav.dim{opacity:.12}nav.dim:hover,nav.dim:focus-within{opacity:1}
+#right{display:flex}#right button{display:flex;align-items:center;gap:7px}#right svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2}#right canvas{width:24px;height:24px;flex:none;border:2px solid var(--ink)}
+#stage{position:relative;flex:1}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:var(--bg)}iframe.on{visibility:visible;will-change:transform}#look,#takes{clip-path:inset(0)} /* both keep some phones from blanking the art behind an open panel */
+#wait{position:absolute;inset:0;display:grid;place-items:center;margin:0}
+#ask{flex:1;display:flex;align-items:center;gap:0 8px;padding-left:12px}#ask p{margin:0;flex:1 1 80px;font-size:14px;line-height:1.15}#ask button{white-space:nowrap;font-size:14px;padding:0 9px;border:2px solid;min-height:40px;margin:2px 0}#stop{background:var(--ink);color:var(--on)}#ask button:last-child{margin-right:6px}
+#takes,#look{position:absolute;inset:0 0 0 auto;width:min(420px,100%);display:flex;flex-direction:column;background:var(--bg);border-left:2px solid var(--ink);z-index:2}
+#takes header,#look header{display:flex;align-items:center;justify-content:space-between;padding-left:16px}h2{margin:0;font-size:22px;line-height:1.1}
+#look>div{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 18px}#look p{margin:0 0 10px;font-weight:500;text-wrap:pretty}#look label.b,#look .b{display:inline-flex;align-items:center;justify-content:center;border:2px solid;min-height:44px;padding:4px 14px;cursor:pointer;font-weight:700}#look .hot{background:var(--ink);color:var(--on);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}#look input[type=file]{position:absolute;width:1px;height:1px;opacity:0}label.b:focus-within{outline:3px solid;outline-offset:2px}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:6px}#modes button{border:2px solid;margin-left:-2px;padding:2px 4px}#modes button:first-child{margin-left:0}#modes button[aria-pressed=true]{background:var(--ink);color:var(--on);border-color:var(--ink)}
+.sl{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:10px}input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--ink)}input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--ink);margin-top:-10px}input[type=range]::-moz-range-track{height:4px;background:var(--ink)}input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.ck input{appearance:none;width:24px;height:24px;margin:0;border:2px solid var(--ink);flex:none}.ck input:checked{background:var(--ink);box-shadow:inset 0 0 0 3px var(--bg)}
+#look h3{margin:14px 0 8px;font-size:16px}#pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}#pics button{padding:0;min-height:72px}#pics canvas{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+#list{flex:1;overflow-y:auto;margin:0;padding:0 16px 16px;list-style:none;overscroll-behavior:contain}
+#list li{padding:12px 0 16px;border-top:2px solid}#list video{display:block;width:100%;max-height:38vh;background:#000}
+#list p,#none{margin:8px 0}#none{padding:0 16px;max-width:36ch}
+#list div{display:flex;gap:8px}#list button{border:2px solid}#list .to{margin-bottom:8px}#list .as{flex:1}#list .as:disabled{opacity:.7;cursor:default}#list .sv{flex:1;background:var(--ink);color:var(--on)}
+#note{margin:0;padding:10px 16px 14px;font-size:14px;font-weight:500;border-top:2px solid}
+#tabs{overflow-x:auto;scrollbar-width:none}#tabs button{flex:none;padding:0 14px}
+@media(min-width:1400px){#tabs span{display:inline}#tabs i{display:none}}
+@media(max-width:799px){#look{inset:auto 0 0;width:auto;height:52%;border-left:0;border-top:2px solid var(--ink)}#right b{display:none}#right button{padding:0 7px;gap:3px}nav button{padding:0 clamp(4px,1.4vw,12px);font-size:clamp(12.5px,3.4vw,15px)}#tabs button{flex:1 0 auto}}
+@media(max-height:480px) and (max-width:999px) and (orientation:landscape){#look{inset:0 0 0 auto;width:300px;height:auto;border-top:0;border-left:2px solid var(--ink)}#right{flex-direction:column}#right button{padding:0 10px}body{flex-direction:row}nav,#tabs{flex-direction:column}#tabs span{display:none}#tabs i{display:inline}nav button{font-size:14px;padding:0 10px;text-align:left}#tabs{overflow:visible}nav{width:96px;overflow-y:auto}#tabs button{flex:1 0 44px}#ask{flex-direction:column;align-items:stretch;padding:8px}#ask p{flex:none;padding-bottom:6px}#ask button{white-space:normal}#ask button{margin:4px 0!important}}
+</style></head><body>
+<nav id="nav"><div id="tabs" role="tablist" aria-label="Sound machines"></div>
+<div id="ask" role="alertdialog" aria-labelledby="askt" hidden><p id="askt"></p><button id="stop">Stop and switch</button><button id="stay">Keep recording</button></div>
+<div id="right"><button id="pk" aria-expanded="false" aria-controls="look" aria-label="Picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg><canvas width="48" height="48" hidden></canvas><b>Picture</b></button><button id="tk" aria-expanded="false" aria-controls="takes" aria-label="Takes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM10 8.5v7l6-3.5z"/></svg><b>Takes</b><span id="tn"></span></button></div></nav>
+<main id="stage"><p id="wait">Opening…</p>
+<section id="look" aria-labelledby="lh" hidden><header><h2 id="lh"></h2><button id="lx">Close</button></header><div><p id="lp"></p>
+<div class="two"><label class="b">Import an image<input type="file" id="lf" accept="image/*"></label><button class="b hot" id="lm">Make a picture</button></div>
+<div id="set" hidden><div id="modes" role="group" aria-label="Where the picture goes"><button data-m="0">Behind</button><button data-m="1">Inside</button><button data-m="2">On its own</button></div>
+<div class="sl"><label for="l-amt">Strength</label><input type="range" id="l-amt" min="0" max="100"></div><div class="sl"><label for="l-rep">Repeats</label><input type="range" id="l-rep" min="1" max="8" step="0.25"></div><div class="sl"><label for="l-mov">Movement</label><input type="range" id="l-mov" min="0" max="100"></div>
+<label class="ck"><input type="checkbox" id="l-col">Use the picture’s colors</label><button class="b" id="lr">Remove the picture</button></div>
+<h3 id="ls">Your saved pictures</h3><div id="pics"></div></div></section>
+<section id="takes" aria-label="Takes" hidden><header><h2>Takes</h2><button id="shut">Close</button></header>
+<p id="none">Record in any tab and it lands here, ready to replay and save.</p><ul id="list"></ul><p id="note" role="status"></p></section></main>
+<script src="film.js"></script><script src="visuals/engine.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+/* bg, ink and on come from each app, so the bar reads as part of whichever one is open */
+const APPS = [
+  { id: 'stage', a: 'Unwell ', b: 'Stage', src: 'archive/stage.html', file: 'unwell-stage', c: ['#0b0a16', '#f4f1ff', '#0b0a16'], ears: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'equations', a: 'Unwell ', b: 'Equations', src: 'apps/equations.html', file: 'unwell-equations', c: ['#1b1230', '#ffcf1f', '#1b1230'], bare: d => d.getElementById('back') && !d.getElementById('back').hidden },
+  { id: 'frequencies', a: 'Unwell ', b: 'Frequencies', src: 'apps/frequencies.html', file: 'unwell-frequencies', c: ['#f7efeb', '#5a410c', '#f7efeb'], dim: d => d.body.classList.contains('deep') },
+  { id: 'critical', a: '', b: 'Critical', z: 'ly unwell', src: 'apps/critical.html', file: 'critically-unwell', c: ['#2b0d08', '#f2e2c4', '#2b0d08'], bare: d => !d.getElementById('show').hidden || !d.getElementById('stopf').hidden },
+  { id: 'loom', a: 'Binaural ', b: 'Loom', src: 'loom/index.html', file: 'binaural-loom', c: ['#5a1026', '#fff0ea', '#3a0716'], bare: d => d.body.classList.contains('full') },
+  { id: 'signals', a: 'Unwell ', b: 'Signals', src: 'archive/signals.html', file: 'unwell-signals', c: ['#ff6a2b', '#1a0803', '#ff6a2b'], light: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'visuals', a: '', b: 'Visuals', src: 'visuals/index.html', file: 'unwell-visuals', c: ['#ffffff', '#141414', '#ffffff'], light: 1, pics: 1 },
+  { id: 'blooms', a: 'Unwell ', b: 'Blooms', src: 'blooms/index.html', file: 'unwell-blooms', c: ['#050807', '#d9fff4', '#050807'], ears: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'archive', a: 'Unwell ', b: 'Archive', src: 'archive/index.html', file: 'unwell-archive', c: ['#0b0a1c', '#f6f2ff', '#0b0a1c'], ears: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'systems', a: 'Unwell ', b: 'Systems', src: 'systems/index.html', file: 'unwell-systems', c: ['#04102e', '#f4fbff', '#04102e'], ears: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'words', a: 'Unwell ', b: 'Words', src: 'words/index.html', file: 'unwell-words', c: ['#10162b', '#f4ecd8', '#10162b'], ears: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'scenes', a: 'Unwell ', b: 'Scenes', src: 'scenes/index.html', file: 'unwell-scenes', c: ['#211b2c', '#f8e8c8', '#211b2c'], ears: 1, bare: d => d.body.classList.contains('bare') }];
+const by = i => APPS.find(a => a.id === i), low = s => s[0].toUpperCase() + s.slice(1).toLowerCase(), full = a => low((a.a + a.b + (a.z || '')));
+let cur = null, going = null, hot = {}; const snaps = {};
+
+$('tabs').innerHTML = APPS.map(a => `<button role="tab" id="t-${a.id}" data-id="${a.id}" aria-selected="false" aria-label="${full(a)}"><span>${full(a)}</span><i>${a.b}</i></button>`).join('');
+
+/* inside the suite, the page around this one takes a film straight into its library, and saving is an ordinary download */
+let host = null; try { host = parent !== self && parent.studioHost || null; } catch (e) {}
+const disk = { save: async ({ filename, data }) => { const a = document.createElement('a'), u = URL.createObjectURL(data); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
+const use = n => { if (host) return Promise.resolve(n === 'downloads' ? disk : null); try { return Promise.resolve(self.claude?.use ? self.claude.use(n) : null); } catch (e) { return Promise.reject(e); } }; let dlp; const dl = () => dlp ||= use('downloads');
+
+/* ---------- switching ---------- */
+const bring = a => { if (a.f) return; const f = a.f = document.createElement('iframe'); f.title = full(a); f.allow = 'autoplay; fullscreen; screen-wake-lock; clipboard-write'; f.src = a.src; f.inert = true; $('stage').prepend(f); };
+const paint = a => { const s = document.documentElement.style; ['--bg', '--ink', '--on'].forEach((k, i) => s.setProperty(k, a.c[i])); s.colorScheme = a.id === 'frequencies' || a.light ? 'light' : 'dark'; };
+/* Blooms and Archive draw another tab's sound, so that tab keeps playing behind it. `ear` is the one it hears */
+let ear = null; const loud = on => { cur?.api?.sound(on); if (cur?.ears) ear?.api?.sound(on); };
+function open(id, quick) {
+  const a = by(id); if (!a || cur === a) return;
+  if (cur && cur.api && cur.api.recording() && !quick) { going = id; $('askt').textContent = `${full(cur)} is recording.`; $('tabs').hidden = $('right').hidden = true; $('ask').hidden = false; $('stop').focus(); return; }
+  const was = cur; if (was) { if (was.api) { const on = a.ears && !was.pics && !was.ears && was.api.started(); was.api.stop(); if (on) { if (ear && ear !== was) ear.api?.pause(); ear = was; was.api.hear(); } else { was.api.pause(); if (a.ears) ear?.api?.hear(); } } if (was.ears && !a.ears && ear && ear !== a) ear.api?.pause(); was.f.classList.remove('on'); was.f.inert = true; }
+  cur = a; paint(a);
+  for (const b of $('tabs').children) { const on = b.dataset.id === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+  bring(a);
+  a.f.classList.add('on'); a.f.inert = false; if (a.api) { a.api.play(); if (was) a.f.contentWindow.focus(); }
+  $('wait').hidden = !!a.api; $('pk').hidden = !!(a.pics || a.ears); if (a.pics || a.ears) shelf(false); else badge(); look(); try { localStorage.setItem('unwell-studio', id); } catch (e) {}
+}
+const go = id => { drawer(false); if (id !== cur?.id) shelf(false); open(id); if (cur && cur.id === id && location.hash !== '#' + id) location.hash = id; };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.id); };
+$('tabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const k = [...$('tabs').children], n = k[(k.indexOf(document.activeElement) + d + k.length) % k.length]; n.focus(); };
+const asked = () => { $('ask').hidden = true; $('tabs').hidden = $('right').hidden = false; };
+$('stop').onclick = () => { asked(); const id = going; open(id, true); location.hash = id; };
+$('stay').onclick = () => { asked(); if (location.hash !== '#' + cur.id) location.hash = cur.id; cur.f.contentWindow.focus(); };
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (by(id)) open(id); });
+/* when an app hides its own buttons, the bar goes too, and returns with them */
+function look() { if (!cur || !cur.api) { $('nav').hidden = false; return; } let h = false, d = false; try { const x = cur.f.contentDocument; h = !!(cur.bare && cur.bare(x)); d = !!(cur.dim && cur.dim(x)); } catch (e) {} if ($('nav').hidden !== h) $('nav').hidden = h; $('nav').classList.toggle('dim', d); }
+
+/* ---------- takes: every recording from every app, kept on this device ---------- */
+const MOST = 12; let takes = [], db = null, opened; const dbReady = new Promise(f => opened = f); const p2 = n => String(n).padStart(2, '0');
+const stamp = t => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; };
+const store = (mode, f, name = 'takes') => new Promise((ok, no) => { if (!db) return no(Error('no store')); const t = db.transaction(name, mode), r = f(t.objectStore(name)); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); });
+try { const r = indexedDB.open('unwell-studio', 2); r.onupgradeneeded = () => { for (const n of ['takes', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); }; r.onsuccess = async () => { db = r.result; db.onversionchange = () => db.close(); recall(); opened(); try { const old = await store('readonly', s => s.getAll()); takes = [...takes, ...old.filter(o => by(o.app) && !takes.some(t => t.id === o.id))].sort((a, b) => b.id - a.id); list(); } catch (e) {} }; r.onerror = e => { e.preventDefault(); opened(); }; } catch (e) { opened(); }
+function add(app, b) {
+  if (takes.some(t => t.app === app && t.blob.size === b.size && Date.now() - t.id < 5000)) return; // some apps announce one film twice
+  const blob = new Blob([b], { type: b.type }), t = { id: Math.max(Date.now(), (takes[0]?.id || 0) + 1), app, blob }; takes.unshift(t);
+  store('readwrite', s => s.put(t)).catch(() => { t.loose = true; list(); });
+  for (const x of takes.splice(MOST)) { drop(x); } list();
+}
+/* straight into the suite's Assets, when this page sits inside it */
+const wont = t => t.blob.size > Film.LIMIT ? 'Too big for Assets. Try a shorter one.' : !/mp4|quicktime/.test(t.blob.type) ? 'Assets takes MP4, and this browser records another kind. Record in Chrome, Edge or Safari.' : '';
+const sendRow = t => !host?.send ? '' : wont(t) ? (t.blob.size > Film.LIMIT ? '' : `<p>${wont(t)}</p>`) : `<div class="to"><button class="as"${t.sent ? ' disabled' : ''}>${t.sent ? 'In Assets' : 'Send to Assets'}</button></div>`;
+async function send(t, b) {
+  if (t.busy || t.sent) return; t.busy = true; b.disabled = true; b.textContent = 'Sending…'; $('note').textContent = 'Sending to Assets. Keep this page open.'; let r;
+  try { r = await host.send(t.blob, `${full(by(t.app))}, ${new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`); } catch (e) { r = { error: 'That didn’t send. Check your connection and try again.' }; }
+  t.busy = false; if (!r.error) { t.sent = true; if (takes.includes(t)) store('readwrite', s => s.put({ id: t.id, app: t.app, blob: t.blob, sent: true })).catch(() => {}); }
+  const now = $('list').querySelector(`[data-id="${t.id}"] .as`); if (now) { now.disabled = !!t.sent; now.textContent = t.sent ? 'In Assets' : 'Send to Assets'; } $('note').textContent = r.error || 'It’s in Assets, ready for a post.';
+}
+const drop = x => { if (x.url) URL.revokeObjectURL(x.url); store('readwrite', s => s.delete(x.id)).catch(() => {}); };
+function list() {
+  $('tn').textContent = takes.length || ''; $('none').hidden = !!takes.length; $('note').textContent = takes.length ? (takes.some(t => t.loose) ? 'This browser won’t hold takes after you close the page, so save the ones you want.' : `The last ${MOST} takes stay in this browser. Save the ones you want for good.`) : '';
+  if ($('takes').hidden) return; const ul = $('list'); for (const li of [...ul.children]) if (!takes.some(t => t.id == li.dataset.id)) li.remove();
+  takes.forEach((t, i) => { if (ul.querySelector(`[data-id="${t.id}"]`)) return; const li = document.createElement('li'), d = new Date(t.id); li.dataset.id = t.id; t.url ||= URL.createObjectURL(t.blob);
+    li.innerHTML = `<video controls playsinline preload="metadata" src="${t.url}#t=0.1"></video><p>${esc(full(by(t.app)))}, ${esc(d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}, ${Film.mb(t.blob.size)} MB${t.blob.size > Film.LIMIT ? ', over the 50 MB limit for Assets' : ''}</p>${sendRow(t)}<div><button class="sv">Save video</button><button class="rm">Delete</button></div>`; ul.insertBefore(li, ul.children[i] || null); });
+}
+$('list').onclick = async e => {
+  const li = e.target.closest('li'), t = li && takes.find(t => t.id == li.dataset.id), b = e.target; if (!t || b.tagName !== 'BUTTON') return;
+  if (b.className === 'rm') { if (b.textContent === 'Delete') { b.textContent = 'Really delete'; setTimeout(() => b.textContent = 'Delete', 3000); return; } takes = takes.filter(x => x !== t); drop(t); list(); return; }
+  if (b.className === 'as') return send(t, b);
+  b.textContent = 'Saving…'; const name = `${by(t.app).file}-${stamp(t.id)}.${t.blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+  try { await (await dl()).save({ filename: name, data: t.blob }); b.textContent = 'Saved'; } catch (x) { b.textContent = 'Save video'; $('note').textContent = { declined: 'Not saved. It is still here.', too_large: 'That take is too big for this app. Open the page in a browser to save it.', rate_limited: 'One at a time. Wait a moment, then try again.' }[x && x.code] || 'This view can’t save files. Open the page in a browser, signed in to Claude.'; }
+};
+function drawer(on) { if (on) shelf(false); if ($('takes').hidden === !on) return; $('takes').hidden = !on; $('tk').setAttribute('aria-expanded', on); if (on) { list(); $('shut').focus(); } else { for (const v of $('list').querySelectorAll('video')) v.pause(); $('list').textContent = ''; for (const t of takes) if (t.url) { URL.revokeObjectURL(t.url); t.url = null; } loud(true); } }
+$('tk').onclick = () => drawer($('takes').hidden); $('shut').onclick = () => { drawer(false); $('tk').focus(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('ask').hidden) $('stay').click(); else { drawer(false); shelf(false); } } });
+/* a take and the live app never sound together */
+$('list').addEventListener('play', e => { for (const v of $('list').querySelectorAll('video')) if (v !== e.target) v.pause(); loud(false); }, true);
+$('list').addEventListener('pause', () => { if (![...$('list').querySelectorAll('video')].some(v => !v.paused)) loud(true); }, true);
+
+/* ---------- pictures: made in Visuals or imported, then handed to a sound app ---------- */
+const looks = {}, START = { mode: 0, amt: 90, rep: 1, mov: 45, col: true }, P = self.Pictures;
+const hexes = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lum = h => { const [r, g, b] = hexes(h); return r * .3 + g * .59 + b * .11; }, sat = h => { const c = hexes(h); return Math.max(...c) - Math.min(...c); };
+const inks = p => { const g = p[0], rest = p.slice(1).filter(c => c !== g), k = [...rest].sort((a, b) => Math.abs(lum(b) - lum(g)) - Math.abs(lum(a) - lum(g)))[0] || '#111111', v = rest.filter(c => c !== k).sort((a, b) => sat(b) - sat(a)); return [g, v[0] || k, v[1] || v[0] || k, k]; }; // ground, two inks, and the one that stands out most
+const flat = c => { const s = $s(c.width > 1024 || c.height > 1024 ? hub.texture : 1024), g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, s.width, s.height); return s; }, $s = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+function apply(id) { const a = by(id), l = looks[id]; if (a.api?.picture) a.api.picture(l ? { src: l.src, ia: l.ia, tile: l.tile, on: l.amt / 100, mode: l.mode, rep: l.rep, move: l.mov / 100, pal: l.col ? l.pal : null, ink: l.col ? inks(l.pal) : null } : null); if (cur && cur.id === id) badge(); }
+function badge() { const l = cur && looks[cur.id], c = $('pk').querySelector('canvas'); c.hidden = !l; $('pk').querySelector('svg').style.display = l ? 'none' : ''; if (l) c.getContext('2d').drawImage(l.src, 0, 0, 48, 48); if (!$('look').hidden) shelfUp(); }
+const keepLook = id => { const l = looks[id]; store('readwrite', s => l ? s.put({ id, name: l.name, ia: l.ia, tile: l.tile, mode: l.mode, amt: l.amt, rep: l.rep, mov: l.mov, col: l.col, pal: l.pal, blob: l.blob }) : s.delete(id), 'looks').catch(() => {}); };
+async function recall() { try { for (const l of await store('readonly', s => s.getAll(), 'looks')) if (by(l.id) && !looks[l.id]) { const b = await createImageBitmap(l.blob), c = $s(b.width); c.getContext('2d').drawImage(b, 0, 0); looks[l.id] = { ...START, ...l, src: c }; apply(l.id); } } catch (e) {} }
+function hand(ids, o) { const src = flat(o.canvas), ia = o.canvas.width / o.canvas.height, r = o.recipe, pal = r && !(r.kind === 'photo' && r.set === 'As it is') ? r.pal : P.colours(o.canvas) || P.PALETTES.Bauhaus; for (const id of ids) { looks[id] = { ...START, ...(id === 'critical' ? { mode: 1 } : {}), ...(looks[id] || {}), src, ia, tile: !!o.tile, name: o.name, pal: [...pal] }; apply(id); } src.toBlob(b => { for (const id of ids) if (looks[id]?.src === src) { looks[id].blob = b; keepLook(id); } }, 'image/png'); }
+function shelf(on) { if ($('look').hidden === !on) return; if (on) drawer(false); $('look').hidden = !on; $('pk').setAttribute('aria-expanded', on); if (on) { shelfUp(); $('lx').focus(); } }
+let shown = ''; function shelfUp() {
+  const l = looks[cur.id]; $('lh').textContent = l ? l.name : 'Picture'; $('lp').textContent = l ? '' : `Put your own picture into ${full(cur)}. The music will move and bend it.`; $('lp').hidden = !!l; $('set').hidden = !l;
+  if (l) { for (const b of $('modes').children) b.setAttribute('aria-pressed', +b.dataset.m === l.mode); $('l-amt').value = l.amt; $('l-rep').value = l.rep; $('l-mov').value = l.mov; $('l-col').checked = l.col; }
+  const L = lib.filter(x => x.r.kind !== 'photo' || x.here !== false); $('ls').hidden = !L.length; const k = L.map(x => x.id).join(); if (k === shown) return; shown = k; $('pics').innerHTML = L.map(x => `<button data-id="${esc(x.id)}" aria-label="${esc(x.r.set)}"><canvas></canvas></button>`).join(''); const q = [...$('pics').children]; (async function next() { const b = q.shift(); if (!b || shown !== k) return; const x = lib.find(z => z.id === b.dataset.id); if (x) P.draw(b.firstChild, x.r, await photoOf(x.r), 150, 150); setTimeout(next, 0); })();
+}
+const photoOf = async r => r.kind === 'photo' && r.photo ? photos.get(r.photo).catch(() => null) : null, photos = {
+  put: (id, c) => c.toBlob(b => dbReady.then(() => store('readwrite', s => s.put({ id, blob: b }), 'photos')).catch(() => {}), 'image/jpeg', .9),
+  async get(id) { await dbReady; const x = await store('readonly', s => s.get(id), 'photos'); if (!x) return null; const b = await createImageBitmap(x.blob), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); return c; } };
+$('pk').onclick = () => shelf($('look').hidden); $('lx').onclick = () => { shelf(false); $('pk').focus(); }; $('lm').onclick = () => go('visuals');
+const tune = (o, save) => { Object.assign(looks[cur.id], o); apply(cur.id); if (save) keepLook(cur.id); };
+$('modes').onclick = e => { const m = e.target.dataset.m; if (m) tune({ mode: +m }, 1); }; for (const [i, k] of [['l-amt', 'amt'], ['l-rep', 'rep'], ['l-mov', 'mov']]) { $(i).oninput = e => tune({ [k]: +e.target.value }); $(i).onchange = () => keepLook(cur.id); } $('l-col').onchange = e => tune({ col: e.target.checked }, 1);
+$('lr').onclick = () => { delete looks[cur.id]; apply(cur.id); keepLook(cur.id); shelfUp(); $('lx').focus(); };
+$('lf').onchange = async e => { const f = e.target.files[0], id = cur.id; e.target.value = ''; if (!f) return; try { const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.max(1, b.width * k | 0); c.height = Math.max(1, b.height * k | 0); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); hand([id], { canvas: c, name: 'Your image' }); } catch (x) { $('lp').hidden = false; $('lp').textContent = 'That file couldn’t be opened as a picture. Try a JPEG or PNG.'; } };
+$('pics').onclick = async e => { const b = e.target.closest('button'), x = b && lib.find(z => z.id === b.dataset.id), id = cur.id; if (!x) return; const a = P.SHAPES[x.r.shape], n = hub.texture, c = document.createElement('canvas'), art = P.draw(c, x.r, await photoOf(x.r), Math.round(a >= 1 ? n : n * a), Math.round(a >= 1 ? n / a : n)); hand([id], { canvas: c, tile: art.tile, name: x.r.set, recipe: x.r }); };
+
+/* saved pictures are small recipes, kept with the account so phone and computer match. Photos stay on the device. */
+let lib = [], cloud = null, watcher = () => {}; try { lib = (JSON.parse(localStorage.getItem('unwell-pictures')) || []).filter(x => x && typeof x.id === 'string').map(x => ({ ...x, r: P.fix(x.r) })); } catch (e) {}
+const libUp = () => { lib.sort((a, b) => b.at - a.at); try { localStorage.setItem('unwell-pictures', JSON.stringify(lib)); } catch (e) {} watcher(lib); if (!$('look').hidden) shelfUp(); }, put = async x => { if (!cloud || x.r.kind === 'photo') return; try { await cloud.doc(x.id).set({ json: JSON.stringify(x.r), at: x.at }); x.up = 1; } catch (e) {} };
+const library = { list: () => lib, watch: f => { watcher = f; f(lib); }, save(r) { const x = { id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), r: P.fix(r) }; lib.unshift(x); put(x).then(libUp); libUp(); }, remove(id) { const x = lib.find(z => z.id === id); lib = lib.filter(z => z !== x); if (x?.up && cloud) cloud.doc(id).delete().catch(() => {}); libUp(); } };
+(async () => { try { const [d, u] = await Promise.all([use('db'), use('user')]); if (!d || !u) return; const id = await u.id(); if (!id) return; const base = `data/users/${id}/lists/visuals`; cloud = { doc: k => d.doc(`${base}/${k}`) }; let first = true;
+  d.collection(base).onSnapshot(s => { if (s.metadata?.fromCache) return; const got = s.docs.map(x => { try { const v = x.data(); return { id: x.id, at: +v.at || 0, r: P.fix(JSON.parse(v.json)), up: 1 }; } catch (e) { return null; } }).filter(Boolean), ids = new Set(got.map(x => x.id)), mine = lib.filter(x => !ids.has(x.id) && !x.up); lib = [...got, ...mine]; if (first) { first = false; mine.forEach(put); } libUp(); }, () => {}); } catch (e) {} })();
+
+/* ---------- what the apps can ask of this page ---------- */
+self.hub = {
+  async use(n) {
+    if (n === 'downloads') { const d = await dl(); return d && { save: o => d.save({ filename: o.filename, data: new Blob([o.data], { type: o.data.type || '' }) }) }; }
+    if (n === 'db') { const d = await use('db'); return d && { collection: p => d.collection(p), doc: p => { const x = d.doc(p); return { set: v => x.set({ ...v }), delete: () => x.delete(), get: () => x.get() }; } }; }
+    return use(n);
+  },
+  film: Film, take: add, look, go, library, photos, sendPicture: hand, texture: innerWidth > 900 ? 2048 : 1024, sounds: APPS.filter(a => !a.pics && !a.ears).map(a => ({ id: a.id, name: full(a), c: a.c })), kept: i => hot[i], snapshot: (i, f) => { snaps[i] = f; },
+  touched() { drawer(false); },
+  /* for Blooms and Archive: which tab it hears, that tab's sound, and colors for the bar */
+  get ear() { return ear?.id || null; }, earTap: () => ear?.api?.tap() || null,
+  /* for the Stage: a sound machine's own page, so its controls can be worked from there, how loud it is, and its settings to keep with a scene */
+  desk: i => { const a = by(i); try { return a?.api && a.f.contentDocument || null; } catch (e) { return null; } }, level: (i, v) => by(i)?.api?.level(v), kept: i => by(i)?.api?.kept() || '', keep: (i, s) => by(i)?.api?.keep(s),
+  tint(i, c) { const a = by(i); a.c = c; a.light = lum(c[0]) > 128; if (cur === a) paint(a); },
+  async listen(i) {
+    const a = by(i); if (ear && ear !== a) ear.api?.pause(); ear = a || null; if (!a) return null; bring(a); if (a.api) a.api.hear();
+    for (let n = 0; n < 120; n++) { if (ear !== a) return null; if (a.api) { if (a.api.started()) return a.api.tap(); if (n % 12 === 4) a.api.start(); } await new Promise(f => setTimeout(f, 100)); }
+    throw Error('no sound');
+  },
+  joined(i, api) { const a = by(i); a.api = api; if (looks[i]) apply(i); if (cur !== a) { if (cur?.ears && ear === a) api.hear(); else api.pause(); } else { $('wait').hidden = true; look(); } }
+};
+const start = d => { if (d && d.apps) hot = d.apps; let id = location.hash.slice(1); if (!by(id)) id = d && by(d.at) ? d.at : null; if (!id) try { id = localStorage.getItem('unwell-studio'); } catch (e) {} open(by(id) ? id : 'stage'); };
+const h = self.claude?.hot; h?.snapshot?.(() => { const apps = { ...hot }; for (const i in snaps) try { apps[i] = JSON.parse(JSON.stringify(snaps[i]())); } catch (e) {} return { at: cur?.id, apps }; });
+if (h?.ready) h.ready(start); else start(h?.data);
+}
+</script></body></html>

@@ -1,0 +1,127 @@
+{
+  "name": "Unwell scenes",
+  "about": "Old film of real places with one thing in them the wrong size: a shell rising like the moon, a chair in a valley, a door to the sea.",
+  "looks": "A slow surreal collage that cuts to a new scene every few seconds. Behind is old public domain film of a landscape, a sea or a sky, grainy, soft and tinted in two or three colors. In it stands, floats or rises one enormous everyday thing cut out of a museum photograph (a shell, a chair, a teapot, an insect, a stone, an animal figure), or several in a row or a flock, or a framed opening or a thing's outline with different film playing inside. A suited figure may have an object where the head would be. A tiny drawn silhouette of a person, sometimes in a rowing boat, on a bicycle, with a dog or an umbrella, shows how big everything is. Soft enlarged film, grain, dust specks, scratches, a slight shake, dark corners, hard cut-out edges and things cropped by the picture's edge or half hidden behind hills are all on purpose. There is no text except what is printed on an object.",
+  "presets": [
+    {
+      "id": "matinee",
+      "name": "Matinee",
+      "film": {
+        "palette": "Changing",
+        "theme": "mixed",
+        "place": "any",
+        "sound": "reel"
+      }
+    },
+    {
+      "id": "low-tide",
+      "name": "Low tide",
+      "film": {
+        "palette": "Lagoon",
+        "theme": "shells",
+        "place": "sea",
+        "sound": "tide"
+      }
+    },
+    {
+      "id": "night-garden",
+      "name": "Night garden",
+      "film": {
+        "palette": "Midnight",
+        "theme": "insects",
+        "place": "any",
+        "sound": "garden"
+      }
+    },
+    {
+      "id": "prairie",
+      "name": "Prairie",
+      "film": {
+        "palette": "Amber",
+        "theme": "animals",
+        "place": "land",
+        "sound": "rumble"
+      }
+    },
+    {
+      "id": "parlor",
+      "name": "Parlor",
+      "film": {
+        "palette": "Rose",
+        "theme": "rooms",
+        "place": "land",
+        "sound": "room"
+      }
+    },
+    {
+      "id": "newsreel",
+      "name": "Newsreel",
+      "film": {
+        "palette": "Silver",
+        "theme": "instruments",
+        "place": "any",
+        "sound": "reel"
+      }
+    },
+    {
+      "id": "field-notes",
+      "name": "Field notes",
+      "film": {
+        "palette": "Moss",
+        "theme": "stones",
+        "place": "any",
+        "sound": "sonar"
+      }
+    },
+    {
+      "id": "evening",
+      "name": "Evening",
+      "film": {
+        "palette": "Dusk",
+        "theme": "glass",
+        "place": "any",
+        "sound": "tones"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "all",
+      "name": "A bit of everything",
+      "film": {
+        "mix": "all"
+      }
+    },
+    {
+      "id": "giants",
+      "name": "Giants",
+      "film": {
+        "mix": "giants"
+      }
+    },
+    {
+      "id": "skies",
+      "name": "Strange skies",
+      "film": {
+        "mix": "skies"
+      }
+    },
+    {
+      "id": "doors",
+      "name": "Doors and windows",
+      "film": {
+        "mix": "doors"
+      }
+    }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "SCENES_FILM",
+    "sampleRate": 44100,
+    "settings": {
+      "fps": 30,
+      "w": 1080,
+      "h": 1920
+    }
+  }
+}

@@ -53,6 +53,8 @@ const nextConfig: NextConfig = {
   // draw is read from disk when a PDF is made, so it has to travel with the app.
   outputFileTracingIncludes: {
     "/*": ["src/lib/stock/po/fonts/*"],
+    // The studio's pages are read from disk as they are asked for.
+    "/w/[slug]/studio/[...path]": ["render/studio/**/*", "render/sources/**/*"],
   },
   experimental: {
     // Social posts carry a photo of up to 5 MB; a brand guide can be 20 MB.
