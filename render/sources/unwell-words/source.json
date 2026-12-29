@@ -1,0 +1,119 @@
+{
+  "name": "Unwell words",
+  "about": "One word holds still while letters and museum pictures change round it, on the beat.",
+  "looks": "One random English word, always in the same place in the middle in heavy lower-case letters (often on a flat bar), while everything behind it changes several times a second: the word again in stacked, stretched, sliced, circling, tiled or running rows of letters, one enormous cropped letter, stickers and torn paper strips with the word on them, and old museum pictures printed in two flat inks, cut out, repeated, sliced into strips or made of big dots. Flat, bold poster colors. Letters round the edge are cropped, stretched, turned upside down or cut into slipped strips on purpose, pictures may be cropped very close, and frames caught between two changes may show a faint ghost of the one before. The word in the middle should stay whole and readable.",
+  "presets": [
+    {
+      "id": "kiosk",
+      "name": "Kiosk",
+      "film": {
+        "palette": "Kiosk",
+        "theme": "mixed",
+        "sound": "chip"
+      }
+    },
+    {
+      "id": "citrus",
+      "name": "Citrus",
+      "film": {
+        "palette": "Citrus",
+        "theme": "flowers",
+        "sound": "motor"
+      }
+    },
+    {
+      "id": "bazaar",
+      "name": "Bazaar",
+      "film": {
+        "palette": "Bazaar",
+        "theme": "jewels",
+        "sound": "chip"
+      }
+    },
+    {
+      "id": "transit",
+      "name": "Transit",
+      "film": {
+        "palette": "Transit",
+        "theme": "instruments",
+        "sound": "motor"
+      }
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "film": {
+        "palette": "Neon",
+        "theme": "insects",
+        "sound": "acid"
+      }
+    },
+    {
+      "id": "clay",
+      "name": "Clay",
+      "film": {
+        "palette": "Clay",
+        "theme": "stones",
+        "sound": "motor"
+      }
+    },
+    {
+      "id": "sherbet",
+      "name": "Sherbet",
+      "film": {
+        "palette": "Sherbet",
+        "theme": "shells",
+        "sound": "chip"
+      }
+    },
+    {
+      "id": "newsprint",
+      "name": "Newsprint",
+      "film": {
+        "palette": "Newsprint",
+        "theme": "hands",
+        "sound": "ticks"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "all",
+      "name": "A bit of everything",
+      "film": {
+        "mix": "all"
+      }
+    },
+    {
+      "id": "letters",
+      "name": "Letters",
+      "film": {
+        "mix": "letters"
+      }
+    },
+    {
+      "id": "pictures",
+      "name": "Pictures",
+      "film": {
+        "mix": "pictures"
+      }
+    },
+    {
+      "id": "print",
+      "name": "Print and paper",
+      "film": {
+        "mix": "print"
+      }
+    }
+  ],
+  "lengths": [15, 30],
+  "film": {
+    "global": "WORDS_FILM",
+    "sampleRate": 44100,
+    "settings": {
+      "fps": 30,
+      "w": 1080,
+      "h": 1920
+    }
+  }
+}

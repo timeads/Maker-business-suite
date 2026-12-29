@@ -53,6 +53,11 @@ const PALETTES = {
   Ultraviolet: ['#1b1230', '#6a45b8', '#ff8fc7', '#ffe45c', '#ffffff'],
   Cobalt: ['#0b2bd6', '#4f74ff', '#dfe6ff', '#ffffff', '#ffcf1f'],
   Tomato: ['#e8371f', '#ff8a5c', '#ffe9cf', '#ffffff', '#2b0d08'],
+  Persimmon: ['#dce8d8', '#7491a4', '#f2501e', '#916872', '#1a1a16'],
+  Afterglow: ['#140329', '#57279f', '#b9ff2c', '#fa9fd2', '#f4edff'],
+  Glacier: ['#e4f0f4', '#f3a998', '#0b6db3', '#4d7c89', '#08202e'],
+  Rust: ['#1a0f0a', '#8d6d44', '#dd5c2b', '#9cbaaf', '#fbeedd'],
+  Candy: ['#ffd3e2', '#73b2cb', '#dd1068', '#a07431', '#2b0a2e'],
 };
 const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 

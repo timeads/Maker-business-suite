@@ -15,28 +15,29 @@ const el = (tag, text, more) => Object.assign(document.createElement(tag), text 
 self.Sounds = ({ from, file, button, panel, hub, say, stop, started, first, faced }) => {
   const { STYLES, FX } = Signals, P = Player(), S = { chosen: '', seed: 7, ...START }, machines = () => hub?.sounds || []; let src = 'own:' + first, live = false, tap = null, node = null, buf = null, name = '', still = 0, paused = false;
   const recall = () => { try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (S.chosen && !STYLES[S.chosen]) S.chosen = ''; if (S.chosen) src = 'own:' + S.chosen; }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }; recall();
-  const knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100 }), turn = () => { if (P.engine) Object.assign(P.engine.knobs, knobs()); if (P.out) P.out.gain.value = S.volume / 100; }, own = () => src.startsWith('own:'), machine = () => machines().find(m => 'm:' + m.id === src);
+  const knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100 }), turn = () => { if (P.engine) Object.assign(P.engine.knobs, knobs()); if (P.out) P.out.gain.value = S.volume / 100; if (src.startsWith('m:')) hub?.level?.(src.slice(2), S.volume / 100); }, own = () => src.startsWith('own:'), machine = () => machines().find(m => 'm:' + m.id === src);
   const hush = () => { P.stop(); if (node) { try { node.stop(); } catch (e) {} node = null; } hold(false); }, begin = () => { P.play(Signals({ style: src.slice(4), seed: S.seed, rate: P.ac.sampleRate, knobs: knobs() })); turn(); };
 
   /* ---------- the panel ---------- */
+  const place = el('div', undefined, { className: 'desk', hidden: true }), desk = self.Desk && hub?.desk ? Desk({ box: place, hub, say }) : null;
   const about = el('p'), pads = el('div', undefined, { className: 'row' }), knob = el('div', undefined, { className: 'knobs' }), rest = el('div', undefined, { className: 'row' }), again = el('button', 'Write a new one'), reset = el('button', 'Reset the knobs'), over = el('button'), stut = el('button', 'Stutter'); pads.setAttribute('role', 'group'); pads.setAttribute('aria-label', 'Effects');
   const hold = on => { on = !!(on && P.engine); stut.setAttribute('aria-pressed', on); P.engine?.hold(on); };
   for (const k in FX) pads.append(el('button', FX[k].name, { onclick: () => P.engine?.fx(k) })); stut.onclick = () => hold(stut.getAttribute('aria-pressed') !== 'true'); pads.append(stut);
   const slides = {}; for (const k in START) { const l = el('label'), i = el('input', undefined, { type: 'range', min: 0, max: 100 }); i.oninput = () => { S[k] = +i.value; turn(); keep(); }; l.append(NAMES[k], i); knob.append(l); slides[k] = [l, i]; }
-  again.onclick = () => { S.seed = seed(); keep(); stop(src); hold(false); begin(); }; reset.onclick = () => { Object.assign(S, START); turn(); keep(); face(); }; over.onclick = () => { const m = machine(); if (m) hub.go(m.id); }; rest.append(again, reset, over); panel.append(about, pads, knob, rest);
+  again.onclick = () => { S.seed = seed(); keep(); stop(src); hold(false); begin(); }; reset.onclick = () => { Object.assign(S, START); turn(); keep(); face(); }; setInterval(() => { if (desk?.on && !document.hidden && place.offsetParent) desk.tick(); }, 200); over.onclick = () => { const m = machine(); if (m) hub.go(m.id); }; rest.append(again, reset, over); panel.append(about, place, pads, knob, rest);
   if (button) button.setAttribute('aria-expanded', false), button.onclick = () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', !panel.hidden); };
   function face() {
     const m = machine(), o = own(); from.innerHTML = ''; const group = (t, l) => { if (!l.length) return; const g = el('optgroup', undefined, { label: t }); for (const [v, n] of l) g.append(el('option', n, { value: v })); from.append(g); };
     group('Kinds of sound', Object.keys(STYLES).map(k => ['own:' + k, STYLES[k].name])); group('Sound machines', machines().map(m => ['m:' + m.id, m.name])); if (buf) group('Your file', [['file', name]]); from.value = src;
-    about.textContent = o ? STYLES[src.slice(4)].about + '.' : m ? `${m.name} has its own knobs, on its own tab. It keeps playing while you are there.` : `Playing ${name}.`; pads.hidden = again.hidden = !o; over.hidden = !m; over.textContent = m ? 'Open ' + m.name : ''; knob.hidden = reset.hidden = !!m; for (const k in slides) { slides[k][0].hidden = !o && k !== 'volume'; slides[k][1].value = S[k]; } faced?.();
+    about.textContent = o ? STYLES[src.slice(4)].about + '.' : m ? `${m.name} has its own knobs, on its own tab. It keeps playing while you are there.` : `Playing ${name}.`; pads.hidden = again.hidden = !o; over.hidden = !m; over.textContent = m ? 'Open ' + m.name : ''; reset.hidden = !!m; knob.hidden = !!m && !hub.level; if (desk) { about.hidden = !!m; desk.show(m ? m.id : null); } for (const k in slides) { slides[k][0].hidden = !o && k !== 'volume'; slides[k][1].value = S[k]; } faced?.();
   }
 
   /* ---------- playing ---------- */
   const api = {
     P, get src() { return src; }, get name() { return machine()?.name || 'It'; }, get tapped() { return !!tap; },
-    async listen(id, ask = true) {
+    async listen(id, ask = true, tune = '') {
       stop(id); paused = false; src = id; tap = null; still = 0; live = true; started();
-      if (id.startsWith('m:')) { hush(); face(); const m = machine(); say('Opening ' + m.name + '…', 0); try { const t = ask ? await hub.listen(m.id) : hub.earTap(); if (src === id) tap = t; say(''); } catch (e) { say('That one didn’t open. Try it from its own tab first.'); } }
+      if (id.startsWith('m:')) { hush(); face(); const m = machine(); say('Opening ' + m.name + '…', 0); try { const t = ask ? await hub.listen(m.id) : hub.earTap(); if (src === id) { tap = t; if (tune) hub.keep?.(m.id, tune); turn(); } say(''); } catch (e) { say('That one didn’t open. Try it from its own tab first.'); } }
       else { if (hub?.listen) hub.listen(null); P.wake(); hush(); if (own()) begin(); else if (buf) { node = P.ac.createBufferSource(); node.buffer = buf; node.loop = true; node.connect(P.out); node.start(); turn(); } }
       face();
     },
@@ -48,8 +49,8 @@ self.Sounds = ({ from, file, button, panel, hub, say, stop, started, first, face
     get paused() { return paused; },
     pause(on) { if (!live || on === paused) return; if (!on && src.startsWith('m:')) return api.listen(src); paused = on; if (on) { hold(false); if (tap) { tap = null; hub.listen(null); } P.ac?.suspend(); } else P.ac?.resume(); },
     /** The whole sound as a few numbers, to keep with a picture and bring back. How loud it is stays the person's own; a file can't be kept. */
-    get state() { const { chosen, volume, ...o } = S; return { ...o, src: src === 'file' ? 'own:' + (S.chosen || first) : src }; },
-    set state(o) { let id = String(o.src); if (!(id.startsWith('own:') ? STYLES[id.slice(4)] : machines().some(m => 'm:' + m.id === id))) id = 'own:' + first; const same = id === src && o.seed === S.seed; for (const k in S) if (k !== 'chosen' && k !== 'volume' && Number.isFinite(o[k])) S[k] = o[k]; if (id.startsWith('own:')) S.chosen = id.slice(4); keep(); if (!live) { src = id; face(); } else if (same && !paused) { turn(); face(); } else api.listen(id); },
+    get state() { const { chosen, volume, ...o } = S; const m = machine(), tune = m && tap && hub.kept ? hub.kept(m.id) : ''; return { ...o, src: src === 'file' ? 'own:' + (S.chosen || first) : src, ...(tune && tune.length < 30000 ? { tune } : {}) }; },
+    set state(o) { let id = String(o.src); if (!(id.startsWith('own:') ? STYLES[id.slice(4)] : machines().some(m => 'm:' + m.id === id))) id = 'own:' + first; const same = id === src && o.seed === S.seed; for (const k in S) if (k !== 'chosen' && k !== 'volume' && Number.isFinite(o[k])) S[k] = o[k]; if (id.startsWith('own:')) S.chosen = id.slice(4); keep(); const tune = id.startsWith('m:') && typeof o.tune === 'string' ? o.tune : ''; if (!live) { src = id; face(); if (tune) api.listen(id, true, tune); } else if (same && !paused) { if (tune) hub.keep?.(id.slice(2), tune); turn(); face(); } else api.listen(id, true, tune); },
     get kinds() { return [...Object.keys(STYLES).map(k => ['own:' + k, STYLES[k].name]), ...machines().map(m => ['m:' + m.id, m.name]), ...(buf ? [['file', name]] : [])]; },
     pick(id) { from.value = id; from.onchange(); },
     /** Says so when a sound machine has gone quiet. */

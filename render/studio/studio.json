@@ -1,0 +1,19 @@
+{
+  "name": "Unwell studio",
+  "folders": {
+    "archive": "unwell-archive",
+    "blooms": "unwell-blooms",
+    "systems": "unwell-systems",
+    "loom": "mega-binaural-loom",
+    "unwell-archive": "unwell-archive",
+    "unwell-blooms": "unwell-blooms",
+    "unwell-systems": "unwell-systems",
+    "unwell-equations": "unwell-equations",
+    "unwell-frequencies": "unwell-frequencies",
+    "mega-binaural-loom": "mega-binaural-loom",
+    "words": "unwell-words",
+    "unwell-words": "unwell-words",
+    "scenes": "unwell-scenes",
+    "unwell-scenes": "unwell-scenes"
+  }
+}

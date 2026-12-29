@@ -27,6 +27,8 @@ export type NavViewer = SettingsViewer & {
   socialInbox?: boolean;
   /** This workspace has switched on an app to make videos from (`social` / `video_sources`). */
   videoSources?: boolean;
+  /** One of those apps can be played and recorded live, in Social's studio. */
+  studio?: boolean;
   /**
    * The plan's answer alone (`entitlements.onPlan`). A tool the plan has but
    * `can` refuses is not one of this person's tools (docs/roles.md): it is
@@ -527,6 +529,13 @@ export function buildNav(viewer: NavViewer, attention: Attention = {}): NavTool[
             place("social.projects", "Projects", "social/projects"),
             // A place only where an app to make videos from is switched on.
             ...(viewer.videoSources ? [place("social.videos", "Videos", "social/videos")] : []),
+            ...(viewer.studio
+              ? [
+                  place("social.studio", "Studio", "social/studio", {
+                    keywords: ["record", "recording", "live", "visuals", "sound"],
+                  }),
+                ]
+              : []),
             place("social.results", "Results", "social/results"),
             place("social.plan", "Plan", "social/plan"),
             place("social.links", "Link page", "social/links"),

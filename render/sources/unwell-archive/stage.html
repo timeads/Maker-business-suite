@@ -6,6 +6,7 @@
 try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="stage"><\/script>'); } catch (e) {}</script>
 <link rel="stylesheet" href="look.css">
 <style>
+@font-face{font-family:"Archivo Black";src:url(../unwell-words/archivo-black-latin-400-normal.woff2)}@font-face{font-family:Anton;src:url(../unwell-words/anton-latin-400-normal.woff2)}@font-face{font-family:"Instrument Serif";font-style:italic;src:url(../unwell-words/instrument-serif-latin-400-italic.woff2)}@font-face{font-family:Shrikhand;src:url(../unwell-words/shrikhand-latin-400-normal.woff2)}
 :root{--bg:#0b0a16;--ink:#f4f1ff;--line:#ffffff4d;--red:#ff4b62}
 body{background:#05040b}
 button,select{border:1.5px solid var(--line);border-radius:8px;background:none}select{background:var(--bg)}
@@ -19,11 +20,12 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 .pan h3{margin:12px 0 7px;font:500 14px/1.2 inherit;font-size:14px;font-weight:500;opacity:.75}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 11px;font-size:14.5px}.chips .more{border-style:dashed}
 .chips .sw{padding:0;width:52px;overflow:hidden;display:flex;align-items:stretch}.chips .sw i{flex:1;height:auto;min-height:35px}.chips .sw[aria-pressed=true]{outline:2.5px solid var(--ink);outline-offset:2px;background:none}
+#well{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px;margin-top:12px}#well label{font-size:13px;line-height:1.2;display:flex;flex-direction:column;justify-content:flex-end;gap:5px}#well input{width:100%;height:42px;padding:0;border:1.5px solid var(--line);border-radius:8px;background:none;cursor:pointer;overflow:hidden}#well input::-webkit-color-swatch-wrapper{padding:0}#well input::-webkit-color-swatch{border:0}#well input::-moz-color-swatch{border:0}
 /* the shared sound panel, laid out to fit */
 #ps .sound{border:0;max-height:none;overflow:visible}#ps .sound>p{padding:10px 0 0;font-size:14px}#ps .sound .row{padding:10px 0 0;gap:6px;flex-wrap:wrap;overflow:visible}#ps .sound .row button,.pan .tools>*{min-height:38px;padding:0 11px;font-size:14.5px;cursor:pointer}
 .knobs,#ps .sound .knobs{display:block;padding:8px 0 0;max-height:none;overflow:visible}.knobs label,#ps .sound .knobs label{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;font-size:14.5px}
 .knobs input[type=range]{height:36px}input[type=range]::-webkit-slider-runnable-track{background:var(--line);border-radius:3px}input[type=range]::-moz-range-track{background:var(--line);border-radius:3px}
-.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.write{display:flex;gap:6px;margin-top:8px}.write input{flex:1;min-width:0;min-height:42px;padding:0 11px;font:inherit;font-size:16px;color:inherit;background:none;border:1.5px solid var(--line);border-radius:8px}
 #bar{position:absolute;left:14px;right:14px;bottom:14px;border:0;border-radius:12px;background:#0b0a16f0;padding:10px 12px;display:flex;gap:8px;align-items:center;z-index:1}
 #play{min-width:78px;background:var(--ink);color:var(--bg);border-color:var(--ink)}#rec{background:var(--red);border-color:var(--red);color:#1c0207}#rec[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #scenes{flex:1;display:flex;gap:7px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:3px;margin:0 4px}#scenes>*{flex:none}
@@ -46,24 +48,24 @@ body.bare .pan.up{display:none}}
 </head><body>
 <main id="stage"><canvas id="cv" aria-label="The picture the sound is moving. Tap to knock it."></canvas>
 <p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button>
-<section id="credits" aria-labelledby="ch" hidden><h2 id="ch">Where the pictures come from</h2><p>All of these are in the public domain, from Smithsonian Open Access. Each name opens the museum’s own page.</p><button id="cx">Close</button><ul id="cl"></ul></section></main>
+<section id="credits" aria-labelledby="ch" hidden><h2 id="ch">Where the pictures come from</h2><p>The pictures are in the public domain, from Smithsonian Open Access. The film, when a picture has any, is listed first: public domain in the US, found through Public Footage. Each name opens its own record.</p><button id="cx">Close</button><ul id="cl"></ul></section></main>
 <div id="side">
-<section id="ps" class="pan up" aria-label="Sound"><header><h2>Sound</h2><button data-fold="ps" aria-expanded="true">Fold</button></header><div><h3>Playing</h3><div id="kinds" class="chips" role="group" aria-label="Kind of sound"></div><select id="from" hidden aria-hidden="true"></select><div id="sound" class="sound"></div><div class="tools"><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label></div></div></section>
-<section id="pp" class="pan" aria-label="Picture"><header><h2>Picture</h2><button data-fold="pp" aria-expanded="true">Fold</button></header><div><h3>Engine</h3><div id="engines" class="chips" role="group" aria-label="Engine"></div><div id="groups"></div><div id="knobs" class="knobs"></div><div class="tools" id="tools"></div></div></section>
+<section id="ps" class="pan up" aria-label="Sound"><header><h2>Sound</h2><button data-fold="ps" aria-expanded="true">Fold</button></header><div><h3>Playing</h3><div id="kinds" class="chips" role="group" aria-label="Kind of sound"></div><div id="ms" hidden><h3>Sound machines</h3><div id="mach" class="chips" role="group" aria-label="Sound machine"></div></div><select id="from" hidden aria-hidden="true"></select><div id="sound" class="sound"></div><div class="tools"><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label></div></div></section>
+<section id="pp" class="pan" aria-label="Picture"><header><h2>Picture</h2><button data-fold="pp" aria-expanded="true">Fold</button></header><div><h3>Engine</h3><div id="engines" class="chips" role="group" aria-label="Engine"></div><div id="write" hidden><h3>Word</h3><div class="write"><input id="word" type="text" maxlength="24" autocomplete="off" aria-label="Word"><button id="any">Random</button></div></div><div id="groups"></div><div id="dye"><div class="tools"><button id="dyes" aria-expanded="false" aria-controls="wells">Change these colors</button></div><div id="wells" hidden><div id="well"></div><div class="tools"><button id="dnew">New colors</button><button id="dmix">Swap them round</button><button id="dkeep">Keep as a set</button><button id="dgone" hidden>Remove this set</button></div></div></div><div id="knobs" class="knobs"></div><div class="tools" id="tools"></div></div></section>
 <section id="pc" class="pan" aria-label="Scenes"><div id="pcin"><div class="tools" id="extra"></div></div></section>
 <div id="bar"><button id="play">Play</button><button id="sur">Surprise me</button><div id="dock" role="group" aria-label="Controls"><button data-pan="ps" aria-pressed="true">Sound</button><button data-pan="pp" aria-pressed="false">Picture</button><button data-pan="pc" aria-pressed="false">Scenes</button></div>
 <div id="scenes" role="group" aria-label="Scenes"></div>
 <select id="frame" aria-label="Shape of the picture"><option value="fill">Fills the screen</option><option value="tall">Tall, 9:16</option><option value="square">Square</option></select><button id="hide">Hide</button><button id="rec" aria-pressed="false">Record</button></div></div>
-<script src="pictures.js"></script><script src="ear.js"></script><script src="archive.js"></script><script src="../unwell-systems/engine.js"></script><script src="../unwell-blooms/engine.js"></script><script src="../unwell-blooms/words.js"></script><script src="signals.js"></script><script src="player.js"></script><script src="sound.js"></script><script src="stage.js"></script><script>
+<script src="pictures.js"></script><script src="ear.js"></script><script src="archive.js"></script><script src="../unwell-systems/engine.js"></script><script src="../unwell-blooms/engine.js"></script><script src="../unwell-blooms/words.js"></script><script src="steady.js"></script><script src="../unwell-words/engine.js"></script><script src="../unwell-scenes/clips.js"></script><script src="../unwell-scenes/engine.js"></script><script src="signals.js"></script><script src="player.js"></script><script src="dyes.js"></script><script src="desk.js"></script><script src="sound.js"></script><script src="stage.js"></script><script>
 /* where the four sound machines live, each borrowed for its picture */
 self.STAGE_MACHINES = { equations: '../unwell-equations/index.html', frequencies: '../unwell-frequencies/index.html', critical: 'critical.html', loom: '../mega-binaural-loom/index.html' };
-</script><script src="steady.js"></script><script src="guests.js"></script><script src="scenes.js"></script><script src="shelf.js"></script>
+</script><script src="guests.js"></script><script src="scenes.js"></script><script src="shelf.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), el = (t, text, more) => Object.assign(document.createElement(t), text === undefined ? {} : { textContent: text }, more), pick = l => l[Math.floor(Math.random() * l.length)];
 const hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), small = Math.min(screen.width, screen.height) < 700, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SAMPLES = 4096, L = new Float32Array(SAMPLES), R = new Float32Array(SAMPLES), slide = (to, x) => { const n = Math.min(x.length, SAMPLES); to.copyWithin(0, n); to.set(x.subarray(x.length - n), SAMPLES - n); };
-const NAMES = { archive: 'Archive', systems: 'Systems', blooms: 'Blooms', equations: 'Equations', frequencies: 'Frequencies', critical: 'Critical', loom: 'Loom' }, FRAMES = { tall: 9 / 16, square: 1 }, KEY = 'unwell-stage';
-const S = { engine: 'archive', frame: 'fill', of: {}, mine: [], gone: [], drop: [], goneAt: 0 }; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) for (const k in S) if (typeof o[k] === typeof S[k] && Array.isArray(o[k]) === Array.isArray(S[k]) && o[k]) S[k] = o[k]; } catch (e) {} if (!NAMES[S.engine]) S.engine = 'archive'; if (!FRAMES[S.frame]) S.frame = 'fill';
+const NAMES = { archive: 'Archive', systems: 'Systems', blooms: 'Blooms', words: 'Words', scenes: 'Film scenes', equations: 'Equations', frequencies: 'Frequencies', critical: 'Critical', loom: 'Loom' }, FRAMES = { tall: 9 / 16, square: 1 }, KEY = 'unwell-stage';
+const S = { engine: 'archive', frame: 'fill', of: {}, mine: [], gone: [], inks: [], drop: [], goneAt: 0 }; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) for (const k in S) if (typeof o[k] === typeof S[k] && Array.isArray(o[k]) === Array.isArray(S[k]) && o[k]) S[k] = o[k]; } catch (e) {} if (!NAMES[S.engine]) S.engine = 'archive'; if (!FRAMES[S.frame]) S.frame = 'fill'; S.inks = S.inks.filter(x => Dyes.read(x)).slice(0, 24);
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 let sayT; const say = (t, ms = 5000, undo) => { $('say').textContent = t; if (undo) $('say').append(el('button', 'Undo', { onclick: () => { say(''); undo(); } })); $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
 
@@ -74,7 +76,8 @@ const old = () => { before.width = cv.width; before.height = cv.height; before.g
 async function put(change = true) {
   const me = ++busy; let p; try { p = engine(S.engine); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); return; }
   S.of[S.engine] = p.fix(state()); const swap = cur !== p; if (swap && cur) old(); if (change) at = ''; keep(); face();
-  p.resize(cv.width, cv.height, tall()); try { await p.show(state()); } catch (e) { say('The pictures didn’t load. Check your connection, then pick them again.'); }
+  p.resize(cv.width, cv.height, tall()); const slowly = setTimeout(() => { if (me === busy && cur !== p) say(`Getting ${NAMES[S.engine]} ready…`, 0); }, 900); try { await p.show(state()); if (/ready…$/.test($('say').textContent)) say(''); } catch (e) { say('The pictures didn’t load. Check your connection, then pick them again.'); }
+  clearTimeout(slowly);
   if (me === busy && cur !== p) { cur = p; if (!rec.on) { q = 1; size(); } slow = .016; }
 }
 const tall = () => S.frame === 'tall';
@@ -95,20 +98,36 @@ function chips(box, key, options, now, go, few = 6) {
   if (options.length > few + 1) { const b = el('button', all ? 'Fewer' : `All ${options.length}`, { className: 'more', onclick: () => { all ? wide.delete(key) : wide.add(key); chips(box, key, options, now, go, few); } }); b.dataset.v = '+'; b.setAttribute('aria-expanded', all); box.append(b); }
   if (had) [...box.children].find(b => b.dataset.v === had)?.focus({ preventScroll: true });
 }
-const kinds = () => { chips($('kinds'), 'kinds', snd.kinds, snd.src, id => { at = ''; snd.pick(id); marks(); }, 7); };
+const kinds = () => { const go = id => { at = ''; snd.pick(id); marks(); }, m = k => k[0].startsWith('m:'), all = snd.kinds, M = all.filter(m); chips($('kinds'), 'kinds', all.filter(k => !m(k)), snd.src, go, 6); $('ms').hidden = !M.length; chips($('mach'), 'mach', M.map(([v, t]) => [v, t.replace(/^(Unwell|Binaural) (.)/, (x, a, b) => b.toUpperCase())]), snd.src, go, 9); };
 function face() {
-  const p = made[S.engine], s = state(); if (!p) return; chips($('engines'), 'engines', Object.entries(NAMES), S.engine, k => { S.engine = k; put().then(fits); });
-  const box = $('groups'), G = p.groups(s), id = S.engine + G.map(x => x.key); if (box.dataset.id !== id) { box.dataset.id = id; box.innerHTML = ''; for (const x of G) { const c = el('div', undefined, { className: 'chips' }); c.setAttribute('role', 'group'); c.setAttribute('aria-label', x.name); box.append(el('h3', x.name), c); } }
+  const p = made[S.engine], s = state(); if (!p) return; const dyed = x => (x.swatch ? { ...x, options: [...new Set([...S.inks, ...(Dyes.read(s.pal) ? [s.pal] : [])])].map((v, i) => [v, `Your colors ${i + 1}`, Dyes.slots(p.sets, p.dye, v)]).concat(x.options) } : x); chips($('engines'), 'engines', Object.entries(NAMES), S.engine, k => { S.engine = k; put().then(fits); });
+  const box = $('groups'), G = p.groups(s).map(dyed), id = S.engine + G.map(x => x.key); if (box.dataset.id !== id) { box.dataset.id = id; box.innerHTML = ''; for (const x of G) { const c = el('div', undefined, { className: 'chips' }); c.setAttribute('role', 'group'); c.setAttribute('aria-label', x.name); box.append(el('h3', x.name), c); } }
   G.forEach((x, i) => chips(box.children[i * 2 + 1], S.engine + x.key, x.options, s[x.key], v => { const now = state(), lead = G[0].key; p.set(now, x.key, v); put(); if (x.key === lead) fits(); }));
+  wells();
   const K = p.knobs(s), kid = S.engine + K.map(k => k[0]); if ($('knobs').dataset.id !== kid) { $('knobs').dataset.id = kid; $('knobs').innerHTML = ''; for (const [k, t] of K) { const l = el('label', t), i = el('input', undefined, { type: 'range', min: 0, max: 100 }); i.dataset.k = k; i.oninput = () => { state()[k] = +i.value; at = ''; made[S.engine].show(state()).catch(() => {}); keep(); marks(); }; l.append(i); $('knobs').append(l); } }
   for (const i of $('knobs').querySelectorAll('input')) i.value = s[i.dataset.k];
+  /* an engine that takes words has a box to type them in */
+  const say1 = p.write, w = $('write'); w.hidden = !say1; if (say1 && document.activeElement !== $('word')) $('word').value = s[say1];
   const T = $('tools'); T.innerHTML = ''; for (const [k, t] of p.toggles(s)) { const b = el('button', t, { onclick: () => { state()[k] = !state()[k]; put(); } }); b.setAttribute('aria-pressed', s[k]); T.append(b); } T.append(el('button', 'Shuffle', { onclick: () => { p.shuffle(state()); put(); } }));
   if (p.add) { const l = el('label', 'Add your own', { className: 'b' }), f = el('input', undefined, { type: 'file', accept: 'image/*', multiple: true }); f.onchange = async () => { if (!f.files.length) return; const many = f.files.length; say('Cutting out your pictures…', 0); const n = await p.add(f.files); if (n) { p.set(state(), 'theme', 'own'); put(); } say(n < many ? `${many - n === 1 ? 'One file' : many - n + ' files'} couldn’t be read as a picture.` : p.mine() < 3 ? 'Added. A few more will make it richer.' : 'Added.'); }; l.append(f); T.append(l); if (p.mine()) T.append(el('button', 'Remove my pictures', { onclick: () => { p.clear(); if (state().theme === 'own') p.set(state(), 'theme', 'mixed'); put(); } })); }
   if (p.credits) T.append(el('button', 'Credits', { onclick: credits })); marks();
 }
+/* the colors in use, each one to change. The first change makes a set of the person's own; keeping it puts it first in every engine */
+let mixing = false;
+const dye = slots => { const p = made[S.engine], pal = Dyes.write(p.dye, slots); if (!Dyes.known(p.sets, p.dye, pal)) return; state().pal = pal; at = ''; p.show(state()).catch(() => {}); keep(); face(); };
+function wells() {
+  const p = made[S.engine], s = state(), slots = Dyes.slots(p.sets, p.dye, s.pal), names = Dyes.KINDS[p.dye].names; $('wells').hidden = !mixing; $('dyes').setAttribute('aria-expanded', mixing); $('dyes').textContent = mixing ? 'Done with colors' : 'Change these colors'; if (!mixing) return;
+  if ($('well').dataset.id !== p.dye) { $('well').dataset.id = p.dye; $('well').innerHTML = ''; $('well').style.gridTemplateColumns = `repeat(${names.length === 4 ? 2 : 3},1fr)`; names.forEach(n => { const l = el('label', n), i = el('input', undefined, { type: 'color' }); i.oninput = () => dye([...$('well').querySelectorAll('input')].map(x => x.value)); l.append(i); $('well').append(l); }); }
+  [...$('well').querySelectorAll('input')].forEach((i, n) => { if (i.value !== slots[n]) i.value = slots[n]; }); const kept = S.inks.includes(s.pal); $('dkeep').hidden = kept || !Dyes.read(s.pal); $('dgone').hidden = !kept;
+}
+$('dyes').onclick = () => { mixing = !mixing; wells(); }; $('dnew').onclick = () => dye(Dyes.invent(made[S.engine].dye, Math.random));
+$('dmix').onclick = () => { const p = made[S.engine], [g, ...rest] = Dyes.slots(p.sets, p.dye, state().pal); dye([g, ...rest.slice(1), rest[0]]); };
+$('dkeep').onclick = () => { if (S.inks.length >= 24) return say('You have 24 sets. Remove one to keep another.'); S.inks = [state().pal, ...S.inks]; keep(); face(); say('Kept. It’s the first set of colors in every engine now.'); };
+$('dgone').onclick = () => { const was = state().pal, n = S.inks.indexOf(was); S.inks = S.inks.filter(x => x !== was); keep(); face(); say('Removed from your sets. Scenes that use it keep their colors.', 6000, () => { S.inks.splice(n, 0, was); keep(); face(); }); };
+$('word').oninput = e => { const p = made[S.engine], t = Words.tidy(e.target.value); if (p?.write && t) { state()[p.write] = t; put(); } }; $('word').onblur = () => { const p = made[S.engine]; if (p?.write) $('word').value = state()[p.write]; }; $('any').onclick = () => { const p = made[S.engine]; if (p?.write) { p.other(state()); put(); } };
 /* a picture brings the sound it goes with, until a person has picked one */
 const fits = () => snd.fits(made[S.engine].sound(state()));
-function credits() { if (!$('cl').children.length) for (const p of ARCHIVE_PICTURES) { const li = el('li'), l = el('a', p.title, { target: '_blank', rel: 'noopener' }); if (/^https?:/.test(p.record)) l.href = p.record; li.append(l, el('br'), [p.by, p.date, p.museum, p.no].filter(Boolean).join(', ')); $('cl').append(li); } $('credits').hidden = false; $('cx').focus(); } $('cx').onclick = () => { $('credits').hidden = true; };
+function credits() { $('cl').textContent = ''; for (const p of [...(made[S.engine].film || []), ...ARCHIVE_PICTURES]) { const li = el('li'), l = el('a', p.title, { target: '_blank', rel: 'noopener' }); if (/^https?:/.test(p.record)) l.href = p.record; li.append(l, el('br'), [p.by, p.date || p.year, p.museum || p.kept, p.no || p.rights].filter(Boolean).join(', ')); $('cl').append(li); } $('credits').hidden = false; $('cx').focus(); } $('cx').onclick = () => { $('credits').hidden = true; };
 
 /* ---------- scenes: a sound and a picture together, as a few numbers and a small likeness ---------- */
 const MOST = 60, scenes = () => [...S.mine, ...SCENES.filter(s => !S.gone.includes(s.id))]; let edit = false;
@@ -144,7 +163,7 @@ new ResizeObserver(size).observe($('stage'));
 const ptr = new Map(); let moved = 0, gap = 0; cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = gap = 0; };
 cv.onpointermove = e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); if (!cur?.turns) return; if (ptr.size === 1) cur.turn(dx, dy); else { const [a, c] = [...ptr.values()], d = Math.hypot(a[0] - c[0], a[1] - c[1]); if (gap) cur.grow(d / gap); gap = d; } };
 cv.onpointerup = cv.onpointercancel = e => { if (ptr.delete(e.pointerId) && moved < 8 && e.type === 'pointerup') cur?.bump(); gap = 0; }; cv.style.touchAction = 'none'; cv.addEventListener('wheel', e => { if (cur?.turns) { e.preventDefault(); cur.grow(Math.exp(-e.deltaY * .001)); } }, { passive: false });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('credits').hidden) return $('cx').click(); if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT/.test(e.target.tagName)) return; const s = /^[1-9]$/.test(e.key) && scenes()[e.key - 1]; if (s) play(s); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } else if (e.key === 'h' || e.key === 'Escape') bare(!$('bar').hidden); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('credits').hidden) return $('cx').click(); if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|TEXTAREA|SUMMARY/.test(e.target.tagName)) return; const s = /^[1-9]$/.test(e.key) && scenes()[e.key - 1]; if (s) play(s); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } else if (e.key === 'h' || e.key === 'Escape') bare(!$('bar').hidden); });
 
 let prev = 0; const loop = ms => {
   requestAnimationFrame(loop); const raw = (ms - prev) / 1000, dt = clamp(raw, .001, .05); prev = ms; if (raw < .4) slow += (raw - slow) * .03; snd.follow(); if (!cur || snd.paused) return;
@@ -154,7 +173,7 @@ let prev = 0; const loop = ms => {
   const had = cur.want || [cur.canvas.width, cur.canvas.height]; if (had[0] !== cv.width || had[1] !== cv.height) cur.resize(cv.width, cv.height, tall());
   cur.draw(dt, { live, screen: screenSize }); g.globalAlpha = 1; g.drawImage(cur.canvas, 0, 0, cv.width, cv.height); if (fade > 0) { g.globalAlpha = fade; g.drawImage(before, 0, 0, cv.width, cv.height); g.globalAlpha = 1; if (cur === made[S.engine]) fade = Math.max(0, fade - dt / .5); }
 };
-hub?.tint?.('stage', ['#0b0a16', '#f4f1ff', '#0b0a16']); up = true; self.app = { get cur() { return cur; }, S, snd, rec, play, likeness }; room(); list(); kinds(); playing(); put(false); requestAnimationFrame(loop);
+hub?.tint?.('stage', ['#0b0a16', '#f4f1ff', '#0b0a16']); up = true; self.app = { get cur() { return cur; }, at: k => made[k], S, snd, rec, play, likeness }; room(); list(); kinds(); playing(); put(false); requestAnimationFrame(loop);
 Promise.all(['500 31px "Familjen Grotesk"', '600 46px "Familjen Grotesk"', '700 76px "Familjen Grotesk"', '66px VT323'].map(f => document.fonts.load(f))).then(() => { for (const k in made) made[k].again(); }, () => {});
 }
 </script></body></html>
