@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { FullWindow } from "@/components/shell/full-window";
 import { PanelButton } from "@/components/shell/menu-panel";
 import { requireUser } from "@/lib/auth";
-import { loadBrandKit } from "@/lib/brand/brands";
+import { loadBrandKit, loadBrands } from "@/lib/brand/brands";
 import { getEntitlements } from "@/lib/entitlements";
 import { brandLogoAssets } from "@/lib/social/photo-match";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
-import { VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
+import { VIDEO_SOURCES_KEY, sourcesOn, videoBrand } from "@/lib/social/reel/sources";
 import { studioColors } from "@/lib/social/studio-brand";
 import { STUDIO_NAME, hasStudio } from "@/lib/social/studio-files";
 import { publicAssetUrl } from "@/lib/social/worker";
@@ -31,7 +31,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   const entitlements = await getEntitlements(ctx.tenant.id);
   if (!entitlements.can("module.social")) notFound();
   const supabase = await createClient();
-  const [{ data }, { brand, kit }, { data: pictures }] = await Promise.all([
+  const [{ data }, brands, { data: pictures }] = await Promise.all([
     supabase
       .from("configs")
       .select("body")
@@ -39,7 +39,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
       .eq("module", SOCIAL_MODULE)
       .eq("key", VIDEO_SOURCES_KEY)
       .maybeSingle(),
-    loadBrandKit(supabase, ctx.tenant.id),
+    loadBrands(supabase, ctx.tenant.id),
     supabase
       .from("social_assets")
       .select("id, title, tags, mime_type, storage_path")
@@ -50,6 +50,11 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
       .limit(500),
   ]);
   if (!hasStudio(sourcesOn(data?.body))) notFound();
+  const { brand, kit } = await loadBrandKit(
+    supabase,
+    ctx.tenant.id,
+    videoBrand(data?.body, brands)?.id,
+  );
   // Films are mostly dark, so the logo for dark grounds is the one to start from.
   const logo = brandLogoAssets(
     (pictures ?? []).map((row) => ({
@@ -62,6 +67,8 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
     kit,
     (asset) => asset.path,
   ).onDark;
+  // A second brand never carries the main brand's tagged logo: only one its own kit names.
+  const own = brand === null || brand.is_default || kit?.logo_on_light || kit?.logo_on_dark;
   const base = `/w/${ctx.tenant.slug}`;
 
   return (
@@ -81,7 +88,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
         brand={{
           name: brand?.name ?? kit?.name ?? ctx.tenant.name,
           colors: kit ? studioColors(kit.colors.map((color) => color.hex)) : null,
-          logoUrl: logo ? publicAssetUrl(logo.path) : null,
+          logoUrl: own && logo ? publicAssetUrl(logo.path) : null,
         }}
       />
     </main>

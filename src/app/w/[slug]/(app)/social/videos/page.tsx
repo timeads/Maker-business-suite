@@ -8,6 +8,7 @@ import { reelService } from "@/lib/social/reel/service";
 import {
   VIDEO_SOURCES_KEY,
   sourcesOn,
+  videoBrands,
   videoRecipeSchema,
   videoWords,
 } from "@/lib/social/reel/sources";
@@ -85,7 +86,8 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
   const sources = sourcesOn(saved(VIDEO_SOURCES_KEY)?.body);
   const runs = (runRows ?? []) as AutopilotRun[];
   const autopilot = parseAutopilot(saved(AUTOPILOT_KEY)?.body);
-  const going = brands.filter((b) => !b.archived_at && autopilotFor(autopilot, b.id).on);
+  const theirs = videoBrands(saved(VIDEO_SOURCES_KEY)?.body, brands);
+  const going = theirs.filter((b) => autopilotFor(autopilot, b.id).on);
   const paused = going.filter((b) =>
     isPaused(runs, b.id, (saved(AUTOPILOT_KEY)?.updated_at as string | undefined) ?? null),
   );
@@ -106,25 +108,23 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
     supabase.from(table).select(columns).eq("tenant_id", tenant.id)) as unknown as TenantSelect;
   const learned = (
     await Promise.all(
-      brands
-        .filter((b) => !b.archived_at)
-        .map(async (b) => {
-          const setting = autopilotFor(autopilot, b.id);
-          const videos = await loadVideoResults(
-            select,
-            { id: b.id, isDefault: Boolean(b.is_default) },
-            new Date(),
-          ).catch(() => null);
-          // Not shown at all, rather than as if nothing had results.
-          if (!videos) return null;
-          return {
-            id: b.id,
-            name: b.name,
-            on: setting.on,
-            learn: setting.learn,
-            works: whatWorks(videos, tenant.timezone),
-          };
-        }),
+      theirs.map(async (b) => {
+        const setting = autopilotFor(autopilot, b.id);
+        const videos = await loadVideoResults(
+          select,
+          { id: b.id, isDefault: Boolean(b.is_default) },
+          new Date(),
+        ).catch(() => null);
+        // Not shown at all, rather than as if nothing had results.
+        if (!videos) return null;
+        return {
+          id: b.id,
+          name: b.name,
+          on: setting.on,
+          learn: setting.learn,
+          works: whatWorks(videos, tenant.timezone),
+        };
+      }),
     )
   )
     .filter((b) => b !== null && (b.on || b.works.videos > 0))
@@ -154,9 +154,7 @@ export default async function SocialVideosPage({ params }: { params: Promise<{ s
               <MakeVideoForm
                 slug={tenant.slug}
                 sources={sources}
-                brands={brands
-                  .filter((b) => !b.archived_at)
-                  .map((b) => ({ id: b.id, name: b.name, main: b.is_default }))}
+                brands={theirs.map((b) => ({ id: b.id, name: b.name, main: b.is_default }))}
                 left={left}
               />
             </CardContent>

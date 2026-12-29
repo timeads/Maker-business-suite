@@ -6,7 +6,12 @@ import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { loadBrands } from "@/lib/brand/brands";
 import { AUTOPILOT_KEY, autopilotFor, parseAutopilot } from "@/lib/social/reel/autopilot";
 import { tiktokAudited } from "@/lib/social/tiktok-options";
-import { VIDEO_SOURCES, VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
+import {
+  VIDEO_SOURCES,
+  VIDEO_SOURCES_KEY,
+  sourcesOn,
+  videoBrands,
+} from "@/lib/social/reel/sources";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { socialAccess } from "../../../social/gate";
@@ -49,7 +54,8 @@ export default async function VideoSourcesSettings({
   const autopilot = parseAutopilot(saved(AUTOPILOT_KEY));
   const live = brands.filter((b) => !b.archived_at);
   const connected = new Set((accounts ?? []).map((a) => a.brand_id as string));
-  const going = live.filter((b) => autopilotFor(autopilot, b.id).on);
+  const theirs = videoBrands(saved(VIDEO_SOURCES_KEY), brands);
+  const going = theirs.filter((b) => autopilotFor(autopilot, b.id).on);
 
   return (
     <>
@@ -72,11 +78,19 @@ export default async function VideoSourcesSettings({
               slug={tenant.slug}
               sources={VIDEO_SOURCES.map(({ id, name, about }) => ({ id, name, about }))}
               on={on.map((s) => s.id)}
+              brands={live.map(({ id, name }) => ({
+                id,
+                name,
+                on: theirs.some((b) => b.id === id),
+              }))}
             />
           ) : (
             <p className="text-muted-foreground text-sm">
-              {on.length > 0 ? `Switched on: ${on.map((s) => s.name).join(", ")}.` : "None yet."} An
-              owner or admin can change this.
+              {on.length > 0 ? `Switched on: ${on.map((s) => s.name).join(", ")}.` : "None yet."}
+              {on.length > 0 && theirs.length < live.length
+                ? ` For ${theirs.map((b) => b.name).join(", ")}.`
+                : ""}{" "}
+              An owner or admin can change this.
             </p>
           )}
         </CardContent>
@@ -93,7 +107,7 @@ export default async function VideoSourcesSettings({
           </CardHeader>
           <CardContent className="divide-border flex flex-col divide-y">
             {role === "owner" && entitlements.canWrite ? (
-              live.map((brand) => (
+              theirs.map((brand) => (
                 <div key={brand.id} className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
                   {!connected.has(brand.id) && (
                     <p className="bg-note rounded-sm px-3 py-2 text-sm">
