@@ -23,7 +23,7 @@ export type SendJob = {
   /** The words for this account (its own, or the post's). */
   words: string;
   photos: { url: string; mimeType: string }[];
-  video: { url: string; mimeType: string } | null;
+  video: { url: string; mimeType: string; coverMs?: number | null } | null;
   /** This account's own choices on the post (`target_options[account id]`), not yet checked. */
   options: unknown;
   /** What an earlier try left: a `pending` answer to ask about again. */

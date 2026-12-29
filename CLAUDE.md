@@ -1307,7 +1307,13 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   person's "Send to Assets", through `startUpload` / `finishUpload`. The
   Stage works the four sound machines' own pages (`desk.js`, never a copy of
   their controls) and keeps a person's colors as `own:…` names (`dyes.js`).
-  Keep `studio-files.test.ts` and `desk.test.mjs` passing.
+  A film is data (`take.js`), drawn by `show.js` and made in the browser
+  (`make.js`), never by the render service; "Send to Social as a draft" files
+  one draft through `file_social_studio_draft` with its cover
+  (`social_assets.cover_ms`), never scheduled. What a person keeps there is
+  `social_studio_kept`, theirs alone.
+  Keep `studio-files.test.ts`, `desk.test.mjs`, `render/take.test.mjs` and
+  `tests/db/social-studio-films.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning
   columns alone. Every reorder figure is worked out on read by the pure

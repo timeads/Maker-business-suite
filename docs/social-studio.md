@@ -33,8 +33,30 @@ emails → Videos from apps).
   how big it is so far (`film.js`). The figure is what the recorder has handed
   over, carried on at the same pace; it shows after a few seconds, turns amber
   near the limit and red past it.
-- **Kept in the browser.** Takes, saved scenes and pictures made here stay in
-  that browser. They are not shared with the artifact's.
+- **Films** (the Stage's Film panel). A recording is also written down as it
+  is played (`Takes.notes`), so it can be opened and changed afterwards; a film
+  can be put together from scenes the same way. A film is plain data
+  (`take.js`, pure, `render/take.test.mjs`): clips with how the stage was set
+  and every move made, the sound, words, logo and end card. `show.js` draws it,
+  for looking at and for keeping alike; `track.js` is its sound (written again
+  from its seed, or read back from what was taped); `make.js` makes the MP4
+  frame by frame in the person's own browser, so it is exactly as long as it
+  says and never waits on the render service. Flashing is held down by the same
+  `Steady` as everything else. `reel.js` is the panel. A browser that can't
+  make H.264 with AAC says so and doesn't offer the draft.
+- **Straight to a draft.** "Send to Social as a draft" uploads the film like
+  any other file and files ONE draft (`draftStudioFilm`,
+  `file_social_studio_draft`) with the caption typed there and no day on it.
+  The cover is a moment of the video (`social_assets.cover_ms`), sent as
+  `thumb_offset` for a Reel and `video_cover_timestamp_ms` for TikTok; a Page's
+  own video has no such setting.
+- **Brand.** The page hands the studio the main brand's name, colors
+  (`studioColors`) and logo; the person presses "Use …" to take them.
+- **Kept with the person.** Scenes, folders, favorites, color sets, films and
+  pictures are kept in the browser and in `social_studio_kept`: each person's
+  own, read by nobody else, written only by `keep_social_studio_doc`. Finished
+  takes, and the sound taped from a sound machine or a file, stay in the browser
+  they were made in. Nothing is shared with the artifact's.
 
 `apps/mp4-muxer.js` (MIT) and `loom/lame.min.js` (lamejs, LGPL-3.0) are other
 people's, unchanged, with their licences beside them.

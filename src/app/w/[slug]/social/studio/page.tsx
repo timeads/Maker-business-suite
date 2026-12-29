@@ -4,10 +4,14 @@ import { notFound } from "next/navigation";
 import { FullWindow } from "@/components/shell/full-window";
 import { PanelButton } from "@/components/shell/menu-panel";
 import { requireUser } from "@/lib/auth";
+import { loadBrandKit } from "@/lib/brand/brands";
 import { getEntitlements } from "@/lib/entitlements";
+import { brandLogoAssets } from "@/lib/social/photo-match";
 import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
+import { studioColors } from "@/lib/social/studio-brand";
 import { STUDIO_NAME, hasStudio } from "@/lib/social/studio-files";
+import { publicAssetUrl } from "@/lib/social/worker";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenants";
 import { StudioFrame } from "./studio-frame";
@@ -27,14 +31,37 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   const entitlements = await getEntitlements(ctx.tenant.id);
   if (!entitlements.can("module.social")) notFound();
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("configs")
-    .select("body")
-    .eq("tenant_id", ctx.tenant.id)
-    .eq("module", SOCIAL_MODULE)
-    .eq("key", VIDEO_SOURCES_KEY)
-    .maybeSingle();
+  const [{ data }, { brand, kit }, { data: pictures }] = await Promise.all([
+    supabase
+      .from("configs")
+      .select("body")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("module", SOCIAL_MODULE)
+      .eq("key", VIDEO_SOURCES_KEY)
+      .maybeSingle(),
+    loadBrandKit(supabase, ctx.tenant.id),
+    supabase
+      .from("social_assets")
+      .select("id, title, tags, mime_type, storage_path")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("hidden", false)
+      .in("mime_type", ["image/png", "image/jpeg"])
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
   if (!hasStudio(sourcesOn(data?.body))) notFound();
+  // Films are mostly dark, so the logo for dark grounds is the one to start from.
+  const logo = brandLogoAssets(
+    (pictures ?? []).map((row) => ({
+      id: String(row.id),
+      title: String(row.title ?? ""),
+      tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+      mimeType: String(row.mime_type),
+      path: String(row.storage_path),
+    })),
+    kit,
+    (asset) => asset.path,
+  ).onDark;
   const base = `/w/${ctx.tenant.slug}`;
 
   return (
@@ -47,7 +74,16 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
           Open Assets
         </Link>
       </header>
-      <StudioFrame slug={ctx.tenant.slug} name={STUDIO_NAME} canSend={entitlements.canWrite} />
+      <StudioFrame
+        slug={ctx.tenant.slug}
+        name={STUDIO_NAME}
+        canSend={entitlements.canWrite}
+        brand={{
+          name: brand?.name ?? kit?.name ?? ctx.tenant.name,
+          colors: kit ? studioColors(kit.colors.map((color) => color.hex)) : null,
+          logoUrl: logo ? publicAssetUrl(logo.path) : null,
+        }}
+      />
     </main>
   );
 }

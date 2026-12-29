@@ -162,7 +162,10 @@ export function createTikTokSender(deps: TikTokSendDeps): NetworkSender {
     let started: { publishId: string; uploadUrl: string };
     try {
       started = await client.initVideo(
-        tiktokPostInfo(options, creator, job.words),
+        {
+          ...tiktokPostInfo(options, creator, job.words),
+          ...(job.video.coverMs ? { video_cover_timestamp_ms: job.video.coverMs } : {}),
+        },
         video.byteLength,
       );
     } catch (err) {

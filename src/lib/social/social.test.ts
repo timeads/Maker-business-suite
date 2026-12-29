@@ -202,13 +202,20 @@ describe("publishPost", () => {
       }
       return impl(input, init);
     }) as Fetch;
-    const video = { ...base, imageUrls: [], videoUrl: "https://files.test/clip.mp4" };
+    const video = {
+      ...base,
+      imageUrls: [],
+      videoUrl: "https://files.test/clip.mp4",
+      coverMs: 2400,
+    };
     const outcome = await publishPost(video, withStatus, noWait);
     expect(outcome.results).toEqual({ facebook: { id: "vid1" }, instagram: { id: "reel_post" } });
     expect(checks).toBe(3);
     expect(calls[0].body).toContain("file_url=https%3A%2F%2Ffiles.test%2Fclip.mp4");
     expect(calls[0].body).toContain("description=New+rugs+just+landed");
     expect(calls[1].body).toContain("media_type=REELS");
+    expect(calls[1].body).toContain("thumb_offset=2400");
+    expect(calls[0].body).not.toContain("thumb_offset");
     expect(calls[1].body).toContain("video_url=https%3A%2F%2Ffiles.test%2Fclip.mp4");
   });
 
