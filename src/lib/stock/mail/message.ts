@@ -20,8 +20,8 @@ export type MailMessage = {
 
 /** An attached file bigger than this is not read. */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-/** Files read per message; the rest are noted as left out. */
-export const MAX_FILES_PER_MESSAGE = 3;
+/** Files read per message (PDFs first); the rest are noted as left out. */
+export const MAX_FILES_PER_MESSAGE = 6;
 /** Characters of a message's own text handed to the reader. */
 export const MAX_TEXT_CHARS = 20_000;
 /** Messages read in one look at Gmail, across every source. */
@@ -45,6 +45,23 @@ export function fileKind(name: string, mimeType: string): MailFile["kind"] | nul
   if (type === "image/jpeg" || type === "image/jpg") return "jpeg";
   if ((type === "application/octet-stream" || type === "") && lower.endsWith(".pdf")) return "pdf";
   return null;
+}
+
+/**
+ * The order a message's files are read in: PDFs first, then pictures, each
+ * kept in the email's own order. Pictures pasted into an email's words
+ * (a signature, a screenshot) often come before the attached invoices, and
+ * must never use up the files read.
+ */
+export function inReadingOrder<T>(
+  files: readonly T[],
+  kindOf: (file: T) => MailFile["kind"] | null,
+): T[] {
+  const rank = (f: T) => (kindOf(f) === "pdf" ? 0 : 1);
+  return files
+    .map((file, i) => ({ file, i }))
+    .sort((a, b) => rank(a.file) - rank(b.file) || a.i - b.i)
+    .map((x) => x.file);
 }
 
 /** Does the file start the way its kind must? A renamed file of another kind is not read. */

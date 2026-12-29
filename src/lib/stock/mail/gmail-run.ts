@@ -16,6 +16,7 @@ import {
 } from "./intake";
 import {
   MAX_FILES_PER_MESSAGE,
+  inReadingOrder,
   MAX_FILE_BYTES,
   MAX_MESSAGES_PER_LOOK,
   MAX_MESSAGES_PER_SOURCE,
@@ -151,7 +152,7 @@ export async function pickFiles(
 ): Promise<{ files: MailFile[]; notes: Skipped[] }> {
   const files: MailFile[] = [];
   const notes: Skipped[] = [];
-  for (const att of fetched.attachments) {
+  for (const att of inReadingOrder(fetched.attachments, (a) => fileKind(a.name, a.mimeType))) {
     const name = att.name || "a file";
     const kind = fileKind(att.name, att.mimeType);
     if (!kind) continue; // signatures, logos, calendar files: not worth a line

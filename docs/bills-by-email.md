@@ -85,7 +85,7 @@ All four tables and the ledger are readable only by the workspace's owners and a
 | Messages read per workspace per 24 hours | 120, by every road in                                                  |
 | Messages read in one look at Gmail       | 40                                                                     |
 | Messages found per source per look       | 25 (one page; the rest wait for the next look)                         |
-| Attached files read per message          | 3                                                                      |
+| Attached files read per message          | 6, PDFs before pictures                                                |
 | Size of one file                         | 5 MB                                                                   |
 | Kinds of file                            | PDF, PNG, JPEG (checked by their first bytes, not only their name)     |
 | Message text handed to the reader        | 20,000 characters                                                      |

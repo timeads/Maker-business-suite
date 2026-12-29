@@ -24,7 +24,14 @@ import {
   parseBillsAddress,
 } from "./forward";
 import { parseGmailMessage } from "./gmail";
-import { fileKind, forwardedSender, looksLike, messageKey, topMessage } from "./message";
+import {
+  fileKind,
+  forwardedSender,
+  inReadingOrder,
+  looksLike,
+  messageKey,
+  topMessage,
+} from "./message";
 import { mailNotices } from "./notices";
 import { orderForMessage } from "./invoice-order";
 import { planDocuments, type PlanContext } from "./plan";
@@ -643,6 +650,36 @@ describe("a message, however it came", () => {
     ]) {
       expect(fileKind(name, type)).toBeNull();
     }
+  });
+
+  it("reads the attached PDFs before pictures pasted into the email", () => {
+    // Laid out as a real email was: pictures in the words first, then four invoices.
+    const files = [
+      ["InsertPic_1.jpg", "image/jpeg"],
+      ["InsertPic_2.jpg", "image/jpeg"],
+      ["InsertPic_3.jpg", "image/jpeg"],
+      ["smile.png", "image/png"],
+      ["Invoice A.pdf", "application/pdf"],
+      ["Invoice B.pdf", "application/octet-stream"],
+      ["notes.txt", "text/plain"],
+      ["Invoice C.pdf", "application/pdf"],
+      ["Invoice D.pdf", "application/pdf"],
+    ].map(([name, type]) => ({ name: name!, type: type! }));
+    const ordered = inReadingOrder(files, (f) => fileKind(f.name, f.type)).map((f) => f.name);
+    expect(ordered.slice(0, 4)).toEqual([
+      "Invoice A.pdf",
+      "Invoice B.pdf",
+      "Invoice C.pdf",
+      "Invoice D.pdf",
+    ]);
+    expect(ordered.slice(4)).toEqual([
+      "InsertPic_1.jpg",
+      "InsertPic_2.jpg",
+      "InsertPic_3.jpg",
+      "smile.png",
+      "notes.txt",
+    ]);
+    expect(files[0]!.name).toBe("InsertPic_1.jpg"); // the email's own list is left as it was
   });
 
   it("checks a file starts the way its kind must", () => {

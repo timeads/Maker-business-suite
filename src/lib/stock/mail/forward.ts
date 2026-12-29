@@ -12,6 +12,7 @@ import {
 } from "./intake";
 import {
   MAX_FILES_PER_MESSAGE,
+  inReadingOrder,
   MAX_FILE_BYTES,
   fileKind,
   forwardedSender,
@@ -132,7 +133,10 @@ export function forwardedMessage(
   const sent = payload.Date ? new Date(payload.Date) : now;
   const files: MailFile[] = [];
   const notes: Skipped[] = [];
-  for (const att of payload.Attachments ?? []) {
+  const attachments = inReadingOrder(payload.Attachments ?? [], (a) =>
+    fileKind(a.Name ?? "", a.ContentType ?? ""),
+  );
+  for (const att of attachments) {
     const name = (att.Name ?? "").slice(0, 300) || "a file";
     const kind = fileKind(att.Name ?? "", att.ContentType ?? "");
     if (!kind || typeof att.Content !== "string") continue;
