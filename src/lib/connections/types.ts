@@ -226,6 +226,8 @@ export type StockTagsRow = { product_external_id: string; tags: string[] };
 /** One option's own photo (a product with several colours has one each). */
 export type VariantPhotoRow = { external_id: string; image_url: string | null };
 
+export type StockWeightRow = { external_id: string; grams: number | null };
+
 export type ProductPhotoRow = {
   product_external_id: string;
   image_url: string | null;
@@ -327,6 +329,8 @@ export type SyncStore = {
   setVariantPhotos(items: VariantPhotoRow[]): Promise<void>;
   /** Each product's shop tags, for "never reorder anything tagged X". */
   setStockTags(items: StockTagsRow[]): Promise<void>;
+  /** What one of each item weighs in the shop, to share an order's shipping by. */
+  setStockWeights(items: StockWeightRow[]): Promise<void>;
   /** Turns orders with workshop dates on them into bookings. Safe to repeat. */
   bookShopOrders(orders: ShopBookingOrder[]): Promise<void>;
   /**

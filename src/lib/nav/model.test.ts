@@ -139,7 +139,7 @@ describe("buildNav: each tool's menu", () => {
     expect(placeName(shipping, at("shipping/setup"))).toBe("Set up");
   });
 
-  it("Stock shows Balances, Spend and Stock or debt to managers only", () => {
+  it("Stock shows Balances, Spend, Costs on the shelf and Stock or debt to managers only", () => {
     expect(labels(tool(buildNav(viewer()), "stock"))).toEqual([
       "To order",
       "Everything",
@@ -147,6 +147,7 @@ describe("buildNav: each tool's menu", () => {
       "Suppliers",
       "Balances",
       "Spend",
+      "Costs on the shelf",
       "Stock or debt",
       "Set up",
     ]);

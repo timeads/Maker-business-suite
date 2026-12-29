@@ -33,6 +33,7 @@ import {
   listDesignPhotos,
   loadAssetDesign,
   retryPost,
+  stopAutopilotPost,
   savePost,
   settleTarget,
   type SocialState,
@@ -1109,6 +1110,20 @@ function SlideThumbs({ design, kit }: { design: SlideDesign; kit: BrandKit | nul
 }
 
 /** Tries a post that only partly went out again: only the accounts that didn't get it. */
+/** "Stop it" on a video the autopilot scheduled by itself. */
+export function StopAutopilotForm({ slug, postId }: { slug: string; postId: string }) {
+  const [state, action] = useActionState(stopAutopilotPost.bind(null, slug, postId), {});
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+      <SubmitButton variant="outline" pendingText="Stopping…" className="w-fit">
+        Stop it
+      </SubmitButton>
+    </form>
+  );
+}
+
 export function RetryPostForm({ slug, postId }: { slug: string; postId: string }) {
   const [state, action] = useActionState(retryPost.bind(null, slug, postId), {});
   return (

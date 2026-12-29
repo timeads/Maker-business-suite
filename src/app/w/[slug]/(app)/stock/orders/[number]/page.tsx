@@ -28,6 +28,8 @@ import {
 import { buildTimeline } from "@/lib/stock/po/timeline";
 import { computePoTotals, parseAdjustments } from "@/lib/stock/po/totals";
 import { CARRIER_WORDS, canAskCarrier, isCarrierStatus, parcelDates } from "@/lib/stock/tracking";
+import { SHARED_BY_WORDS, orderLanded, toCents } from "@/lib/stock/landed";
+import { centsWords } from "@/lib/stock/shelf-data";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { gmailLink } from "@/lib/stock/mail/query";
@@ -62,6 +64,8 @@ type Item = {
   variant_title: string | null;
   sku: string | null;
   case_pack: number | null;
+  /** Read only with costs, to share the order's shipping by. */
+  weight_grams?: number | null;
 };
 
 const count = (value: string | undefined) => Math.max(0, Number.parseInt(value ?? "0", 10) || 0);
@@ -88,7 +92,7 @@ export default async function StockOrderPage({
     .from("purchase_orders")
     .select(
       costs
-        ? "id, number, reference, status, notes, expected_on, ordered_at, closed_at, created_at, created_by, archived_at, source, supplier_id, shipping_cost, tax_rate_pct, adjustments, suppliers(name, email, notes), purchase_order_lines(id, stock_item_id, qty_ordered, qty_received, unit_cost, supplier_sku, note, stock_items(id, title, variant_title, sku, case_pack))"
+        ? "id, number, reference, status, notes, expected_on, ordered_at, closed_at, created_at, created_by, archived_at, source, supplier_id, shipping_cost, tax_rate_pct, adjustments, suppliers(name, email, notes), purchase_order_lines(id, stock_item_id, qty_ordered, qty_received, unit_cost, supplier_sku, note, stock_items(id, title, variant_title, sku, case_pack, weight_grams))"
         : ("id, number, reference, status, notes, expected_on, ordered_at, closed_at, created_at, created_by, archived_at, source, supplier_id, suppliers(name, email, notes), purchase_order_lines(id, stock_item_id, qty_ordered, qty_received, supplier_sku, note, stock_items(id, title, variant_title, sku, case_pack))" as string),
     )
     .eq("tenant_id", tenant.id)
@@ -145,6 +149,36 @@ export default async function StockOrderPage({
       case_pack: casePackOf(line.stock_items.case_pack),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  // Cost on the shelf: each line's price plus its share of the shipping, by
+  // weight (`lib/stock/landed.ts`), for people who see costs, once there is shipping.
+  const shippingCents = costs ? (toCents(order.shipping_cost) ?? 0) : 0;
+  const landed =
+    costs && shippingCents > 0
+      ? orderLanded({
+          id: order.id,
+          reference: order.reference,
+          number: order.number,
+          madeAt: order.created_at,
+          shippingCents,
+          lines: (
+            order.purchase_order_lines as unknown as {
+              id: string;
+              stock_item_id: string;
+              qty_ordered: number;
+              qty_received: number;
+              unit_cost?: number | string;
+              stock_items: Item;
+            }[]
+          ).map((l) => ({
+            id: l.id,
+            stockItemId: l.stock_item_id,
+            qty: l.qty_ordered,
+            qtyReceived: l.qty_received,
+            unitCents: toCents(l.unit_cost) ?? 0,
+            grams: l.stock_items.weight_grams ?? null,
+          })),
+        })
+      : null;
 
   const isDraft = order.status === "draft";
   const waiting = order.status === "ordered" || order.status === "partial";
@@ -799,6 +833,14 @@ export default async function StockOrderPage({
                         <>
                           <td className="py-2 pr-3 text-right tabular-nums">
                             {cash(line.unit_cost)}
+                            {landed?.lines.get(line.id) && (
+                              <span
+                                className="text-muted-foreground block text-xs"
+                                title={`Shipping ${centsWords(landed.lines.get(line.id)!.shippingEachCents)} each, ${SHARED_BY_WORDS[landed.by]}`}
+                              >
+                                {centsWords(landed.lines.get(line.id)!.eachCents)} on the shelf
+                              </span>
+                            )}
                           </td>
                           <td className="py-2 text-right tabular-nums">
                             {cash(

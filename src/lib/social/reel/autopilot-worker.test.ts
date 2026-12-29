@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { drainAutopilot, runStep, type AutopilotDeps, type ClaimedStep } from "./autopilot-worker";
+import {
+  drainAutopilot,
+  readyWords,
+  runStep,
+  type AutopilotDeps,
+  type ClaimedStep,
+} from "./autopilot-worker";
 import { VIDEO_SOURCES } from "./sources";
 import { buildVideoWordsPrompt, writeVideoWords, type VideoWordsInput } from "./video-writer";
 import { inFlight } from "./worker";
@@ -258,6 +264,21 @@ describe("after the checks", () => {
       "ready",
       "stuck",
     ]);
+  });
+});
+
+describe("what the team is told about a pass", () => {
+  it("says it's scheduled and how to stop it, or why it waits", () => {
+    expect(readyWords("Unwell", "Friday, January 1", { went: "scheduled", problem: "" })).toMatch(
+      /scheduled to post by itself on Friday, January 1.*Stop it/,
+    );
+    expect(
+      readyWords("Unwell", "Friday, January 1", {
+        went: "review",
+        problem: "One of its accounts needs connecting again, so it waits for you in Review.",
+      }),
+    ).toMatch(/waiting in Social → Review\. One of its accounts needs connecting again/);
+    expect(readyWords("Unwell", "Friday, January 1", null)).toMatch(/ready for your OK/);
   });
 });
 

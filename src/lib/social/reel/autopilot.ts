@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TIKTOK_PRIVACY } from "../tiktok-options";
 import type { ReviewState } from "./checks";
 import { FOLLOW, promise, soundKey, type Leanings } from "./learn";
 import { SAME_VIDEO_DAYS, type RepeatFinding } from "./repeat";
@@ -41,6 +42,17 @@ const brandAutopilotSchema = z.object({
   /** Sounds an owner pinned, and ones never to use, as "app/sound". */
   often: z.array(sound).max(200).default([]),
   never: z.array(sound).max(200).default([]),
+  /**
+   * "ask": a video that passed its checks waits in Review for a person.
+   * "automatic": it is scheduled by itself, at least 12 hours ahead, and can
+   * be stopped until it goes (the owner's yes to rule 6's second exception;
+   * the database holds every condition: 20270420000100).
+   */
+  mode: z.enum(["ask", "automatic"]).default("ask"),
+  /** Who can see its TikTok posts when it schedules them itself. */
+  tiktok_privacy: z.enum(TIKTOK_PRIVACY).default("SELF_ONLY"),
+  /** TikTok's "Your brand" mark: the video promotes the business's own brand. */
+  tiktok_brand: z.boolean().default(false),
 });
 export type BrandAutopilot = z.infer<typeof brandAutopilotSchema>;
 

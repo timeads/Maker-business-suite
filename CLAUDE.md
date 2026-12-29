@@ -31,8 +31,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
    Zod-validated JSON in `configs`. Never add per-customer code paths.
 5. The AI assistant acts only through registered tools. All writes go
    propose -> preview -> apply and create a config_versions row.
-6. AI drafts never auto-send to end customers. ONE owner-approved
-   exception: website chat's "Claude answers by itself" (below).
+6. AI drafts never auto-send to end customers. TWO owner-approved
+   exceptions: website chat's "Claude answers by itself", and Social's
+   video autopilot on "Post it by itself" (both below).
 7. All feature gating goes through lib/entitlements.ts.
 8. Webhooks: verify signatures, make handlers idempotent, process on the
    worker, not in the request.
@@ -1289,10 +1290,24 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   at a time and code picks (`pickRecipe`) and decides (`nextMove`), three tries
   at most. A pass waits in Review for a person; `finish_social_autopilot_run`
   checks the pass again. It never schedules, approves or posts, and never
-  changes a draft a person touched. Posting by itself ("Automatic") is not
-  built and needs the owner's yes to a change of rule 6. Keep
+  changes a draft a person touched. Keep
   `tests/db/social-autopilot.test.ts`, `reel/autopilot*.test.ts` and
   `send-guard.test.ts` passing.
+  "Post it by itself" (the brand's `mode: "automatic"`, an owner's, the
+  owner's yes to rule 6's second exception, 29 Dec 2026): a video that
+  passed every check is scheduled by `finish_social_autopilot_run` with
+  `social_posts.approved_via = 'autopilot'` and nobody's name, ONLY when the
+  approval trigger finds an autopilot run made it, the brand is on
+  Automatic and the latest look passed on exactly these words and files
+  (`private.social_autopilot_passes`), at least 12 hours before its time,
+  with no account needing a login and not after two of its own posts failed
+  in a row (`social_autopilot_hold_reason`); otherwise it waits in Review
+  with the reason. Changed words or files, leaving Automatic, or "Stop it"
+  (`stop_social_autopilot_post`, anyone who approves) put it back in
+  Review; a person's approval clears the mark. TikTok's choices come from
+  the setting (`tiktok_privacy`, "Only you" until the app is audited;
+  `tiktok_brand`). No model is on the posting path. Keep
+  `tests/db/social-autopilot-automatic.test.ts` passing.
   Step 5, the learner (`reel/learn.ts`, pure, no model): each result keeps its
   figures at two and seven days (`day2`, `day7`), a video is set against its
   account's usual at the same age (`timesByPost`), nothing is concluded before
@@ -1323,10 +1338,20 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   engine in `lib/stock/engine` (ported from TuftStock with its tests; change
   a formula only with its test) through `buildStockRows()`; nothing derived
   is stored. Sales are matched to an item by SKU, else by product and option.
-  A sync only ever reads the shop's count. The one write to a shop is adding
-  a checked-in delivery (`stock_receipts` -> worker -> `shopify-stock.ts`):
-  add-only, tried once, and refused when the shop has more than one
-  location. A delivery is checked in whole through `receive_delivery` with a
+  A sync only ever reads the shop's count. The writes to a shop's stock are
+  two: adding a checked-in delivery (`stock_receipts` -> worker ->
+  `shopify-stock.ts`): add-only, tried once, and refused when the shop has
+  more than one location; and an item's COST, only on an owner's or admin's
+  press on Stock → Costs on the shelf (the owner's choice): the figure is
+  worked out again on the server, never taken from the browser, and each
+  item is begun (`begin_stock_cost_updates`, request key) and finished
+  (`finish_stock_cost_update`, service role) in `stock_cost_updates`. Cost
+  on the shelf (`lib/stock/landed.ts`, pure, whole cents) is the supplier's
+  price on the latest order an item arrived on plus its share of that
+  order's shipping, shared by weight (`stock_items.weight_grams`, the shop's,
+  written by the sync through `set_stock_item_weights`), by units when any
+  line has none; worked out on read, never stored. Keep
+  `tests/db/stock-shelf-costs.test.ts` passing. A delivery is checked in whole through `receive_delivery` with a
   request key, so a second press finds the first. A failed receipt can be
   offered to the shop again only by a manager's press (`retry_stock_receipt`)
   and only when the shop certainly added nothing (`shop_can_retry`; an

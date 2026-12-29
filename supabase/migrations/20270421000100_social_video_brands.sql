@@ -170,3 +170,29 @@ begin
   return v_id;
 end;
 $$;
+
+-- As before (20270420000100_social_autopilot_automatic.sql), never "automatic" for a brand the
+-- apps aren't for.
+create or replace function private.social_autopilot_mode(p_tenant_id uuid, p_brand_id uuid)
+returns text
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((
+    select 'automatic'
+    from public.configs c
+    cross join lateral jsonb_array_elements(
+      case when jsonb_typeof(c.body -> 'brands') = 'array' then c.body -> 'brands'
+           else '[]'::jsonb end) e
+    where c.tenant_id = p_tenant_id and c.module = 'social' and c.key = 'autopilot'
+      and jsonb_typeof(e) = 'object' and e ->> 'brand_id' = p_brand_id::text
+      and e -> 'on' = 'true'::jsonb and e ->> 'mode' = 'automatic'
+      and private.video_brand_on(p_tenant_id, p_brand_id)
+    limit 1), 'ask');
+$$;
+
+-- Taking the apps away from a brand is like taking it off Automatic: what the
+-- autopilot scheduled for it and hasn't sent goes back to Review.
+create trigger configs_video_brands_saved
+  after insert or update on public.configs
+  for each row when (new.module = 'social' and new.key = 'video_sources')
+  execute function private.social_autopilot_setting_saved();

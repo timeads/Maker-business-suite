@@ -68,6 +68,7 @@ export function rpcSyncStore(
     setProductPhotos: (products) => call("set_product_photos", { p_products: products }),
     setVariantPhotos: (items) => call("set_variant_photos", { p_items: items }),
     setStockTags: (items) => call("set_stock_item_tags", { p_items: items }),
+    setStockWeights: (items) => call("set_stock_item_weights", { p_items: items }),
     bookShopOrders: (orders) => applyShopOrders(admin, scope.tenantId, orders),
     noteShopOrderLines: (orders) =>
       noteShopOrderLines(admin, scope.tenantId, scope.provider, orders),

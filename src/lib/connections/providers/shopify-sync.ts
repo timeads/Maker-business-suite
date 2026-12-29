@@ -8,6 +8,7 @@ import type {
   ShopOrderLines,
   StockItemRow,
   StockTagsRow,
+  StockWeightRow,
   VariantPhotoRow,
   SyncContext,
   SyncResult,
@@ -506,7 +507,13 @@ type ShopifyVariant = {
     /** Asked for along with the photos; absent when the shop wouldn't answer that. */
     tags?: string[] | null;
   } | null;
-  inventoryItem: { id: string; tracked: boolean; unitCost: { amount: string } | null } | null;
+  inventoryItem: {
+    id: string;
+    tracked: boolean;
+    unitCost: { amount: string } | null;
+    /** Asked for along with the photos. */
+    measurement?: { weight?: { unit: string; value: number } | null } | null;
+  } | null;
   /** This option's own photo, when the shop has one for it. */
   image?: { url?: string | null } | null;
 };
@@ -520,7 +527,7 @@ const variantsQuery = (photos: boolean) => `query Variants($first: Int!, $after:
     nodes {
       legacyResourceId title sku inventoryQuantity price
       product { legacyResourceId title status vendor${photos ? " tags" : ""} }
-      inventoryItem { id tracked unitCost { amount } }
+      inventoryItem { id tracked unitCost { amount }${photos ? " measurement { weight { unit value } }" : ""} }
       ${photos ? `image { url(transform: { maxWidth: ${VARIANT_PHOTO_WIDTH} }) }` : ""}
     }
   }
@@ -532,6 +539,14 @@ export function mapVariantPhotos(variants: ShopifyVariant[]): VariantPhotoRow[] 
   return variants.map((variant) => ({
     external_id: variant.legacyResourceId,
     image_url: shopPhotoAddress(variant.image?.url, VARIANT_PHOTO_WIDTH),
+  }));
+}
+
+/** What one of each option weighs in the shop, in grams; null when it has none. */
+export function mapStockWeights(variants: ShopifyVariant[]): StockWeightRow[] {
+  return variants.map((variant) => ({
+    external_id: variant.legacyResourceId,
+    grams: unitGrams(variant.inventoryItem?.measurement?.weight),
   }));
 }
 
@@ -695,9 +710,10 @@ async function pullStock(
           await ctx.store.setVariantPhotos(mapVariantPhotos(data.productVariants.nodes));
           const tags = mapStockTags(data.productVariants.nodes);
           if (tags.length > 0) await ctx.store.setStockTags(tags);
+          await ctx.store.setStockWeights(mapStockWeights(data.productVariants.nodes));
         } catch (err) {
           console.warn(
-            `variant photos or tags not saved for ${ctx.externalAccountId}:`,
+            `variant photos, tags or weights not saved for ${ctx.externalAccountId}:`,
             err instanceof Error ? err.message : err,
           );
         }

@@ -139,3 +139,48 @@ describe("adding a delivery to the shop's count", () => {
     expect(canWriteShopifyStock(undefined)).toBe(false);
   });
 });
+
+describe("changing an item's cost in the shop", () => {
+  const costShop = (answer: unknown) => {
+    const sent: { query: string; variables: unknown }[] = [];
+    const fetchImpl = (async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ data: { inventoryItemUpdate: answer } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as Fetch;
+    return { writer: createShopifyStockWriter(fetchImpl), sent };
+  };
+  it("asks for that one cost and says what the shop has now", async () => {
+    const { writer, sent } = costShop({
+      inventoryItem: { unitCost: { amount: "8.14" } },
+      userErrors: [],
+    });
+    expect(
+      await writer.setCost("s.myshopify.com", token, {
+        inventoryItemId: "gid://shopify/InventoryItem/1",
+        cost: "8.14",
+      }),
+    ).toBe("8.14");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].variables).toEqual({
+      id: "gid://shopify/InventoryItem/1",
+      input: { cost: "8.14" },
+    });
+  });
+
+  it("passes on the shop's own words when it says no, and sends nothing that isn't a cost", async () => {
+    const { writer, sent } = costShop({
+      inventoryItem: null,
+      userErrors: [{ message: "Cost is invalid" }],
+    });
+    await expect(
+      writer.setCost("s.myshopify.com", token, { inventoryItemId: "x", cost: "8.14" }),
+    ).rejects.toThrow("Cost is invalid");
+    await expect(
+      writer.setCost("s.myshopify.com", token, { inventoryItemId: "x", cost: "-1" }),
+    ).rejects.toThrow(StockWriteError);
+    expect(sent).toHaveLength(1);
+  });
+});

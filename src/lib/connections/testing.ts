@@ -15,6 +15,7 @@ import type {
   ShopOrderLines,
   StockItemRow,
   StockTagsRow,
+  StockWeightRow,
   SyncStore,
 } from "./types";
 
@@ -32,6 +33,7 @@ export function memoryStore() {
     productPhotos: [] as ProductPhotoRow[],
     variantPhotos: [] as VariantPhotoRow[],
     stockTags: [] as StockTagsRow[],
+    stockWeights: [] as StockWeightRow[],
     bookPayments: [] as BookPaymentRow[],
     /** Set to true for a workspace that asked for payments from its books. */
     bookPaymentsWanted: false,
@@ -80,6 +82,9 @@ export function memoryStore() {
     },
     async setStockTags(items) {
       state.stockTags.push(...items);
+    },
+    async setStockWeights(items) {
+      state.stockWeights.push(...items);
     },
     async noteShopOrderLines(orders) {
       state.shopOrderLines.push(...orders);

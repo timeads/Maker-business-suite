@@ -3,8 +3,9 @@ import { ReconnectRequiredError, type Fetch, type TokenSet } from "../types";
 import { shopifyApiVersion } from "./shopify";
 
 /**
- * Adds units someone checked in to the shop's own count. The only place we
- * ever change a number in the shop, and it only ever adds.
+ * The two things we ever change in the shop's stock: adding units someone
+ * checked in to its count (only ever adds), and an item's cost, when an owner
+ * or admin presses "Update these costs in your shop" (the owner's choice).
  */
 
 export class StockWriteError extends Error {}
@@ -39,6 +40,17 @@ const ADJUST = `mutation Adjust($input: InventoryAdjustQuantitiesInput!, $key: S
   }
 }`;
 
+const SET_COST = `mutation SetCost($id: ID!, $input: InventoryItemInput!) {
+  inventoryItemUpdate(id: $id, input: $input) {
+    inventoryItem { id unitCost { amount } }
+    userErrors { field message }
+  }
+}`;
+
+/** Changing an item's cost needs only the inventory permission. */
+export const canSetShopifyCosts = (scopes: unknown): boolean =>
+  Array.isArray(scopes) && scopes.includes("write_inventory");
+
 export const canWriteShopifyStock = (scopes: unknown): boolean =>
   Array.isArray(scopes) && scopes.includes("write_inventory") && scopes.includes("read_locations");
 
@@ -70,6 +82,39 @@ export function createShopifyStockWriter(fetchImpl: Fetch = fetch) {
   }
 
   return {
+    /**
+     * Sets one inventory item's cost ("12.34"). Asking twice for the same cost
+     * is the same as asking once, so any failure can simply be tried again.
+     * Returns the cost the shop now has.
+     */
+    async setCost(
+      shop: string,
+      token: TokenSet,
+      change: { inventoryItemId: string; cost: string },
+    ): Promise<string | null> {
+      if (!/^\d{1,7}\.\d{2}$/.test(change.cost)) throw new StockWriteError("That isn't a cost");
+      const result = await graphql<{
+        inventoryItemUpdate: {
+          inventoryItem: { unitCost: { amount: string } | null } | null;
+          userErrors: { message: string }[];
+        } | null;
+      }>(shop, token, SET_COST, {
+        id: change.inventoryItemId,
+        input: { cost: change.cost },
+      });
+      const answer = result.inventoryItemUpdate;
+      if (!answer) throw new StockWriteError("The shop didn't say whether it changed the cost");
+      if (answer.userErrors.length > 0) {
+        throw new StockWriteError(
+          answer.userErrors
+            .map((e) => e.message)
+            .join("; ")
+            .slice(0, 300),
+        );
+      }
+      return answer.inventoryItem?.unitCost?.amount ?? null;
+    },
+
     /**
      * Adds `delta` units to one inventory item at the shop's main location.
      * `key` names this one try. Anything thrown before the shop is asked, and
