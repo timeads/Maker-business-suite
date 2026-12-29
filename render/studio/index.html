@@ -68,7 +68,8 @@ const APPS = [
   { id: 'visuals', a: '', b: 'Visuals', src: 'visuals/index.html', file: 'unwell-visuals', c: ['#ffffff', '#141414', '#ffffff'], light: 1, pics: 1 },
   { id: 'blooms', a: 'Unwell ', b: 'Blooms', src: 'blooms/index.html', file: 'unwell-blooms', c: ['#050807', '#d9fff4', '#050807'], ears: 1, bare: d => d.body.classList.contains('bare') },
   { id: 'archive', a: 'Unwell ', b: 'Archive', src: 'archive/index.html', file: 'unwell-archive', c: ['#0b0a1c', '#f6f2ff', '#0b0a1c'], ears: 1, bare: d => d.body.classList.contains('bare') },
-  { id: 'systems', a: 'Unwell ', b: 'Systems', src: 'systems/index.html', file: 'unwell-systems', c: ['#04102e', '#f4fbff', '#04102e'], ears: 1, bare: d => d.body.classList.contains('bare') }];
+  { id: 'systems', a: 'Unwell ', b: 'Systems', src: 'systems/index.html', file: 'unwell-systems', c: ['#04102e', '#f4fbff', '#04102e'], ears: 1, bare: d => d.body.classList.contains('bare') },
+  { id: 'words', a: 'Unwell ', b: 'Words', src: 'words/index.html', file: 'unwell-words', c: ['#10162b', '#f4ecd8', '#10162b'], ears: 1, bare: d => d.body.classList.contains('bare') }];
 const by = i => APPS.find(a => a.id === i), low = s => s[0].toUpperCase() + s.slice(1).toLowerCase(), full = a => low((a.a + a.b + (a.z || '')));
 let cur = null, going = null, hot = {}; const snaps = {};
 

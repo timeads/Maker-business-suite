@@ -149,6 +149,7 @@ describe("the sources", () => {
       "unwell-blooms": (film) => `\n  ${film.shape}:`,
       "unwell-archive": (film) => `${film.theme}: '`,
       "unwell-systems": (film) => `\n  ${film.palette}: [`,
+      "unwell-words": (film) => `\n  ${film.palette}: [`,
     };
     expect(Object.keys(names).sort()).toEqual(Object.keys(sources).sort());
     for (const [id, name] of Object.entries(names)) {
@@ -157,6 +158,7 @@ describe("the sources", () => {
           "unwell-blooms": "engine.js",
           "unwell-archive": "archive.js",
           "unwell-systems": "engine.js",
+          "unwell-words": "engine.js",
         }[id] ?? "index.html";
       const page = readFileSync(join(sources[id].dir, file), "utf8");
       for (const preset of sources[id].presets) expect(page).toContain(name(preset.film));
@@ -212,6 +214,43 @@ describe("the sources", () => {
       expect(cuts.length, film.theme).toBeGreaterThanOrEqual(8);
       expect(pictures.some((p) => hand.includes(p.id) && p.kind === "pattern")).toBe(true);
     }
+  });
+
+  it("offers only what the words really have, and every card belongs to a mix", () => {
+    const { dir, presets, scenes } = sources["unwell-words"];
+    const page = { Steady: () => ({}), Ear: class {} };
+    for (const file of [
+      "../unwell-archive/pictures.js",
+      "../unwell-archive/archive.js",
+      "engine.js",
+    ])
+      new Function("self", readFileSync(join(dir, file), "utf8"))(page);
+    const { Words, Archive } = page;
+    const signals = readFileSync(join(dir, "../unwell-archive/signals.js"), "utf8");
+    expect(scenes.map((s) => s.film.mix)).toEqual(Object.keys(Words.MIXES));
+    for (const { film } of presets) {
+      expect(Object.keys(Archive.THEMES)).toContain(film.theme);
+      expect(signals).toContain(`\n  ${film.sound}: { name: `);
+    }
+    for (const [id, card] of Object.entries(Words.CARDS))
+      for (const mix of card.of) expect(Object.keys(Words.MIXES), id).toContain(mix);
+    for (const mix of ["letters", "pictures", "print"])
+      expect(Object.values(Words.CARDS).filter((c) => c.of.includes(mix)).length).toBeGreaterThan(
+        5,
+      );
+  });
+
+  it("takes a word as a person types it, on one line and not too long", () => {
+    const page = { Steady: () => ({}), Ear: class {} };
+    const dir = sources["unwell-words"].dir;
+    new Function("self", readFileSync(join(dir, "engine.js"), "utf8"))(page);
+    const { tidy, any, RANDOM } = page.Words;
+    expect(tidy("  slow\n\tbloom ")).toBe("slow bloom");
+    expect(tidy("é".repeat(40))).toHaveLength(24);
+    expect(tidy(" \u0000 ")).toBe("");
+    expect(tidy(null)).toBe("");
+    expect(RANDOM.every((w) => tidy(w) === w)).toBe(true);
+    expect(any(() => 0.9999)).toBe(RANDOM.at(-1));
   });
 
   it("offers only what the systems really have, and rules that fill a board the same way twice", () => {

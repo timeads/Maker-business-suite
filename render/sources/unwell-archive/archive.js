@@ -42,10 +42,12 @@ uniform vec2 uHalf;uniform float uLast,uSolid;uniform sampler2D uCells;uniform f
 void main(){int v=gl_VertexID%6,at=gl_VertexID/6;v=v>2?v-2:v;q=vec2(v&1,v>>1);int m=int(B.w+.5);bool cut=m==0&&E.z==0.&&C==vec4(0,0,1,1);
 if(cut){float has=texelFetch(uCells,ivec2(at,int(B.y+.5)),0).r;if(has<(uSolid>0.?.9:.1)){gl_Position=vec4(2,2,2,1);return;}vec2 t=uFit[int(B.y+.5)]*uWide*uPx/A.zw;lod=max(0.,log2(max(t.x,t.y)));q=(q+vec2(at%${GRID},at/${GRID}))/float(${GRID});}else{lod=-1.;if(at>0){gl_Position=vec4(2,2,2,1);return;}}
 vec2 p=(q-.5)*A.zw;float s=sin(B.x),k=cos(B.x);p=vec2(p.x*k-p.y*s,p.x*s+p.y*k)+A.xy;gl_Position=vec4(p.x/uHalf.x,-p.y/uHalf.y,1.-(abs(uLast-float(gl_InstanceID))+1.)/2048.,1);b=B;c=C;d=D;e=E;sz=A.zw;
-if(uSolid>0.?B.z<1.||m==2||m==3||m==4||m==6:B.z>=1.&&(m==1||m>6))gl_Position=vec4(2,2,2,1);}`;
+if(uSolid>0.?B.z<1.||m==2||m==3||m==4||m==6||m==11:B.z>=1.&&(m==1||(m>6&&m<11)))gl_Position=vec4(2,2,2,1);}`;
 /* mode 0 a picture, 1 a block, 2 lettering, 3 a frame, 4 a grid of lines, 5 a pattern that repeats, 6 a dot,
    7 a window on a picture printed in four inks, 8 a pattern of square dots,
-   9 a torn window on a picture, or on a flat ink: each row has slipped by itself */
+   9 a torn window on a picture, or on a flat ink: each row has slipped by itself,
+   10 the whole sheet in columns of cells, each one row of a picture pulled into threads, under another picture's outline,
+   11 a picture on a see-through pane with something wrong with it */
 const FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
 in vec2 q;flat in float lod;flat in vec4 b,c,d,e;flat in vec2 sz;out vec4 o;uniform sampler2DArray uPics;uniform sampler2D uWave,uDots;uniform vec2 uFit[${N + TEXT}];uniform vec3 uInk[6];uniform float uPx,uSolid;
@@ -84,10 +86,38 @@ if(k==5){float w=mod(p.x,18.);return w<13.?step(.5,h(vec2(p.x+sd,floor((p.y+ph)/
 if(k==7){vec2 w=floor(p/tn);float a=0.;for(int i=0;i<9;i++){vec2 v=w+vec2(i%3-1,i/3-1),m=(v+.5+(vec2(h(v+sd),h(v+sd+40.))-.5)*.7)*tn;if(length(p+.5-m)<tn*.56&&tone(m,n,tn*.7)>(h(v+sd+80.)<.45?0.:.36))a=1.;}return a;}
 vec2 f=uFit[int(b.y+.5)],t=mix(c.xy,c.zw,(p+.5)/n);if(t.x<0.||t.y<0.||t.x>1.||t.y>1.)return 0.;float z=max(abs(c.z-c.x)/n.x*f.x,abs(c.w-c.y)/n.y*f.y)*float(textureSize(uPics,0).x);vec4 s=textureLod(uPics,vec3(t*f,b.y),max(0.,log2(z)));
 return s.a<.5?0.:step(texelFetch(uDots,ivec2(p)&255,0).a,clamp((lum(s.rgb)-.46)*1.7+.5,.04,.96));}
+/* c: how many columns, the seed, the moment, how high it stands; d.z: how fine the threads; d.w: how much of the picture's own color; e.x: whose outline */
+vec4 threads(){float cols=c.x,sd=c.y;vec2 s=sz/sz.x*cols,P=q*s;float col=floor(P.x),y=P.y*.55,id=floor(y),t=fract(y),H=1.;
+for(int i=0;i<4;i++){if(h(vec2(col*7.+float(i)*31.,id+sd))<.36)break;t*=2.;H*=.5;id=id*2.+step(1.,t)+53.;t=fract(t);}
+vec2 k=vec2(col*3.+sd,id);float own=h(k+5.),tick=floor(c.z*(.4+own)+own*9.),pick=h(k+vec2(11.,tick)),y0=q.y-t*H/(.55*s.y),lift=1.08-c.w*1.2+(h(vec2(col,sd+3.))-.5)*.22;
+vec2 f2=uFit[int(e.x+.5)],g=vec2((q.x-.5)*.62+.5+(h(k+2.)-.5)*.05,min((mix(q.y,y0,step(.62,own))-lift)*sz.y/sz.x*.6,.5));
+if(g.x<0.||g.x>1.||g.y<0.||textureLod(uPics,vec3(g*f2,e.x),1.).a<.5)return vec4(uInk[0]*.35,1);
+float thin=step(.8,own)*step(.012,t*H);vec2 f=uFit[int(b.y+.5)];vec3 v,w;float wob=(q.x+sin(q.y*9.+pick*40.)*.0018*step(.5,own));
+for(int i=0;i<3;i++){float x=floor(wob*d.z+float(i)*1.7*pick)/d.z,n=h(vec2(x*d.z,id*3.+float(i)*19.+sd));vec4 z=textureLod(uPics,vec3(vec2(abs(fract((x*.8+pick*.5+(h(vec2(id,float(i))+sd)-.5)*.16)*.5+.5)*2.-1.),clamp(y0+pick*.3,.02,.98))*f,b.y),1.);v[i]=mix(.25,z[i],z.a)*(.25+2.1*n*n);w[i]=z[i]*z.a;}
+vec3 ink=uInk[1+int(h(k+vec2(3.,floor(c.z*.12)))*2.99)];ink/=max(.3,max(ink.r,max(ink.g,ink.b)));v*=mix(ink*1.35+.18,vec3(1),d.w);
+float lit=pick<.3?.1:pick<.62?.38:1.15;if(pick>.978)v=ink*(.75+.25*h(vec2(floor(q.x*cols*3.),id)));v*=lit;if(thin>.5)v*=.09;
+v+=step(t*H,.006)*step(.45,own)*w*.6;return vec4(clamp(v,0.,1.),1);}
+/* d.x: what is wrong with it, d.y: which ink it leans to, d.z: contrast, d.w: its own color; e: the moment, its seed, how much, how solid the pane is */
+vec4 pane(){int k=int(d.x+.5);float sd=e.y,am=e.z,tick=floor(e.x*9.);vec2 u=q;vec2 n=sz*620.;vec3 split=vec3(0);float dim=1.;
+if(k==0){dim=.55+.45*step(.5,fract(u.y*sz.y*70.+e.x*2.));u.x+=(h(vec2(floor(u.y*sz.y*24.),tick+sd))-.5)*.12*am*step(.8,h(vec2(floor(u.y*sz.y*24.),tick+sd+9.)));}
+if(k==1){float b=floor(u.y*sz.y*13.+sd);u.x+=(h(vec2(b,tick))-.5)*.5*am*step(.62,h(vec2(b,tick+4.)));split=vec3(-1,0,1)*(.012+.05*am);}
+if(k==2){u.x+=sin(u.y*sz.y*26.+e.x*4.+sd)*.045*am+sin(u.y*sz.y*61.-e.x*3.)*.02*am;u.y+=sin(u.x*sz.x*19.+e.x*2.+sd)*.03*am;}
+if(k==3){float e0=.25+.45*h(vec2(floor(u.x*sz.x*150.),sd));u.y=u.y>e0?mix(u.y,e0,min(1.,.65+am*.35)):u.y;}
+if(k==4){float o=mod(floor(u.y*sz.y*110.),2.);u.x+=(o-.5)*.09*am;dim=.6+.4*o;}
+if(k==5){vec2 g=floor(u*sz*vec2(9.,15.)+sd);float o=h(g+floor(e.x*2.));u+=(vec2(h(g+3.),h(g+7.))-.5)*.35*am*step(.5,o);}
+vec2 f=uFit[int(b.y+.5)],w=c.zw-c.xy;float z=max(0.,log2(max(abs(w.x)*f.x/n.x,abs(w.y)*f.y/n.y)*float(textureSize(uPics,0).x)));
+#define PIC(p) textureLod(uPics,vec3(clamp(mix(c.xy,c.zw,p),.002,.998)*f,b.y),z)
+vec4 s=PIC(u);vec2 at=mix(c.xy,c.zw,u);float in1=step(0.,at.x)*step(at.x,1.)*step(0.,at.y)*step(at.y,1.);if(split.z>0.)s=vec4(PIC(u+vec2(split.x,0)).r,s.g,PIC(u+vec2(split.z,0)).b,max(s.a,max(PIC(u+vec2(split.x,0)).a,PIC(u+vec2(split.z,0)).a)));
+s*=in1;s.rgb*=s.a;float l=clamp((lum(s.rgb)-.4)*d.z+.4,0.,1.);vec3 ink=mix(vec3(1),uInk[int(d.y+.5)],.35),r=mix(ink*l,clamp((s.rgb-.45)*d.z+.45,0.,1.),d.w);
+if(k==6){vec2 o=2.2/n;float gx=lum(PIC(u+vec2(o.x,0)).rgb*PIC(u+vec2(o.x,0)).a)-lum(PIC(u-vec2(o.x,0)).rgb*PIC(u-vec2(o.x,0)).a),gy=lum(PIC(u+vec2(0,o.y)).rgb*PIC(u+vec2(0,o.y)).a)-lum(PIC(u-vec2(0,o.y)).rgb*PIC(u-vec2(0,o.y)).a);float j=smoothstep(.1,.42,length(vec2(gx,gy))*1.5);return vec4(ink*j*in1,j*.5*in1)*b.z;}
+if(k==7){float c0=lum(PIC(u).rgb*PIC(u).a),c1=lum(PIC(u+vec2(0,c0*.05)).rgb*PIC(u+vec2(0,c0*.05)).a);vec2 g=vec2(u.x+c1*.035,u.y+c1*(.04+.06*am))*sz*52.;vec2 j=abs(fract(g)-.5)/fwidth(g);float w1=1.-smoothstep(.35,1.3,min(j.x,j.y)),on=in1*step(.05,max(c1,s.a*.4));return vec4(ink*w1*(.25+c1)*on,w1*.4*on)*b.z;}
+float a=max(s.a,e.w);return vec4(r*dim+uInk[0]*(1.-s.a)*e.w,a)*b.z;}
 void main(){int m=int(b.w+.5);vec2 p=q;vec3 lo=uInk[int(d.x+.5)],hi=uInk[int(d.y+.5)];
 if(lod>=0.&&e.w==0.){vec4 s=textureLod(uPics,vec3(q*uFit[int(b.y+.5)],b.y),lod);if(uSolid>0.?s.a<.999:s.a<.002)discard;o=vec4(mix(mix(lo,hi,clamp((lum(s.rgb)-.46)*d.z+.5,0.,1.)),s.rgb,d.w),1)*s.a*b.z;return;}
 if(m==1){o=vec4(lo,1)*b.z;return;}
 if(m==7){o=vec4(printed(mix(c.xy,c.zw,q)),1)*b.z;return;}
+if(m==10){o=threads();return;}
+if(m==11){o=pane();return;}
 if(m==9){vec4 z=torn();if(z.a<.5)discard;o=z*b.z;return;}
 if(m==8){o=vec4(mix(lo,hi,bits()),1)*b.z;return;}
 if(m==3){vec2 g=min(q,1.-q)*sz;float k=1.-smoothstep(e.w,e.w+uPx,min(g.x,g.y));o=vec4(lo,1)*k*b.z;return;}
@@ -257,6 +287,27 @@ const LOOKS = {
         /* a bright bar runs down each column and leaves something else behind it */
         const y = Math.round(mix(p.y0, p.y1, clamp((t - i * .28) / 1.1)) / st.dot) * st.dot; show(p, p.kind, p.x0, p.y0, p.x1, y); show(p, p.under, p.x0, y, p.x1, p.y1); if (y > p.y0 && y < p.y1) a.put({ x: (p.x0 + p.x1) / 2, y, w: p.x1 - p.x0, h: st.dot * 5, mode: 1, lo: 4 }); });
       if (st.kind === 'grid') { const w = a.W * 1.3, h = w / 2, x = -a.W + w / 2, y = -a.H * .36; a.put({ x, y, w, h, mode: 1, lo: 4 }); a.put({ x, y, w, h, pic: a.CARD, mode: 2, lo: 0, crop: [0, 0, 1, 1] }); } } },
+  threads: { name: 'Threads', about: 'Columns of cells, each one row of a picture pulled down into threads of color, that surge up and fall away', sounds: ['static', 'rumble'], palette: 'Signal',
+    start(a, r) { const st = { r, at: -9, seen: 0, high: .2, tick: 0, quiet: true }; this.next(a, st); st.high = .7; return st; },
+    next(a, st) { const r = st.r; st.at = a.time; st.pic = r() < .5 ? a.cut(r) : r.pick(a.wholes); st.top = r() < .4 ? r.pick(a.wholes) : a.cut(r); st.seed = r.int(700); st.cols = Math.max(3, Math.round(r.in(4, 6.4) * (a.W > a.H ? 1.9 : 1) * 1.7 ** (a.dense - .8))); st.stand = r.in(.85, 1.2); a.title(st.pic); },
+    draw(a, st) { const e = a.ear, long = a.time - st.at, dt = Math.min(.1, a.time - (st.last ?? a.time)); st.last = a.time; if ((e.count !== st.seen && long > 2.4 / a.speed && e.power > .3) || long > 4.2 / a.speed) { this.next(a, st); a.knock = .5; } if (e.count !== st.seen) st.tick += .5 + e.power * a.react; st.seen = e.count; const t = a.time - st.at, goal = (t * a.speed < 1.5 ? st.stand : .16) + .3 * e.low * a.react; st.high += (goal - st.high) * (1 - Math.exp(-dt * (goal > st.high ? 5 : 2.2) * a.speed)); st.tick += dt * 2.2 * a.speed;
+      /* it moves in steps, like a picture that can't keep up */
+      if (a.time - (st.held ?? -9) > .07) { st.held = a.time; st.show = st.high; } a.put({ x: 0, y: 0, w: a.W * 2, h: a.H * 2, mode: 10, pic: st.pic, crop: [st.cols, st.seed, st.tick, st.show], con: Math.round(260 * 4 ** (a.grain - .5) * Math.max(1, a.W / .45)), nat: a.nat(.35), fu: st.top }); } },
+  layers: { name: 'Layers', about: 'See-through panes of pictures laid over one another, each with its own fault: scans, waves, splits, outlines and wire', sounds: ['static', 'motor'], palette: 'Film',
+    faults: ['SCAN', 'SPLIT', 'WAVE', 'SMEAR', 'LACE', 'SHARD', 'OUTLINE', 'WIRE'],
+    start(a, r) { const st = { r, at: -9, seen: 0, n: r.int(5), quiet: true }; this.next(a, st); return st; },
+    next(a, st) { const r = st.r, W = a.W, H = a.H, any = () => (r() < .5 ? a.cut(r) : r.pick(a.wholes)); st.at = a.time; st.n++; st.color = st.n % 5 === 0 && !a.light ? 1 + r.int(3) : 0; const main = any(), P = (st.P = []);
+      const add = (pic, k, x, y, w, more = {}) => { const ar = a.ar(pic), h = Math.min(w / ar, H * 2.6); P.push({ pic, k, x, y, w: h * ar, h, rot: r.in(-.07, .07), ink: r.pick([4, 4, 4, 1, 2]), seed: r.int(90), am: r.in(.35, 1), nat: r() < .25 ? .85 : 0, con: 1.6, solid: 0, dx: r.in(-.03, .03), dy: r.in(-.03, .03), z: r.in(-.03, .06), ...more }); };
+      const full = Math.max(W * 2.3, H * 2.3 * a.ar(main)); add(main, r.pick([6, 7, 2, 0, 6, 1, 3]), r.in(-.1, .1) * W, r.in(-.1, .1) * H, full * r.in(1, 1.35), { back: true, nat: st.color ? .9 : 0, con: 1.9 }); if (r() < .55) add(r() < .5 ? main : any(), r.pick([6, 7]), r.in(-.2, .2) * W, r.in(-.2, .2) * H, full * r.in(.7, 1), { back: true });
+      for (let i = Math.round(3 + 3.4 * a.dense); i--; ) add(any(), r.int(8), r.in(-.62, .62) * W, r.in(-.68, .68) * H, r.in(.4, 1.05) * Math.min(W, H) * (i ? 1 : 1.35), { solid: r() < .55 ? r.in(.12, .4) : 0, tag: true, al: r.in(.7, .96) }); a.title(main);
+      /* the small print is the museum's own */
+      const tags = P.filter(p => p.tag).slice(0, 8), short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s); tags.forEach((p, i) => (p.line = i)); a.letter(a.CARD, 1024, 1024, g => { g.font = '58px VT323,monospace'; tags.forEach((p, i) => { const q = a.pics[p.pic]; g.fillText(`${short((q.title || 'Yours').toUpperCase(), 24)}  ${this.faults[p.k]}`, 4, i * 128 + 50, 1010); g.globalAlpha = .6; g.fillText(short([q.no && 'No. ' + q.no, q.date].filter(Boolean).join('  '), 40).toUpperCase(), 4, i * 128 + 104, 1010); g.globalAlpha = 1; }); }); },
+    draw(a, st) { const e = a.ear, W = a.W, H = a.H, long = a.time - st.at; if ((e.count !== st.seen && long > 1.25 / a.speed && e.power > .25) || long > 2.6 / a.speed) { this.next(a, st); a.knock = .6; } st.seen = e.count; const t = (a.time - st.at) * a.speed, line = Math.max(a.W * .0035, .0016), mark = a.light ? 4 : 4;
+      a.put({ x: 0, y: 0, w: W * 2, h: H * 2, mode: 1, lo: st.color }); const see = [];
+      for (const p of st.P) { const k = 1 + p.z * t * 2 + .03 * e.hit * a.react * (p.back ? .5 : 1), x = p.x + p.dx * t, y = p.y + p.dy * t, w = p.w * k, h = p.h * k; a.put({ x, y, w, h, rot: p.rot, pic: p.pic, mode: 11, alpha: p.al ?? .98, crop: [0, 0, 1, 1], lo: p.k, hi: p.ink, con: p.con, nat: a.nat(p.nat), fu: a.time % 97, fv: p.seed, push: p.am * (.45 + .9 * e.hit * a.react), edge: p.solid }); if (p.tag) see.push([p, x, y, w, h]); }
+      /* corner marks and small print, only while they are being read */
+      for (const [p, x, y, w, h] of see) { const s = .045, c = Math.cos(p.rot), n = Math.sin(p.rot), on = (u, v, a1, b1) => a.put({ x: x + u * c - v * n, y: y + u * n + v * c, w: a1, h: b1, rot: p.rot, mode: 1, lo: mark, alpha: .9 }); for (const [i, j] of [[-1, -1], [1, 1], [1, -1], [-1, 1]]) { on(i * (w / 2 - s / 2), j * h / 2, s, line); on(i * w / 2, j * (h / 2 - s / 2), line, s); } if (a.words && p.line !== undefined) { const tw = .56, th = tw / 8, u = Math.min(W - tw / 2 - .02, Math.max(-W + tw / 2 + .02, x - w / 2 + tw / 2)), v = Math.max(-H + th, y - h / 2 - th * .62); a.put({ x: u, y: v, w: tw, h: th, pic: a.CARD, mode: 2, lo: mark, crop: [0, p.line / 8, 1, (p.line + 1) / 8] }); } }
+      const y = H * .955, far = W * .92; a.put({ x: 0, y, w: far * 2, h: line * .7, mode: 1, lo: mark, alpha: .4 }); const lv = clamp(e.level); a.put({ x: -far + far * lv, y, w: far * 2 * lv, h: line * 3, mode: 1, lo: mark }); } },
 };
 
 self.Archive = class Archive {
@@ -327,7 +378,8 @@ const bytes = url => new Promise((ok, no) => { const x = new XMLHttpRequest(); x
 const shown = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('no ' + url)); i.src = url; }), picture = url => bytes(url).catch(() => shown(url)).then(x => createImageBitmap(x, { premultiplyAlpha: 'none' }));
 const kept = new Map();
 /* only the pictures in use are held on to: the whole library would fill a phone's memory */
-Archive.load = list => { for (const id of kept.keys()) if (kept.size > N * 2 && !list.some(p => p.id === id)) kept.delete(id); return Promise.all(list.map(async p => { if (!kept.has(p.id)) kept.set(p.id, picture(`pictures/${p.id}.webp`)); try { return { ...p, image: await kept.get(p.id) }; } catch (e) { kept.delete(p.id); throw e; } })); };
+Archive.at = '';
+Archive.load = list => { for (const id of kept.keys()) if (kept.size > N * 2 && !list.some(p => p.id === id)) kept.delete(id); return Promise.all(list.map(async p => { if (!kept.has(p.id)) kept.set(p.id, picture(`${Archive.at}pictures/${p.id}.webp`)); try { return { ...p, image: await kept.get(p.id) }; } catch (e) { kept.delete(p.id); throw e; } })); };
 
 /* Somebody's own picture. One plain color all round it is taken away, so it can be used as a cut-out. */
 Archive.own = async (file, title) => {

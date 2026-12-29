@@ -1,4 +1,4 @@
-/* The picture side of the stage: its own three engines (guests.js adds the four sound machines) behind one set of words, so the
+/* The picture side of the stage: its own four engines (guests.js adds the four sound machines) behind one set of words, so the
    page can switch between them, and write any picture down as a few numbers.
 
      const p = Pictures.archive(canvas, small);        // made once, when first asked for
@@ -80,5 +80,22 @@ function blooms(canvas, small) {
     due: () => b.time - autoAt > 9 && b.ear.hits[0]?.age < .06, next(s) { s.shape = pairUp(b.shape, Math.random); },
   };
 }
-return { archive, systems, blooms };
+function words(canvas) {
+  const { MIXES, PALETTES } = Words, { THEMES } = Archive, a = new Words(canvas, { seed: roll() }), other = s => { const was = s.word; while (s.word === was) s.word = Words.any(Math.random); }, START = { word: Words.any(Math.random), mix: 'all', theme: 'mixed', pal: 'Kiosk', seed: 7, auto: false, pace: calm ? 5 : 55, size: 50, move: calm ? 20 : 50, react: calm ? 20 : 55 };
+  let hand = '', asked = 0, autoAt = 0; Words.ready().then(() => { a.sizes.clear(); a.blocks.clear(); a.lay(); }, () => {});
+  return {
+    name: 'Words', canvas, ear: a.ear, credits: true, write: 'word', other,
+    fix(o) { const s = tidy(START, o); s.word = Words.tidy(s.word) || START.word; if (!MIXES[s.mix]) s.mix = 'all'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!PALETTES[s.pal]) s.pal = 'Kiosk'; return s; },
+    title: s => `“${s.word}”`, sound: () => 'chip',
+    groups: () => [{ key: 'mix', name: 'Round the word', options: Object.entries(MIXES) }, { key: 'theme', name: 'Pictures', options: Object.entries(THEMES) }, colors(PALETTES, v => v)],
+    toggles: () => [['auto', 'New word now and then']], knobs: () => [['react', 'Follows sound'], ['pace', 'Pace'], ['size', 'Word size'], ['move', 'Movement']],
+    set(s, k, v) { s[k] = v; if (k === 'theme') s.seed = roll(); }, shuffle(s) { s.seed = roll(); }, surprise(s) { other(s); s.mix = Math.random() < .6 ? 'all' : any(Object.keys(MIXES)); s.theme = any(Object.keys(THEMES)); s.pal = any(Object.keys(PALETTES)); s.seed = roll(); s.pace = calm ? 5 : some(40, 70); },
+    async show(s) {
+      if (a.pal !== s.pal) a.palette(s.pal); if (a.word !== s.word) { a.write(s.word); autoAt = a.time; } if (a.mix !== s.mix) { a.mix = s.mix; a.bump(); } a.react = s.react / 55; a.pace = 1 + 3.8 * s.pace / 100; a.move = s.move / 50; a.bigger(.55 + .9 * s.size / 100);
+      if (hand === s.theme + s.seed) return; const me = ++asked, l = await Archive.load(Archive.of(ARCHIVE_PICTURES, s.theme, s.seed)); if (me !== asked) return; hand = s.theme + s.seed; a.again(s.seed); a.pictures(l);
+    },
+    resize(w, h) { a.resize(w, h); }, hear: (...x) => a.hear(...x), bump: () => a.bump(), again() {}, draw() { a.draw(); }, due: () => a.time - autoAt > 9, next(s) { autoAt = a.time; other(s); },
+  };
+}
+return { archive, systems, blooms, words };
 })();

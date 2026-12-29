@@ -34,6 +34,15 @@ Copyright 2021 The Familjen Grotesk Project Authors, and sources/unwell-equation
 carries Shrikhand, Copyright 2015 Jonny Pinhorn, both under the SIL Open Font
 License 1.1 (familjen-grotesk-LICENSE.txt and shrikhand-LICENSE.txt beside them).
 
+sources/unwell-words carries Archivo Black, Copyright 2017 The Archivo Black
+Project Authors; Anton, Copyright 2020 The Anton Project Authors; Instrument
+Serif, Copyright 2022 The Instrument Serif Project Authors; and Shrikhand,
+Copyright 2015 Jonny Pinhorn, all under the SIL Open Font License 1.1 (each
+licence beside its font).
+
+studio/apps/mp4-muxer.js is mp4-muxer 5.2.2 (MIT) and studio/loom/lame.min.js is
+lamejs 1.2.1 (LGPL-3.0), both unchanged, with their licences beside them.
+
 sources/unwell-archive also carries VT323, Copyright 2011 The VT323 Project
 Authors, under the SIL Open Font License 1.1 (vt323-LICENSE.txt beside it).
 Its pictures are from Smithsonian Open Access (https://www.si.edu/openaccess),

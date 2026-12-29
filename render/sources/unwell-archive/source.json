@@ -1,7 +1,7 @@
 {
   "name": "Unwell archive",
   "about": "Museum pictures in the public domain, cut up and moved by the sound.",
-  "looks": "Old museum pictures (painted eyes and glass beads, wildflower paintings, birds and butterflies, plaster hands, flight instruments, buttons and fans) cut up and rearranged on purpose, often in colors that are nothing like the original. One of seven looks. Collage: very crowded, one cut-out repeated many times like scales, rings, columns and beads, with grid lines and small framed boxes, overlapping and cropped by the edges. Signal: framed rectangles over long stretched stripes of color, with one cut-out running down into streaks. Worn tape: mostly two colors, one large picture, a grid of them, or a card of typewriter text under a very large year, with scan lines, specks and edges that wobble or tear. Print: the picture in three inks and black, made of visible worms and lines, with solid strips of each ink round it, cut into rectangles that slide, repeat, zoom very close or show a single ink, on white or on black. Bits: coarse black and white (or two-color) square dots, in windows of patterns, columns of marks and pictures, sometimes with a white bar moving down. Fault: natural-looking pieces of pictures and flat ink with stepped, broken edges, rows that have slipped or smeared into lines, narrow strips sliding past and small blocks of marks that look like text but are not. Negative: stark black and white pictures, large, with bars and rows of the same picture turned to negative or slipped sideways, solid black or white bars, sometimes built from big round dots or coarse squares, sometimes small in a frame with four little pictures under it. A flat strip in the lower half often gives the museum's own title, maker, date and museum name in small text; the title may end in an ellipsis. Pictures change every few seconds.",
+  "looks": "Old museum pictures (painted eyes and glass beads, wildflower paintings, birds and butterflies, plaster hands, flight instruments, buttons and fans) cut up and rearranged on purpose, often in colors that are nothing like the original. One of nine looks. Collage: very crowded, one cut-out repeated many times like scales, rings, columns and beads, with grid lines and small framed boxes, overlapping and cropped by the edges. Signal: framed rectangles over long stretched stripes of color, with one cut-out running down into streaks. Worn tape: mostly two colors, one large picture, a grid of them, or a card of typewriter text under a very large year, with scan lines, specks and edges that wobble or tear. Print: the picture in three inks and black, made of visible worms and lines, with solid strips of each ink round it, cut into rectangles that slide, repeat, zoom very close or show a single ink, on white or on black. Bits: coarse black and white (or two-color) square dots, in windows of patterns, columns of marks and pictures, sometimes with a white bar moving down. Fault: natural-looking pieces of pictures and flat ink with stepped, broken edges, rows that have slipped or smeared into lines, narrow strips sliding past and small blocks of marks that look like text but are not. Negative: stark black and white pictures, large, with bars and rows of the same picture turned to negative or slipped sideways, solid black or white bars, sometimes built from big round dots or coarse squares, sometimes small in a frame with four little pictures under it. A flat strip in the lower half often gives the museum's own title, maker, date and museum name in small text; the title may end in an ellipsis. Pictures change every few seconds. Threads: tall cells in columns on black, each filled with fine upright threads of bright color, some flat or nearly black, the whole block surging up from the bottom behind a curved outline and falling away until the picture is almost all black for a moment. Layers: many see-through panes of pictures over one another on black (sometimes on a flat color), with scan lines, waves, color splits, smears, glowing outlines or a wire mesh, corner marks and very small labels on the panes, some running past the edges; it is dense and glitchy on purpose.",
   "presets": [
     {
       "id": "eyes",
@@ -15,7 +15,9 @@
         "print": "Riso",
         "bits": "Film",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Signal",
+        "layers": "Film"
       }
     },
     {
@@ -30,7 +32,9 @@
         "print": "Process",
         "bits": "Paper",
         "fault": "Fields",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Night",
+        "layers": "Night"
       }
     },
     {
@@ -45,7 +49,9 @@
         "print": "Process",
         "bits": "Signal",
         "fault": "Harbor",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Moss",
+        "layers": "Film"
       }
     },
     {
@@ -60,7 +66,9 @@
         "print": "Press",
         "bits": "Film",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Poppy",
+        "layers": "Moss"
       }
     },
     {
@@ -75,7 +83,9 @@
         "print": "Riso",
         "bits": "Marigold",
         "fault": "Harbor",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Signal",
+        "layers": "Film"
       }
     },
     {
@@ -90,7 +100,9 @@
         "print": "Press",
         "bits": "Night",
         "fault": "Fields",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Night",
+        "layers": "Poppy"
       }
     },
     {
@@ -105,7 +117,9 @@
         "print": "Riso",
         "bits": "Film",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Moss",
+        "layers": "Film"
       }
     },
     {
@@ -120,7 +134,9 @@
         "print": "Process",
         "bits": "Film",
         "fault": "Fields",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Poppy",
+        "layers": "Night"
       }
     },
     {
@@ -135,7 +151,9 @@
         "print": "Riso",
         "bits": "Marigold",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Signal",
+        "layers": "Film"
       }
     },
     {
@@ -150,7 +168,9 @@
         "print": "Press",
         "bits": "Moss",
         "fault": "Paper",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Night",
+        "layers": "Moss"
       }
     },
     {
@@ -165,7 +185,9 @@
         "print": "Press",
         "bits": "Poppy",
         "fault": "Harbor",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Moss",
+        "layers": "Film"
       }
     },
     {
@@ -180,7 +202,9 @@
         "print": "Process",
         "bits": "Signal",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Poppy",
+        "layers": "Poppy"
       }
     },
     {
@@ -195,7 +219,9 @@
         "print": "Riso",
         "bits": "Night",
         "fault": "Harbor",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Signal",
+        "layers": "Film"
       }
     },
     {
@@ -210,7 +236,9 @@
         "print": "Process",
         "bits": "Night",
         "fault": "Fields",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Night",
+        "layers": "Night"
       }
     },
     {
@@ -225,7 +253,9 @@
         "print": "Press",
         "bits": "Paper",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Moss",
+        "layers": "Film"
       }
     },
     {
@@ -240,7 +270,9 @@
         "print": "Riso",
         "bits": "Poppy",
         "fault": "Harbor",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Poppy",
+        "layers": "Moss"
       }
     },
     {
@@ -255,7 +287,9 @@
         "print": "Process",
         "bits": "Paper",
         "fault": "Fields",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Signal",
+        "layers": "Film"
       }
     },
     {
@@ -270,7 +304,9 @@
         "print": "Riso",
         "bits": "Signal",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Night",
+        "layers": "Poppy"
       }
     },
     {
@@ -285,7 +321,9 @@
         "print": "Press",
         "bits": "Marigold",
         "fault": "Atlas",
-        "negative": "Film"
+        "negative": "Film",
+        "threads": "Moss",
+        "layers": "Film"
       }
     }
   ],
@@ -337,6 +375,20 @@
       "name": "Negative",
       "film": {
         "look": "negative"
+      }
+    },
+    {
+      "id": "threads",
+      "name": "Threads",
+      "film": {
+        "look": "threads"
+      }
+    },
+    {
+      "id": "layers",
+      "name": "Layers",
+      "film": {
+        "look": "layers"
       }
     }
   ],

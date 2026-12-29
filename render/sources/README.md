@@ -113,7 +113,10 @@ them to sound, and a sound engine of thumps, clicks, tape and static.
   are drawn as 8 × 8 squares with the empty ones left out, and `inner` in
   `source.json` draws the pictures at 80% before the last pass. Time a full-size
   30-second Collage after changing any of it: a film has 15 minutes.
-- Seven looks. Print and Bits draw with grains made once at the start (`grains`:
+- Nine looks. Threads fills a grid of cells with single rows of a picture pulled
+  into fine lines, under another picture's outline (`threads` in the shader);
+  Layers lays panes over one another, each with one fault (`pane`), and its
+  small print is the museum's own. Print and Bits draw with grains made once at the start (`grains`:
   worms, flowing lines, dots); Fault breaks windows of a picture along rows that
   slip (`torn` in the shader); Negative turns pieces of a picture round, a bar
   or two at a time, because flicking the whole picture would be a strobe. What a look sets is in its `next`, so each one is
@@ -126,6 +129,19 @@ them to sound, and a sound engine of thumps, clicks, tape and static.
 - `ear.js` (what a picture hears), `sound.js`, `signals.js`, `player.js` and
   `look.css` are also used by `unwell-systems`, and all but the ear by
   `unwell-blooms`; both load them from this folder.
+
+## unwell-words
+
+Made here: one word holds still while everything round it changes on the beat.
+
+- `engine.js` draws on an ordinary 2D sheet. `CARDS` is the list of what can go
+  round the word: which mixes it is in, which ground it stands on, what it picks
+  when dealt, how it is drawn. A new card is one entry there.
+- The word is a person's own (24 characters, one line, `Words.tidy`) on the
+  live page and the stage; a film picks one from `RANDOM` by its seed.
+- It cuts up to about five times a second, so what is shown goes through
+  `steady.js`, which lets less of a change through when they add up to flashing.
+- The pictures are the archive's own library, borrowed with `Archive.at`.
 
 ## unwell-systems
 
