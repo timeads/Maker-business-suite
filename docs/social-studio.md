@@ -61,7 +61,10 @@ emails → Videos from apps).
   The cover is a moment of the video (`social_assets.cover_ms`), sent as
   `thumb_offset` for a Reel and `video_cover_timestamp_ms` for TikTok; a Page's
   own video has no such setting.
-- **Brand.** The page hands the studio the main brand's name, colors
+- **Brand.** The apps can be for some of the workspace's brands only (`brands`
+  in the config `social` / `video_sources`; none named is every brand), which
+  the database holds for videos, the autopilot and studio drafts alike. The
+  page hands the studio that brand's (`videoBrand`) name, colors
   (`studioColors`) and logo; the person presses "Use …" to take them.
 - **Kept with the person.** Scenes, folders, favorites, color sets, films and
   pictures are kept in the browser and in `social_studio_kept`: each person's
