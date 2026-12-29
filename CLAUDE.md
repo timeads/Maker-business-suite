@@ -1454,6 +1454,14 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   it" is the stored fingerprint against today's (`po/email.ts`, ported from
   TuftStock with its tests), worked out on read. The starting words are a
   config (`stock` / `po_email`).
+  Kits (`stock_kit_parts`, written only by `save_kit_parts`, owners and
+  admins, one level deep, under a per-workspace lock): a recipe says what is
+  inside a kit, and `buildStockRows()` adds each kit sale to its parts'
+  sales on read (`lib/stock/kits.ts`, `kitParts` from `loadStock`) for the
+  rate, the item's pattern and "last sold"; the shop-wide pattern, revenue
+  and the sales SQL stay on what sold as itself, and nothing touches a
+  count or the shop. A kit is never suggested (`NotPlannedReason` "kit").
+  Only the recipe is stored. Keep `tests/db/stock-kit-parts.test.ts` passing.
   Supplier closures (`supplier_closures`, manager-only functions) are dated
   stretches a supplier is shut. The rule lives in `engine/closures.ts` (pure,
   plain calendar days): an order's lead time may not run through a closure,

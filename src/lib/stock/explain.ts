@@ -148,6 +148,11 @@ export function salesRateExplained(
       `${plan.cappedUnits} from unusually big days ${plan.cappedUnits === 1 ? "was" : "were"} left out, so one large order doesn't set the pace.`,
     );
   }
+  if (row.kitUnits90 > 0) {
+    out.push(
+      `${row.kitUnits90} of the ${plan.sales90d} sold in the last ${DEAD_STOCK_DAYS} days went out inside kits.`,
+    );
+  }
   if (row.soldOutDays > 0) {
     out.push(
       `${days(row.soldOutDays)} it was sold out ${row.soldOutDays === 1 ? "is" : "are"} left out, since nobody could buy it then.`,

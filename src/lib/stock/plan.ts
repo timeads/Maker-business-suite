@@ -23,6 +23,7 @@ import {
 } from "./engine/closures";
 import { addDays } from "./engine/days";
 import { blendIndex, monthlyIndex } from "./engine/seasonality";
+import { kitSales, type KitPart } from "./kits";
 import {
   PEAK_MARK_FROM,
   peakFactor,
@@ -177,6 +178,14 @@ export type StockRow = {
    * suggestion "↑1.25×" from 1.15 up.
    */
   seasonalFactor: number;
+  /**
+   * Units that went out inside kits, counted the engine's way (the last 30
+   * and 90 days). Already in `plan.sales30d` / `sales90d`; 0 for an item in no kit.
+   */
+  kitUnits30: number;
+  kitUnits90: number;
+  /** This item is a kit (it has a recipe): never suggested, its parts are. */
+  isKit: boolean;
 };
 
 /** "↑1.25×" when the item is being bought into a busy season, else null. */
@@ -259,6 +268,11 @@ export function buildStockRows(input: {
    */
   seasons?: Season[];
   settings: StockSettings;
+  /**
+   * What is inside each kit. A kit sale then counts as demand for each part
+   * (`kits.ts`). Left out or empty, nothing changes.
+   */
+  kitParts?: KitPart[];
   /** The workspace's own "today", YYYY-MM-DD. */
   today: string;
 }): StockRow[] {
@@ -273,6 +287,16 @@ export function buildStockRows(input: {
     if (list) list.push(row);
     else salesByItem.set(sale.stock_item_id, [row]);
   }
+  // Kit sales shared out to their parts: demand for the part, kept apart so
+  // the shop-wide pattern and revenue stay on what was sold as itself.
+  const kitByItem = new Map<string, DailySale[]>();
+  for (const sale of kitSales(input.sales, input.kitParts ?? [])) {
+    const row = { date: dayToDate(sale.day), unitsSold: Number(sale.units) };
+    const list = kitByItem.get(sale.stock_item_id);
+    if (list) list.push(row);
+    else kitByItem.set(sale.stock_item_id, [row]);
+  }
+  const kits = new Set((input.kitParts ?? []).map((part) => part.kit_item_id));
   const emptyByItem = new Map<string, Date[]>();
   for (const row of input.emptyDays ?? []) {
     const date = dayToDate(row.day);
@@ -323,7 +347,12 @@ export function buildStockRows(input: {
       item.lead_time_days ?? supplier?.lead_time_days ?? input.settings.default_lead_time_days;
     const coverageDays =
       item.coverage_days ?? supplier?.coverage_days ?? input.settings.default_coverage_days;
-    const sales = salesByItem.get(item.id) ?? [];
+    const direct = salesByItem.get(item.id) ?? [];
+    const inKits = kitByItem.get(item.id) ?? NO_SALES;
+    // Its own sales plus its share of kit sales: what the rate, pattern and
+    // "last sold" read. Revenue below stays on `direct`.
+    const sales = inKits.length > 0 ? [...direct, ...inKits] : direct;
+    const kitVelocity = inKits.length > 0 ? computeVelocity(inKits, today) : null;
     const onOrder = computeOnOrder(
       (linesByItem.get(item.id) ?? []).map((line) => ({
         status: line.status.toUpperCase(),
@@ -468,15 +497,19 @@ export function buildStockRows(input: {
       skippedByRule: matchesSkipWords(item, input.settings.skip_words),
       skippedByTag: matchesSkipTags(item, input.settings.skip_tags),
       daysSinceLastSale: lastSaleDaysAgo(sales, today),
+      // Sold as itself only: a kit part's share would earn the money twice.
       revenue90: revenueByItem
         ? (revenueByItem.get(item.id) ?? 0)
-        : plan.sales90d * (Number(item.price) || 0),
+        : (plan.sales90d - (kitVelocity?.sales90d ?? 0)) * (Number(item.price) || 0),
       revenueShare: 0,
       openOrders: openOrdersOf(linesByItem.get(item.id) ?? []),
       photo: item.variant_image_url ?? item.image_url ?? null,
       seasonalFactor: seasonalIndex
         ? peakFactor(seasonalIndex, input.today, leadTimeDays + coverageDays)
         : 1,
+      kitUnits30: kitVelocity?.sales30d ?? 0,
+      kitUnits90: kitVelocity?.sales90d ?? 0,
+      isKit: kits.has(item.id),
     };
   });
   // Each item's share of everything sold in 90 days (TuftStock's "% Rev").
@@ -486,6 +519,7 @@ export function buildStockRows(input: {
 }
 
 const NO_CLOSURES: Closure[] = [];
+const NO_SALES: DailySale[] = [];
 
 /** Whole days from the last day something sold to today. Null with no sales. */
 function lastSaleDaysAgo(sales: DailySale[], today: Date): number | null {
@@ -536,9 +570,12 @@ function openOrdersOf(lines: OpenLine[]): StockRow["openOrders"] {
  * Hidden puts it out of sight, Don't reorder only stops the suggestions.
  * "rule" and "tag" are the rules in Settings; the last two come from the shop.
  */
-export type NotPlannedReason = "hidden" | "paused" | "rule" | "tag" | "untracked" | "archived";
+export type NotPlannedReason =
+  "hidden" | "kit" | "paused" | "rule" | "tag" | "untracked" | "archived";
 export function notPlannedReason(row: StockRow): NotPlannedReason | null {
   if (row.item.hidden) return "hidden";
+  // A kit is made from other items: its parts are ordered, never the kit.
+  if (row.isKit) return "kit";
   if (row.item.dont_reorder) return "paused";
   if (row.skippedByRule) return "rule";
   if (row.skippedByTag) return "tag";
@@ -548,6 +585,7 @@ export function notPlannedReason(row: StockRow): NotPlannedReason | null {
 }
 export const NOT_PLANNED_LABELS: Record<NotPlannedReason, string> = {
   hidden: "Hidden by you",
+  kit: "Made from other items",
   paused: "You said don't reorder",
   rule: "Matches a rule under Settings → Stock",
   tag: "Tagged don't-reorder in your shop",

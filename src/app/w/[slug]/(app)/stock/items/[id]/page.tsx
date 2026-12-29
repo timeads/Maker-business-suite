@@ -25,7 +25,9 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { loadStock } from "../../data";
+import Link from "next/link";
 import { ItemCostForm, ItemPlanForm, ReorderSwitch } from "../../forms";
+import { KitPartsForm } from "../../kit-form";
 import { stockAccess } from "../../gate";
 
 export const metadata: Metadata = { title: "Stock item" };
@@ -41,7 +43,10 @@ export default async function StockItemPage({
   const { tenant, role, entitlements } = access;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const { rows, suppliers, settings, today } = await loadStock(await createClient(), tenant);
+  const { rows, suppliers, settings, today, kitParts } = await loadStock(
+    await createClient(),
+    tenant,
+  );
   const row = rows.find((r) => r.item.id === id);
   if (!row) notFound();
   const { plan, health, item } = row;
@@ -63,11 +68,36 @@ export default async function StockItemPage({
       : leadTimeFrom(row) === "usual"
         ? { href: `${base}/settings/stock`, label: "Change the usual figures" }
         : null;
+  // Kits: what is inside this one, and the kits this one goes into.
+  const byId = new Map(rows.map((r) => [r.item.id, r]));
+  const inThisKit = kitParts
+    .filter((part) => part.kit_item_id === item.id)
+    .flatMap((part) => {
+      const found = byId.get(part.part_item_id);
+      return found
+        ? [{ id: found.item.id, name: found.name, sku: found.item.sku, quantity: part.quantity }]
+        : [];
+    });
+  const goesInto = kitParts
+    .filter((part) => part.part_item_id === item.id)
+    .flatMap((part) => {
+      const kit = byId.get(part.kit_item_id);
+      return kit ? [{ id: kit.item.id, name: kit.name, quantity: part.quantity }] : [];
+    });
+  const kitIds = new Set(kitParts.map((part) => part.kit_item_id));
+  // One level deep: a kit can't be a part, and a part can't have its own recipe.
+  const choices = goesInto.length
+    ? []
+    : rows
+        .filter((r) => r.item.id !== item.id && !kitIds.has(r.item.id))
+        .map((r) => ({ id: r.item.id, name: r.name, sku: r.item.sku }));
+  const sold = (total: number, inKits: number) =>
+    inKits > 0 ? `${total} (${inKits} in kits)` : String(total);
   const facts = [
     ["On the shelf", String(item.on_hand)],
     ["On its way", String(row.onOrder)],
-    ["Sold in 30 days", String(plan.sales30d)],
-    ["Sold in 90 days", String(plan.sales90d)],
+    ["Sold in 30 days", sold(plan.sales30d, row.kitUnits30)],
+    ["Sold in 90 days", sold(plan.sales90d, row.kitUnits90)],
     [
       "Sells about",
       plan.isDeadStock ? "nothing lately" : `${plan.velocityPerMonth.toFixed(1)} a month`,
@@ -182,6 +212,67 @@ export default async function StockItemPage({
           </div>
         </CardContent>
       </Card>
+
+      {goesInto.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Goes into these kits</CardTitle>
+            <CardDescription>
+              Each sale of these kits counts toward this item&apos;s sales rate.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col gap-1 text-sm">
+              {goesInto.map((kit) => (
+                <li key={kit.id}>
+                  <Link className="text-link underline" href={`${base}/stock/items/${kit.id}`}>
+                    {kit.name}
+                  </Link>
+                  {kit.quantity > 1 && (
+                    <span className="text-muted-foreground"> · {kit.quantity} in each</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {goesInto.length === 0 && (manager || inThisKit.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>What&apos;s in this kit</CardTitle>
+            <CardDescription>
+              If this item is sold as a set of other items, list them here. Every sale of it, past
+              and future, then counts toward each part&apos;s sales rate. Your counts and your shop
+              don&apos;t change.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {manager ? (
+              <KitPartsForm
+                slug={tenant.slug}
+                kitId={item.id}
+                parts={inThisKit}
+                choices={choices}
+              />
+            ) : (
+              <ul className="flex flex-col gap-1 text-sm">
+                {inThisKit.map((part) => (
+                  <li key={part.id}>
+                    <Link className="text-link underline" href={`${base}/stock/items/${part.id}`}>
+                      {part.name}
+                    </Link>
+                    {part.quantity > 1 && (
+                      <span className="text-muted-foreground"> · {part.quantity} in each</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {manager && (left === null || left === "hidden" || left === "paused") && (
         <Card>

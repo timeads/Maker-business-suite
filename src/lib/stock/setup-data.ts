@@ -12,6 +12,7 @@ import {
   type StockSettings,
 } from "./config";
 import { STOCK_EMAIL_SOURCES_KEY } from "./mail/config";
+import { kitRecipes } from "./data";
 import {
   buildStockRows,
   type ItemRow,
@@ -115,7 +116,7 @@ async function readItems(
   const fields = `id, title, variant_title, sku, on_hand, tracked, product_status, supplier_id, lead_time_days, coverage_days, safety_stock, hidden, dont_reorder, tags, case_pack, moq${
     seesCosts ? ", unit_cost, own_cost" : ""
   }`;
-  const [items, suppliers, received, { data: configs, error }] = await Promise.all([
+  const [items, suppliers, received, { data: configs, error }, kitParts] = await Promise.all([
     all<ItemRow>((from, to) =>
       supabase
         .from("stock_items")
@@ -147,8 +148,10 @@ async function readItems(
       .eq("tenant_id", tenant.id)
       .eq("module", STOCK_MODULE)
       .in("key", [STOCK_SETTINGS_KEY, STOCK_SEASONS_KEY]),
+    // Kits are never planned for, so they ask for no supplier here either.
+    kitRecipes(supabase, tenant.id).catch(() => null),
   ]);
-  if (!items || !suppliers || error) return null;
+  if (!items || !suppliers || error || !kitParts) return null;
   const body = (key: string) =>
     ((configs ?? []) as { key: string; body: unknown }[]).find((row) => row.key === key)?.body;
   const settings = parseStockSettings(body(STOCK_SETTINGS_KEY));
@@ -162,6 +165,7 @@ async function readItems(
       sales: [],
       openLines: [],
       received: received ?? [],
+      kitParts,
       settings,
       today: localDay(now, tenant.timezone),
     }),

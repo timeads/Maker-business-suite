@@ -161,3 +161,86 @@ describe("wording", () => {
     expect(relativeDay(null, TODAY)).toBe("–");
   });
 });
+
+describe("kits", () => {
+  const kitParts = [
+    { kit_item_id: "kit", part_item_id: "a", quantity: 1 },
+    { kit_item_id: "kit", part_item_id: "b", quantity: 2 },
+  ];
+  const input = (extra: Partial<Parameters<typeof buildStockRows>[0]> = {}) => ({
+    items: [
+      item("a", { price: "20" }),
+      item("b", { price: "5" }),
+      item("kit", { price: "60" }),
+      item("c", { price: "10" }),
+    ],
+    suppliers: [mill],
+    sales: [...steady("a", 90), ...steady("kit", 60), ...steady("c", 90)],
+    openLines: [{ stock_item_id: "a", qty_ordered: 7, qty_received: 0, status: "ordered" }],
+    emptyDays: [{ stock_item_id: "b", day: "2026-11-10" }],
+    settings: { ...settings, seasonality: true },
+    today: TODAY,
+    ...extra,
+  });
+  const strip = (rows: ReturnType<typeof buildStockRows>) =>
+    rows.map(({ kitUnits30, kitUnits90, isKit, ...rest }) => {
+      void kitUnits30;
+      void kitUnits90;
+      void isKit;
+      return rest;
+    });
+
+  it("changes nothing with no recipes", () => {
+    const before = buildStockRows(input());
+    expect(strip(buildStockRows(input({ kitParts: [] })))).toEqual(strip(before));
+    expect(before.every((row) => row.kitUnits90 === 0 && !row.isKit)).toBe(true);
+  });
+
+  it("counts kit sales toward each part, and says how many went in kits", () => {
+    const rows = buildStockRows(input({ kitParts }));
+    const a = rows.find((row) => row.item.id === "a")!;
+    const b = rows.find((row) => row.item.id === "b")!;
+    expect(a.plan.sales90d).toBe(150);
+    expect(a.kitUnits90).toBe(60);
+    expect(a.kitUnits30).toBe(30);
+    expect(b.plan.sales90d).toBe(120);
+    expect(b.kitUnits90).toBe(120);
+  });
+
+  it("an item sold only in kits isn't dead stock and gets a suggestion", () => {
+    const b = buildStockRows(input({ kitParts })).find((row) => row.item.id === "b")!;
+    expect(b.plan.isDeadStock).toBe(false);
+    expect(b.suggestedQty).toBeGreaterThan(0);
+    expect(b.daysSinceLastSale).toBe(0);
+  });
+
+  it("doesn't call a day sold out when a kit sold that day", () => {
+    const b = buildStockRows(input({ kitParts })).find((row) => row.item.id === "b")!;
+    expect(b.soldOutDays).toBe(0);
+  });
+
+  it("leaves revenue, the shop-wide pattern and the counts alone", () => {
+    const without = buildStockRows(input());
+    const withKits = buildStockRows(input({ kitParts }));
+    for (const row of withKits) {
+      const old = without.find((r) => r.item.id === row.item.id)!;
+      expect(row.revenue90).toBe(old.revenue90);
+      expect(row.revenueShare).toBe(old.revenueShare);
+      expect(row.item.on_hand).toBe(old.item.on_hand);
+      expect(row.onOrder).toBe(old.onOrder);
+    }
+    // c sells only as itself: its pattern (blended with the shop's) is untouched.
+    const c = (rows: typeof without) => rows.find((row) => row.item.id === "c")!;
+    expect(c(withKits).seasonalFactor).toBe(c(without).seasonalFactor);
+    expect(c(withKits).plan).toEqual(c(without).plan);
+  });
+
+  it("never suggests the kit itself, alone or in a draft order", () => {
+    const rows = buildStockRows(input({ kitParts }));
+    const kit = rows.find((row) => row.item.id === "kit")!;
+    expect(kit.isKit).toBe(true);
+    expect(isPlanned(kit)).toBe(false);
+    const lines = draftOrders(rows, TODAY).flatMap((order) => order.lines);
+    expect(lines.some((line) => line.stock_item_id === "kit")).toBe(false);
+  });
+});
