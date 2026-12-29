@@ -46,15 +46,32 @@ export const videoSourcesSchema = z.object({
     .array(z.string().regex(/^[a-z0-9-]{1,40}$/))
     .max(20)
     .default([]),
+  /** The brands these apps are for, by id. None named: every brand. */
+  brands: z.array(z.string().uuid()).max(50).default([]),
 });
 export type VideoSourcesSettings = z.infer<typeof videoSourcesSchema>;
-export const DEFAULT_VIDEO_SOURCES: VideoSourcesSettings = { version: 1, sources: [] };
+export const DEFAULT_VIDEO_SOURCES: VideoSourcesSettings = { version: 1, sources: [], brands: [] };
 
 /** The sources a workspace has switched on, of those there are. */
 export function sourcesOn(body: unknown): VideoSource[] {
   const parsed = videoSourcesSchema.safeParse(body);
   const on = parsed.success ? parsed.data.sources : [];
   return VIDEO_SOURCES.filter((s) => on.includes(s.id));
+}
+
+type LiveBrand = { id: string; is_default: boolean; archived_at: string | null };
+
+/** The workspace's live brands these apps are for, in the order given (the database's `video_brand_on`). */
+export function videoBrands<T extends LiveBrand>(body: unknown, brands: readonly T[]): T[] {
+  const parsed = videoSourcesSchema.safeParse(body);
+  const only = parsed.success ? parsed.data.brands : [];
+  return brands.filter((b) => !b.archived_at && (only.length === 0 || only.includes(b.id)));
+}
+
+/** The one a video or a studio film is for when nobody chose: the main brand if it is among them. */
+export function videoBrand<T extends LiveBrand>(body: unknown, brands: readonly T[]): T | null {
+  const those = videoBrands(body, brands);
+  return those.find((b) => b.is_default) ?? those[0] ?? null;
 }
 
 /** What a video was made from, kept with it so it can be made again. */

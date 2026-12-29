@@ -764,8 +764,13 @@ export const CONFIG_REGISTRY: readonly ConfigEntry[] = [
     key: VIDEO_SOURCES_KEY,
     feature: "social",
     name: "Videos from apps",
-    description: `Which apps short videos can be made from under Social, Videos: sources lists the ids switched on. There are: ${VIDEO_SOURCES.map((s) => `${s.id} (${s.name})`).join(", ")}. Making a video is always a person's press and it arrives as a draft; this never makes or posts one.`,
+    description: `Which apps short videos can be made from under Social, Videos: sources lists the ids switched on, and brands the ids of the brands they are for (none: every brand; leave it as it is). There are: ${VIDEO_SOURCES.map((s) => `${s.id} (${s.name})`).join(", ")}. Making a video is always a person's press and it arrives as a draft; this never makes or posts one.`,
     schema: videoSourcesSchema,
+    refuse: (next, current) =>
+      JSON.stringify((next as { brands?: unknown })?.brands ?? []) ===
+      JSON.stringify((current as { brands?: unknown } | null)?.brands ?? [])
+        ? null
+        : "Which brands the apps are for is chosen under Settings → Social & emails → Videos from apps, so a proposal can't change it.",
     defaultBody: () => DEFAULT_VIDEO_SOURCES,
   },
   {

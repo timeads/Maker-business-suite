@@ -225,10 +225,13 @@ export function VideoSourcesForm({
   slug,
   sources,
   on,
+  brands,
 }: {
   slug: string;
   sources: { id: string; name: string; about: string }[];
   on: string[];
+  /** The workspace's live brands, and whether these apps are for them. */
+  brands: { id: string; name: string; on: boolean }[];
 }) {
   const [state, action] = useActionState(saveVideoSources.bind(null, slug), {});
   return (
@@ -248,6 +251,24 @@ export function VideoSourcesForm({
           </span>
         </label>
       ))}
+      {brands.length > 1 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-semibold">Which brands are these for?</legend>
+          <input type="hidden" name="brands_asked" value="1" />
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {brands.map((brand) => (
+              <label key={brand.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="brands" value={brand.id} defaultChecked={brand.on} />
+                {brand.name}
+              </label>
+            ))}
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Videos, Claude&apos;s own videos and what you make in the Studio are only for the brands
+            you tick.
+          </p>
+        </fieldset>
+      )}
       <FormMessage>{state.error}</FormMessage>
       <FormMessage kind="success">{state.message}</FormMessage>
       <SaveButton pendingText="Saving…" className="w-fit">

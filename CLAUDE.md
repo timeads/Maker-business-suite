@@ -1268,7 +1268,10 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   films it offline (`POST /film`), measures the finished file
   (`render/check.mjs`; what can't be measured fails) and uploads it only when
   nothing is wrong; `file_social_video_draft` files ONE draft and refuses a
-  video whose `checks` aren't clean. Never an app's name in the suite's code
+  video whose `checks` aren't clean. The same config's
+  `brands` says which brands the apps are for (none: every one), held by
+  `private.video_brand_on` for videos, the autopilot and studio drafts
+  (`tests/db/social-video-brands.test.ts`). Never an app's name in the suite's code
   paths. Keep `tests/db/social-video-sources.test.ts`,
   `render/check.test.mjs` and `render/sources.test.mjs` passing.
   Step 2, the checks a person sees on it: filing the draft queues one

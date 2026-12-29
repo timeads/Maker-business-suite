@@ -7,7 +7,7 @@ import { draftStudioFilm, keepStudioDoc, loadStudioKept, type KeptDoc } from "./
 
 type Sent = { ok: true } | { error: string };
 type Drafted = { ok: true; url: string } | { error: string };
-/** The workspace's main brand, as the studio draws with it. `logo` is a picture as text. */
+/** The brand the workspace's apps are for, as the studio draws with it. `logo` is a picture as text. */
 type StudioBrand = { name: string; colors: string[] | null; logo?: string };
 /** What the studio's page finds on the window around it (`host` in `render/studio/index.html`). */
 type StudioHost = {
