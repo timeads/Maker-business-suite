@@ -2,7 +2,7 @@
    none is ever dropped and it is exactly as long as it says. It all happens in the
    browser, and the file always fits where films are sent.
 
-     const blob = await Make({ film, sound, logo, step, stopped });      // null if stopped */
+     const blob = await Make({ film, sound, logo, reels, step, stopped });      // null if stopped */
 self.Make = (() => {
   const FPS = 30, ROOM = 46 * 1024 * 1024 * 8; let lib;
   const muxer = () => (lib ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = '../apps/mp4-muxer.js'; e.onload = () => ok(self.Mp4Muxer); e.onerror = () => { lib = null; no(Error('packager')); }; document.head.append(e); }));
@@ -12,11 +12,11 @@ self.Make = (() => {
     if (!self.VideoEncoder || !self.AudioEncoder || !self.VideoFrame) return null; const bitrate = Math.round(Math.min(14e6, ROOM / Math.max(1, secs) - 200e3));
     const v = await first(VideoEncoder, ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'vp09.00.40.08'].map(codec => ({ codec, width: w, height: h, bitrate, framerate: FPS, ...(codec[0] === 'a' ? { avc: { format: 'avc' } } : {}) }))), a = await first(AudioEncoder, ['mp4a.40.2', 'opus'].map(codec => ({ codec, sampleRate: Track.RATE, numberOfChannels: 2, bitrate: 192e3 }))); return v && a ? { v, a, anywhere: v.codec[0] === 'a' && a.codec[0] === 'm' } : null;
   }
-  async function make({ film, sound, logo, step, stopped = () => false }) {
+  async function make({ film, sound, logo, reels, step, stopped = () => false }) {
     const [, W, H] = Takes.SHAPES[film.shape], secs = Takes.length(film), N = Math.round(secs * FPS), K = await kinds(W, H, secs); if (!K) throw Error('browser'); const { Muxer, ArrayBufferTarget } = await muxer();
     const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: K.v.codec[0] === 'a' ? 'avc' : 'vp9', width: W, height: H }, audio: { codec: K.a.codec === 'opus' ? 'opus' : 'aac', sampleRate: Track.RATE, numberOfChannels: 2 }, fastStart: 'in-memory' }); let bad = null;
     const ve = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => (bad = e) }), ae = new AudioEncoder({ output: (c, m) => mux.addAudioChunk(c, m), error: e => (bad = e) }); ve.configure(K.v); ae.configure(K.a);
-    const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d', { alpha: false }), show = Show({ film, w: W, h: H, small: false, logo, patient: true });
+    const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d', { alpha: false }), show = Show({ film, w: W, h: H, small: false, logo, reels, patient: true });
     /* round again without a seam: the last second turns into the second before the first */
     const turn = film.loop && !film.end.on ? Math.min(FPS, N >> 2) : 0, lead = [], dt = 1 / FPS;
     try {

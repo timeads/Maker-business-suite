@@ -44,6 +44,17 @@ emails → Videos from apps).
   says and never waits on the render service. Flashing is held down by the same
   `Steady` as everything else. `reel.js` is the panel. A browser that can't
   make H.264 with AAC says so and doesn't offer the draft.
+- **Your recording, then your changes.** A take keeps the recording itself
+  (`clip.seen`: which one and where in it, the file in this browser's own store
+  beside the sound), so "Change this take" opens and plays exactly what was
+  recorded. Changing the picture sets `seen.off` and draws the clip from its
+  moves instead; "Use my recording" or Undo brings it back. On another device,
+  where the file isn't, it is drawn from its moves.
+- **Going through a film.** Dragging along the clips or by the red line (or the
+  arrow keys) holds that moment on the stage (`show.still`).
+- **The logo** is dragged on the picture itself; where it was let go is kept as
+  a share of the picture (`logo.place` "free", `x`, `y`), so it holds in every
+  shape.
 - **Straight to a draft.** "Send to Social as a draft" uploads the film like
   any other file and files ONE draft (`draftStudioFilm`,
   `file_social_studio_draft`) with the caption typed there and no day on it.
