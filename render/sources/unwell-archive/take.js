@@ -11,22 +11,24 @@ self.Takes = (() => {
   const CUTS = { cut: 'Straight cut', fade: 'Dissolve', glitch: 'Glitch', wipe: 'Wipe', push: 'Push' }, LONG = { cut: 0, fade: .8, glitch: .6, wipe: .6, push: .5 };
   const SHAPES = { tall: ['Tall, 9:16', 1080, 1920], portrait: ['Portrait, 4:5', 1080, 1350], square: ['Square', 1080, 1080], wide: ['Wide, 16:9', 1920, 1080] };
   const BLENDS = { screen: 'Light on top', multiply: 'Seen through it', overlay: 'Soaked in', difference: 'Clash', 'source-over': 'See-through' };
-  const PLACES = { top: 'Top', middle: 'Middle', low: 'Low' }, LOOKS = { bar: 'On a bar', big: 'Tall capitals', soft: 'Italic', plain: 'Plain' }, CORNERS = { tl: 'Top left', tr: 'Top right', bl: 'Bottom left', br: 'Bottom right', top: 'Top middle' };
+  const PLACES = { top: 'Top', middle: 'Middle', low: 'Low' }, LOOKS = { bar: 'On a bar', big: 'Tall capitals', soft: 'Italic', plain: 'Plain' }, CORNERS = { tl: 'Top left', tr: 'Top right', bl: 'Bottom left', br: 'Bottom right', top: 'Top middle', free: 'Where you put it' };
   const MOST = 180, LEAST = .5, KEYS = 400, id = () => Math.random().toString(36).slice(2, 9), num = (v, a, b, or) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : or), one = (v, of, or) => (Object.hasOwn(of, String(v)) ? v : or), cents = v => Math.round(v * 100) / 100;
   const line = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, n) : ''), color = (v, or) => (/^#[0-9a-f]{6}$/i.test(v) ? v : or), plain = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([, v]) => ['string', 'boolean'].includes(typeof v) || Number.isFinite(v)).slice(0, 60));
   const layer = o => (o && typeof o === 'object' && typeof o.engine === 'string' ? { engine: o.engine, picture: { ...plain(o.picture), auto: false }, blend: one(o.blend, BLENDS, 'screen'), amount: num(o.amount, 0, 100, 70) } : null);
+  /* the recording a clip came from, and where in it the clip starts. `off`: drawn again from its moves instead */
+  const footage = o => (o && typeof o === 'object' && typeof o.id === 'string' && /^[\w-]{1,24}$/.test(o.id) ? { id: o.id, from: cents(num(o.from, 0, 7200, 0)), ...(o.off ? { off: true } : {}) } : null), shown = c => !!c?.seen && !c.seen.off;
   const KIND = { p: 1, o: 1, amount: 1, bump: 1, turn: 1, grow: 1 };
   const moves = l => (Array.isArray(l) ? l : []).filter(m => m && Object.hasOwn(KIND, m.k) && Number.isFinite(m.t) && m.t >= 0 && (m.k !== 'p' && m.k !== 'o' || typeof m.key === 'string' && (['string', 'boolean'].includes(typeof m.v) || Number.isFinite(m.v)))).map(m => ({ t: cents(m.t), k: m.k, ...(m.key === undefined ? {} : { key: String(m.key).slice(0, 20) }), ...(m.v === undefined ? {} : { v: m.v }), ...(m.k === 'turn' ? { x: num(m.x, -999, 999, 0), y: num(m.y, -999, 999, 0) } : {}) })).sort((a, b) => a.t - b.t).slice(0, KEYS);
-  const clip = (shot, secs = 3, cut = 'cut') => ({ id: id(), name: shot.name || '', pic: shot.pic || '', engine: shot.engine, picture: { ...shot.picture, auto: false }, over: layer(shot.over), secs, cut, moves: shot.moves || [] });
+  const clip = (shot, secs = 3, cut = 'cut') => ({ id: id(), name: shot.name || '', pic: shot.pic || '', engine: shot.engine, picture: { ...shot.picture, auto: false }, over: layer(shot.over), secs, cut, moves: shot.moves || [], ...(shot.seen ? { seen: footage(shot.seen) } : {}) });
 
   /** Anything from outside is rebuilt field by field; what isn't a film comes back as an empty one. */
   function fix(o) {
     o = o && typeof o === 'object' ? o : {}; const used = new Set(), own = v => { let k = typeof v === 'string' && /^[\w-]{1,24}$/.test(v) && !used.has(v) ? v : id(); used.add(k); return k; };
-    const clips = (Array.isArray(o.clips) ? o.clips : []).filter(c => c && typeof c.engine === 'string').slice(0, 60).map(c => ({ id: own(c.id), name: line(c.name, 80), pic: /^data:image\/(jpeg|webp|png);base64,[\w+/=]+$/.test(c.pic) && c.pic.length < 40000 ? c.pic : '', engine: c.engine, picture: { ...plain(c.picture), auto: false }, over: layer(c.over), secs: cents(num(c.secs, LEAST, MOST, 3)), cut: one(c.cut, CUTS, 'cut'), moves: moves(c.moves) }));
+    const clips = (Array.isArray(o.clips) ? o.clips : []).filter(c => c && typeof c.engine === 'string').slice(0, 60).map(c => ({ id: own(c.id), name: line(c.name, 80), pic: /^data:image\/(jpeg|webp|png);base64,[\w+/=]+$/.test(c.pic) && c.pic.length < 40000 ? c.pic : '', engine: c.engine, picture: { ...plain(c.picture), auto: false }, over: layer(c.over), secs: cents(num(c.secs, LEAST, MOST, 3)), cut: one(c.cut, CUTS, 'cut'), moves: moves(c.moves), ...(footage(c.seen) ? { seen: footage(c.seen) } : {}) }));
     const s = o.sound || {}, l = o.logo || {}, e = o.end || {};
     return { v: 1, id: own(o.id), name: line(o.name, 60) || 'A film', at: num(o.at, 0, 1e15, 0), shape: one(o.shape, SHAPES, 'tall'), loop: !!o.loop, clips, sound: { ...plain(s), from: num(s.from, 0, 60, 0), tape: typeof s.tape === 'string' ? s.tape.slice(0, 24) : '' },
       words: (Array.isArray(o.words) ? o.words : []).filter(w => w && typeof w.text === 'string').slice(0, 40).map(w => ({ id: own(w.id), text: line(w.text, 140), at: cents(num(w.at, 0, 3600, 0)), secs: cents(num(w.secs, .4, 600, 3)), place: one(w.place, PLACES, 'low'), look: one(w.look, LOOKS, 'bar'), ink: color(w.ink, '#ffffff'), bar: color(w.bar, '#0b0a16') })),
-      logo: { on: !!l.on, place: one(l.place, CORNERS, 'tr'), size: num(l.size, 0, 100, 40) }, end: { on: !!e.on, text: line(e.text, 120), secs: cents(num(e.secs, 1, 10, 2.5)), ink: color(e.ink, '#ffffff'), bar: color(e.bar, '#0b0a16') } };
+      logo: { on: !!l.on, place: one(l.place, CORNERS, 'tr'), size: num(l.size, 0, 100, 40), ...(l.place === 'free' ? { x: num(l.x, 0, 1, .5), y: num(l.y, 0, 1, .5) } : {}) }, end: { on: !!e.on, text: line(e.text, 120), secs: cents(num(e.secs, 1, 10, 2.5)), ink: color(e.ink, '#ffffff'), bar: color(e.bar, '#0b0a16') } };
   }
 
   const body = f => cents(f.clips.reduce((s, c) => s + c.secs, 0)), length = f => cents(body(f) + (f.end.on && f.clips.length ? f.end.secs : 0)), starts = f => { let t = 0; return f.clips.map(c => { const s = t; t = cents(t + c.secs); return s; }); };
@@ -34,11 +36,13 @@ self.Takes = (() => {
   const at = (f, t) => { const s = starts(f); let i = 0; while (i < s.length - 1 && t >= s[i + 1] - 1e-6) i++; return i; };
   /** How a clip is set `t` seconds in: where it started, with every move up to then made. */
   function fold(c, t) { const picture = { ...c.picture }, over = c.over && { ...c.over, picture: { ...c.over.picture } }; for (const m of c.moves) { if (m.t > t + 1e-6) break; if (m.k === 'p') picture[m.key] = m.v; else if (m.k === 'o' && over) over.picture[m.key] = m.v; else if (m.k === 'amount' && over) over.amount = num(m.v, 0, 100, over.amount); } return { engine: c.engine, picture, over }; }
+  /** One recording carrying straight on over a cut: there is nothing to go between. */
+  const runsOn = (a, b) => shown(a) && shown(b) && a.seen.id === b.seen.id && Math.abs(a.seen.from + a.secs - b.seen.from) < .05;
   /** How long a clip's way in really takes: never more than half of either clip. */
-  const into = (f, i) => (i < 1 ? 0 : Math.min(LONG[f.clips[i].cut], f.clips[i].secs / 2, f.clips[i - 1].secs / 2));
+  const into = (f, i) => (i < 1 || runsOn(f.clips[i - 1], f.clips[i]) ? 0 : Math.min(LONG[f.clips[i].cut], f.clips[i].secs / 2, f.clips[i - 1].secs / 2));
 
   const swap = (f, clips) => ({ ...f, clips });
-  function split(f, t) { const i = at(f, t), c = f.clips[i], x = c && cents(t - starts(f)[i]); if (!c || x < LEAST || c.secs - x < LEAST) return f; const s = fold(c, x), a = { ...c, secs: x, moves: c.moves.filter(m => m.t < x) }, b = { ...c, id: id(), ...s, cut: 'cut', secs: cents(c.secs - x), moves: c.moves.filter(m => m.t > x + 1e-6).map(m => ({ ...m, t: cents(m.t - x) })) }; return swap(f, [...f.clips.slice(0, i), a, b, ...f.clips.slice(i + 1)]); }
+  function split(f, t) { const i = at(f, t), c = f.clips[i], x = c && cents(t - starts(f)[i]); if (!c || x < LEAST || c.secs - x < LEAST) return f; const s = fold(c, x), a = { ...c, secs: x, moves: c.moves.filter(m => m.t < x) }, b = { ...c, id: id(), ...s, cut: 'cut', ...(c.seen ? { seen: { ...c.seen, from: cents(c.seen.from + x) } } : {}), secs: cents(c.secs - x), moves: c.moves.filter(m => m.t > x + 1e-6).map(m => ({ ...m, t: cents(m.t - x) })) }; return swap(f, [...f.clips.slice(0, i), a, b, ...f.clips.slice(i + 1)]); }
   const change = (f, cid, o) => swap(f, f.clips.map(c => (c.id === cid ? { ...c, ...o } : c))), drop = (f, cid) => swap(f, f.clips.filter(c => c.id !== cid));
   const shift = (f, cid, by) => { const l = [...f.clips], i = l.findIndex(c => c.id === cid), j = i + by; if (i < 0 || j < 0 || j >= l.length) return f; [l[i], l[j]] = [l[j], l[i]]; return swap(f, l); };
   const again = (f, cid) => { const i = f.clips.findIndex(c => c.id === cid); return i < 0 ? f : swap(f, [...f.clips.slice(0, i + 1), { ...f.clips[i], id: id() }, ...f.clips.slice(i + 1)]); };
@@ -72,5 +76,5 @@ self.Takes = (() => {
       done(t) { const c = clips[clips.length - 1]; if (c) c.secs = Math.max(LEAST, now(t)); return clips; },
     };
   }
-  return { CUTS, SHAPES, BLENDS, PLACES, LOOKS, CORNERS, LEAST, fix, clip, length, body, starts, at, fold, into, split, change, drop, shift, again, fit, onBeats, notes };
+  return { CUTS, SHAPES, BLENDS, PLACES, LOOKS, CORNERS, LEAST, fix, clip, shown, runsOn, length, body, starts, at, fold, into, split, change, drop, shift, again, fit, onBeats, notes };
 })();

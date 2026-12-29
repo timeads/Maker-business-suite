@@ -157,4 +157,36 @@ describe("a film written down while somebody plays", () => {
     expect(clips.map((c) => c.engine)).toEqual(["words", "systems"]);
     expect(clips.reduce((s, c) => s + c.secs, 0)).toBe(5);
   });
+
+  it("keeps the recording a clip came from, through a split and a way in", () => {
+    const seen = { id: "vabc", from: 1.5 };
+    const f = T.fix({ clips: [clip(4, { seen }), clip(3, { cut: "fade" })] });
+    expect(T.shown(f.clips[0])).toBe(true);
+    const cut = T.split(f, 1.5);
+    expect(cut.clips.map((c) => c.seen)).toEqual([seen, { id: "vabc", from: 3 }, undefined]);
+    expect(T.runsOn(cut.clips[0], cut.clips[1])).toBe(true);
+    // one recording runs straight on, whatever the way in says; anything else keeps it
+    const [a, b, c] = cut.clips;
+    const joined = { ...cut, clips: [a, { ...b, cut: "fade" }, c] };
+    expect(T.into(joined, 1)).toBe(0);
+    expect(T.into(joined, 2)).toBeGreaterThan(0);
+    const off = T.change(f, f.clips[0].id, { seen: { ...seen, off: true } });
+    expect(T.shown(T.fix(off).clips[0])).toBe(false);
+    expect(
+      T.fix({ clips: [clip(2, { seen: { id: "../x", from: 0 } })] }).clips[0],
+    ).not.toHaveProperty("seen");
+  });
+
+  it("puts the logo where a person dropped it, never off the picture", () => {
+    expect(film([2], { logo: { on: true, place: "free", x: 7, y: "a" } }).logo).toEqual({
+      on: true,
+      place: "free",
+      size: 40,
+      x: 1,
+      y: 0.5,
+    });
+    expect(film([2], { logo: { on: true, place: "bl", x: 0.2, y: 0.2 } }).logo).not.toHaveProperty(
+      "x",
+    );
+  });
 });
