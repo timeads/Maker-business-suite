@@ -31,7 +31,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 #scenes{flex:1;display:flex;gap:7px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:3px;margin:0 4px}#scenes>*{flex:none}
 .sc{padding:0;width:78px;min-height:46px;height:46px;background-size:cover;background-position:center;border-width:2px;position:relative;overflow:visible}.sc[aria-pressed=true]{outline:2.5px solid var(--ink);outline-offset:1px;background-size:cover}.sc span{display:none}.edit .sc.own::after{content:"Remove";position:absolute;inset:0;display:grid;place-items:center;background:#0b0a16cc;color:var(--ink);font-size:13px;border-radius:6px}.edit .sc:not(.own){opacity:.35}
 #dock,#pc{display:none}
-#say{left:50%;transform:translateX(-50%);border-radius:8px;z-index:3;background:var(--ink);color:var(--bg);max-width:min(46ch,calc(100% - 640px));display:flex;gap:12px;align-items:center}#say button{border-color:currentColor;min-height:36px}
+#say{width:max-content;left:50%;transform:translateX(-50%);border-radius:8px;z-index:3;background:var(--ink);color:var(--bg);max-width:min(46ch,calc(100% - 640px));display:flex;gap:12px;align-items:center}#say button{flex:none;white-space:nowrap;border-color:currentColor;min-height:36px}
 #show{z-index:2;background:var(--bg);transition:opacity .4s}#credits{z-index:4}#credits button{margin-bottom:4px}
 body.bare .pan,body.bare #bar{display:none}
 @media(max-width:1100px) and (min-width:821px){.pan{width:250px}#say{max-width:calc(100% - 540px)}#sur{padding:0 10px}}
