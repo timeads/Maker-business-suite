@@ -329,6 +329,22 @@ describe("once scheduled by itself", () => {
     expect(await post(postId)).toMatchObject({ status: "draft", review: "waiting" });
   });
 
+  it("goes back to Review when the apps are no longer for the brand", async () => {
+    const { run, postId } = await passedRun();
+    await end(run, "ready");
+    const apps = (brands: string[]) =>
+      save(alice, tenantA, { version: 1, sources: ["wave-machine"], brands }, "video_sources");
+    await apps([brandA]);
+    expect(await post(postId)).toMatchObject({ status: "scheduled" });
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.brands (tenant_id, name, slug, kit_key)
+       values ($1, 'Night Sounds', 'night-sounds', 'kit-' || gen_random_uuid()) returning id`,
+      [tenantA],
+    );
+    await apps([rows[0].id]);
+    expect(await post(postId)).toMatchObject({ status: "draft", review: "waiting" });
+  });
+
   it("is refused for any post the autopilot didn't make, and a person's OK clears it", async () => {
     const { run, postId } = await passedRun();
     await end(run, "ready");

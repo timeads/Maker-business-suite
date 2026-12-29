@@ -9,6 +9,7 @@ const REFUSALS: Record<string, string> = {
   monthly_limit: "You've made all the reels your plan includes this month.",
   bad_length: "Choose 15 or 30 seconds.",
   source_off: "That app isn't switched on for videos in this workspace.",
+  brand_off: "Those apps aren't set up for that brand.",
   bad_recipe: "Pick one of the choices offered.",
   "Project not found": "That project isn't here any more.",
   "Brand not found": "That brand isn't here any more.",

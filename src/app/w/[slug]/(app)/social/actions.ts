@@ -32,6 +32,7 @@ import {
   VIDEO_SOURCES,
   VIDEO_SOURCES_KEY,
   sourcesOn,
+  videoBrands,
   videoSourcesSchema,
 } from "@/lib/social/reel/sources";
 import { placeRuleError } from "@/lib/social/networks";
@@ -633,10 +634,19 @@ export async function saveVideoSources(
   if ("error" in ctx) return { error: ctx.error };
   if (!canManage(ctx.role)) return { error: "Only owners and admins can change this." };
   const ticked = formData.getAll("sources").map(String);
-  const parsed = videoSourcesSchema.safeParse({
-    version: 1,
-    sources: VIDEO_SOURCES.map((s) => s.id).filter((id) => ticked.includes(id)),
-  });
+  const sources = VIDEO_SOURCES.map((s) => s.id).filter((id) => ticked.includes(id));
+  let brands: string[] = [];
+  // Only a workspace with several brands is asked. Every one ticked is kept as "every brand".
+  const live = (await loadBrands(ctx.supabase, ctx.tenant.id)).filter((b) => !b.archived_at);
+  if (formData.has("brands_asked")) {
+    const chosen = formData.getAll("brands").map(String);
+    brands = live.map((b) => b.id).filter((id) => chosen.includes(id));
+    if (sources.length > 0 && brands.length === 0) {
+      return { error: "Pick at least one brand these apps are for." };
+    }
+    if (brands.length === live.length) brands = [];
+  }
+  const parsed = videoSourcesSchema.safeParse({ version: 1, sources, brands });
   if (!parsed.success) return { error: OOPS };
   if (!(await saveSocialConfig(ctx, VIDEO_SOURCES_KEY, parsed.data))) return { error: OOPS };
   done(slug);
@@ -688,6 +698,9 @@ export async function saveAutopilot(
   const brands = await loadBrands(ctx.supabase, ctx.tenant.id);
   if (!brands.some((b) => b.id === brandId && !b.archived_at)) {
     return { error: "That brand isn't here any more." };
+  }
+  if (!videoBrands(body(VIDEO_SOURCES_KEY), brands).some((b) => b.id === brandId)) {
+    return { error: "Those apps aren't set up for that brand." };
   }
   const settings = parseAutopilot(body(AUTOPILOT_KEY));
   const ticked = formData.getAll("sources").map(String);
