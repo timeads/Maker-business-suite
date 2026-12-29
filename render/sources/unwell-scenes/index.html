@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Unwell scenes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* inside the studio, its bridge has to be in place before anything else runs; on its own there is none */
+try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="scenes"><\/script>'); } catch (e) {}</script>
+<link rel="stylesheet" href="../unwell-archive/look.css"><style>
+#credits{z-index:4}</style>
+</head><body>
+<main id="stage"><canvas id="cv" aria-label="Old film of a real place with one thing in it the wrong size. Tap for the next scene."></canvas>
+<section id="gate" hidden><h1>Unwell scenes</h1><p id="gp">Old film of real places, with one thing in them the wrong size. Every scene is put together fresh.</p><div id="gb"><button id="go" class="hot">Play its own music</button></div></section>
+<p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
+<section id="credits" aria-labelledby="ch" hidden><h2 id="ch">Where the film comes from</h2><p>Short pieces of public domain film, found through Public Footage. Most were made by the US government. The others are in the public domain in the US, and an older one may still be covered in another country. Each name opens its own record. The things laid over them are the museum pictures listed in the Archive.</p><button id="cx">Close</button><ul id="cl"></ul></section>
+<div id="bar" hidden><div id="looks" class="tabs" role="group" aria-label="Kind of scene"></div>
+<div class="row"><button id="any">Next scene</button><label><span>Place</span><select id="place" aria-label="Place"></select></label><label><span>Things</span><select id="theme" aria-label="Things"></select></label><label><span>Listen to</span><select id="from" aria-label="Listen to"></select></label><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label><button id="snd" aria-controls="sound">Sound</button>
+<label><span>Color</span><select id="pal" aria-label="Color"></select></label>
+<label><span>Frame</span><select id="frame" aria-label="Shape of the picture"><option value="fill">Fills the screen</option><option value="tall">Tall, 9:16</option><option value="square">Square</option></select></label>
+<button id="new">Shuffle</button><button id="auto" aria-pressed="true">Change by itself</button><button id="people" aria-pressed="true">People</button><button id="adj" aria-expanded="false" aria-controls="more">Adjust</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="who">Credits</button><button id="hide">Hide controls</button></div>
+<div id="sound" class="sound" hidden></div><div id="more" class="knobs" hidden></div></div>
+<script src="../unwell-archive/pictures.js"></script><script src="../unwell-archive/ear.js"></script><script src="../unwell-archive/archive.js"></script><script src="clips.js"></script><script src="engine.js"></script><script src="../unwell-archive/signals.js"></script><script src="../unwell-archive/player.js"></script><script src="../unwell-archive/sound.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), film = self.SCENES_FILM, { PALETTES, MIXES, PLACES } = Scenes, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SAMPLES = 4096;
+const L = new Float32Array(SAMPLES), R = new Float32Array(SAMPLES), slide = (to, x) => { const n = Math.min(x.length, SAMPLES); to.copyWithin(0, n); to.set(x.subarray(x.length - n), SAMPLES - n); };
+Archive.at = '../unwell-archive/'; const deal = (theme, seed) => Archive.load(Archive.of(ARCHIVE_PICTURES, theme, seed)), roll = (place, seed, n) => Scenes.load(Scenes.of(SCENE_CLIPS, place, seed, n));
+
+if (film) {
+  /* ---------- a finished video, one frame at a time ---------- */
+  let a, s, n = 0; const pcm = [], sr = 44100, dt = 1 / film.fps;
+  self.filmStart = async () => {
+    if (!PALETTES[film.palette] || !MIXES[film.mix] || !PLACES[film.place] || !Archive.THEMES[film.theme]) throw Error('no such scenes');
+    a = new Scenes($('cv'), { seed: film.seed }); a.resize(film.w, film.h); a.palette(film.palette); a.mix = film.mix; a.hold = 3.4; a.clips(await roll(film.place, film.seed, 7)); a.pictures(await deal(film.theme, film.seed)); s = Signals({ style: film.sound, seed: film.seed, rate: sr });
+  };
+  self.filmFrame = quality => {
+    const want = Math.round((n + 1) * dt * sr) - Math.round(n * dt * sr), [l, r] = s.next(want); pcm.push([l, r]); slide(L, l); slide(R, r); n++; a.hear(L, R, sr, dt); a.draw(); return $('cv').toDataURL('image/jpeg', quality);
+  };
+  self.filmSound = () => { const total = pcm.reduce((t, p) => t + p[0].length, 0), o = new Int16Array(total * 2); let i = 0; for (const [l, r] of pcm) for (let j = 0; j < l.length; j++) { o[i++] = clamp(l[j], -1, 1) * 32767; o[i++] = clamp(r[j], -1, 1) * 32767; } const u = new Uint8Array(o.buffer); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
+} else {
+  /* ---------- the live page ---------- */
+  const hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const S = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', frame: 'fill', auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 }; try { const o = JSON.parse(localStorage.getItem('unwell-scenes')); if (o) for (const k in S) if (typeof o[k] === typeof S[k] && o[k] !== '') S[k] = o[k]; } catch (e) {} if (!MIXES[S.mix]) S.mix = 'all'; if (!PLACES[S.place]) S.place = 'any'; if (!Archive.THEMES[S.theme]) S.theme = 'mixed'; if (!PALETTES[S.pal]) S.pal = 'Changing'; Scenes.rest = true;
+  const keep = () => { try { localStorage.setItem('unwell-scenes', JSON.stringify(S)); } catch (e) {} };
+  let sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
+  const a = new Scenes($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9) }), FRAMES = { tall: 9 / 16, square: 1 }; let q = 1, live = false, preview = Signals({ style: 'tide', seed: 5 }), busy = 0, fresh = 0; const any = () => 1 + Math.floor(Math.random() * 1e9);
+  const pictures = async film => { const me = ++busy; try { if (!a.loops.length) say('Finding places…', 0); const [c, l] = await Promise.all([film === false ? null : roll(S.place, any(), 4), deal(S.theme, any())]); if (me !== busy) return; say(''); if (c) a.clips(c); a.pictures(l); fresh = 0; } catch (e) { if (me === busy) say('The film didn’t load. Check your connection, then press Shuffle.'); } };
+
+  /* ---------- the sound: the same for every picture (sound.js) ---------- */
+  const rec = Recorder({ canvas: $('cv'), button: $('rec'), sound: () => snd.stream(), name: () => 'unwell-scenes', say, hub }), snd = Sounds({ from: $('from'), file: $('file'), button: $('snd'), panel: $('sound'), hub, say, stop: () => rec.stop(), started, first: 'tide' });
+  function started() { if (live) return; live = true; $('gate').hidden = true; $('bar').hidden = false; preview = null; size(); }
+  snd.gate($('go'), $('gb')); $('gate').hidden = false;
+
+  /* ---------- controls ---------- */
+  const option = (to, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; to.append(o); }, KNOBS = [['hold', 'How long'], ['size', 'Size of things'], ['move', 'Movement'], ['react', 'Reaction']];
+  const face = () => { const p = PALETTES[S.pal === 'Changing' ? 'Faded' : S.pal], s = document.documentElement.style; s.setProperty('--bg', p[0]); s.setProperty('--ink', p[2]); hub?.tint?.('scenes', [p[0], p[2], p[0]]); for (const x of $('looks').children) x.setAttribute('aria-pressed', x.dataset.k === S.mix); $('auto').setAttribute('aria-pressed', S.auto); $('pal').value = S.pal; $('people').setAttribute('aria-pressed', S.people); $('place').value = S.place; $('theme').value = S.theme; for (const x of $('more').querySelectorAll('input')) x.value = S[x.dataset.k];
+    a.people = S.people; a.hold = 1.8 + 7 * S.hold / 100; a.react = S.react / 55; a.move = S.move / 50; a.size = .6 + .8 * S.size / 100; if (a.mix !== S.mix) { a.mix = S.mix; a.bump(); } if (a.pal !== S.pal) a.palette(S.pal); keep(); };
+  for (const [k, t] of KNOBS) { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.min = 0; i.max = 100; i.dataset.k = k; i.oninput = () => { S[k] = +i.value; face(); }; l.append(t, i); $('more').append(l); }
+  for (const k in MIXES) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = MIXES[k]; x.onclick = () => { S.mix = k; face(); }; $('looks').append(x); }
+  for (const k in PALETTES) option($('pal'), k, k); for (const [k, t] of Object.entries(PLACES)) option($('place'), k, t); $('place').onchange = e => { S.place = e.target.value; keep(); pictures(); }; $('pal').onchange = e => { S.pal = e.target.value; face(); }; for (const [k, t] of Object.entries(Archive.THEMES)) option($('theme'), k, t); $('theme').onchange = e => { S.theme = e.target.value; keep(); pictures(false); };
+  $('any').onclick = () => a.bump(); $('people').onclick = () => { S.people = !S.people; face(); };
+  for (const c of SCENE_CLIPS) { const li = document.createElement('li'), l = document.createElement('a'); l.textContent = c.title; l.target = '_blank'; l.rel = 'noopener'; if (/^https:/.test(c.record)) l.href = c.record; li.append(l, document.createElement('br'), [c.by, c.year, c.kept, c.rights].filter(Boolean).join(', ')); $('cl').append(li); }
+  $('who').onclick = () => { $('credits').hidden = false; $('cx').focus(); }; $('cx').onclick = () => { $('credits').hidden = true; $('who').focus(); };
+  $('frame').value = S.frame = FRAMES[S.frame] ? S.frame : 'fill'; $('frame').onchange = e => { rec.stop(); S.frame = e.target.value; keep(); q = 1; size(); };
+  $('auto').onclick = () => { S.auto = !S.auto; fresh = 0; face(); }; $('new').onclick = () => { S.pal = Object.keys(PALETTES)[Math.random() < .4 ? 0 : Math.floor(Math.random() * 9)]; pictures(); face(); }; $('adj').onclick = () => { const on = $('more').hidden; $('more').hidden = !on; $('adj').setAttribute('aria-expanded', on); };
+  const bare = on => { document.body.classList.toggle('bare', on); $('bar').hidden = on; $('show').hidden = !on; size(); (on ? $('show') : $('hide')).focus({ preventScroll: true }); if (on) setTimeout(() => $('show').style.opacity = .25, 1500); else $('show').style.opacity = 1; }; $('hide').onclick = () => bare(true); $('show').onclick = () => bare(false);
+  $('cv').onclick = () => { if (live) a.bump(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('credits').hidden) return $('cx').click(); if (!live || e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|BUTTON/.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); a.bump(); } else if (e.key === 'Escape' || e.key === 'h') bare(!$('bar').hidden); });
+
+  /* a tall or square picture keeps its own size whatever the window is, so a recording comes out ready to post */
+  function size() { if (rec.on) return; const r = $('stage').getBoundingClientRect(), cv = $('cv'); if (r.width < 4 || r.height < 4) return; const f = live && FRAMES[S.frame] || 0, w = f ? Math.min(r.width, r.height * f) : r.width, h = f ? w / f : r.height, k = f ? 1080 / w * q : Math.min(devicePixelRatio || 1, 2) * q, m = Math.min(1, Math.sqrt(2.2e6 / (w * h * k * k))); cv.style.width = w + 'px'; cv.style.height = h + 'px'; a.resize(Math.round(w * k * m / 2) * 2, Math.round(h * k * m / 2) * 2); }
+  new ResizeObserver(size).observe($('stage')); size(); face(); pictures();
+
+  let prev = 0, slow = .016; const loop = ms => {
+    requestAnimationFrame(loop); const raw = (ms - prev) / 1000, dt = clamp(raw, .001, .05); prev = ms; if (raw < .4) slow += (raw - slow) * .03; snd.follow();
+    if (slow > .03 && live && !rec.on && q > .5) { q -= .1; size(); slow = .018; }
+    if (preview) { const [l, r] = preview.next(Math.round(dt * 44100)); slide(L, l); slide(R, r); a.hear(L, R, 44100, dt); }
+    else { a.hear(L, R, snd.read(L, R), dt); snd.watch(dt, a.ear.quiet); }
+    if (S.auto && !rec.on && (fresh += dt) > 40) { fresh = 0; pictures(); }
+    a.draw();
+  };
+  requestAnimationFrame(loop);
+  self.scenes = a;
+}
+}
+</script></body></html>

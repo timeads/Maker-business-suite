@@ -48,3 +48,10 @@ Authors, under the SIL Open Font License 1.1 (vt323-LICENSE.txt beside it).
 Its pictures are from Smithsonian Open Access (https://www.si.edu/openaccess),
 each marked CC0 there; sources/unwell-archive/pictures.js lists every one with
 its title, maker, date, museum, number and a link to its record.
+
+sources/unwell-scenes/clips are short loops cut from public domain films, found
+through Public Footage (https://publicfootagearchive.com).
+sources/unwell-scenes/clips.js lists every one with its title, maker, year, the
+archive that keeps it, why it is public domain and a link to its record. Fifteen
+of them are public domain in the United States by age and may be protected
+elsewhere.
