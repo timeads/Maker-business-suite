@@ -31,6 +31,11 @@ const PALETTES = {
   Riso: ['#f5f0e2', '#1466e0', '#ff4b62', '#ffd21f', '#17122e'],
   Press: ['#fffdf6', '#00a99a', '#ff5c1c', '#f4e200', '#2b0d3d'],
   Marigold: ['#ffc21a', '#e0281a', '#7a2a86', '#ff8f1f', '#1d0a24'],
+  Persimmon: ['#dce8d8', '#f2501e', '#1f4a7a', '#f2a7bd', '#1a1a16'],
+  Afterglow: ['#140329', '#b9ff2c', '#8d45ff', '#ff5fae', '#f4edff'],
+  Glacier: ['#e4f0f4', '#0b6db3', '#ff6f4d', '#86c7d3', '#08202e'],
+  Rust: ['#1a0f0a', '#dd5c2b', '#ebba74', '#4f8f8a', '#fbeedd'],
+  Candy: ['#ffd3e2', '#dd1068', '#0097b8', '#ffcb33', '#2b0a2e'],
 };
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 

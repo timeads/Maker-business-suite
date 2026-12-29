@@ -19,8 +19,8 @@ function archive(canvas, small) {
   /* the same store as the Archive page, so pictures added in either are in both */
   const ready = new Promise(ok => { try { const r = indexedDB.open('unwell-archive', 1); r.onupgradeneeded = () => r.result.createObjectStore('own', { autoIncrement: true }); r.onerror = e => { e.preventDefault(); ok(); }; r.onsuccess = async () => { db = r.result; try { await take(await store('readonly', s => s.getAll()), false); } catch (e) {} ok(); }; } catch (e) { ok(); } });
   return {
-    name: 'Archive', canvas, ear: a.ear, credits: true,
-    fix(o) { const s = tidy(START, o); if (!LOOKS[s.look]) s.look = 'collage'; if (!THEMES[s.theme] && s.theme !== 'own') s.theme = 'mixed'; if (!PALETTES[s.pal]) s.pal = LOOKS[s.look].palette; return s; },
+    name: 'Archive', dye: 'archive', sets: PALETTES, canvas, ear: a.ear, credits: true,
+    fix(o) { const s = tidy(START, o); if (!LOOKS[s.look]) s.look = 'collage'; if (!THEMES[s.theme] && s.theme !== 'own') s.theme = 'mixed'; if (!Dyes.known(PALETTES, 'archive', s.pal)) s.pal = LOOKS[s.look].palette; return s; },
     title: s => `${LOOKS[s.look].name}, ${(THEMES[s.theme] || 'your pictures').toLowerCase()}`, sound: s => LOOKS[s.look].sounds[0],
     groups: () => [{ key: 'look', name: 'Look', options: named(LOOKS) }, { key: 'theme', name: 'Subject', options: [...Object.entries(THEMES), ...(own.length ? [['own', `Yours (${own.length})`]] : [])] }, colors(PALETTES, v => v)],
     toggles: () => [['words', 'Words'], ['auto', 'Change by itself']], knobs: () => [['react', 'Follows sound'], ['speed', 'Speed'], ['dense', 'Layers'], ['natural', 'Real colors'], ['grain', 'Fine grain'], ['tape', 'Wear']],
@@ -45,8 +45,8 @@ function systems(canvas) {
   const own = s => SYSTEMS[s.system], first = (sys, s) => { for (const k in sys.choices) if (!sys.choices[k].of[s[k]]) s[k] = Object.keys(sys.choices[k].of)[0]; for (const k in sys.knobs) if (!(s[k] >= 0 && s[k] <= 100)) s[k] = Math.round(sys.knobs[k][1] * 100); return s; };
   const knobs = s => Object.fromEntries(Object.keys(own(s).knobs).map(k => [k, s[k] / 100]));
   return {
-    name: 'Systems', canvas, ear: a.ear,
-    fix(o) { const s = tidy(START, o); if (!SYSTEMS[s.system]) s.system = 'glow'; if (!PALETTES[s.pal]) s.pal = own(s).palette; for (const k of [...Object.keys(own(s).choices), ...Object.keys(own(s).knobs)]) if (o) s[k] = o[k]; return first(own(s), s); },
+    name: 'Systems', dye: 'systems', sets: PALETTES, canvas, ear: a.ear,
+    fix(o) { const s = tidy(START, o); if (!SYSTEMS[s.system]) s.system = 'glow'; if (!Dyes.known(PALETTES, 'systems', s.pal)) s.pal = own(s).palette; for (const k of [...Object.keys(own(s).choices), ...Object.keys(own(s).knobs)]) if (o) s[k] = o[k]; return first(own(s), s); },
     title: s => { const c = Object.entries(own(s).choices)[0]; return `${own(s).name}, ${c[1].of[s[c[0]]].toLowerCase()}`; }, sound: s => own(s).sounds[0],
     groups: s => [{ key: 'system', name: 'System', options: named(SYSTEMS) }, ...Object.entries(own(s).choices).map(([key, c]) => ({ key, name: c.name, options: Object.entries(c.of) })), colors(PALETTES, v => v)],
     toggles: () => [['auto', 'Change by itself']], knobs: s => [['react', 'Follows sound'], ...Object.entries(own(s).knobs).map(([k, v]) => [k, v[0]])],
@@ -63,8 +63,8 @@ function blooms(canvas, small) {
   const { SHAPES, PALETTES } = Blooms, { strip, caption, shatter, pairUp } = BloomWords, b = new Blooms(canvas, { at: 0 }); let thin = 1, autoAt = 0, tall = false;
   const START = { shape: 'agapanthus', pal: 'Verdigris', words: true, broke: false, auto: false, points: small ? 45 : 70, react: calm ? 35 : 60, loose: 0, speed: 50, glow: 50, zoom: 50 }, points = s => { b.points = Math.round((20000 + 580000 * (s.points / 100) ** 1.6) * thin); };
   return {
-    name: 'Blooms', canvas, ear: b.ear, turns: true,
-    fix(o) { const s = tidy(START, o); if (!SHAPES[s.shape]) s.shape = 'agapanthus'; if (!PALETTES[s.pal]) s.pal = 'Verdigris'; return s; }, title: s => SHAPES[s.shape].name, sound: s => (SHAPES[s.shape].flower ? 'garden' : 'tones'),
+    name: 'Blooms', dye: 'blooms', sets: PALETTES, canvas, ear: b.ear, turns: true,
+    fix(o) { const s = tidy(START, o); if (!SHAPES[s.shape]) s.shape = 'agapanthus'; if (!Dyes.known(PALETTES, 'blooms', s.pal)) s.pal = 'Verdigris'; return s; }, title: s => SHAPES[s.shape].name, sound: s => (SHAPES[s.shape].flower ? 'garden' : 'tones'),
     groups: () => [{ key: 'shape', name: 'Shape', options: named(SHAPES) }, colors(PALETTES, v => v)], toggles: () => [['words', 'Words'], ['broke', 'Shatter on hits'], ['auto', 'Change by itself']],
     knobs: () => [['react', 'Follows sound'], ['points', 'Points'], ['loose', 'Looseness'], ['speed', 'Speed'], ['glow', 'Glow'], ['zoom', 'Size']],
     set(s, k, v) { s[k] = v; }, shuffle(s) { s.shape = any(Object.keys(SHAPES).filter(k => k !== s.shape)); }, surprise(s) { this.shuffle(s); s.pal = any(Object.keys(PALETTES)); s.broke = Math.random() < .3; s.glow = some(35, 70); },
@@ -84,8 +84,8 @@ function words(canvas) {
   const { MIXES, PALETTES } = Words, { THEMES } = Archive, a = new Words(canvas, { seed: roll() }), other = s => { const was = s.word; while (s.word === was) s.word = Words.any(Math.random); }, START = { word: Words.any(Math.random), mix: 'all', theme: 'mixed', pal: 'Kiosk', seed: 7, auto: false, pace: calm ? 5 : 55, size: 50, move: calm ? 20 : 50, react: calm ? 20 : 55 };
   let hand = '', asked = 0, autoAt = 0; Words.ready().then(() => { a.sizes.clear(); a.blocks.clear(); a.lay(); }, () => {});
   return {
-    name: 'Words', canvas, ear: a.ear, credits: true, write: 'word', other,
-    fix(o) { const s = tidy(START, o); s.word = Words.tidy(s.word) || START.word; if (!MIXES[s.mix]) s.mix = 'all'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!PALETTES[s.pal]) s.pal = 'Kiosk'; return s; },
+    name: 'Words', dye: 'words', sets: PALETTES, canvas, ear: a.ear, credits: true, write: 'word', other,
+    fix(o) { const s = tidy(START, o); s.word = Words.tidy(s.word) || START.word; if (!MIXES[s.mix]) s.mix = 'all'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!Dyes.known(PALETTES, 'words', s.pal)) s.pal = 'Kiosk'; return s; },
     title: s => `“${s.word}”`, sound: () => 'chip',
     groups: () => [{ key: 'mix', name: 'Round the word', options: Object.entries(MIXES) }, { key: 'theme', name: 'Pictures', options: Object.entries(THEMES) }, colors(PALETTES, v => v)],
     toggles: () => [['auto', 'New word now and then']], knobs: () => [['react', 'Follows sound'], ['pace', 'Pace'], ['size', 'Word size'], ['move', 'Movement']],
@@ -102,8 +102,8 @@ function scenes(canvas) {
   const { MIXES, PLACES, PALETTES } = Scenes, { THEMES } = Archive, a = new Scenes(canvas, { seed: roll() }), START = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', seed: 7, auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 };
   let hand = '', film = '', asked = 0, autoAt = 0; Scenes.at = '../unwell-scenes/'; Scenes.rest = true;
   return {
-    name: 'Film scenes', canvas, ear: a.ear, credits: true, film: SCENE_CLIPS,
-    fix(o) { const s = tidy(START, o); if (!MIXES[s.mix]) s.mix = 'all'; if (!PLACES[s.place]) s.place = 'any'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!PALETTES[s.pal]) s.pal = 'Changing'; return s; },
+    name: 'Film scenes', dye: 'scenes', sets: PALETTES, canvas, ear: a.ear, credits: true, film: SCENE_CLIPS,
+    fix(o) { const s = tidy(START, o); if (!MIXES[s.mix]) s.mix = 'all'; if (!PLACES[s.place]) s.place = 'any'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!Dyes.known(PALETTES, 'scenes', s.pal)) s.pal = 'Changing'; return s; },
     title: s => `${MIXES[s.mix]}, ${PLACES[s.place].toLowerCase()}`, sound: () => 'tide',
     groups: () => [{ key: 'mix', name: 'Kind of scene', options: Object.entries(MIXES) }, { key: 'place', name: 'Place', options: Object.entries(PLACES) }, { key: 'theme', name: 'Things', options: Object.entries(THEMES) }, colors(PALETTES, v => v)],
     toggles: () => [['people', 'People'], ['auto', 'Change by itself']], knobs: () => [['react', 'Follows sound'], ['hold', 'How long'], ['size', 'Size of things'], ['move', 'Movement']],

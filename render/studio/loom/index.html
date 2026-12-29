@@ -302,7 +302,7 @@ function note(l) { if (!l.on) return 'Off'; const s = l.secs; if (l.type === 'pi
 let laneKey = '';
 function lanes() {
   const key = P.lanes.map(l => [l.id, l.secs.length].join()).join('|') + small.matches;
-  if (key !== laneKey) { laneKey = key; $('lanes').innerHTML = P.lanes.map(l => `<div class="row" data-l="${l.id}"><button class="lab"><b></b><small></small></button><div class="band"><canvas></canvas><u hidden></u><i></i>${l.secs.slice(1).map((_, i) => `<button class="cut" data-c="${i + 1}"></button>`).join('')}</div></div>`).join(''); }
+  if (key !== laneKey) { laneKey = key; $('lanes').innerHTML = P.lanes.map(l => `<div class="row" data-l="${l.id}" data-k="${l.type}"><button class="lab"><b></b><small></small></button><div class="band"><canvas></canvas><u hidden></u><i></i>${l.secs.slice(1).map((_, i) => `<button class="cut" data-c="${i + 1}"></button>`).join('')}</div></div>`).join(''); }
   const dp = min(devicePixelRatio || 1, 2); let tn = 0, xn = 0;
   for (const l of P.lanes) {
     const r = $('lanes').querySelector(`[data-l="${l.id}"]`), b = r.querySelector('.band'), c = b.firstChild, W = b.clientWidth, H = b.clientHeight; if (!W) continue; r.className = 'row' + (l.id === sel ? ' sel' : '') + (l.on ? '' : ' off');
@@ -321,9 +321,9 @@ const choose = (id, i) => { sel = id; si = i; tab = 'lane'; if (loopSec) touch()
 $('lanes').addEventListener('click', e => { const r = e.target.closest('.row'); if (!r || e.target.closest('.cut')) return; const l = P.lanes.find(x => x.id === r.dataset.l), b = e.target.closest('.band'); let m = T / 60; if (b) { const q = b.getBoundingClientRect(); m = clamp((e.clientX - q.left) / q.width, 0, 1) * P.mins; seek(m * 60); } choose(l.id, sectionAt(l, m, P.mins).i); });
 const snapT = m => { const st = [1 / 60, 1 / 12, .25, .5, 1].find(x => P.mins / x <= 160) || 1; return round(m / st) * st; };
 function moveCut(l, i, m) { const g = max(1 / 60, P.mins / 200); l.secs[i].t = clamp(m, l.secs[i - 1].t + g, endOf(l, i) - g); touch(); lanes(); }
-$('lanes').addEventListener('pointerdown', e => { const k = e.target.closest('.cut'); if (!k) return; e.preventDefault(); const l = P.lanes.find(x => x.id === k.closest('.row').dataset.l), i = +k.dataset.c, b = k.parentNode.getBoundingClientRect(); sel = l.id; si = i; k.setPointerCapture(e.pointerId); const mv = q => moveCut(l, i, snapT((q.clientX - b.left) / b.width * P.mins)); k.onpointermove = mv; k.onpointerup = k.onpointercancel = () => { k.onpointermove = k.onpointerup = k.onpointercancel = null; tab = 'lane'; commit(); draw(); }; });
+$('lanes').addEventListener('pointerdown', e => { const k = e.target.closest('.cut'); if (!k) return; e.preventDefault(); const l = P.lanes.find(x => x.id === k.closest('.row').dataset.l), i = +k.dataset.c, b = k.parentNode.getBoundingClientRect(); sel = l.id; si = i; try { k.setPointerCapture(e.pointerId); } catch (_) {} const mv = q => moveCut(l, i, snapT((q.clientX - b.left) / b.width * P.mins)); k.onpointermove = mv; k.onpointerup = k.onpointercancel = () => { k.onpointermove = k.onpointerup = k.onpointercancel = null; tab = 'lane'; commit(); draw(); }; });
 $('lanes').addEventListener('keydown', e => { const k = e.target.closest('.cut'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k || !d) return; e.preventDefault(); e.stopPropagation(); const l = P.lanes.find(x => x.id === k.closest('.row').dataset.l), i = +k.dataset.c; moveCut(l, i, l.secs[i].t + d * P.mins / 100); commit(); });
-{ const R = $('rule'), to = e => { const q = R.getBoundingClientRect(); seek(clamp((e.clientX - q.left) / q.width, 0, 1) * P.mins * 60); heads(); }; R.onpointerdown = e => { R.setPointerCapture(e.pointerId); to(e); R.onpointermove = to; }; R.onpointerup = R.onpointercancel = () => R.onpointermove = null; R.onkeydown = e => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); seek(T + d); heads(); } }; }
+{ const R = $('rule'), to = e => { const q = R.getBoundingClientRect(); seek(clamp((e.clientX - q.left) / q.width, 0, 1) * P.mins * 60); heads(); }; R.onpointerdown = e => { try { R.setPointerCapture(e.pointerId); } catch (_) {} to(e); R.onpointermove = to; }; R.onpointerup = R.onpointercancel = () => R.onpointermove = null; R.onkeydown = e => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); seek(T + d); heads(); } }; }
 
 /* ============ the panel ============ */
 let binds = [];
@@ -475,6 +475,8 @@ if (guest) {
 } else {
 new ResizeObserver(() => dirty = true).observe($('lanes'));
 const boot = d => { try { if (d && d.P) { P = fix(d.P); T = clamp(+d.T || 0, 0, P.mins * 60 - 1); tab = ['lane', 'mix', 'pieces', 'export'].includes(d.tab) ? d.tab : 'lane'; const l = P.lanes[d.li | 0] || P.lanes[0]; sel = l.id; si = d.si | 0; } else { const s = store.get('-now', null); if (s) P = fix(s); sel = P.lanes[0].id; } } catch (e) { P = START['Evening cloth'](); sel = P.lanes[0].id; } hist = [JSON.stringify(P)]; hi = 0; commit(); draw(); };
+addEventListener('seen', () => { TH.clear(); dirty = true; if (lane().type === 'pic') draw(); }); /* small pictures made while nobody was looking came out blank */
+self.kept = { get: () => JSON.stringify(P), set: t => load(fix(JSON.parse(t))) }; /* the stage keeps this with a scene */
 draw(); self.claude?.hot?.snapshot?.(() => ({ P, T, tab, li: P.lanes.findIndex(l => l.id === sel), si })); if (self.claude?.hot?.ready) self.claude.hot.ready(boot); else boot(self.claude?.hot?.data);
 requestAnimationFrame(loop);
 } // not a guest

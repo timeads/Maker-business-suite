@@ -14,6 +14,17 @@ emails → Videos from apps).
   it) serves plain paths to a short list of kinds of file, pages only to
   someone who may open the studio, under `STUDIO_POLICY`: its own files and
   Google's fonts, nobody else's code, no requests to anywhere.
+- **Sound machines on the Stage.** Picking Equations, Frequencies, Critically
+  unwell or the Loom in the Stage's Sound panel brings that page's own controls
+  into the panel (`render/sources/unwell-archive/desk.js`). The page stays open
+  behind it and does all the work: `PLANS` lists which of its parts come over,
+  and each control here only works the one there. Each page's `self.kept`
+  hands over its settings as a few words, kept with a saved scene
+  (`sound.tune`). `desk.test.mjs` fails if a page renames a part.
+- **Colors.** Every engine writes its own sets down. A set a person makes on the
+  Stage is a name that carries its colors (`own:<kind>:<hexes>`, `dyes.js`), so
+  it works in every engine and inside a saved scene; it is never listed among an
+  engine's own, so nothing picks it by chance. Kept sets live in the browser.
 - **Sending.** The page around the studio puts `studioHost` on its window
   before the studio opens. "Send to Assets" hands it the film, which goes
   through `startUpload` / `finishUpload` like any other file, tagged

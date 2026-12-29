@@ -26,6 +26,11 @@ const PALETTES = {
   Silver: ['#0b0b0d', '#88888a', '#f7f5ef', '#ff3d2e'],
   Moss: ['#0b1a12', '#7a9a4c', '#f7f4cf', '#ff7a59'],
   Dusk: ['#170c36', '#a3589c', '#ffcb94', '#5ce6d6'],
+  Persimmon: ['#1a1a16', '#f2501e', '#dce8d8', '#1f4a7a'],
+  Afterglow: ['#140329', '#b9ff2c', '#f4edff', '#8d45ff'],
+  Glacier: ['#08202e', '#0b6db3', '#e4f0f4', '#ff6f4d'],
+  Rust: ['#1a0f0a', '#dd5c2b', '#fbeedd', '#ebba74'],
+  Candy: ['#2b0a2e', '#dd1068', '#ffd3e2', '#0097b8'],
 };
 /* old film is often all greys: its darkest and lightest are pulled most of the way out, once per loop so nothing flickers */
 const levels = v => { const n = new Uint32Array(256); let all = 0; for (let i = 0; i < v.length; i += 16) { n[v[i] * 77 + v[i + 1] * 150 + v[i + 2] * 29 >> 8]++; all++; } const at = q => { let s = 0; for (let i = 0; i < 256; i++) if ((s += n[i]) >= all * q) return i; return 255; }, a = at(.02) * .8, b = 255 - (255 - at(.985)) * .8, o = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) o[i] = (i - a) / Math.max(40, b - a) * 255; return o; };

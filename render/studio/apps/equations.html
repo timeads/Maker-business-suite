@@ -437,6 +437,7 @@ let trip=unpack(location.hash);
 addEventListener('hashchange',()=>{const t=unpack(location.hash);if(!t)return;trip=t;land(t);if(live)toast('You are in someone else\u2019s trip',1800)});
 $('trip').onclick=async()=>{if(!live)return;const u=HOME+'#'+pack();try{await navigator.clipboard.writeText(u);toast('Trip link copied',1500);say('Whoever opens it starts from this exact mess. Chaos will take them somewhere else.')}catch(e){$('url').value=u;$('link').hidden=false;$('url').focus();$('url').select()}};
 $('lx').onclick=()=>$('link').hidden=true;
+self.kept={get:pack,set:h=>{const t=unpack(h);if(t){trip=t;land(t)}}};   // the stage keeps this with a scene
 
 /* ---------- clips: one encoder runs all the time and forgets anything older than KEEP seconds ---------- */
 const KEEP=15,LONG=30;let dl=null,cam=null,paused=false,remember=true,offer=null,recAt=0,recOn=false,busy=false,blob=null;

@@ -837,6 +837,10 @@ if(guest){let was='',mood='',heard=0,soft=0,n=0;const last={},voice=(v,vel)=>{co
   self.filmSound=()=>{const n=A.pcm.reduce((s,c)=>s+c[0].length,0),o=new Int16Array(n*2);let k=0;for(const[l,r]of A.pcm)for(let i=0;i<l.length;i++){o[k++]=l[i]*32767;o[k++]=r[i]*32767}const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
   self.filmState=()=>({scene,sceneBar,deaths,lines,errs,prog:prog.length});
 }else{
+  // the stage keeps this with a scene: the score as it stands, who was overruled, the constants, and the scene it was in
+  self.kept={get:()=>JSON.stringify({patch:$('patch').value,lines,auto,roam,seen,over,c:Object.keys(C0).map(k=>C[k]),fall:[F.speed,F.twist,F.space],chaos:heldChaos,tempo:baseTempo}),
+    set(t){const o=JSON.parse(t),ok=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b;if(PATCH[o.patch])$('patch').value=o.patch;if(Array.isArray(o.lines)&&o.lines.length<200)lines=o.lines.map(l=>String(l).slice(0,200));for(const k in over)delete over[k];for(const v of VOICES)if(typeof o.over?.[v]==='boolean')over[v]=o.over[v];
+      Object.keys(C0).forEach((k,i)=>{if(ok(o.c?.[i],SL[k].a,SL[k].b))C[k]=o.c[i]});['fs','tw','sp'].forEach((k,i)=>{if(ok(o.fall?.[i],SL[k].a,SL[k].b))SL[k].set(o.fall[i])});heldChaos=ok(o.chaos,0,100)?o.chaos:null;G=parse();baseTempo=ok(o.tempo,60,200)?o.tempo:G.tempo;setAuto(o.auto!==false);if(live&&SCENES[o.seen]&&o.seen!==seen)hold(o.seen);roam=!!o.roam;sync()}};
   let prev=0;const boot=d=>{const c=d?.code;if(d?.text===false)setText(false);if(PATCH[d?.patch]){$('patch').value=d.patch;lines=PATCH[d.patch].split('\n');G=parse();baseTempo=G.tempo}if(typeof c==='string'&&c.trim()){lines=c.split('\n');auto=false;roam=false;$('auto').checked=false;G=parse()}sync()};
   try{boot(JSON.parse(localStorage.getItem('unwell-frequencies')||'{}'))}catch(e){sync()}
   self.unwell={F,get ab(){return ab},get A(){return A},rebuild,watch,get heals(){return heals},get scene(){return scene}};

@@ -4,7 +4,7 @@
 (() => {
   let hub; try { hub = parent !== self && parent.hub; } catch (e) {}
   const me = document.currentScript.dataset.app; if (!hub || !me) return;
-  let off = false, hush = false, slow = false; const real = {};
+  let off = false, hush = false, slow = false, level = 1; const real = {};
 
   /* the sound: every context plays through one gain, so switching fades instead of clicking */
   const Base = self.AudioContext || self.webkitAudioContext, ctxs = new Set();
@@ -72,13 +72,18 @@
     for (const l of locks) l.release().catch(() => {});
     setTimeout(() => { if (n !== turn) return; const was = [...ctxs].map(c => [c, c._was]); tell(); for (const [c, w] of was) { c._want = w; c._halt().catch(() => {}); } }, 120);
   };
-  real.play = () => {
-    slow = false; if (!off) return; off = hush = false; const n = ++turn;
-    for (const c of ctxs) { if (c._want) c._wake().catch(() => {}); c._fade(1, .15); }
-    tell(); const q = held; held = []; for (const [, f] of q) raf(f);
+  const wake = quiet => {
+    const was = slow; slow = quiet; if (!off) { if (was !== quiet) for (const c of ctxs) c._fade(quiet ? level : 1, .15); if (was && !quiet) dispatchEvent(new Event('seen')); return; } off = hush = false; const n = ++turn;
+    for (const c of ctxs) { if (c._want) c._wake().catch(() => {}); c._fade(quiet ? level : 1, .15); }
+    tell(); const q = held; held = []; for (const [, f] of q) raf(f); if (!quiet) dispatchEvent(new Event('seen'));
   };
-  /* heard but not seen, for Blooms: the music plays on and the picture waits */
-  real.hear = () => { real.play(); slow = true; };
+  real.play = () => wake(false);
+  /* heard but not seen, for the Stage and the picture pages: the music plays on and the picture waits */
+  real.hear = () => wake(true);
+  /* how loud it is while another page listens to it. On its own tab it is always as loud as it was made */
+  real.level = v => { level = Math.min(1, Math.max(0, v)); if (slow && !off) for (const c of ctxs) c._fade(level, .05); };
+  /* the whole sound as a few words, to keep with a scene and bring back: each page says what that is */
+  real.kept = () => { try { return self.kept?.get() || ''; } catch (e) { return ''; } }; real.keep = s => { try { self.kept?.set(s); } catch (e) {} };
   const newest = () => [...ctxs].filter(c => c._want && c.state !== 'closed').pop();
   real.started = () => !off && [...ctxs].some(c => c._want && c.state === 'running');
   real.start = () => { const g = document.querySelector('#gate'), b = document.querySelector('#go'); if (g && b && !g.hidden && g.getClientRects().length) b.click(); };

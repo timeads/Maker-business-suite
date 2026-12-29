@@ -191,6 +191,8 @@ self.hub = {
   touched() { drawer(false); },
   /* for Blooms and Archive: which tab it hears, that tab's sound, and colors for the bar */
   get ear() { return ear?.id || null; }, earTap: () => ear?.api?.tap() || null,
+  /* for the Stage: a sound machine's own page, so its controls can be worked from there, how loud it is, and its settings to keep with a scene */
+  desk: i => { const a = by(i); try { return a?.api && a.f.contentDocument || null; } catch (e) { return null; } }, level: (i, v) => by(i)?.api?.level(v), kept: i => by(i)?.api?.kept() || '', keep: (i, s) => by(i)?.api?.keep(s),
   tint(i, c) { const a = by(i); a.c = c; a.light = lum(c[0]) > 128; if (cur === a) paint(a); },
   async listen(i) {
     const a = by(i); if (ear && ear !== a) ear.api?.pause(); ear = a || null; if (!a) return null; bring(a); if (a.api) a.api.hear();

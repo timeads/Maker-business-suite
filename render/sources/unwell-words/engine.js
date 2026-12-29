@@ -24,6 +24,11 @@ const PALETTES = {
   Clay: ['#f3e3cf', '#2a160d', '#b8562b', '#e8a765', '#5d7355'],
   Sherbet: ['#fff1f4', '#2b1238', '#ff7a8a', '#ffd08a', '#8a6be0'],
   Newsprint: ['#f1efe8', '#111111', '#77746c', '#cfcbc0', '#3c3a36'],
+  Persimmon: ['#dce8d8', '#1a1a16', '#f2501e', '#1f4a7a', '#f2a7bd'],
+  Afterglow: ['#f4edff', '#140329', '#b9ff2c', '#8d45ff', '#ff5fae'],
+  Glacier: ['#e4f0f4', '#08202e', '#0b6db3', '#ff6f4d', '#86c7d3'],
+  Rust: ['#fbeedd', '#1a0f0a', '#dd5c2b', '#ebba74', '#4f8f8a'],
+  Candy: ['#ffd3e2', '#2b0a2e', '#dd1068', '#0097b8', '#ffcb33'],
 };
 const FACES = { heavy: '"Archivo Black"', tall: 'Anton', slant: 'italic "Instrument Serif"', brush: 'Shrikhand', plain: '700 "Familjen Grotesk"' }, face = (f, px) => { const m = /^(\d+ |italic )?(.*)$/.exec(FACES[f]); return `${m[1] || ''}${px}px ${m[2]},"Liberation Sans",sans-serif`; };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), light = h => { const [r, g, b] = rgb(h).map(v => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); return r * .2126 + g * .7152 + b * .0722; }, against = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
