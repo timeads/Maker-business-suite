@@ -23,6 +23,7 @@ import {
   removeBillsAddress,
   restoreEmailSources,
   saveEmailSources,
+  setInvoiceOrder,
   settleReview,
   tryMailSource,
   uploadBill,
@@ -177,6 +178,41 @@ export function SettleButton({
         </span>
       )}
     </span>
+  );
+}
+
+/** Which of the supplier's orders an invoice bills: change it, or say none. */
+export function InvoiceOrderForm({
+  slug,
+  entryId,
+  current,
+  orders,
+}: {
+  slug: string;
+  entryId: string;
+  current: string | null;
+  orders: { id: string; label: string }[];
+}) {
+  const [state, action] = useActionState(setInvoiceOrder.bind(null, slug, entryId), {});
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <div className="flex min-w-56 flex-col gap-1">
+        <Label htmlFor={`order-${entryId}`}>Which order it bills</Label>
+        <Select id={`order-${entryId}`} name="order" defaultValue={current ?? ""}>
+          <option value="">No order</option>
+          {orders.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <SubmitButton variant="outline" size="sm" pendingText="Saving…">
+        Save
+      </SubmitButton>
+      <FormMessage>{state.error}</FormMessage>
+      <FormMessage kind="success">{state.message}</FormMessage>
+    </form>
   );
 }
 

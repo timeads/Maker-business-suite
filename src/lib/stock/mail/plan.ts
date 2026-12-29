@@ -63,6 +63,11 @@ export type PlanContext = {
   day: string;
   /** The supplier's order the email plainly is about (`orderForMessage`), if any. */
   order?: { id: string; reference: string } | null;
+  /**
+   * The order each invoice bills (`orderForInvoice`), when worked out per
+   * document; it takes the place of `order` for invoices.
+   */
+  orderOf?: (doc: ReadDocument) => { id: string; reference: string } | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -90,6 +95,14 @@ export function planDocuments(
   const from = ctx.messageId ? "an email" : "an uploaded file";
   const dated = ctx.messageId ? "emailed" : "uploaded";
   const money = (cents: number) => `${centsText(cents)} ${ctx.currency}`;
+  // One invoice number on two different totals in one email: two bills, both kept.
+  const amountsByRef = new Map<string, Set<number>>();
+  for (const doc of docs) {
+    if (doc.kind !== "invoice" || !doc.reference || doc.amountCents === null) continue;
+    const ref = normalizeInvoiceRef(doc.reference);
+    if (!ref) continue;
+    amountsByRef.set(ref, (amountsByRef.get(ref) ?? new Set()).add(doc.amountCents));
+  }
 
   for (const doc of docs) {
     const label =
@@ -231,7 +244,17 @@ export function planDocuments(
         `Line amounts add up to ${money(doc.linesCents)} but the total reads ${money(doc.amountCents)} — check it.`,
       );
     }
-    const key = `${origin}:inv:${normalizeInvoiceRef(doc.reference)}`.slice(0, 120);
+    const ref = normalizeInvoiceRef(doc.reference);
+    const totals = [...(amountsByRef.get(ref) ?? [])].sort((a, b) => a - b);
+    const shared = totals.length > 1;
+    if (shared) {
+      notes.push(
+        `This email has ${totals.length} invoices numbered ${doc.reference} (${totals.map(money).join(", ")}). Both are kept — check they're separate bills.`,
+      );
+    }
+    // A number used once keeps the key it always had; shared, each total is its own.
+    const key = `${origin}:inv:${ref}${shared ? `:${doc.amountCents}` : ""}`.slice(0, 120);
+    const order = ctx.orderOf ? ctx.orderOf(doc) : (ctx.order ?? null);
     entries.set(key, {
       supplier_id: ctx.supplierId,
       type: "invoice",
@@ -239,12 +262,12 @@ export function planDocuments(
       amount: centsText(doc.amountCents),
       stated_balance: null,
       reference: doc.reference,
-      description: invoiceWords(doc, from, ctx.order?.reference ?? null),
+      description: invoiceWords(doc, from, order?.reference ?? null),
       external_key: key,
       needs_review: notes.length > 0,
       review_note: notes.join(" ").slice(0, 500) || null,
       reported_by: null,
-      purchase_order_id: ctx.order?.id ?? null,
+      purchase_order_id: order?.id ?? null,
       shipping:
         doc.shippingCents != null && doc.shippingCents <= doc.amountCents
           ? centsText(doc.shippingCents)

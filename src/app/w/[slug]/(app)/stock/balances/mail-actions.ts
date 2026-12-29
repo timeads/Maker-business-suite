@@ -150,6 +150,36 @@ export async function settleReview(slug: string, entryId: string): Promise<MailS
   return {};
 }
 
+/** Says which of the supplier's orders an invoice bills, or that it bills none. */
+export async function setInvoiceOrder(
+  slug: string,
+  entryId: string,
+  _prev: MailState,
+  formData: FormData,
+): Promise<MailState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const po = String(formData.get("order") ?? "");
+  if (!UUID.test(entryId) || (po !== "" && !UUID.test(po))) return { error: OOPS };
+  const { error } = await ctx.supabase.rpc("set_ledger_invoice_order", {
+    p_tenant_id: ctx.tenant.id,
+    p_entry_id: entryId,
+    p_po_id: po || null,
+  });
+  if (error) {
+    return {
+      error:
+        error.code === "P0002"
+          ? "That order or invoice isn't there any more. Reload the page and try again."
+          : OOPS,
+    };
+  }
+  done(slug);
+  return {
+    message: po ? "Saved. The invoice is on that order now." : "Saved. It's on no order now.",
+  };
+}
+
 /** Says whose a waiting message is, and files what was read from it on their account. */
 export async function assignPendingMail(
   slug: string,

@@ -225,6 +225,8 @@ describe("the reader's answer", () => {
         stated_balance: "",
         balance_date: "",
         shipping: "",
+        items: [],
+        tracking: [],
         source_file: "",
         confidence: { reference: "high", date: "high", amount: "high" },
         ...over,
@@ -256,6 +258,8 @@ describe("the reader's answer", () => {
       balanceDate: null,
       shippingCents: null,
       fileName: null,
+      items: [],
+      tracking: [],
       sure: { reference: true, date: true, amount: true },
     });
   });

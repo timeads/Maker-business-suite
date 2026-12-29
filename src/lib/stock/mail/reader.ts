@@ -39,6 +39,8 @@ For each invoice, account statement or payment in the email or its attached file
 - stated_balance: statements only: the balance the supplier says is owed, same format, with a leading minus sign when the account is in credit. Empty otherwise.
 - balance_date: statements only: the date the balance is stated as of, YYYY-MM-DD; empty when not given.
 - shipping: invoices only: the freight, shipping or delivery charge the invoice lists as its own line or field (part of the total, not on top of it), same format; when it shows several, the one line for the whole shipment. Empty when the invoice has none.
+- items: invoices only: each product or service line it bills, top to bottom: name (the product's words as printed, with its colour, size or model; when one line lists several colours or sizes each with its own count, one entry per colour or size) and quantity (the count as plain digits, empty when none is printed). Freight and fees are not items. Empty for anything else.
+- tracking: invoices only: every carrier tracking number printed on it, exactly as printed. Empty when none.
 - source_file: the name of the attached file the document was read from, exactly as listed under "Attached files"; empty when it was in the email's own text.
 - confidence: for reference, date and amount, "high" only when the value is printed clearly and labeled for what it is; "low" when it is a scan that is hard to read, when you chose between candidates, or when the label is missing.
 

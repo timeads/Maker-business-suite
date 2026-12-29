@@ -238,17 +238,70 @@ describe("filing what was read from an email", () => {
     expect(await ledger(mill)).toHaveLength(1);
   });
 
-  it("follows a revised copy of an emailed invoice and asks a person to look", async () => {
+  it("keeps an invoice with the same number but another total as its own bill, both to check", async () => {
     const k = freshKey();
     const answer = await file(tenantA, message(k), [
       invoice(k, mill, "INV-2041", 490, { entry_date: "2026-11-03" }),
     ]);
-    expect(answer.results[0].outcome).toBe("changed");
+    expect(answer.results[0].outcome).toBe("added");
     expect(answer.outcome).toBe("to_check");
-    const [row] = await ledger(mill);
-    // The newest amount, the first date.
-    expect(row).toMatchObject({ amount: "490.00", entry_date: "2026-10-27", needs_review: true });
-    expect(row.review_note).toMatch(/earlier copy of INV-2041 said 482.53; this one says 490.00/);
+    const rows = (await ledger(mill)).filter((r) => r.reference?.includes("2041"));
+    // Nothing overwritten: both totals, each on its own date, both to check.
+    expect(rows.map((r) => [r.amount, r.entry_date, r.needs_review])).toEqual([
+      ["482.53", "2026-10-27", true],
+      ["490.00", "2026-11-03", true],
+    ]);
+    expect(rows[0].review_note).toMatch(/Another invoice numbered INV-2041 came in for 490.00/);
+    expect(rows[1].review_note).toMatch(/Another invoice numbered INV-2041 is on the account/);
+    // The same copy again is the same bill.
+    const again = freshKey();
+    expect(
+      (await file(tenantA, message(again), [invoice(again, mill, "inv-2041", 490)])).results[0]
+        .outcome,
+    ).toBe("same");
+    expect((await ledger(mill)).filter((r) => r.reference?.includes("2041"))).toHaveLength(2);
+  });
+
+  it("keeps two invoices one email gives the same number, and taking one off leaves the other", async () => {
+    const k = freshKey();
+    const both = [
+      invoice(k, mill, "PI-5005", 2693.9, {
+        external_key: `mail:${k}:inv:PI-5005:269390`,
+        needs_review: true,
+        review_note: "Two invoices in this email.",
+      }),
+      invoice(k, mill, "PI-5005", 4104.42, {
+        external_key: `mail:${k}:inv:PI-5005:410442`,
+        needs_review: true,
+        review_note: "Two invoices in this email.",
+      }),
+    ];
+    const answer = await file(tenantA, message(k), both);
+    expect(answer.results.map((r) => r.outcome)).toEqual(["added", "added"]);
+    const rows = (await ledger(mill))
+      .filter((r) => r.reference === "PI-5005")
+      .sort((a, b) => Number(a.amount) - Number(b.amount));
+    expect(rows.map((r) => [r.amount, r.needs_review])).toEqual([
+      ["2693.90", true],
+      ["4104.42", true],
+    ]);
+    // Take the first off: it stays off, and the second still counts as itself.
+    await as(alice, "select public.remove_ledger_entry($1, $2)", [tenantA, rows[0].id]);
+    await db.query("delete from public.stock_email_messages where message_key = $1", [k]);
+    const later = freshKey();
+    const again = await file(tenantA, message(later), [
+      invoice(later, mill, "PI-5005", 2693.9, { external_key: `mail:${later}:inv:PI-5005:269390` }),
+      invoice(later, mill, "PI-5005", 4104.42, {
+        external_key: `mail:${later}:inv:PI-5005:410442`,
+      }),
+    ]);
+    expect(again.results.map((r) => r.outcome)).toEqual(["taken_off", "same"]);
+    // A third bill under that number can still come in.
+    const third = freshKey();
+    expect(
+      (await file(tenantA, message(third), [invoice(third, mill, "PI-5005", 75)])).results[0]
+        .outcome,
+    ).toBe("added");
   });
 
   it("leaves a typed-in invoice's figure alone and marks it to check", async () => {
@@ -260,11 +313,16 @@ describe("filing what was read from an email", () => {
     ).toBe("same");
     const other = freshKey();
     const answer = await file(tenantA, message(other), [invoice(other, mill, "INV-1999", 125)]);
-    expect(answer.results[0]).toMatchObject({ outcome: "flagged", id });
+    expect(answer.results[0].outcome).toBe("added");
     const row = (await ledger(mill)).find((r) => r.id === id);
+    // The typed figure is never changed; both are kept and both to check.
     expect(row).toMatchObject({ amount: "120.00", source: "manual", needs_review: true });
-    expect(row?.review_note).toBe("A copy read from email says 125.00; this entry says 120.00.");
-    expect((await ledger(mill)).filter((r) => r.reference?.includes("1999"))).toHaveLength(1);
+    expect(row?.review_note).toMatch(/Another invoice numbered INV-1999 came in for 125.00/);
+    const both = (await ledger(mill)).filter((r) => r.reference?.includes("1999"));
+    expect(both.map((r) => [r.amount, r.source, r.needs_review])).toEqual([
+      ["120.00", "manual", true],
+      ["125.00", "email", true],
+    ]);
   });
 
   it("lets a manager, and only a manager of that workspace, say an entry has been checked", async () => {
@@ -914,6 +972,25 @@ describe("an emailed invoice tied to its order", () => {
     millOrder = await orderFor(alice, tenantA, mill, "LINK-MILL");
     dyerOrder = await orderFor(alice, tenantA, dyer, "LINK-DYER");
     bobOrder = await orderFor(bob, tenantB, bobYard, "LINK-BOB");
+  });
+
+  it("can be set or cleared by a manager of that workspace, on that supplier's own orders only", async () => {
+    const k = freshKey();
+    await file(tenantA, message(k, { supplier_id: mill }), [invoice(k, mill, "INV-7300", 40)]);
+    const id = (await ledger(mill)).find((r) => r.reference === "INV-7300")!.id;
+    const set = (user: User, tenant: string, po: string | null) =>
+      as(user, "select public.set_ledger_invoice_order($1, $2, $3)", [tenant, id, po]);
+
+    await expect(set(carol, tenantA, millOrder)).rejects.toThrow();
+    await expect(set(bob, tenantB, bobOrder)).rejects.toThrow();
+    await expect(set(alice, tenantA, dyerOrder)).rejects.toThrow(/this supplier/);
+    await expect(set(alice, tenantA, bobOrder)).rejects.toThrow(/this supplier/);
+    expect((await entryRow(id)).purchase_order_id).toBeNull();
+
+    await set(alice, tenantA, millOrder);
+    expect((await entryRow(id)).purchase_order_id).toBe(millOrder);
+    await set(alice, tenantA, null);
+    expect((await entryRow(id)).purchase_order_id).toBeNull();
   });
 
   it("is written only by the service role, only on that supplier's own order, and only once", async () => {

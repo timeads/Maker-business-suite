@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { stockAccess } from "../../../gate";
 import { loadBalances } from "../../data";
 import { CorrectEntryForm, PaidTick, RemoveEntryButton } from "../../forms";
-import { SettleButton } from "../../mail-forms";
+import { InvoiceOrderForm, SettleButton } from "../../mail-forms";
 import {
   BalanceValue,
   InvoiceLink,
@@ -98,7 +98,7 @@ export default async function InvoicePage({
     .maybeSingle();
   if (!entry || entry.type !== "invoice") notFound();
 
-  const [{ accounts, today }, paidBy, people] = await Promise.all([
+  const [{ accounts, today }, paidBy, people, billing] = await Promise.all([
     loadBalances(supabase, tenant, entry.supplier_id as string),
     // Who ticked "Paid": read apart from the ledger and allowed to fail, so
     // the balances still open on a database that doesn't keep it yet.
@@ -120,6 +120,44 @@ export default async function InvoicePage({
           display_name: string | null;
         }[],
       () => [],
+    ),
+    // Which order it bills, and the supplier's orders it could be on. Allowed
+    // to fail, so the invoice still opens on a database without the link.
+    Promise.all([
+      supabase
+        .from("supplier_ledger")
+        .select("purchase_order_id")
+        .eq("tenant_id", tenant.id)
+        .eq("id", id)
+        .maybeSingle(),
+      supabase
+        .from("purchase_orders")
+        .select("id, number, reference, status, created_at")
+        .eq("tenant_id", tenant.id)
+        .eq("supplier_id", entry.supplier_id as string)
+        .neq("status", "cancelled")
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]).then(
+      ([link, orders]) => ({
+        current: (link.data?.purchase_order_id as string | null | undefined) ?? null,
+        orders: (
+          (orders.data ?? []) as {
+            id: string;
+            number: number;
+            reference: string | null;
+            status: string;
+            created_at: string;
+          }[]
+        ).map((o) => ({
+          id: o.id,
+          number: o.number,
+          name: o.reference ?? `Order ${o.number}`,
+          label: `${o.reference ?? `Order ${o.number}`} · ${o.status === "draft" ? "draft, " : ""}made ${day(localDay(new Date(o.created_at), tenant.timezone), "full")}`,
+        })),
+        ok: !link.error && !orders.error,
+      }),
+      () => ({ current: null, orders: [], ok: false }),
     ),
   ]);
   const account = accounts[0];
@@ -146,6 +184,7 @@ export default async function InvoicePage({
   const open = new Money(invoice.open);
   const counted = invoice.notCounted === null;
   const correctable = Boolean(row.reference) && row.source !== "books";
+  const billingOrder = billing.orders.find((o) => o.id === billing.current) ?? null;
 
   return (
     <>
@@ -411,6 +450,18 @@ export default async function InvoicePage({
 
       <Panel title="About this entry">
         <dl className="grid gap-4 text-sm sm:grid-cols-3">
+          <Fact name="The order it bills">
+            {billingOrder ? (
+              <Link
+                href={`/w/${tenant.slug}/stock/orders/${billingOrder.number}`}
+                className="text-link font-semibold hover:underline"
+              >
+                {billingOrder.name}
+              </Link>
+            ) : (
+              "None yet"
+            )}
+          </Fact>
           <Fact name="Note">
             <span className="font-read">{row.description || "—"}</span>
           </Fact>
@@ -435,6 +486,16 @@ export default async function InvoicePage({
             {who(row.createdBy) && <Small>by {who(row.createdBy)}</Small>}
           </Fact>
         </dl>
+        {canEdit && billing.ok && (
+          <div className="border-border mt-3 border-t pt-3">
+            <InvoiceOrderForm
+              slug={tenant.slug}
+              entryId={row.id}
+              current={billing.current}
+              orders={billing.orders.map((o) => ({ id: o.id, label: o.label }))}
+            />
+          </div>
+        )}
       </Panel>
 
       {canEdit && (

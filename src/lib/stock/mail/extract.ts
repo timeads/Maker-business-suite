@@ -15,6 +15,10 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 /** Most documents one email may yield (a statement plus the payments it lists). */
 export const MAX_DOCUMENTS = 12;
+/** Most items one invoice keeps for finding its order. */
+export const MAX_ITEMS = 40;
+/** Most tracking numbers one invoice keeps. */
+export const MAX_TRACKING = 6;
 /** The same ceiling the ledger has. */
 export const MAX_CENTS = 100_000_000 * 100;
 
@@ -40,6 +44,8 @@ export const extractionSchema = z.object({
       stated_balance: z.string(),
       balance_date: z.string(),
       shipping: z.string(),
+      items: z.array(z.object({ name: z.string(), quantity: z.string() })),
+      tracking: z.array(z.string()),
       source_file: z.string(),
       confidence: z.object({ reference: sure, date: sure, amount: sure }),
     }),
@@ -65,8 +71,54 @@ export type ReadDocument = {
   shippingCents?: number | null;
   /** The attached file it was read from, exactly as the email names it, or null. */
   fileName?: string | null;
+  /** Invoices: what it bills, as printed (name and how many), to find its order. */
+  items?: InvoiceItem[];
+  /** Invoices: carrier tracking numbers printed on it, spaces taken out. */
+  tracking?: string[];
   sure: { reference: boolean; date: boolean; amount: boolean };
 };
+
+/** One line an invoice bills: its words as printed and how many, when a count is given. */
+export type InvoiceItem = { text: string; qty: number | null };
+
+/** An item's words as one plain line, or nothing. */
+function tidyItemText(raw: string): string | null {
+  const flat = raw
+    .replace(/[\u0000-\u001f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return flat ? flat.slice(0, 160) : null;
+}
+
+/** A whole count from 1 to a million, or null. */
+function tidyQty(raw: string): number | null {
+  const n = /^\d{1,7}$/.exec(raw.replace(/[\s,]/g, ""));
+  const value = n ? Number(n[0]) : NaN;
+  return Number.isInteger(value) && value >= 1 && value <= 1_000_000 ? value : null;
+}
+
+/** Items as the reader gave them: each a line of words, capped. */
+export function tidyItems(raw: readonly { name: string; quantity: string }[]): InvoiceItem[] {
+  const out: InvoiceItem[] = [];
+  for (const item of raw.slice(0, MAX_ITEMS)) {
+    const text = tidyItemText(item.name);
+    if (text) out.push({ text, qty: tidyQty(item.quantity) });
+  }
+  return out;
+}
+
+/**
+ * A tracking number is letters and digits, eight to forty of them, once the
+ * spaces and dashes a PDF breaks it with are taken out. Anything else is dropped.
+ */
+export function tidyTracking(raw: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const value of raw.slice(0, MAX_TRACKING * 2)) {
+    const flat = value.replace(/[\s-]/g, "").toUpperCase();
+    if (/^[A-Z0-9]{8,40}$/.test(flat) && /\d/.test(flat)) out.add(flat);
+  }
+  return [...out].slice(0, MAX_TRACKING);
+}
 
 /** "1,234.5" → 123450. Text in, whole cents out; never through a float. */
 export function toCents(raw: string, signed = false): number | null {
@@ -136,6 +188,8 @@ export function tidyExtraction(
       shippingCents: doc.kind === "invoice" ? toCents(doc.shipping) : null,
       // Only a name the email really carries; anything else is not believed.
       fileName: fileNames.includes(doc.source_file.trim()) ? fileLabel(doc.source_file) : null,
+      items: doc.kind === "invoice" ? tidyItems(doc.items) : [],
+      tracking: doc.kind === "invoice" ? tidyTracking(doc.tracking) : [],
       sure: {
         reference: doc.confidence.reference === "high",
         date: doc.confidence.date === "high",
@@ -161,6 +215,11 @@ const storedDocument = z.object({
   balanceDate: z.string().nullable(),
   shippingCents: z.number().int().min(0).max(MAX_CENTS).nullable().optional(),
   fileName: z.string().max(200).nullable().optional(),
+  items: z
+    .array(z.object({ text: z.string().max(200), qty: z.number().int().nullable() }))
+    .max(MAX_ITEMS)
+    .optional(),
+  tracking: z.array(z.string().max(60)).max(MAX_TRACKING).optional(),
   sure: z.object({ reference: z.boolean(), date: z.boolean(), amount: z.boolean() }),
 });
 export function parseStoredDocuments(raw: unknown): ReadDocument[] {
@@ -173,6 +232,10 @@ export function parseStoredDocuments(raw: unknown): ReadDocument[] {
     balanceDate: doc.balanceDate ? realDay(doc.balanceDate) : null,
     shippingCents: doc.shippingCents ?? null,
     fileName: doc.fileName ? fileLabel(doc.fileName) : null,
+    items: tidyItems(
+      (doc.items ?? []).map((i) => ({ name: i.text, quantity: String(i.qty ?? "") })),
+    ),
+    tracking: tidyTracking(doc.tracking ?? []),
   }));
 }
 

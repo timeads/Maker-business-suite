@@ -4,7 +4,11 @@ import { withTenant } from "../../supabase/admin";
 import { STOCK_MODULE } from "../config";
 import { STOCK_EMAIL_SOURCES_KEY, parseEmailSources, type EmailSources } from "./config";
 import type { ReadDocument } from "./extract";
-import { orderForMessage, type SupplierOrder } from "./invoice-order";
+import { orderForInvoice, orderForMessage, type OrderWithLines } from "./invoice-order";
+import type { PoLineLite } from "./tracking-items";
+
+/** How far back an emailed invoice's order is looked for by its items. */
+const ORDER_LOOKBACK_DAYS = 240;
 import { MAX_MESSAGES_PER_DAY, dayIn, type MailMessage } from "./message";
 import { planDocuments, type Candidate, type PlanContext, type Skipped } from "./plan";
 import type { SourceMatch } from "./query";
@@ -260,20 +264,70 @@ async function supplierOrders(
   admin: SupabaseClient,
   tenantId: string,
   supplierId: string,
-): Promise<SupplierOrder[]> {
+): Promise<OrderWithLines[]> {
   try {
     return await withTenant(
       tenantId,
       async (scope) => {
-        const [orders, emails] = await Promise.all([
+        const since = new Date(Date.now() - ORDER_LOOKBACK_DAYS * 86_400_000).toISOString();
+        const [orders, emails, lines, parcels] = await Promise.all([
           scope
             .select("purchase_orders", "id, reference, status")
             .eq("supplier_id", supplierId)
             .order("created_at", { ascending: false })
             .limit(500),
           scope.select("purchase_order_emails", "po_id, gmail_thread_id").limit(2000),
+          // What's on each recent order, and its parcels: an invoice is placed by
+          // its own items and tracking first. Either read may fail; it only
+          // means those two ways of placing it are skipped.
+          scope
+            .select(
+              "purchase_order_lines",
+              "id, po_id, qty_ordered, qty_received, supplier_sku, stock_items(title, variant_title, sku), purchase_orders!inner(supplier_id, created_at)",
+            )
+            .eq("purchase_orders.supplier_id", supplierId)
+            .gte("purchase_orders.created_at", since)
+            .limit(5000),
+          scope
+            .select(
+              "purchase_order_shipments",
+              "po_id, tracking, purchase_orders!inner(supplier_id)",
+            )
+            .eq("purchase_orders.supplier_id", supplierId)
+            .is("removed_at", null)
+            .limit(2000),
         ]);
         if (orders.error || emails.error) return [];
+        type Line = {
+          id: string;
+          po_id: string;
+          qty_ordered: number;
+          qty_received: number;
+          supplier_sku: string | null;
+          stock_items: { title: string; variant_title: string | null; sku: string | null } | null;
+        };
+        const linesOf = new Map<string, PoLineLite[]>();
+        for (const l of (lines.error ? [] : (lines.data ?? [])) as unknown as Line[]) {
+          if (l.qty_ordered <= 0) continue;
+          linesOf.set(l.po_id, [
+            ...(linesOf.get(l.po_id) ?? []),
+            {
+              id: l.id,
+              title: [l.stock_items?.title, l.stock_items?.variant_title].filter(Boolean).join(" "),
+              sku: l.stock_items?.sku ?? null,
+              supplierSku: l.supplier_sku,
+              qtyOrdered: l.qty_ordered,
+              qtyReceived: l.qty_received,
+            },
+          ]);
+        }
+        const trackingOf = new Map<string, string[]>();
+        for (const p of (parcels.error ? [] : (parcels.data ?? [])) as unknown as {
+          po_id: string;
+          tracking: string | null;
+        }[]) {
+          if (p.tracking) trackingOf.set(p.po_id, [...(trackingOf.get(p.po_id) ?? []), p.tracking]);
+        }
         const threads = new Map<string, string[]>();
         for (const e of (emails.data ?? []) as unknown as {
           po_id: string;
@@ -295,6 +349,8 @@ async function supplierOrders(
             reference: o.reference!,
             status: o.status,
             threads: threads.get(o.id) ?? [],
+            lines: linesOf.get(o.id) ?? [],
+            tracking: trackingOf.get(o.id) ?? [],
           }));
       },
       admin,
@@ -438,17 +494,25 @@ export async function intakeMessage(
   let pending: { sent_day: string; documents: ReadDocument[] } | undefined;
   if (match) {
     const supplierId = match.kind === "bank" ? match.supplierId : match.source.supplier_id;
-    const order = documents.some((d) => d.kind === "invoice")
-      ? orderForMessage(
-          {
-            subject: message.subject,
-            text: message.text,
-            fileNames: message.files.map((f) => f.name),
-            threadId: record.threadId,
-          },
-          await supplierOrders(deps.admin, ws.tenantId, supplierId),
-        )
-      : null;
+    const invoices = documents.filter((d) => d.kind === "invoice");
+    const orders =
+      invoices.length > 0 ? await supplierOrders(deps.admin, ws.tenantId, supplierId) : [];
+    const order =
+      invoices.length > 0
+        ? orderForMessage(
+            {
+              subject: message.subject,
+              text: message.text,
+              fileNames: message.files.map((f) => f.name),
+              threadId: record.threadId,
+            },
+            orders,
+          )
+        : null;
+    // Each invoice is placed by its own tracking and items; the email's order
+    // only when it carries just the one invoice.
+    const invoiceCount = new Set(invoices.map((d) => `${d.reference ?? ""}:${d.amountCents ?? ""}`))
+      .size;
     const ctx: PlanContext = {
       supplierId,
       kind: match.kind === "bank" ? "bank" : match.source.kind,
@@ -458,6 +522,7 @@ export async function intakeMessage(
       messageId: record.messageKey,
       day,
       order,
+      orderOf: (doc) => orderForInvoice(doc, orders, order, invoiceCount),
     };
     const plan = planDocuments(documents, ctx);
     entries = plan.entries;
