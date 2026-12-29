@@ -627,7 +627,11 @@ export function ItemsGrid({
       case "supplier":
         return row.supplier ?? <span className="text-muted-foreground">No supplier</span>;
       case "sold30":
-        return row.sold30;
+        return row.sold30InKits > 0 ? (
+          <span title={`${row.sold30InKits} of these went out inside kits`}>{row.sold30}</span>
+        ) : (
+          row.sold30
+        );
       case "forecast":
         return row.forecast;
       case "pctRev":

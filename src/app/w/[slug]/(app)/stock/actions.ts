@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { localDay } from "@/lib/bookings/slots";
@@ -866,6 +867,65 @@ export async function saveSupplierClosure(
   }
   done(slug);
   return { message: "Saved. Order-by dates for their items now work around it." };
+}
+
+const KIT_PARTS = z
+  .array(
+    z.object({
+      item_id: z.string().regex(KEY),
+      quantity: z.coerce.number().int().min(1).max(1000),
+    }),
+  )
+  .max(20);
+
+const KIT_REFUSALS: [string, string][] = [
+  ["part_is_a_kit", "One of those is a kit itself. A kit can't go inside another kit."],
+  ["kit_is_a_part", "This item already goes into another kit, so it can't be a kit too."],
+  ["kit_in_itself", "A kit can't be one of its own parts."],
+  ["duplicate_part", "That list has the same item twice. Set how many instead."],
+  ["too_many_parts", "That's the most we keep for one kit (20 items)."],
+  ["item_not_found", "One of those items isn't in your stock any more. Reload and try again."],
+];
+
+/**
+ * Saves what is inside a kit, replacing the whole list (an empty one takes it
+ * away). Only demand changes: counts and the shop are never touched.
+ */
+export async function saveKitParts(
+  slug: string,
+  kitId: string,
+  _prev: StockState,
+  formData: FormData,
+): Promise<StockState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  if (!UUID.test(kitId)) return { error: OOPS };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text(formData, "parts") || "[]");
+  } catch {
+    return { error: OOPS };
+  }
+  const parsed = KIT_PARTS.safeParse(raw);
+  if (!parsed.success) {
+    return { error: "Each part needs a whole number from 1 to 1,000, and a kit holds up to 20." };
+  }
+  const { error } = await ctx.supabase.rpc("save_kit_parts", {
+    p_tenant_id: ctx.tenant.id,
+    p_kit_item_id: kitId,
+    p_parts: parsed.data,
+  });
+  if (error) {
+    const known = KIT_REFUSALS.find(([code]) => error.message.includes(code));
+    return { error: known ? known[1] : OOPS };
+  }
+  done(slug);
+  return {
+    message:
+      parsed.data.length === 0
+        ? "Taken off. Its sales count only for itself again."
+        : "Saved. Every sale of this kit, past and future, now counts toward its parts.",
+  };
 }
 
 export async function removeSupplierClosure(slug: string, closureId: string): Promise<void> {

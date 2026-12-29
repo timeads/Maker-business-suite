@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getEntitlements } from "@/lib/entitlements";
+import type { KitPart } from "./kits";
 import { localDay } from "@/lib/bookings/slots";
 import { canWriteShopifyStock } from "@/lib/connections/providers/shopify-stock";
 import { shopPermission, type ShopPermission } from "@/lib/connections/shop-permission";
@@ -92,6 +93,26 @@ async function salesByDay(
   );
 }
 
+/**
+ * Every kit's recipe. A failed read throws rather than planning quietly
+ * without kits, which would make every part look slower than it is.
+ */
+export async function kitRecipes(supabase: SupabaseClient, tenantId: string): Promise<KitPart[]> {
+  const rows: KitPart[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("stock_kit_parts")
+      .select("kit_item_id, part_item_id, quantity")
+      .eq("tenant_id", tenantId)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`Couldn't read what's in your kits: ${error.message}`);
+    const batch = (data ?? []) as KitPart[];
+    rows.push(...batch);
+    if (batch.length < PAGE) return rows;
+  }
+}
+
 export type ShopLink = {
   connected: boolean;
   /** The shop has given permission to have deliveries added to its count. */
@@ -120,6 +141,7 @@ export async function loadStock(
     received,
     revenue,
     closures,
+    kitParts,
     { data: configs },
     { data: shop },
   ] = await Promise.all([
@@ -210,6 +232,8 @@ export async function loadStock(
         .order("id")
         .range(from, to),
     ),
+    // What is inside each kit: a kit sale counts as demand for its parts.
+    kitRecipes(supabase, tenant.id),
     supabase
       .from("configs")
       .select("key, body")
@@ -259,6 +283,7 @@ export async function loadStock(
       received,
       revenue,
       closures,
+      kitParts,
       seasons: seasons.map((season) => ({
         id: season.id,
         name: season.name,
@@ -271,6 +296,7 @@ export async function loadStock(
     }),
     seasons,
     closures,
+    kitParts,
     suppliers,
     settings,
     savedViews: parseSavedViews(config(STOCK_VIEWS_KEY)).views,

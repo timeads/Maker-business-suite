@@ -198,6 +198,8 @@ export type GridRow = {
   sku: string | null;
   supplier: string | null;
   sold30: number;
+  /** Of those, how many went out inside kits (already counted in `sold30`). */
+  sold30InKits: number;
   forecast: number;
   /** "2.2%": its share of what the shop took in over 90 days. */
   pctRev: string;
@@ -297,6 +299,7 @@ export function toGridRow(
     sku: row.item.sku,
     supplier: row.supplier?.name ?? null,
     sold30: row.plan.sales30d,
+    sold30InKits: row.kitUnits30,
     forecast: row.plan.forecast30d,
     pctRev: percent(row.revenueShare),
     comingOrders: row.openOrders.count,
@@ -379,7 +382,11 @@ export const CSV_VALUES: Record<ColumnKey, (row: StockRow) => string | number> =
 export function csvTable(rows: StockRow[], columns: ColumnKey[]): (string | number)[][] {
   const wanted = COLUMNS.filter((column) => column.key === "item" || columns.includes(column.key));
   const header = wanted.flatMap((column) =>
-    column.key === "item" ? ["Product", "SKU", "Supplier's code"] : [column.label],
+    column.key === "item"
+      ? ["Product", "SKU", "Supplier's code"]
+      : column.key === "sold30"
+        ? [column.label, "30D in kits"]
+        : [column.label],
   );
   return [
     header,
@@ -387,7 +394,9 @@ export function csvTable(rows: StockRow[], columns: ColumnKey[]): (string | numb
       wanted.flatMap((column) =>
         column.key === "item"
           ? [row.name, row.item.sku ?? "", row.item.supplier_sku ?? ""]
-          : [CSV_VALUES[column.key](row)],
+          : column.key === "sold30"
+            ? [CSV_VALUES.sold30(row), row.kitUnits30]
+            : [CSV_VALUES[column.key](row)],
       ),
     ),
   ];
