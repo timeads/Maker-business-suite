@@ -265,6 +265,8 @@ type ShopifyShipping = {
   currentTotalWeight?: string | number | null;
   currentShippingPriceSet?: Money | null;
   tags?: string[] | null;
+  /** Only its name: who a pickup is for, since a pickup has no shipping address. */
+  billingAddress?: { name: string | null } | null;
   shippingAddress: {
     name: string | null;
     company: string | null;
@@ -319,6 +321,7 @@ const shippingQuery = (deliveryMethods: boolean) => `query Shipping($ids: [ID!]!
       legacyResourceId displayFinancialStatus note currentTotalWeight tags
       currentShippingPriceSet { shopMoney { amount } }
       shippingAddress { name company address1 address2 city provinceCode zip countryCodeV2 phone }
+      billingAddress { name }
       shippingLines(first: 1) { nodes { title } }
       ${deliveryMethods ? "fulfillmentOrders(first: 5) { nodes { status deliveryMethod { methodType } } }" : ""}
       lineItems(first: 100) {
@@ -381,7 +384,9 @@ export function mapShopifyShipping(orders: ShopifyShipping[]): ShippingOrderRow[
     return [
       {
         external_id: order.legacyResourceId,
-        recipient: address?.name ?? null,
+        // A pickup (or anything else not posted) has no shipping address, so
+        // the slip and lists name the person from the billing address.
+        recipient: address ? (address.name ?? null) : (order.billingAddress?.name ?? null),
         company: address?.company ?? null,
         address1: address?.address1 ?? null,
         address2: address?.address2 ?? null,
