@@ -12,7 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { HowWorkedOut } from "@/components/setup/how-worked-out";
 import { loadVideoChecks } from "@/lib/social/reel/checks";
 import { scheduleExplained, targetExplained } from "@/lib/social/explain";
-import { Composer, DeletePostForm, RetryPostForm, SettleTargetForm } from "../composer";
+import {
+  Composer,
+  DeletePostForm,
+  RetryPostForm,
+  SettleTargetForm,
+  StopAutopilotForm,
+} from "../composer";
 import { socialAccess } from "../gate";
 import { SendBackForm } from "../review-forms";
 import { RedraftForm, RestoreVersionForm } from "../draft-forms";
@@ -86,7 +92,7 @@ export default async function PostPage({
     supabase
       .from("social_posts")
       .select(
-        "id, caption, captions, channels, account_ids, brand_id, status, scheduled_for, planned_for, published_at, results, error, asset_id, asset_ids, project_id, topic, ai_draft, review, review_note, slides, slide_asset_ids, target_options, photos_show, updated_at, story_of, again_of, copy_of",
+        "id, caption, captions, channels, account_ids, brand_id, status, scheduled_for, planned_for, published_at, results, error, asset_id, asset_ids, project_id, topic, ai_draft, review, review_note, slides, slide_asset_ids, target_options, photos_show, updated_at, story_of, again_of, copy_of, approved_via",
       )
       .eq("id", id)
       .eq("tenant_id", tenant.id)
@@ -222,6 +228,22 @@ export default async function PostPage({
             : ""
         }`}
       />
+
+      {post.status === "scheduled" && post.approved_via === "autopilot" && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h3">Going out by itself</CardTitle>
+            <CardDescription>
+              Claude made this video, it passed every check, and the autopilot scheduled it. Nobody
+              needs to press anything. Stop it to put it back in Review; changing its words does the
+              same.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <StopAutopilotForm slug={tenant.slug} postId={post.id as string} />
+          </CardContent>
+        </Card>
+      )}
 
       {post.error && (
         <FormMessage>

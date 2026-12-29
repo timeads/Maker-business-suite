@@ -35,7 +35,12 @@ import {
   videoSourcesSchema,
 } from "@/lib/social/reel/sources";
 import { placeRuleError } from "@/lib/social/networks";
-import { tiktokOptionsSchema, type TikTokOptions } from "@/lib/social/tiktok-options";
+import {
+  TIKTOK_PRIVACY,
+  tiktokAudited,
+  tiktokOptionsSchema,
+  type TikTokOptions,
+} from "@/lib/social/tiktok-options";
 import { publicAssetUrl } from "@/lib/social/worker";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -697,6 +702,12 @@ export async function saveAutopilot(
     length: formData.get("length") === "30" ? 30 : 15,
     learn: formData.get("learn") === "on",
     ...soundChoices(formData, autopilotFor(settings, brandId)),
+    mode: formData.get("mode") === "automatic" ? "automatic" : "ask",
+    // Until TikTok approves the app, only "Only you" can go out.
+    tiktok_privacy: tiktokAudited()
+      ? (TIKTOK_PRIVACY.find((p) => p === formData.get("tiktok_privacy")) ?? "SELF_ONLY")
+      : "SELF_ONLY",
+    tiktok_brand: formData.get("tiktok_brand") === "on",
   };
   if (
     entry.on &&
@@ -716,9 +727,11 @@ export async function saveAutopilot(
   done(slug);
   revalidatePath(`/w/${slug}/settings`, "layout");
   return {
-    message: entry.on
-      ? "Saved. The first one will be started within a few minutes of being due."
-      : "Saved.",
+    message: !entry.on
+      ? "Saved."
+      : entry.mode === "automatic"
+        ? "Saved. Videos that pass their checks will be scheduled by themselves; you can stop any of them before it goes."
+        : "Saved. The first one will be started within a few minutes of being due.",
   };
 }
 
@@ -742,6 +755,32 @@ export async function retryPost(
   }
   revalidatePath(`/w/${slug}/social`, "layout");
   redirect(`/w/${slug}/social?saved=schedule`);
+}
+
+/** "Stop it": a video the autopilot scheduled goes back to Review before it goes. */
+export async function stopAutopilotPost(
+  slug: string,
+  postId: string,
+  _prev: SocialState,
+  _formData: FormData,
+): Promise<SocialState> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const { error } = await ctx.supabase.rpc("stop_social_autopilot_post", {
+    p_tenant_id: ctx.tenant.id,
+    p_post_id: postId,
+  });
+  if (error) {
+    if (/not_approver/.test(error.message)) {
+      return { error: "Only people who can approve posts can stop it." };
+    }
+    if (/not_waiting/.test(error.message)) {
+      return { error: "It isn't waiting to go by itself any more." };
+    }
+    return { error: "It couldn't be stopped. Please try again." };
+  }
+  revalidatePath(`/w/${slug}/social`, "layout");
+  return { message: "Stopped. It's back in Review, waiting for your OK." };
 }
 
 /**

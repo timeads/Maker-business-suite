@@ -7,6 +7,7 @@ import { SaveButton } from "@/components/ui/save-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { VideoSource } from "@/lib/social/reel/sources";
 import type { BrandAutopilot } from "@/lib/social/reel/autopilot";
+import { PRIVACY_LABELS, TIKTOK_PRIVACY } from "@/lib/social/tiktok-options";
 import { saveAutopilot, saveVideoSources } from "./actions";
 import { checkVideoAgain, makeReel, makeVideo, noteMissed, type ReelState } from "./reel-actions";
 
@@ -264,9 +265,12 @@ export function AutopilotForm({
   brand,
   sources,
   value,
+  tiktokOpen = false,
 }: {
   slug: string;
   brand: { id: string; name: string };
+  /** TikTok has approved the app, so posts others can see can go out. */
+  tiktokOpen?: boolean;
   /** The apps switched on for this workspace. */
   sources: { id: string; name: string; presets: { id: string; name: string }[] }[];
   value: BrandAutopilot;
@@ -286,10 +290,84 @@ export function AutopilotForm({
         <span>
           <span className="font-semibold">Let Claude make videos for {brand.name}</span>
           <span className="text-muted-foreground block text-xs">
-            Each one waits in Review for your OK. Nothing is posted unless a person approves it.
+            It films, writes and checks one video for each day you tick.
           </span>
         </span>
       </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">When a video passes its checks</legend>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name="mode"
+            value="ask"
+            defaultChecked={value.mode !== "automatic"}
+            className="mt-1"
+          />
+          <span>
+            <span className="font-semibold">Ask me first</span>
+            <span className="text-muted-foreground block text-xs">
+              It waits in Review for your OK. Nothing goes out unless a person approves it.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name="mode"
+            value="automatic"
+            defaultChecked={value.mode === "automatic"}
+            className="mt-1"
+          />
+          <span>
+            <span className="font-semibold">Post it by itself</span>
+            <span className="text-muted-foreground block text-xs">
+              It&apos;s scheduled for its time at least 12 hours ahead, and shows on the calendar as
+              going by itself. Press &ldquo;Stop it&rdquo; on the post any time before then to put
+              it back in Review. It waits for you instead if an account needs connecting again, if
+              its last two didn&apos;t go out, or if anyone changes its words. Switch back to
+              &ldquo;Ask me first&rdquo; and anything it scheduled goes back to Review.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">On TikTok</legend>
+        <div className="flex flex-col gap-1.5 sm:w-72">
+          <Label htmlFor={id("tiktok_privacy")}>Who can see the videos it posts itself</Label>
+          <Select
+            id={id("tiktok_privacy")}
+            name="tiktok_privacy"
+            defaultValue={tiktokOpen ? value.tiktok_privacy : "SELF_ONLY"}
+            disabled={!tiktokOpen}
+          >
+            {TIKTOK_PRIVACY.map((level) => (
+              <option key={level} value={level}>
+                {PRIVACY_LABELS[level]}
+              </option>
+            ))}
+          </Select>
+          {!tiktokOpen && (
+            <p className="text-muted-foreground text-xs">
+              &ldquo;Only you&rdquo; until TikTok approves the app. Then come back and choose.
+            </p>
+          )}
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="tiktok_brand"
+            defaultChecked={value.tiktok_brand}
+            className="mt-1"
+          />
+          <span>
+            <span className="font-semibold">Mark them as promoting your own brand</span>
+            <span className="text-muted-foreground block text-xs">
+              TikTok&apos;s &ldquo;Your brand&rdquo; label, for videos that show off your own apps.
+            </span>
+          </span>
+        </label>
+      </fieldset>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold">Days</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">

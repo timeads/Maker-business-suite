@@ -1,7 +1,7 @@
 # Social autopilot: videos that make, check and post themselves
 
-Plan, 24 Dec 2026. Steps 1 to 3 and 5 are built, and step 4 on "Ask me first";
-"Automatic" is not. It was asked for by the owner, for
+Plan, 24 Dec 2026. Steps 1 to 5 are built, "Automatic" included (29 Dec
+2026, with the owner's yes to the change of rule 6 below). It was asked for by the owner, for
 three audio apps (Unwell equations, Unwell frequencies, Mega binaural loom)
 that share **one brand** with one TikTok and one Instagram account. It
 is built as part of Social, for any workspace, with nothing about those apps
@@ -23,7 +23,7 @@ a second way in, off until an owner switches it on.
 | Videos made from an app, with its sound    | Built for all three apps (steps 1 and 3)                                                                                           |
 | Checks on a finished video                 | All three, shown to a person (steps 1 and 2)                                                                                       |
 | Videos made and checked by themselves      | Built on "Ask me first" (step 4): each waits in Review                                                                             |
-| Posting with nobody pressing               | Not built, and refused on purpose today                                                                                            |
+| Posting with nobody pressing               | Built ("Post it by itself"), on the terms below                                                                                    |
 
 ## The rule this changes
 
@@ -277,9 +277,30 @@ is unchanged.
   check passed keeps the note on that check, like "It missed something". The
   reviewer and the writer are both shown the last ten.
 
-Left for "Automatic": the posting itself, the 12 hours to stop it, asking the
-network afterwards whether it is there, and pausing when an account needs
-connecting again.
+## "Automatic", as built ("Post it by itself")
+
+The owner said yes to the change of rule 6 on 29 Dec 2026
+(`20270420000100_social_autopilot_automatic.sql`).
+
+- **The setting**: the brand's `mode` ("ask" or "automatic"), an owner's
+  alone like the rest, with TikTok's choices for these posts (`tiktok_privacy`,
+  "Only you" until TikTok audits the app; `tiktok_brand`, its "Your brand"
+  mark; comments, duets and stitches off).
+- **Scheduling**: `finish_social_autopilot_run` schedules a pass for its time
+  with `approved_via = 'autopilot'` and nobody's name, at least 12 hours
+  ahead. The approval trigger takes that kind of approval only when an
+  autopilot run made the post, the brand is on Automatic and the latest look
+  passed on exactly these words and files, whoever writes the row.
+- **What holds it in Review instead**, with the reason on the run and in the
+  team's message: less than 12 hours to go, an account that needs connecting
+  again, the last two posts it scheduled both failed (until an owner saves
+  the setting again), or a network rule the post doesn't meet.
+- **Stopping it**: "Stop it" on the post (`stop_social_autopilot_post`,
+  anyone who can approve), changing its words or files, or switching the
+  brand back to "Ask me first" all put it back in Review. The calendar
+  marks it "Going by itself".
+- **Not built**: asking the network afterwards whether a post is really
+  there (a failed send already counts toward the pause).
 
 To go live: apply `20270408000100_social_autopilot.sql`, then deploy the web and
 worker. The render service doesn't change. Then an owner switches it on.

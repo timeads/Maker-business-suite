@@ -282,6 +282,19 @@ function refusal(message: string): Error {
   return new Error(message);
 }
 
+/** What the team is told when a video passed its checks. */
+export function readyWords(
+  brand: string,
+  day: string,
+  after: { went: string | null; problem: string } | null,
+): string {
+  if (after?.went === "scheduled") {
+    return `A video for ${brand} passed its checks and is scheduled to post by itself on ${day}. To stop it, open it on Social → Calendar and press "Stop it".`;
+  }
+  const why = after?.problem ? ` ${after.problem}` : "";
+  return `A video for ${brand} is ready for your OK, for ${day}. It passed its checks and is waiting in Social → Review.${why}`;
+}
+
 export async function runStep(
   admin: SupabaseClient,
   step: ClaimedStep,
@@ -402,11 +415,34 @@ export async function runStep(
         const move = nextMove(checks, step.tries);
         const said = [context.post.caption, context.post.captions.tiktok].filter(Boolean);
         if (move.do === "ready") {
-          return await end(
-            "ready",
-            "",
-            `A video for ${context.brandName} is ready for your OK, for ${day}. It passed its checks and is waiting in Social → Review.`,
-          );
+          const say = await call("finish_social_autopilot_run", {
+            p_status: "ready",
+            p_problem: "",
+          });
+          // On Automatic the database decides whether it was scheduled.
+          // Only the words depend on it: a read that fails says "waiting in Review".
+          const after = await Promise.resolve()
+            .then(() =>
+              admin
+                .from("social_autopilot_runs")
+                .select("went, problem")
+                .eq("tenant_id", step.tenant_id)
+                .eq("id", step.id)
+                .maybeSingle<{ went: string | null; problem: string }>(),
+            )
+            .then(
+              ({ data }) => data,
+              () => null,
+            );
+          if (say === true) {
+            await postAlert(
+              admin,
+              step.tenant_id,
+              "social",
+              readyWords(context.brandName, day, after),
+            );
+          }
+          return "ready";
         }
         if (move.do === "video") return await film(move.reason);
         if (move.do === "words") {

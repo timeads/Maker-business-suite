@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { SOCIAL_MODULE } from "@/lib/social/plan";
 import { loadBrands } from "@/lib/brand/brands";
 import { AUTOPILOT_KEY, autopilotFor, parseAutopilot } from "@/lib/social/reel/autopilot";
+import { tiktokAudited } from "@/lib/social/tiktok-options";
 import { VIDEO_SOURCES, VIDEO_SOURCES_KEY, sourcesOn } from "@/lib/social/reel/sources";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
@@ -112,6 +113,7 @@ export default async function VideoSourcesSettings({
                     brand={{ id: brand.id, name: brand.name }}
                     sources={on.map(({ id, name, presets }) => ({ id, name, presets }))}
                     value={autopilotFor(autopilot, brand.id)}
+                    tiktokOpen={tiktokAudited()}
                   />
                 </div>
               ))

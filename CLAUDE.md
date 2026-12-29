@@ -31,8 +31,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
    Zod-validated JSON in `configs`. Never add per-customer code paths.
 5. The AI assistant acts only through registered tools. All writes go
    propose -> preview -> apply and create a config_versions row.
-6. AI drafts never auto-send to end customers. ONE owner-approved
-   exception: website chat's "Claude answers by itself" (below).
+6. AI drafts never auto-send to end customers. TWO owner-approved
+   exceptions: website chat's "Claude answers by itself", and Social's
+   video autopilot on "Post it by itself" (both below).
 7. All feature gating goes through lib/entitlements.ts.
 8. Webhooks: verify signatures, make handlers idempotent, process on the
    worker, not in the request.
@@ -1286,10 +1287,24 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   at a time and code picks (`pickRecipe`) and decides (`nextMove`), three tries
   at most. A pass waits in Review for a person; `finish_social_autopilot_run`
   checks the pass again. It never schedules, approves or posts, and never
-  changes a draft a person touched. Posting by itself ("Automatic") is not
-  built and needs the owner's yes to a change of rule 6. Keep
+  changes a draft a person touched. Keep
   `tests/db/social-autopilot.test.ts`, `reel/autopilot*.test.ts` and
   `send-guard.test.ts` passing.
+  "Post it by itself" (the brand's `mode: "automatic"`, an owner's, the
+  owner's yes to rule 6's second exception, 29 Dec 2026): a video that
+  passed every check is scheduled by `finish_social_autopilot_run` with
+  `social_posts.approved_via = 'autopilot'` and nobody's name, ONLY when the
+  approval trigger finds an autopilot run made it, the brand is on
+  Automatic and the latest look passed on exactly these words and files
+  (`private.social_autopilot_passes`), at least 12 hours before its time,
+  with no account needing a login and not after two of its own posts failed
+  in a row (`social_autopilot_hold_reason`); otherwise it waits in Review
+  with the reason. Changed words or files, leaving Automatic, or "Stop it"
+  (`stop_social_autopilot_post`, anyone who approves) put it back in
+  Review; a person's approval clears the mark. TikTok's choices come from
+  the setting (`tiktok_privacy`, "Only you" until the app is audited;
+  `tiktok_brand`). No model is on the posting path. Keep
+  `tests/db/social-autopilot-automatic.test.ts` passing.
   Step 5, the learner (`reel/learn.ts`, pure, no model): each result keeps its
   figures at two and seven days (`day2`, `day7`), a video is set against its
   account's usual at the same age (`timesByPost`), nothing is concluded before
