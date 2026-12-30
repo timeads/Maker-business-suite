@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Unwell blocks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* inside the studio, its bridge has to be in place before anything else runs; on its own there is none */
+try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="blocks"><\/script>'); } catch (e) {}</script>
+<link rel="stylesheet" href="../archive/look.css">
+<style>#more .row{padding-top:0}.knobs{padding-top:4px}@media(max-width:700px){#more{max-height:38vh;overflow-y:auto}#more .knobs{max-height:none}#more .row{flex-wrap:wrap}}</style>
+</head><body>
+<main id="stage"><canvas id="cv" aria-label="A block built from a moving picture, turning with the sound. Tap to cut to another picture, drag to turn it."></canvas>
+<section id="gate" hidden><h1>Unwell blocks</h1><p id="gp">Film, cloth and your own photos and videos, stacked frame behind frame into solid blocks, then cut open and turned.</p><div id="gb"><button id="go" class="hot">Play its own music</button></div></section>
+<p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
+<div id="bar" hidden><div id="looks" class="tabs" role="group"></div>
+<div class="row"><label class="b">Add photos or videos<input type="file" id="add" accept="image/*,video/*" multiple></label><button id="sur">Surprise me</button><button id="adj" aria-expanded="false" aria-controls="more">Adjust</button><span id="picks" class="row" style="padding:0"></span><label><span>Listen to</span><select id="from" aria-label="Listen to"></select></label><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label><button id="snd" aria-controls="sound">Sound</button>
+<label><span>Frame</span><select id="frame" aria-label="Shape of the picture"><option value="fill">Fills the screen</option><option value="tall">Tall, 9:16</option><option value="portrait">Portrait, 4:5</option><option value="square">Square</option><option value="wide">Wide, 16:9</option></select></label>
+<button id="new">Shuffle</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide controls</button></div>
+<div id="sound" class="sound" hidden></div><div id="more" hidden><div id="knobs" class="knobs"></div><div class="row"><span id="flips" class="row" style="padding:0"></span><button id="none" hidden>Remove my files</button><button id="cr">Credits</button></div></div></div>
+<section id="credits" aria-labelledby="ch" hidden><h2 id="ch">Where the pictures come from</h2><p>The films and pictures that come with this are in the public domain: the films in the US, found through Public Footage, and the pictures from Smithsonian Open Access. Each name opens its own record. Your own photos and videos stay on this device.</p><button id="cx" class="hot">Close</button><ul id="cl"></ul></section>
+<script src="../archive/pictures.js"></script><script src="../scenes/clips.js"></script><script src="../archive/ear.js"></script><script src="../archive/steady.js"></script><script src="../archive/dyes.js"></script><script src="cast.js"></script><script src="engine.js"></script><script src="../archive/signals.js"></script><script src="../archive/player.js"></script><script src="../archive/sound.js"></script>
+<script>self.Pictures = {};</script><script src="stage.js"></script><script src="../archive/tab.js"></script>
+<script>Tab({ id: 'blocks' });</script></body></html>
