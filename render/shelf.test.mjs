@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { studioPath } from "./studio-sync.mjs";
 
 const page = {};
-const file = join(dirname(fileURLToPath(import.meta.url)), "sources/unwell-archive/shelf.js");
+const file = studioPath("archive/shelf.js");
 new Function("self", readFileSync(file, "utf8"))(page);
 
 /** An account's store that every device hears, and that can be out of reach. */

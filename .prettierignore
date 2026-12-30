@@ -10,5 +10,4 @@ AGENTS.md
 render/sources/*/*.html
 render/sources/*/*.css
 render/sources/*/*.js
-render/studio/**/*.html
-render/studio/**/*.js
+render/studio/

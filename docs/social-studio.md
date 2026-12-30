@@ -5,25 +5,37 @@ person plays, records, and sends a recording to Assets. It is there only for a
 workspace that has switched on one of the apps in it (Settings → Social &
 emails → Videos from apps).
 
-- **Files.** `render/studio` holds the outer page, the bridge between it and
-  the apps, the picture maker and the sound machines that take a picture. The
-  visualizers are the render service's own pages in `render/sources`;
-  `studio.json` says which name stands for which folder. The owner's private
-  artifact "Unwell studio" is made from the same files.
+- **Files.** The studio has a repository of its own, `timeads/unwell-studio`, and
+  is changed there. `render/studio` is a copy: `node render/studio-sync.mjs
+<that repository>` brings the current one over and writes which version it is
+  in `studio.json`. Nothing in `render/studio` is edited here, or the next copy
+  undoes it. Left out: the studio's own sign-in (`account/`) and its phone app
+  icon. A file the render service has too, byte for byte (mostly the museums'
+  pictures), isn't kept twice: `studio.json` says which folder of
+  `render/sources` it is served from.
+- **The render service keeps its own pages.** `render/sources` is what the
+  autopilot films, and the copy never writes to it, so a new studio can't change
+  a video that is already promised. Its engines and sounds are the ones from
+  29 Dec 2026; text on a picture, the built blocks and the club tracks are in
+  the studio only until a source is made from them.
 - **Serving.** `/w/<workspace>/studio/…` (`studio-files.ts`, the route beside
   it) serves plain paths to a short list of kinds of file, pages only to
   someone who may open the studio, under `STUDIO_POLICY`: its own files and
   Google's fonts, nobody else's code, no requests to anywhere.
 - **Sound machines on the Stage.** Picking Equations, Frequencies, Critically
   unwell or the Loom in the Stage's Sound panel brings that page's own controls
-  into the panel (`render/sources/unwell-archive/desk.js`). The page stays open
+  into the panel (`archive/desk.js`). The page stays open
   behind it and does all the work: `PLANS` lists which of its parts come over,
   and each control here only works the one there. Each page's `self.kept`
   hands over its settings as a few words, kept with a saved scene
   (`sound.tune`). `desk.test.mjs` fails if a page renames a part.
-- **Blocks and Flash** are visualizers of the studio's own, in `render/studio`:
-  they are not video sources, so the autopilot never films them. Both can also
-  be the Stage's picture.
+- **Blocks, Flash and Type** are visualizers of the studio's own: they are not
+  video sources, so the autopilot never films them. Blocks and Flash can also be
+  the Stage's picture.
+- **Text** (the Stage's Picture panel, "Add text"; `type/`) goes on top of
+  whatever picture is up. Like the effects below it is plain data on the stage, a
+  scene and a film's clip (`tx`, its moves `t`). Its typefaces are one packed file,
+  `type/fonts.json`, the only data file the studio's addresses serve.
 - **Redraw, Feedback and Glitch** (the Stage's Picture panel; `redraw.js`,
   `feedback.js`, `glitch.js`) sit over whatever picture is up. Each is plain
   data on the stage, a scene and a film's clip (`dx`, `fx`, `gx`), rebuilt field

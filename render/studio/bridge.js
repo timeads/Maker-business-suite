@@ -4,6 +4,8 @@
 (() => {
   let hub; try { hub = parent !== self && parent.hub; } catch (e) {}
   const me = document.currentScript.dataset.app; if (!hub || !me) return;
+  /* the studio's own look, over each instrument's (studio/skins.css) */
+  document.documentElement.dataset.app = me; if (/^(equations|frequencies|critical|loom|visuals)$/.test(me)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('studio/skins.css', document.currentScript.src).href; document.head.append(l); }
   let off = false, hush = false, slow = false, level = 1; const real = {};
 
   /* the sound: every context plays through one gain, so switching fades instead of clicking */

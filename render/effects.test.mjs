@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { studioPath } from "./studio-sync.mjs";
 
-const here = join(dirname(fileURLToPath(import.meta.url)), "sources/unwell-archive");
 const page = {};
-new Function("self", readFileSync(join(here, "feedback.js"), "utf8"))(page);
+new Function("self", readFileSync(studioPath("archive/feedback.js"), "utf8"))(page);
 for (const name of ["glitch", "redraw", "take"]) {
-  new Function("self", "Feedback", readFileSync(join(here, `${name}.js`), "utf8"))(
+  new Function("self", "Feedback", readFileSync(studioPath(`archive/${name}.js`), "utf8"))(
     page,
     page.Feedback,
   );

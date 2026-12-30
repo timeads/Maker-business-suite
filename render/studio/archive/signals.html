@@ -6,6 +6,7 @@
 try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="signals"><\/script>'); } catch (e) {}</script>
 <link rel="stylesheet" href="look.css">
 <style>:root{--bg:#ff6a2b;--ink:#1a0803}#pads button{flex:1 0 auto;font-weight:700}#about{margin:0;padding:8px 14px 0;font-weight:500}</style>
+<link rel="stylesheet" href="../studio/refine.css">
 </head><body>
 <main id="stage"><canvas id="cv" aria-label="The sound as it plays: low notes on the left, high on the right, newest at the bottom."></canvas>
 <section id="gate"><h1>Unwell signals</h1><p id="gp">Beats, tunes, weather and machines that write themselves. Pick a kind, turn the knobs, drop in effects.</p><div id="gb"><button id="go" class="hot">Play</button></div></section>
@@ -13,8 +14,9 @@ try { if (parent !== self && parent.hub) document.write('<script src="../bridge.
 <div id="bar"><div id="shelf" class="tabs" role="group" aria-label="Shelf of sounds"></div><div id="kinds" class="row" role="group" aria-label="Kind of sound"></div><p id="about"></p>
 <div class="row" id="pads" role="group" aria-label="Effects"></div>
 <div class="knobs" id="more"></div>
-<div class="row"><button id="stop">Pause</button><button id="new">Write a new one</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide controls</button></div></div>
-<script src="signals.js"></script><script src="player.js"></script>
+<div class="row"><button id="stop">Pause</button><button id="new">Write a new one</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide</button></div></div>
+<script src="signals.js"></script><script src="club.js"></script><script src="player.js"></script>
+<script src="../studio/icons.js"></script><script src="../studio/refine.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), { STYLES, FX, SHELVES } = Signals, hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), START = { speed: 50, density: 70, drive: 30, dirt: 30, space: 25, tone: 80 };
@@ -47,6 +49,7 @@ let due = 0; const loop = ms => {
   if (mode === 1) { tint.width = w; tint.height = h; const t = tint.getContext('2d'); t.imageSmoothingEnabled = false; t.drawImage(paper, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; lay(t, w, h, pic.on); g.drawImage(tint, 0, 0); } else if (mode !== 2) g.drawImage(paper, 0, 0, w, h);
 };
 requestAnimationFrame(loop); face(); document.addEventListener('visibilitychange', () => { if (!P.ac) return; if (document.hidden) { P._on = P.ac.state === 'running'; rec.stop(); P.ac.suspend(); } else if ($('gate').hidden) P.ac.resume(); });
+Refine.dock({ title: 'Signals', sections: [['Kind', ['shelf', 'kinds', 'about']], ['Drop in', ['pads']], ['Adjustments', ['more']]], foot: ['rec', 'stop', 'hide'], at: START }); $('bar').querySelector('.rs .rx').append($('new'));
 self.signals = P;
 }
 </script></body></html>

@@ -26,6 +26,7 @@ self.Dyes = (() => {
     scenes: { names: ['Darks', 'Middle', 'Lights', 'Accent'], five: ([g, a, i, b]) => [g, a, b, mix(a, b, .5), i], from: ([g, a, b, , i]) => { const [d, l] = dark(g, i); return [d, a, l, b]; } },
     inks: { names: ['Paper', 'First ink', 'Second ink', 'Dark ink'], five: ([g, a, b, i]) => [g, a, b, mix(a, b, .5), i], from: ([g, a, b, , i]) => [g, a, b, i] },
     loud: { names: six, five: ([g, a, i, b, c]) => [g, a, b, c, i], from: ([g, a, b, c, i]) => [g, a, i, b, c, mix(b, i, .5)] },
+    type: { names: ['Background', 'Letters', 'Color 2', 'Color 3', 'Color 4', 'Color 5'], five: ([g, i, a, b, c]) => [g, a, b, c, i], from: ([g, a, b, c, i]) => [g, i, a, b, c, mix(b, i, .5)] },
     cloth: { names: six, five: ([g, a, c, i, b]) => [g, a, b, c, i], from: ([g, a, b, c, i]) => [g, a, c, i, b, mix(b, i, .5)] },
   };
   const write = (kind, slots) => `own:${kind}:${slots.map(c => c.slice(1)).join('.')}`;

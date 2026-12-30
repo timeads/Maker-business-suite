@@ -13,7 +13,12 @@ describe("the studio's files", () => {
     expect(found("index.html")).toBe("render/studio/index.html");
     expect(found("loom/index.html")).toBe("render/studio/loom/index.html");
     expect(found("loom/dsp.js")).toBe("render/sources/mega-binaural-loom/dsp.js");
-    expect(found("archive/stage.html")).toBe("render/sources/unwell-archive/stage.html");
+    expect(found("archive/stage.html")).toBe("render/studio/archive/stage.html");
+    expect(found("archive/pictures/animal2-00.webp")).toBe(
+      "render/sources/unwell-archive/pictures/animal2-00.webp",
+    );
+    expect(studioFile(["type", "fonts.json"])?.type).toMatch(/^application\/json/);
+    expect(found("type/fonts.json")).toBe("render/studio/type/fonts.json");
     expect(studioFile(["archive", "pictures", "eye-00.webp"])?.picture).toBe(true);
   });
 
@@ -24,6 +29,8 @@ describe("the studio's files", () => {
       "archive/../../../.env.html",
       "archive/source.json",
       "studio.json",
+      "archive/fonts.json",
+      "account/account.js",
       "archive/.hidden.js",
       "a/b/c/d/e.js",
       "constructor/x.js",
@@ -38,7 +45,9 @@ describe("the studio's files", () => {
     const pages = ["index.html", "visuals/index.html", "loom/index.html"].concat(
       readdirSync("render/studio/apps").flatMap((f) => (f.endsWith(".html") ? [`apps/${f}`] : [])),
       ["index", "stage", "signals"].map((p) => `archive/${p}.html`),
-      ["blooms", "systems", "words", "scenes", "blocks", "flash"].map((p) => `${p}/index.html`),
+      ["blooms", "systems", "words", "scenes", "blocks", "flash", "type"].map(
+        (p) => `${p}/index.html`,
+      ),
     );
     for (const page of pages) {
       const html = readFileSync(found(page)!, "utf8");
