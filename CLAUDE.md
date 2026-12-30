@@ -1319,7 +1319,9 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   for logins with `video.list`, asked for only with `TIKTOK_VIDEO_STATS=true`.
   Keep `tests/db/social-learner.test.ts` and `reel/learn.test.ts` passing.
   The studio (docs/social-studio.md; Social → Studio, only with one of its
-  apps on): `render/studio` plus `render/sources`, served by
+  apps on): `render/studio`, a copy of `timeads/unwell-studio` that is never
+  edited here (`node render/studio-sync.mjs <that repository>` brings the
+  current one over, and never touches `render/sources`), served by
   `/w/<slug>/studio/…` (`studio-files.ts`: listed kinds of file only, under
   `STUDIO_POLICY`, no outside scripts). A recording goes to Assets only on a
   person's "Send to Assets", through `startUpload` / `finishUpload`. The

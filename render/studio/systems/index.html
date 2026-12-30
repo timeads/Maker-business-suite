@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Unwell systems</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* inside the studio, its bridge has to be in place before anything else runs; on its own there is none */
+try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="systems"><\/script>'); } catch (e) {}</script>
+<link rel="stylesheet" href="../archive/look.css">
+<link rel="stylesheet" href="../studio/refine.css">
+</head><body>
+<main id="stage"><canvas id="cv" aria-label="A moving geometric pattern that follows the sound. Tap to change it."></canvas>
+<section id="gate" hidden><h1>Unwell systems</h1><p id="gp">Patterns that follow rules, moved by sound. Pick a system, then change its rules.</p><div id="gb"><button id="go" class="hot">Play its own music</button></div></section>
+<p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
+<div id="bar" hidden><div id="looks" class="tabs" role="group" aria-label="System"></div>
+<div class="row"><span id="picks" class="row"></span><label><span>Listen to</span><select id="from" aria-label="Listen to"></select></label><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label><button id="snd" aria-controls="sound">Sound</button>
+<div id="colr"><label><span>Color</span><select id="pal" aria-label="Color"></select></label></div>
+<label><span>Frame</span><select id="frame" aria-label="Shape of the picture"><option value="fill">Fills the screen</option><option value="tall">Tall, 9:16</option><option value="square">Square</option></select></label>
+<button id="new">Shuffle</button><button id="auto" aria-pressed="false">Change by itself</button><button id="adj" aria-expanded="false" aria-controls="more">Adjust</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide</button></div>
+<div id="sound" class="sound" hidden></div><div id="more" class="knobs" hidden></div></div>
+<script src="../archive/ear.js"></script><script src="engine.js"></script><script src="../archive/signals.js"></script><script src="../archive/club.js"></script><script src="../archive/player.js"></script><script src="../archive/sound.js"></script>
+<script src="../studio/icons.js"></script><script src="../studio/refine.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), film = self.SYSTEMS_FILM, { PALETTES, SYSTEMS } = Systems, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SAMPLES = 4096;
+const L = new Float32Array(SAMPLES), R = new Float32Array(SAMPLES), slide = (to, x) => { const n = Math.min(x.length, SAMPLES); to.copyWithin(0, n); to.set(x.subarray(x.length - n), SAMPLES - n); };
+
+/* the letters have to be here before anything is written with them */
+const letters = () => Promise.all(['500 28px "Familjen Grotesk"', '600 34px "Familjen Grotesk"', '700 58px "Familjen Grotesk"'].map(async f => { if (!(await document.fonts.load(f)).length) throw Error('no letters: ' + f); }));
+
+if (film) {
+  /* ---------- a finished video, one frame at a time ---------- */
+  let a, s, n = 0; const pcm = [], sr = 44100, dt = 1 / film.fps;
+  self.filmStart = async () => {
+    const S = SYSTEMS[film.system], own = film[film.system]; if (!S || !PALETTES[film.palette] || Object.entries(own).some(([k, v]) => !(S.knobs[k] ? v >= 0 && v <= 1 : S.choices[k]?.of[v]))) throw Error('no such system');
+    await letters();
+    a = new Systems($('cv'), { seed: film.seed, keep: true }); a.resize(film.w, film.h); a.lift = film.lift; a.palette(film.palette); a.system(film.system, own); a.auto = true; s = Signals({ style: S.sounds[film.sound], seed: film.seed, rate: sr });
+  };
+  self.filmFrame = quality => {
+    const want = Math.round((n + 1) * dt * sr) - Math.round(n * dt * sr), [l, r] = s.next(want); pcm.push([l, r]); slide(L, l); slide(R, r); n++; a.hear(L, R, sr, dt); a.draw(); return $('cv').toDataURL('image/jpeg', quality);
+  };
+  self.filmSound = () => { const total = pcm.reduce((t, p) => t + p[0].length, 0), o = new Int16Array(total * 2); let i = 0; for (const [l, r] of pcm) for (let j = 0; j < l.length; j++) { o[i++] = clamp(l[j], -1, 1) * 32767; o[i++] = clamp(r[j], -1, 1) * 32767; } const u = new Uint8Array(o.buffer); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
+} else {
+  /* ---------- the live page ---------- */
+  const hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, small = Math.min(screen.width, screen.height) < 700, STYLES = Signals.STYLES;
+  const S = { system: 'glow', frame: 'fill', auto: !calm, react: calm ? 20 : 55, own: {} }; try { const o = JSON.parse(localStorage.getItem('unwell-systems')); if (o) for (const k in S) if (typeof o[k] === typeof S[k] && o[k]) S[k] = o[k]; } catch (e) {} if (!SYSTEMS[S.system]) S.system = 'glow';
+  /* what a person chose is kept for each system by itself */
+  const mine = () => (S.own[S.system] ||= { pal: SYSTEMS[S.system].palette }), keep = () => { try { localStorage.setItem('unwell-systems', JSON.stringify(S)); } catch (e) {} };
+  let a, sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
+  try { a = new Systems($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9) }); letters().catch(() => {}); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
+  if (a) {
+  const FRAMES = { tall: 9 / 16, square: 1 }; let q = 1, live = false, preview = Signals({ style: SYSTEMS[S.system].sounds[0], seed: 5 });
+
+  /* ---------- the sound: the same for every picture (sound.js) ---------- */
+  const rec = Recorder({ canvas: $('cv'), button: $('rec'), sound: () => snd.stream(), name: () => `unwell-systems-${S.system}`, say, hub }), snd = Sounds({ from: $('from'), file: $('file'), panel: $('sound'), hub, say, stop: () => rec.stop(), started, first: SYSTEMS[S.system].sounds[0] });
+  function started() { if (live) return; live = true; $('gate').hidden = true; $('bar').hidden = false; preview = null; size(); }
+  snd.gate($('go'), $('gb')); $('gate').hidden = false;
+
+  /* ---------- controls ---------- */
+  const option = (to, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; to.append(o); };
+  const face = () => { const p = PALETTES[mine().pal], s = document.documentElement.style; s.setProperty('--bg', p[0]); s.setProperty('--ink', p[5]); hub?.tint?.('systems', [p[0], p[5], p[0]]); for (const x of $('looks').children) x.setAttribute('aria-pressed', x.dataset.k === S.system); $('auto').setAttribute('aria-pressed', S.auto); $('pal').value = mine().pal; for (const x of $('picks').querySelectorAll('select')) x.value = a.choice[x.dataset.k]; for (const x of $('more').querySelectorAll('input')) x.value = x.dataset.k === 'react' ? S.react : a.knobs[x.dataset.k] * 100; };
+  /* the controls are made from the engine's own table */
+  const build = () => { const { choices, knobs } = SYSTEMS[S.system]; $('picks').innerHTML = $('more').innerHTML = ''; for (const k in choices) { const l = document.createElement('label'), t = document.createElement('span'), x = document.createElement('select'); t.textContent = choices[k].name; x.dataset.k = k; x.setAttribute('aria-label', choices[k].name); for (const v in choices[k].of) option(x, v, choices[k].of[v]); x.onchange = () => { a.set(k, x.value); mine()[k] = x.value; if (S.auto && k !== 'notes' && k !== 'panes') S.auto = a.auto = false; keep(); face(); }; l.append(t, x); $('picks').append(l); }
+    for (const [k, [t]] of [...Object.entries(knobs), ['react', ['Reaction']]]) { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.min = 0; i.max = 100; i.dataset.k = k; i.oninput = () => { if (k === 'react') { S.react = +i.value; a.react = S.react / 55; } else mine()[k] = a.knobs[k] = i.value / 100; keep(); }; l.append(t, i); $('more').append(l); } };
+  const go = (k, by) => { S.system = k; a.system(k, mine()); a.palette(mine().pal); build(); keep(); face(); if (!by) snd.fits(SYSTEMS[k].sounds[0]); };
+  for (const k in SYSTEMS) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = SYSTEMS[k].name; x.title = SYSTEMS[k].about; x.onclick = () => go(k); $('looks').append(x); }
+  for (const k in PALETTES) option($('pal'), k, k); $('pal').onchange = e => { mine().pal = e.target.value; a.palette(e.target.value); keep(); face(); };
+  $('frame').value = S.frame = FRAMES[S.frame] ? S.frame : 'fill'; $('frame').onchange = e => { rec.stop(); S.frame = e.target.value; keep(); q = 1; size(); };
+  $('auto').onclick = () => { S.auto = a.auto = !S.auto; keep(); face(); }; $('new').onclick = () => { a.shuffle(); Object.assign(mine(), a.choice, a.knobs); keep(); face(); }; $('adj').onclick = () => { const on = $('more').hidden; $('more').hidden = !on; $('adj').setAttribute('aria-expanded', on); };
+  a.auto = S.auto; a.react = S.react / 55;
+  const bare = on => { document.body.classList.toggle('bare', on); $('bar').hidden = on; $('show').hidden = !on; size(); (on ? $('show') : $('hide')).focus({ preventScroll: true }); if (on) setTimeout(() => $('show').style.opacity = .25, 1500); else $('show').style.opacity = 1; }; $('hide').onclick = () => bare(true); $('show').onclick = () => bare(false);
+  $('cv').onclick = () => { if (live) a.bump(); };
+  addEventListener('keydown', e => { if (!live || e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|BUTTON/.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); a.bump(); } else if (e.key === 'Escape' || e.key === 'h') bare(!$('bar').hidden); });
+
+  /* a tall or square picture keeps its own size whatever the window is, so a recording comes out ready to post */
+  function size() { if (rec.on) return; const r = $('stage').getBoundingClientRect(), cv = $('cv'); if (r.width < 4 || r.height < 4) return; const f = live && FRAMES[S.frame] || 0, w = f ? Math.min(r.width, r.height * f) : r.width, h = f ? w / f : r.height, k = f ? 1080 / w * q : Math.min(devicePixelRatio || 1, 2) * q, m = Math.min(1, Math.sqrt(2.6e6 / (w * h * k * k))); cv.style.width = w + 'px'; cv.style.height = h + 'px'; a.resize(Math.round(w * k * m / 2) * 2, Math.round(h * k * m / 2) * 2); a.lift = f && f < 1 ? .045 : 0; }
+  new ResizeObserver(size).observe($('stage')); size(); go(S.system, true);
+
+
+  let prev = 0, slow = .016, still = 0; const loop = ms => {
+    requestAnimationFrame(loop); const raw = (ms - prev) / 1000, dt = clamp(raw, .001, .05); prev = ms; if (raw < .4) slow += (raw - slow) * .03; snd.follow();
+    if (slow > .03 && live && !rec.on && q > .5) { q -= .1; size(); slow = .018; }
+    if (preview) { const [l, r] = preview.next(Math.round(dt * 44100)); slide(L, l); slide(R, r); a.hear(L, R, 44100, dt); }
+    else { a.hear(L, R, snd.read(L, R), dt); snd.watch(dt, a.ear.quiet); }
+    a.draw(); if (a.auto && a.changed === a.time) face();
+  };
+  requestAnimationFrame(loop);
+
+  self.systems = a;
+  }
+  /* the same panel as every tab (studio/refine.js) */
+  Refine.swatches($('pal'), k => PALETTES[k]); Refine.dock({ sections: [['System', ['looks']], ['Rules', ['picks']], ['Color', ['colr']], ['Adjustments', ['more']], ['Options', [], { switches: ['auto'] }], ['Sound', ['from', $('file').closest('label'), 'sound']], ['Output', ['frame']]], at: i => (i.dataset.k === 'react' ? 55 : SYSTEMS[S.system].knobs[i.dataset.k]?.[1] * 100) });
+}
+}
+</script></body></html>

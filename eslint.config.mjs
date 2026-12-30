@@ -28,8 +28,8 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     ".claude/worktrees/**",
     // Other people's libraries, kept as they came.
-    "render/studio/loom/lame.min.js",
-    "render/studio/apps/mp4-muxer.js",
+    // A copy of timeads/unwell-studio, which has checks of its own.
+    "render/studio/**",
   ]),
 ]);
 

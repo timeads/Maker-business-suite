@@ -5,8 +5,8 @@ import type { VideoSource } from "./reel/sources";
 /**
  * The studio (docs/social-studio.md): the live pages of the video sources
  * under one roof, where a person plays, records and sends a recording to
- * Assets. Its own files are in `render/studio`; the pages it shares with the
- * render service stay in `render/sources`, under the names in `studio.json`.
+ * Assets. `render/studio` is a copy of its own repository (`render/studio-sync.mjs`); what it shares with the
+ * render service is read from `render/sources`, under the names in `studio.json`.
  */
 export const STUDIO_NAME = studio.name;
 
@@ -15,6 +15,9 @@ export function hasStudio(on: readonly Pick<VideoSource, "id">[]): boolean {
   const inside = new Set<string>(Object.values(studio.folders));
   return on.some((source) => inside.has(source.id));
 }
+
+/** The typefaces of the Type tab, packed into one file. No other data file is ever served. */
+const TYPEFACES = "type/fonts.json";
 
 /** What the studio is made of; a file of any other kind is never served. */
 const TYPES: Record<string, string> = {
@@ -35,7 +38,8 @@ export function studioFile(
   if (segments.length === 0 || segments.length > 4) return null;
   if (!segments.every((part) => /^[A-Za-z0-9][\w-]*(\.[\w-]+)*$/.test(part))) return null;
   const ext = path.posix.extname(segments[segments.length - 1]);
-  const type = Object.hasOwn(TYPES, ext) ? TYPES[ext] : null;
+  const typefaces = segments.join("/") === TYPEFACES && "application/json; charset=utf-8";
+  const type = Object.hasOwn(TYPES, ext) ? TYPES[ext] : typefaces || null;
   if (!type) return null;
   const candidates = [path.posix.join("render/studio", ...segments)];
   const folders: Record<string, string> = studio.folders;

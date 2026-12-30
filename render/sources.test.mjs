@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkFilm, joinArgs, loadSources } from "./sources.mjs";
+import { studioPath } from "./studio-sync.mjs";
 
 const HOST = "files.example.co";
 const sources = loadSources();
@@ -16,13 +17,14 @@ const request = (more = {}) => ({
 });
 
 /** The sound machines as the stage knows them. */
-function guests(dir) {
+function guests() {
   const page = { Pictures: {} };
-  new Function("self", "Pictures", "matchMedia", readFileSync(join(dir, "guests.js"), "utf8"))(
-    page,
-    page.Pictures,
-    () => ({ matches: false }),
-  );
+  new Function(
+    "self",
+    "Pictures",
+    "matchMedia",
+    readFileSync(studioPath("archive/guests.js"), "utf8"),
+  )(page, page.Pictures, () => ({ matches: false }));
   return page.Pictures.MACHINES;
 }
 
@@ -47,36 +49,30 @@ describe("the sources", () => {
   });
 
   it("have a stage whose files are all here, and that asks nobody else for anything", () => {
-    const dir = sources["unwell-archive"].dir;
-    const page = readFileSync(join(dir, "stage.html"), "utf8");
+    const page = readFileSync(studioPath("archive/stage.html"), "utf8");
     expect(page).not.toMatch(/(?:src|href)\s*=\s*["']?https?:|url\(["']?https?:|@import/i);
     const files = [...page.matchAll(/<(?:script src|link rel="stylesheet" href)="([\w./-]+)"/g)];
     expect(files.length).toBeGreaterThan(8);
-    for (const [, file] of files) {
-      if (file === "../bridge.js") continue;
-      // It is served at archive/stage.html, beside the studio's own pages.
-      const own = join(dir, "../../studio/archive", file);
-      expect(existsSync(join(dir, file)) || existsSync(own), file).toBe(true);
-    }
+    for (const [, file] of files)
+      expect(studioPath(posix.join("archive", file)), file).toBeTruthy();
   });
 
   it("starts the stage with scenes the engines and sounds really have", () => {
-    const dir = sources["unwell-archive"].dir;
-    const read = (file) => readFileSync(join(dir, file), "utf8");
+    const read = (file) => readFileSync(studioPath(file), "utf8");
     const holder = {};
-    new Function("self", read("scenes.js"))(holder);
+    new Function("self", read("archive/scenes.js"))(holder);
     const lead = { archive: "look", systems: "system", blooms: "shape" };
-    const machines = guests(dir);
+    const machines = guests();
     const engines = {
-      archive: read("archive.js"),
-      systems: read("../unwell-systems/engine.js"),
-      blooms: read("../unwell-blooms/engine.js"),
+      archive: read("archive/archive.js"),
+      systems: read("systems/engine.js"),
+      blooms: read("blooms/engine.js"),
     };
     expect(holder.SCENES.length).toBeGreaterThan(5);
     expect(new Set(holder.SCENES.map((s) => s.id)).size).toBe(holder.SCENES.length);
     for (const scene of holder.SCENES) {
       const sound = `${scene.sound.src.slice(4)}: {`;
-      expect(read("signals.js"), scene.id).toContain(sound);
+      expect(read("archive/signals.js"), scene.id).toContain(sound);
       expect(scene.pic, scene.id).toMatch(/^data:image\/jpeg;base64,[\w+/=]+$/);
       const machine = machines[scene.engine];
       if (machine) {
@@ -91,23 +87,27 @@ describe("the sources", () => {
   });
 
   it("borrows the four sound machines by names their own pages really have", () => {
-    const dir = sources["unwell-archive"].dir;
-    const stage = readFileSync(join(dir, "stage.html"), "utf8");
+    const stage = readFileSync(studioPath("archive/stage.html"), "utf8");
     const home = {};
     new Function("self", stage.match(/self\.STAGE_MACHINES = \{.*\};/)[0])(home);
-    const machines = guests(dir);
+    const machines = guests();
     expect(Object.keys(home.STAGE_MACHINES).sort()).toEqual(Object.keys(machines).sort());
     const page = Object.fromEntries(
       Object.entries(home.STAGE_MACHINES).map(([id, at]) => [
         id,
-        readFileSync(join(dir, at), "utf8"),
+        readFileSync(studioPath(posix.join("archive", at)), "utf8"),
       ]),
     );
-    for (const [id, text] of Object.entries(page)) {
+    for (const [id, whole] of Object.entries(page)) {
+      // Google's fonts are the one thing the studio may ask for (`STUDIO_POLICY`).
+      const text = whole.replace(/https:\/\/fonts\.(?:googleapis|gstatic)\.com/g, "");
       expect(text, id).toContain("self.guest=guest".replace("=", id === "loom" ? " = " : "="));
       expect(text, id).not.toMatch(/(?:src|href)\s*=\s*["']?https?:|url\(["']?https?:|@import/i);
       for (const [, file] of text.matchAll(/url\(([\w./-]+)\)/g))
-        expect(existsSync(join(dir, home.STAGE_MACHINES[id], "..", file)), file).toBe(true);
+        expect(
+          studioPath(posix.join("archive", home.STAGE_MACHINES[id], "..", file)),
+          file,
+        ).toBeTruthy();
     }
     const names = (id, key) =>
       Object.keys(machines[id].picks[key][1]).filter((name) => name !== "none");
@@ -130,7 +130,7 @@ describe("the sources", () => {
     for (const key of ["bx", "fin"])
       for (const name of names("loom", key)) expect(page.loom).toMatch(new RegExp(`\\b${name}: '`));
     const inks = { equations: 4, frequencies: 4, critical: 6, loom: 6 };
-    const styles = readFileSync(join(dir, "signals.js"), "utf8");
+    const styles = readFileSync(studioPath("archive/signals.js"), "utf8");
     for (const [id, machine] of Object.entries(machines)) {
       for (const colors of Object.values(machine.colors)) {
         expect(colors).toHaveLength(inks[id]);

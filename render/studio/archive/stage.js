@@ -100,7 +100,7 @@ function words(canvas, small, seed = roll()) {
 
 function scenes(canvas, small, seed = roll()) {
   const { MIXES, PLACES, PALETTES } = Scenes, { THEMES } = Archive, a = new Scenes(canvas, { seed }), START = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', seed: 7, auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 };
-  let hand = '', film = '', asked = 0, autoAt = 0; Scenes.at = '../unwell-scenes/'; Scenes.rest = true;
+  let hand = '', film = '', asked = 0, autoAt = 0; Scenes.at = '../scenes/'; Scenes.rest = true;
   return {
     name: 'Film scenes', dye: 'scenes', sets: PALETTES, canvas, ear: a.ear, credits: true, film: SCENE_CLIPS,
     fix(o) { const s = tidy(START, o); if (!MIXES[s.mix]) s.mix = 'all'; if (!PLACES[s.place]) s.place = 'any'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!Dyes.known(PALETTES, 'scenes', s.pal)) s.pal = 'Changing'; return s; },

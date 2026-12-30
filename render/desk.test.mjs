@@ -1,15 +1,13 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { studioPath } from "./studio-sync.mjs";
 
-const here = import.meta.dirname;
-const root = join(here, "../..");
-const read = (file) => readFileSync(join(root, file), "utf8");
+const read = (file) => readFileSync(studioPath(file), "utf8");
 const run = (code, back) => new Function("self", "document", `${code}\n;return ${back}`);
 
 /* enough of a page for a file that only adds its styles as it loads */
 const page = { createElement: () => ({}), head: { append() {} } };
-const Dyes = run(read("sources/unwell-archive/dyes.js"), "self.Dyes")({}, page);
+const Dyes = run(read("archive/dyes.js"), "self.Dyes")({}, page);
 const NEW = ["Persimmon", "Afterglow", "Glacier", "Rust", "Candy"];
 
 /* the sets an engine writes down, read off its own file */
@@ -20,24 +18,24 @@ function setsIn(file, name) {
   return new Function(`return ${text}`)();
 }
 const engines = {
-  archive: ["sources/unwell-archive/archive.js", "PALETTES"],
-  words: ["sources/unwell-words/engine.js", "PALETTES"],
-  systems: ["sources/unwell-systems/engine.js", "PALETTES"],
-  blooms: ["sources/unwell-blooms/engine.js", "PALETTES"],
-  scenes: ["sources/unwell-scenes/engine.js", "PALETTES"],
-  inks: ["sources/unwell-archive/guests.js", "INKS"],
-  loud: ["sources/unwell-archive/guests.js", "LOUD"],
-  cloth: ["sources/unwell-archive/guests.js", "CLOTH"],
+  archive: ["archive/archive.js", "PALETTES"],
+  words: ["words/engine.js", "PALETTES"],
+  systems: ["systems/engine.js", "PALETTES"],
+  blooms: ["blooms/engine.js", "PALETTES"],
+  scenes: ["scenes/engine.js", "PALETTES"],
+  inks: ["archive/guests.js", "INKS"],
+  loud: ["archive/guests.js", "LOUD"],
+  cloth: ["archive/guests.js", "CLOTH"],
 };
 
 describe("the stage's controls for a sound machine", () => {
   const pages = {
-    equations: "studio/apps/equations.html",
-    frequencies: "studio/apps/frequencies.html",
-    critical: "studio/apps/critical.html",
-    loom: "studio/loom/index.html",
+    equations: "apps/equations.html",
+    frequencies: "apps/frequencies.html",
+    critical: "apps/critical.html",
+    loom: "loom/index.html",
   };
-  const plans = run(read("sources/unwell-archive/desk.js"), "self.Desk.PLANS")({}, page);
+  const plans = run(read("archive/desk.js"), "self.Desk.PLANS")({}, page);
 
   it("has a plan for each of the four, and nothing else", () => {
     expect(Object.keys(plans).sort()).toEqual(Object.keys(pages).sort());

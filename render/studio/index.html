@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Unwell studio</title>
-<meta name="claude:search" content="A stage that puts sound, picture, saved scenes, redrawing as flow lines, hatching, halftone or letters, feedback trails, glitch effects and recording on one screen, then five sound machines, a picture maker and seven music visualizers, with tabs to switch between them: Unwell equations, Unwell frequencies, Critically unwell, a binaural beat loom, Unwell signals, Visuals, Unwell blocks, Unwell flash, Unwell blooms, Unwell archive, Unwell systems, Unwell words and Unwell scenes. Signals has fifty-four kinds of sound, from dance beats and slow beats to tunes, rain, trains and static, with knobs and effects. Blocks stacks film, cloth, or your own photos and videos, frame behind frame into isometric blocks, cities, stairs and towers that are cut open and turned by the sound. Flash throws bars and squares about over a broken television picture and never wipes it clean. Blooms, Archive and Systems listen to any sound machine, or a sound file: Blooms draws it as growing flowers and wave figures made of particles, Archive cuts up public domain museum pictures, or your own, into moving collages, prints, square dots and broken maps, and Systems sets shapes, equations and board rules moving, with controls for each. A person draws quilts, isometric blocks, rugs, weaves and op art, or imports an image, then sends it into any sound machine, where the music bends it. Recordings from every tab land in one list to replay and save. Generative music studio, audio visualizer, pattern generator.">
+<meta name="claude:search" content="A stage that puts sound, picture, saved scenes, your own words on top of any picture, redrawing as flow lines, hatching, halftone or letters, feedback trails, glitch effects and recording on one screen, then five sound machines, a picture maker and eight music visualizers, with tabs to switch between them: Unwell equations, Unwell frequencies, Critically unwell, a binaural beat loom, Unwell signals, Visuals, Unwell type, Unwell blocks, Unwell flash, Unwell blooms, Unwell archive, Unwell systems, Unwell words and Unwell scenes. Signals has fifty-four kinds of sound, from dance beats and slow beats to tunes, rain, trains and static, with knobs and effects. Type sets your own words with Type Lab's typefaces, layouts, styles and effects and moves every letter with the sound, one word at a time or all together, with a look for any single word. Blocks stacks film, cloth, or your own photos and videos, frame behind frame into isometric blocks, cities, stairs and towers that are cut open and turned by the sound, and builds towns, sheets and repeats of isometric shapes from small blocks: steps, arches, letter forms, terraces, curves and ramps. Flash throws bars and squares about over a broken television picture and never wipes it clean. Blooms, Archive and Systems listen to any sound machine, or a sound file: Blooms draws it as growing flowers and wave figures made of particles, Archive cuts up public domain museum pictures, or your own, into moving collages, prints, square dots and broken maps, and Systems sets shapes, equations and board rules moving, with controls for each. A person draws quilts, isometric blocks, rugs, weaves and op art, or imports an image, then sends it into any sound machine, where the music bends it. Recordings from every tab land in one list to replay and save. Generative music studio, audio visualizer, pattern generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&display=swap">
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#111112">
 <style>
 :root{color-scheme:dark;--bg:#1b1230;--ink:#ffcf1f;--on:#1b1230}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
@@ -40,10 +40,28 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidd
 @media(min-width:1400px){#tabs span{display:inline}#tabs i{display:none}}
 @media(max-width:799px){#look{inset:auto 0 0;width:auto;height:52%;border-left:0;border-top:2px solid var(--ink)}#right b{display:none}#right button{padding:0 7px;gap:3px}nav button{padding:0 clamp(4px,1.4vw,12px);font-size:clamp(12.5px,3.4vw,15px)}#tabs button{flex:1 0 auto}}
 @media(max-height:480px) and (max-width:999px) and (orientation:landscape){#look{inset:0 0 0 auto;width:300px;height:auto;border-top:0;border-left:2px solid var(--ink)}#right{flex-direction:column}#right button{padding:0 10px}body{flex-direction:row}nav,#tabs{flex-direction:column}#tabs span{display:none}#tabs i{display:inline}nav button{font-size:14px;padding:0 10px;text-align:left}#tabs{overflow:visible}nav{width:96px;overflow-y:auto}#tabs button{flex:1 0 44px}#ask{flex-direction:column;align-items:stretch;padding:8px}#ask p{flex:none;padding-bottom:6px}#ask button{white-space:normal}#ask button{margin:4px 0!important}}
+
+/* ---------- the studio's look: the same quiet dark panel as every tab (studio/refine.css) ---------- */
+@font-face{font-family:"Hanken Grotesk";font-weight:100 900;src:url(studio/hanken-grotesk-latin-wght-normal.woff2)}
+:root{--bg:#111112;--ink:#f3f3f4;--on:#111112;--p2:#19191b;--p4:#323237;--ln:#27272a;--ln2:#35353a;--mu:#a3a3a9;--di:#85858c}
+body{background:#0b0b0c;font:500 14.5px/1.35 "Hanken Grotesk","Segoe UI",Roboto,sans-serif}:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+nav{align-items:center;min-height:52px;padding:0 10px;border-bottom:1px solid var(--ln)}#tabs{align-items:center;gap:2px}
+#tabs button,#right button{min-height:36px;border-radius:10px;padding:0 11px;font-weight:560;font-size:14px;color:var(--mu);opacity:1;transition:background .15s,color .15s}#tabs button:hover,#right button:hover{color:var(--ink)}#tabs button[aria-selected=true]{background:var(--p4);color:#fff}
+#tabs button:is(#t-equations,#t-visuals){margin-left:15px;position:relative}#tabs button:is(#t-equations,#t-visuals)::before{content:"";position:absolute;left:-9px;top:9px;bottom:9px;width:1px;background:var(--ln2)}
+#right{gap:4px;padding-left:8px}#right button{border:1px solid var(--ln);background:var(--p2)}#right svg{width:17px;height:17px;stroke-width:1.75}#right canvas{border:0;border-radius:5px;width:20px;height:20px}#right button[aria-expanded=true]{background:var(--p4);color:#fff}#tn:not(:empty){font-size:12.5px;color:var(--di)}
+#ask p{font-size:14px}#ask button{border:1px solid var(--ln2);border-radius:10px;min-height:36px}#wait{color:var(--di)}
+#takes,#look{border-left:1px solid var(--ln)}#takes header,#look header{min-height:56px;padding:0 10px 0 20px}#takes header button,#look header button{color:var(--di)}h2{font-size:17px;font-weight:680}
+#look>div{padding:0 20px 20px}#look p,#none,#note{color:var(--mu);font-weight:450}#none{padding:0 20px}#look label.b,#look .b,#modes button{border:1px solid var(--ln);border-radius:12px;background:var(--p2);color:var(--mu);font-weight:560;min-height:42px}#look .hot{background:var(--ink);border-color:var(--ink);color:#111}#modes{gap:8px}#modes button{margin:0!important}#modes button[aria-pressed=true]{background:var(--p4);border-color:var(--p4);color:#fff}
+.sl{color:var(--mu)}input[type=range]{height:36px}input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:#2a2a2d}input[type=range]::-webkit-slider-thumb{width:20px;height:20px;border:0;background:#f1f1f2;margin-top:-7.5px;box-shadow:0 0 10px #ffffff3d,0 1px 3px #000}input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:#2a2a2d}input[type=range]::-moz-range-thumb{border:0;background:#f1f1f2}
+.ck{color:var(--mu)}.ck input{width:20px;height:20px;border:1px solid var(--ln2);border-radius:6px;background:var(--p2)}.ck input:checked{box-shadow:inset 0 0 0 4px var(--p2)}#look h3{font-size:12.5px;letter-spacing:.075em;text-transform:uppercase;font-weight:720;margin:20px 0 10px}#pics button{border-radius:10px;overflow:hidden}
+#list{padding:0 20px 20px}#list li{border-top:1px solid var(--ln);padding:16px 0 18px}#list video{border-radius:12px}#list p{color:var(--mu);font-weight:450}#list button{border:1px solid var(--ln);border-radius:12px;background:var(--p2);color:var(--mu);font-weight:560;min-height:42px}#list .sv{border-color:var(--ink)}#note{border-top:1px solid var(--ln);padding:12px 20px 16px;font-size:13.5px}
+@media(max-width:799px){nav{padding:0 6px;min-height:50px}#tabs button{flex:none;font-size:14px;padding:0 11px}#look{border-left:0;border-top:1px solid var(--ln);border-radius:16px 16px 0 0}#right button{padding:0 9px;min-height:36px}}
+@media(max-height:480px) and (max-width:999px) and (orientation:landscape){nav{padding:4px;border-bottom:0;border-right:1px solid var(--ln);align-items:stretch}#tabs{align-items:stretch}#tabs button{flex:none;min-height:38px}#tabs button:is(#t-equations,#t-visuals){margin:10px 0 0}#tabs button:is(#t-equations,#t-visuals)::before{display:none}}
+#mine{position:absolute;inset:0 0 0 auto;width:min(420px,100%);display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--ln);z-index:2;clip-path:inset(0)}#mine header{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 10px 0 20px}#mine header button{color:var(--di)}#mine>div{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 20px}#mine p{margin:0 0 16px;color:var(--mu);font-weight:450;text-wrap:pretty}#mine label{display:block;margin-bottom:6px;font-weight:560}#mine input{display:block;width:100%;min-height:44px;padding:0 14px;margin-bottom:12px;border:1px solid var(--ln2);border-radius:12px;background:var(--p2);color:var(--ink);font:500 16px/1.3 inherit;font-family:inherit}#code{letter-spacing:.2em}#mine .b{display:block;width:100%;min-height:44px;margin-bottom:10px;border:1px solid var(--ln);border-radius:12px;background:var(--p2);color:var(--mu);font-weight:560}#mine .hot{background:var(--ink);border-color:var(--ink);color:#111}#mine .b:disabled{opacity:.6;cursor:default}#mine #msay{margin:6px 0 0;color:var(--ink)}#mine #who{color:var(--ink);font-weight:560}#me.in svg{color:#7fd6a4}
 </style></head><body>
 <nav id="nav"><div id="tabs" role="tablist" aria-label="Sound machines"></div>
 <div id="ask" role="alertdialog" aria-labelledby="askt" hidden><p id="askt"></p><button id="stop">Stop and switch</button><button id="stay">Keep recording</button></div>
-<div id="right"><button id="pk" aria-expanded="false" aria-controls="look" aria-label="Picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg><canvas width="48" height="48" hidden></canvas><b>Picture</b></button><button id="tk" aria-expanded="false" aria-controls="takes" aria-label="Takes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM10 8.5v7l6-3.5z"/></svg><b>Takes</b><span id="tn"></span></button></div></nav>
+<div id="right"><button id="me" aria-expanded="false" aria-controls="mine" aria-label="Your account" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.2 3.8-6.5 8-6.5s7.4 2.3 8 6.5"/></svg><b>Sign in</b></button><button id="pk" aria-expanded="false" aria-controls="look" aria-label="Picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg><canvas width="48" height="48" hidden></canvas><b>Picture</b></button><button id="tk" aria-expanded="false" aria-controls="takes" aria-label="Takes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM10 8.5v7l6-3.5z"/></svg><b>Takes</b><span id="tn"></span></button></div></nav>
 <main id="stage"><p id="wait">Opening…</p>
 <section id="look" aria-labelledby="lh" hidden><header><h2 id="lh"></h2><button id="lx">Close</button></header><div><p id="lp"></p>
 <div class="two"><label class="b">Import an image<input type="file" id="lf" accept="image/*"></label><button class="b hot" id="lm">Make a picture</button></div>
@@ -51,13 +69,18 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidd
 <div class="sl"><label for="l-amt">Strength</label><input type="range" id="l-amt" min="0" max="100"></div><div class="sl"><label for="l-rep">Repeats</label><input type="range" id="l-rep" min="1" max="8" step="0.25"></div><div class="sl"><label for="l-mov">Movement</label><input type="range" id="l-mov" min="0" max="100"></div>
 <label class="ck"><input type="checkbox" id="l-col">Use the picture’s colors</label><button class="b" id="lr">Remove the picture</button></div>
 <h3 id="ls">Your saved pictures</h3><div id="pics"></div></div></section>
+<section id="mine" aria-labelledby="mh" hidden><header><h2 id="mh">Your account</h2><button id="mx">Close</button></header><div>
+<form id="m1"><p>Sign in and your scenes, films, pictures and Loom pieces follow you between your phone and your computer.</p><label for="mail">Email</label><input id="mail" type="email" autocomplete="email" required maxlength="200"><button class="b hot">Email me a code</button></form>
+<form id="m2" hidden><p id="m2p"></p><label for="code">Code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" required maxlength="12"><button class="b hot">Sign in</button><button type="button" class="b" id="m0">Use another address</button></form>
+<div id="m3" hidden><p id="who"></p><p>Scenes, films, pictures and Loom pieces are kept with your account. Takes, photos and added typefaces stay on this device.</p><button class="b" id="out">Sign out</button></div>
+<p id="msay" role="status"></p></div></section>
 <section id="takes" aria-label="Takes" hidden><header><h2>Takes</h2><button id="shut">Close</button></header>
 <p id="none">Record in any tab and it lands here, ready to replay and save.</p><ul id="list"></ul><p id="note" role="status"></p></section></main>
 <script src="film.js"></script><script src="visuals/engine.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-/* bg, ink and on come from each app, so the bar reads as part of whichever one is open */
+/* `c` was each app's own colors for the bar, before the whole studio took one look */
 const APPS = [
   { id: 'stage', a: 'Unwell ', b: 'Stage', src: 'archive/stage.html', file: 'unwell-stage', c: ['#0b0a16', '#f4f1ff', '#0b0a16'], ears: 1, bare: d => d.body.classList.contains('bare') },
   { id: 'equations', a: 'Unwell ', b: 'Equations', src: 'apps/equations.html', file: 'unwell-equations', c: ['#1b1230', '#ffcf1f', '#1b1230'], bare: d => d.getElementById('back') && !d.getElementById('back').hidden },
@@ -66,6 +89,7 @@ const APPS = [
   { id: 'loom', a: 'Binaural ', b: 'Loom', src: 'loom/index.html', file: 'binaural-loom', c: ['#5a1026', '#fff0ea', '#3a0716'], bare: d => d.body.classList.contains('full') },
   { id: 'signals', a: 'Unwell ', b: 'Signals', src: 'archive/signals.html', file: 'unwell-signals', c: ['#ff6a2b', '#1a0803', '#ff6a2b'], light: 1, bare: d => d.body.classList.contains('bare') },
   { id: 'visuals', a: '', b: 'Visuals', src: 'visuals/index.html', file: 'unwell-visuals', c: ['#ffffff', '#141414', '#ffffff'], light: 1, pics: 1 },
+  { id: 'type', a: 'Unwell ', b: 'Type', src: 'type/index.html', file: 'unwell-type', c: ['#ec3b2a', '#f4efe6', '#ec3b2a'], ears: 1, bare: d => d.body.classList.contains('bare') },
   { id: 'blocks', a: 'Unwell ', b: 'Blocks', src: 'blocks/index.html', file: 'unwell-blocks', c: ['#a4a9ac', '#25282b', '#a4a9ac'], light: 1, ears: 1, bare: d => d.body.classList.contains('bare') },
   { id: 'flash', a: 'Unwell ', b: 'Flash', src: 'flash/index.html', file: 'unwell-flash', c: ['#000000', '#ffffff', '#000000'], ears: 1, bare: d => d.body.classList.contains('bare') },
   { id: 'blooms', a: 'Unwell ', b: 'Blooms', src: 'blooms/index.html', file: 'unwell-blooms', c: ['#050807', '#d9fff4', '#050807'], ears: 1, bare: d => d.body.classList.contains('bare') },
@@ -81,11 +105,14 @@ $('tabs').innerHTML = APPS.map(a => `<button role="tab" id="t-${a.id}" data-id="
 /* inside the suite, the page around this one takes a film straight into its library, and saving is an ordinary download */
 let host = null; try { host = parent !== self && parent.studioHost || null; } catch (e) {}
 const disk = { save: async ({ filename, data }) => { const a = document.createElement('a'), u = URL.createObjectURL(data); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
-const use = n => { if (host) return Promise.resolve(n === 'downloads' ? disk : host.use?.(n) || null); try { return Promise.resolve(self.claude?.use ? self.claude.use(n) : null); } catch (e) { return Promise.reject(e); } }; let dlp; const dl = () => dlp ||= use('downloads');
+/* a site of its own has accounts of its own (account/account.js). `use` waits for it, and it waits for someone to sign in */
+const mine = !host && !self.claude?.use && /^https?:$/.test(location.protocol) ? (async () => { for (const src of ['account/supabase.js', 'account/account.js']) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no }))); return Account(); })() : null;
+const use = n => { if (host) return Promise.resolve(n === 'downloads' ? disk : host.use?.(n) || null); /* on a site of its own, saving is an ordinary download too */
+  try { return Promise.resolve(self.claude?.use ? self.claude.use(n) : n === 'downloads' ? disk : mine && (n === 'db' || n === 'user') ? mine.then(a => a[n]) : null); } catch (e) { return Promise.reject(e); } }; let dlp; const dl = () => dlp ||= use('downloads');
 
 /* ---------- switching ---------- */
 const bring = a => { if (a.f) return; const f = a.f = document.createElement('iframe'); f.title = full(a); f.allow = 'autoplay; fullscreen; screen-wake-lock; clipboard-write'; f.src = a.src; f.inert = true; $('stage').prepend(f); };
-const paint = a => { const s = document.documentElement.style; ['--bg', '--ink', '--on'].forEach((k, i) => s.setProperty(k, a.c[i])); s.colorScheme = a.id === 'frequencies' || a.light ? 'light' : 'dark'; };
+const paint = () => {};
 /* Blooms and Archive draw another tab's sound, so that tab keeps playing behind it. `ear` is the one it hears */
 let ear = null; const loud = on => { cur?.api?.sound(on); if (cur?.ears) ear?.api?.sound(on); };
 function open(id, quick) {
@@ -129,25 +156,40 @@ async function send(t, b) {
   const now = $('list').querySelector(`[data-id="${t.id}"] .as`); if (now) { now.disabled = !!t.sent; now.textContent = t.sent ? 'In Assets' : 'Send to Assets'; } $('note').textContent = r.error || 'It’s in Assets, ready for a post.';
 }
 const drop = x => { if (x.url) URL.revokeObjectURL(x.url); store('readwrite', s => s.delete(x.id)).catch(() => {}); };
+/* on a phone, straight to another app: Maker Business Suite, Instagram, a message. Inside Claude a page may not */
+const called = t => `${by(t.app).file}-${stamp(t.id)}.${t.blob.type.includes('mp4') ? 'mp4' : 'webm'}`, parcel = t => { if (host || self.claude?.use || !navigator.canShare) return null; try { const f = new File([t.blob], called(t), { type: t.blob.type.split(';')[0] }); return navigator.canShare({ files: [f] }) ? f : null; } catch (e) { return null; } };
 function list() {
   $('tn').textContent = takes.length || ''; $('none').hidden = !!takes.length; $('note').textContent = takes.length ? (takes.some(t => t.loose) ? 'This browser won’t hold takes after you close the page, so save the ones you want.' : `The last ${MOST} takes stay in this browser. Save the ones you want for good.`) : '';
   if ($('takes').hidden) return; const ul = $('list'); for (const li of [...ul.children]) if (!takes.some(t => t.id == li.dataset.id)) li.remove();
   takes.forEach((t, i) => { if (ul.querySelector(`[data-id="${t.id}"]`)) return; const li = document.createElement('li'), d = new Date(t.id); li.dataset.id = t.id; t.url ||= URL.createObjectURL(t.blob);
-    li.innerHTML = `<video controls playsinline preload="metadata" src="${t.url}#t=0.1"></video><p>${esc(full(by(t.app)))}, ${esc(d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}, ${Film.mb(t.blob.size)} MB${t.blob.size > Film.LIMIT ? ', over the 50 MB limit for Assets' : ''}</p>${sendRow(t)}<div><button class="sv">Save video</button><button class="rm">Delete</button></div>`; ul.insertBefore(li, ul.children[i] || null); });
+    li.innerHTML = `<video controls playsinline preload="metadata" src="${t.url}#t=0.1"></video><p>${esc(full(by(t.app)))}, ${esc(d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}, ${Film.mb(t.blob.size)} MB${t.blob.size > Film.LIMIT ? ', over the 50 MB limit for Assets' : ''}</p>${sendRow(t)}<div>${parcel(t) ? '<button class="sh">Share</button>' : ''}<button class="sv">Save video</button><button class="rm">Delete</button></div>`; ul.insertBefore(li, ul.children[i] || null); });
 }
 $('list').onclick = async e => {
   const li = e.target.closest('li'), t = li && takes.find(t => t.id == li.dataset.id), b = e.target; if (!t || b.tagName !== 'BUTTON') return;
   if (b.className === 'rm') { if (b.textContent === 'Delete') { b.textContent = 'Really delete'; setTimeout(() => b.textContent = 'Delete', 3000); return; } takes = takes.filter(x => x !== t); drop(t); list(); return; }
   if (b.className === 'as') return send(t, b);
-  b.textContent = 'Saving…'; const name = `${by(t.app).file}-${stamp(t.id)}.${t.blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+  if (b.className === 'sh') { try { await navigator.share({ files: [parcel(t)] }); } catch (x) { if (x.name !== 'AbortError') $('note').textContent = 'That didn’t open. Save the video and share it from your gallery.'; } return; }
+  b.textContent = 'Saving…'; const name = called(t);
   try { await (await dl()).save({ filename: name, data: t.blob }); b.textContent = 'Saved'; } catch (x) { b.textContent = 'Save video'; $('note').textContent = { declined: 'Not saved. It is still here.', too_large: 'That take is too big for this app. Open the page in a browser to save it.', rate_limited: 'One at a time. Wait a moment, then try again.' }[x && x.code] || 'This view can’t save files. Open the page in a browser, signed in to Claude.'; }
 };
-function drawer(on) { if (on) shelf(false); if ($('takes').hidden === !on) return; $('takes').hidden = !on; $('tk').setAttribute('aria-expanded', on); if (on) { list(); $('shut').focus(); } else { for (const v of $('list').querySelectorAll('video')) v.pause(); $('list').textContent = ''; for (const t of takes) if (t.url) { URL.revokeObjectURL(t.url); t.url = null; } loud(true); } }
+function drawer(on) { if (on) { shelf(false); meUp(false); } if ($('takes').hidden === !on) return; $('takes').hidden = !on; $('tk').setAttribute('aria-expanded', on); if (on) { list(); $('shut').focus(); } else { for (const v of $('list').querySelectorAll('video')) v.pause(); $('list').textContent = ''; for (const t of takes) if (t.url) { URL.revokeObjectURL(t.url); t.url = null; } loud(true); } }
 $('tk').onclick = () => drawer($('takes').hidden); $('shut').onclick = () => { drawer(false); $('tk').focus(); };
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('ask').hidden) $('stay').click(); else { drawer(false); shelf(false); } } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('ask').hidden) $('stay').click(); else { drawer(false); shelf(false); meUp(false); } } });
 /* a take and the live app never sound together */
 $('list').addEventListener('play', e => { for (const v of $('list').querySelectorAll('video')) if (v !== e.target) v.pause(); loud(false); }, true);
 $('list').addEventListener('pause', () => { if (![...$('list').querySelectorAll('video')].some(v => !v.paused)) loud(true); }, true);
+
+/* ---------- signing in, on a site of its own ---------- */
+function meUp(on) { if ($('mine').hidden === !on) return; if (on) { drawer(false); shelf(false); } $('mine').hidden = !on; $('me').setAttribute('aria-expanded', on); if (on) ($('m2').hidden ? $('m1').hidden ? $('mx') : $('mail') : $('code')).focus(); }
+mine?.then(a => {
+  const tell = t => { $('msay').textContent = t; }, busy = async (form, word, p) => { const b = form.querySelector('.hot'), was = b.textContent; b.textContent = word; b.disabled = true; tell(''); try { await p(); return true; } catch (e) { tell(e.message); return false; } finally { b.textContent = was; b.disabled = false; } }; let mail = '', step = 1, now = null;
+  const face = () => { const on = !!now?.email; $('m1').hidden = on || step !== 1; $('m2').hidden = on || step !== 2; $('m3').hidden = !on; $('me').querySelector('b').textContent = on ? 'Account' : 'Sign in'; $('me').classList.toggle('in', on && !now.trouble); if (on) $('who').textContent = `Signed in as ${now.email}.`; };
+  a.watch(s => { const was = now; now = s; if (s.email) step = 1; face(); if (was && s.email && !was.email) tell(''); else if (s.trouble) tell('Your account can’t be reached right now. Everything is still kept on this device, and is sent when it can be.'); else if (was?.trouble) tell(''); });
+  $('me').hidden = false; $('me').onclick = () => meUp($('mine').hidden); $('mx').onclick = () => { meUp(false); $('me').focus(); };
+  $('m1').onsubmit = async e => { e.preventDefault(); mail = $('mail').value.trim().toLowerCase(); if (await busy($('m1'), 'Sending…', () => a.ask(mail))) { step = 2; $('m2p').textContent = `A code is on its way to ${mail}. It can take a minute, and may land in spam.`; $('code').value = ''; face(); $('code').focus(); } };
+  $('m2').onsubmit = async e => { e.preventDefault(); if (await busy($('m2'), 'Signing in…', () => a.enter(mail, $('code').value.replace(/\s/g, '')))) $('mx').focus(); };
+  $('m0').onclick = () => { step = 1; tell(''); face(); $('mail').focus(); }; $('out').onclick = async () => { try { await a.leave(); tell('Signed out. What was here is still kept on this device.'); } catch (e) { tell(e.message); } };
+}, () => {});
 
 /* ---------- pictures: made in Visuals or imported, then handed to a sound app ---------- */
 const looks = {}, START = { mode: 0, amt: 90, rep: 1, mov: 45, col: true }, P = self.Pictures;
@@ -159,7 +201,7 @@ function badge() { const l = cur && looks[cur.id], c = $('pk').querySelector('ca
 const keepLook = id => { const l = looks[id]; store('readwrite', s => l ? s.put({ id, name: l.name, ia: l.ia, tile: l.tile, mode: l.mode, amt: l.amt, rep: l.rep, mov: l.mov, col: l.col, pal: l.pal, blob: l.blob }) : s.delete(id), 'looks').catch(() => {}); };
 async function recall() { try { for (const l of await store('readonly', s => s.getAll(), 'looks')) if (by(l.id) && !looks[l.id]) { const b = await createImageBitmap(l.blob), c = $s(b.width); c.getContext('2d').drawImage(b, 0, 0); looks[l.id] = { ...START, ...l, src: c }; apply(l.id); } } catch (e) {} }
 function hand(ids, o) { const src = flat(o.canvas), ia = o.canvas.width / o.canvas.height, r = o.recipe, pal = r && !(r.kind === 'photo' && r.set === 'As it is') ? r.pal : P.colours(o.canvas) || P.PALETTES.Bauhaus; for (const id of ids) { looks[id] = { ...START, ...(id === 'critical' ? { mode: 1 } : {}), ...(looks[id] || {}), src, ia, tile: !!o.tile, name: o.name, pal: [...pal] }; apply(id); } src.toBlob(b => { for (const id of ids) if (looks[id]?.src === src) { looks[id].blob = b; keepLook(id); } }, 'image/png'); }
-function shelf(on) { if ($('look').hidden === !on) return; if (on) drawer(false); $('look').hidden = !on; $('pk').setAttribute('aria-expanded', on); if (on) { shelfUp(); $('lx').focus(); } }
+function shelf(on) { if ($('look').hidden === !on) return; if (on) { drawer(false); meUp(false); } $('look').hidden = !on; $('pk').setAttribute('aria-expanded', on); if (on) { shelfUp(); $('lx').focus(); } }
 let shown = ''; function shelfUp() {
   const l = looks[cur.id]; $('lh').textContent = l ? l.name : 'Picture'; $('lp').textContent = l ? '' : `Put your own picture into ${full(cur)}. The music will move and bend it.`; $('lp').hidden = !!l; $('set').hidden = !l;
   if (l) { for (const b of $('modes').children) b.setAttribute('aria-pressed', +b.dataset.m === l.mode); $('l-amt').value = l.amt; $('l-rep').value = l.rep; $('l-mov').value = l.mov; $('l-col').checked = l.col; }
@@ -192,7 +234,7 @@ self.hub = {
   /* inside the suite: the workspace's brand, and a film onto a draft post */
   get brand() { return host?.brand || null; }, get draft() { return host?.draft ? (b, o) => host.draft(b, o) : null; },
   film: Film, take: add, look, go, library, photos, sendPicture: hand, texture: innerWidth > 900 ? 2048 : 1024, sounds: APPS.filter(a => !a.pics && !a.ears).map(a => ({ id: a.id, name: full(a), c: a.c })), kept: i => hot[i], snapshot: (i, f) => { snaps[i] = f; },
-  touched() { drawer(false); },
+  touched() { drawer(false); meUp(false); },
   /* for Blooms and Archive: which tab it hears, that tab's sound, and colors for the bar */
   get ear() { return ear?.id || null; }, earTap: () => ear?.api?.tap() || null,
   /* for the Stage: a sound machine's own page, so its controls can be worked from there, how loud it is, and its settings to keep with a scene */
