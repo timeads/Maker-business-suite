@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FormMessage } from "@/components/ui/form-message";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
-import type { KeyExpiry } from "@/lib/michaels/mapping";
+import { MICHAELS_API_KEYS_URL, keyWords } from "@/lib/michaels/key-words";
 import type { SyncHealthLevel } from "@/lib/michaels/health";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
@@ -38,36 +38,6 @@ const RUN_WORDS: Record<RunRow["status"], { label: string; tone: BadgeTone }> = 
   done: { label: "Done", tone: "good" },
   failed: { label: "Didn't finish", tone: "bad" },
 };
-
-function keyWords(key: KeyExpiry): { label: string; tone: BadgeTone; note: string } {
-  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-  if (key.level === "unknown" || key.daysToReplace === null) {
-    return {
-      label: "Age not known",
-      tone: "closed",
-      note: "Connect again to give the key's date.",
-    };
-  }
-  if (key.level === "expired") {
-    return {
-      label: "Run out",
-      tone: "bad",
-      note: `Michaels ended this key on ${key.expiresOn}. Connect again with a new one.`,
-    };
-  }
-  if (key.daysToReplace <= 0) {
-    return {
-      label: "Replace now",
-      tone: "bad",
-      note: `Past 60 days, when Michaels keys start misbehaving. Michaels ends it on ${key.expiresOn}.`,
-    };
-  }
-  return {
-    label: `Replace in ${days(key.daysToReplace)}`,
-    tone: key.level === "ok" ? "good" : key.level === "warn" ? "waiting" : "bad",
-    note: `Replace by ${key.replaceOn}. Michaels ends it on ${key.expiresOn}.`,
-  };
-}
 
 export default async function MichaelsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -124,7 +94,7 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
   const listings = counts.listings ?? null;
   const ordersIn = michaels.runs.find((run) => run.counts.orders_in)?.counts.orders_in ?? null;
   const healthWords = HEALTH[health.level];
-  const keyInfo = keyWords(key);
+  const keyInfo = keyWords(key, michaels.status === "needs_reconnect");
   const blocked = lastFinished?.send_blocked === "unmatched";
   const canLook =
     manager && entitlements.canWrite && settings.enabled && michaels.status === "active";
@@ -226,8 +196,20 @@ export default async function MichaelsPage({ params }: { params: Promise<{ slug:
 
       {michaels.status === "needs_reconnect" && (
         <FormMessage>
-          Michaels stopped accepting the saved API key. Make a new key and connect again under
-          Connections.
+          Michaels stopped accepting the saved API key. Make a new key on{" "}
+          <a
+            href={MICHAELS_API_KEYS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-link underline"
+          >
+            Michaels&apos; API keys page
+          </a>{" "}
+          and connect again under{" "}
+          <Link href={`/w/${tenant.slug}/connections`} className="text-link underline">
+            Connections
+          </Link>
+          .
         </FormMessage>
       )}
       {!settings.enabled && michaels.status === "active" && (

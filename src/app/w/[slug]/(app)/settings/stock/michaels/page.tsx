@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { localClock, zoneLabel } from "@/lib/bookings/slots";
+import { MICHAELS_API_KEYS_URL, keyWords } from "@/lib/michaels/key-words";
 import { createClient } from "@/lib/supabase/server";
 import { canManage } from "@/lib/tenants";
 import { loadMichaels } from "../../../stock/michaels/data";
@@ -32,6 +36,9 @@ export default async function MichaelsSettingsPage({
   };
   const liveFromLocal = local(settings.live_from);
   const ordersFromLocal = local(settings.orders_from);
+  const keyInfo = michaels.connected
+    ? keyWords(michaels.key, michaels.status === "needs_reconnect")
+    : null;
 
   return (
     <>
@@ -41,6 +48,33 @@ export default async function MichaelsSettingsPage({
         description="Whether we look at Michaels, what each look works out, and whether stock and prices are sent."
       />
       <WatchingBanner settings={settings} timeZone={tenant.timezone} />
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>Your API key</CardTitle>
+            {keyInfo && <Badge tone={keyInfo.tone}>{keyInfo.label}</Badge>}
+          </div>
+          <CardDescription>
+            {keyInfo
+              ? keyInfo.note
+              : "Make a key on Michaels' site, then paste it in under Connections."}{" "}
+            To swap it: make a new key on Michaels&apos; site, then paste it in under Connections
+            with the day you made it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <a href={MICHAELS_API_KEYS_URL} target="_blank" rel="noopener noreferrer">
+              Open your Michaels API keys
+            </a>
+          </Button>
+          {canManage(role) && (
+            <Button asChild variant="outline">
+              <Link href={`/w/${tenant.slug}/connections`}>Paste the new key in Connections</Link>
+            </Button>
+          )}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Settings</CardTitle>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { checkKey } from "../../michaels/api";
 import { MichaelsApiError, createMichaelsClient, isMichaelsEnv } from "../../michaels/client";
+import { MICHAELS_API_KEYS_URL } from "../../michaels/key-words";
 import { keyExpiry } from "../../michaels/mapping";
 import { ConnectError, type ConnectedAccount, type Fetch, type ProviderAdapter } from "../types";
 
@@ -91,7 +92,7 @@ export function createMichaelsAdapter(fetchImpl?: Fetch): ProviderAdapter {
       },
     ],
     accountLink: {
-      href: "https://www.michaels.com/developer-account/ApiKeys",
+      href: MICHAELS_API_KEYS_URL,
       label: "Open your Michaels API keys",
     },
     // Nothing of ours to configure: each workspace brings its own key.
