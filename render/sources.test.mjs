@@ -54,7 +54,9 @@ describe("the sources", () => {
     expect(files.length).toBeGreaterThan(8);
     for (const [, file] of files) {
       if (file === "../bridge.js") continue;
-      expect(existsSync(join(dir, file)), file).toBe(true);
+      // It is served at archive/stage.html, beside the studio's own pages.
+      const own = join(dir, "../../studio/archive", file);
+      expect(existsSync(join(dir, file)) || existsSync(own), file).toBe(true);
     }
   });
 

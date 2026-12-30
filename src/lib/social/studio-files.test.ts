@@ -38,7 +38,7 @@ describe("the studio's files", () => {
     const pages = ["index.html", "visuals/index.html", "loom/index.html"].concat(
       readdirSync("render/studio/apps").flatMap((f) => (f.endsWith(".html") ? [`apps/${f}`] : [])),
       ["index", "stage", "signals"].map((p) => `archive/${p}.html`),
-      ["blooms/index.html", "systems/index.html"],
+      ["blooms", "systems", "words", "scenes", "blocks", "flash"].map((p) => `${p}/index.html`),
     );
     for (const page of pages) {
       const html = readFileSync(found(page)!, "utf8");
