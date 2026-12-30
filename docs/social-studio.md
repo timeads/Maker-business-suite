@@ -21,6 +21,17 @@ emails → Videos from apps).
   and each control here only works the one there. Each page's `self.kept`
   hands over its settings as a few words, kept with a saved scene
   (`sound.tune`). `desk.test.mjs` fails if a page renames a part.
+- **Blocks and Flash** are visualizers of the studio's own, in `render/studio`:
+  they are not video sources, so the autopilot never films them. Both can also
+  be the Stage's picture.
+- **Redraw, Feedback and Glitch** (the Stage's Picture panel; `redraw.js`,
+  `feedback.js`, `glitch.js`) sit over whatever picture is up. Each is plain
+  data on the stage, a scene and a film's clip (`dx`, `fx`, `gx`), rebuilt field
+  by field by its own `fix`, and its changes are written into a take as moves
+  (`d`, `f`, `x`). `wires.js` is the panel for all three, where a sound is joined
+  to the knob it moves. The usual order is redraw, feedback, glitch; `where`
+  changes it. They hold no clock and no random numbers but their own, so a film
+  comes out the same every time, and what they draw goes through `Steady`.
 - **Colors.** Every engine writes its own sets down. A set a person makes on the
   Stage is a name that carries its colors (`own:<kind>:<hexes>`, `dyes.js`), so
   it works in every engine and inside a saved scene; it is never listed among an
