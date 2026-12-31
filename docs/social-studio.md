@@ -29,9 +29,9 @@ emails → Videos from apps).
   and each control here only works the one there. Each page's `self.kept`
   hands over its settings as a few words, kept with a saved scene
   (`sound.tune`). `desk.test.mjs` fails if a page renames a part.
-- **Blocks, Flash and Type** are visualizers of the studio's own: they are not
-  video sources, so the autopilot never films them. Blocks and Flash can also be
-  the Stage's picture.
+- **Blocks, Flash, Shaders and Type** are visualizers of the studio's own: they
+  are not video sources, so the autopilot never films them. Blocks, Flash and
+  Shaders can also be the Stage's picture.
 - **Text** (the Stage's Picture panel, "Add text"; `type/`) goes on top of
   whatever picture is up. Like the effects below it is plain data on the stage, a
   scene and a film's clip (`tx`, its moves `t`). Its typefaces are one packed file,

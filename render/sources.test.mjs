@@ -61,18 +61,24 @@ describe("the sources", () => {
     const read = (file) => readFileSync(studioPath(file), "utf8");
     const holder = {};
     new Function("self", read("archive/scenes.js"))(holder);
-    const lead = { archive: "look", systems: "system", blooms: "shape" };
+    const lead = { archive: "look", systems: "system", blooms: "shape", shaders: "piece" };
+    const signals = read("archive/signals.js");
+    const tracks = read("archive/club.js") + read("archive/nights.js");
     const machines = guests();
     const engines = {
       archive: read("archive/archive.js"),
       systems: read("systems/engine.js"),
       blooms: read("blooms/engine.js"),
+      shaders: read("shaders/engine.js"),
     };
     expect(holder.SCENES.length).toBeGreaterThan(5);
     expect(new Set(holder.SCENES.map((s) => s.id)).size).toBe(holder.SCENES.length);
     for (const scene of holder.SCENES) {
-      const sound = `${scene.sound.src.slice(4)}: {`;
-      expect(read("archive/signals.js"), scene.id).toContain(sound);
+      const sound = scene.sound.src.slice(4);
+      expect(
+        signals.includes(`${sound}: {`) || tracks.includes(`track('${sound}'`),
+        `${scene.id}, ${sound}`,
+      ).toBe(true);
       expect(scene.pic, scene.id).toMatch(/^data:image\/jpeg;base64,[\w+/=]+$/);
       const machine = machines[scene.engine];
       if (machine) {
@@ -82,7 +88,7 @@ describe("the sources", () => {
         continue;
       }
       expect(engines[scene.engine], scene.id).toContain(`${scene.picture[lead[scene.engine]]}:`);
-      expect(engines[scene.engine], scene.id).toContain(`${scene.picture.pal}: [`);
+      expect(engines[scene.engine], scene.id).toMatch(new RegExp(`${scene.picture.pal}'?: \\[`));
     }
   });
 
