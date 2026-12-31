@@ -196,7 +196,7 @@ const cv = $('cv'), gl = cv.getContext('webgl2', { alpha: false, antialias: fals
 const VS = `#version 300 es
 in vec2 p;out vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
 const FS = `#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D wav;uniform vec2 res,F,cen;uniform vec3 C[6];uniform int sa,sb,bx,fin;
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D wav;uniform vec2 res,F,cen;uniform vec3 C[6];uniform int bx,fin;
 uniform float t,rot,cyc,den,wt,warp,zoom,sym,edge,bm,fa,beat,pul,lev,al,brt;
 uniform sampler2D im;uniform float ion,imd,irp,imv;uniform vec2 icv;
 vec3 pic(vec2 u,vec2 d){vec2 q=(u-.5)*icv*irp*(1.-.07*imv*pul);q+=imv*(d+.09*vec2(sin(t*.13),cos(t*.17)))+.5;return texture(im,q).rgb;}
@@ -276,16 +276,40 @@ void main(){
  if(sym>1.5){float s=2.*PI/sym,a=atan(p.y,p.x);a=abs(mod(a,s)-s*.5);p=vec2(cos(a),sin(a))*length(p);}
  if(warp>.001)p+=warp*(.35+.35*lev)*vec2(sin(p.y*2.7+t*.6)+.5*sin(p.y*6.1-t*.4),cos(p.x*2.3-t*.5)+.5*cos(p.x*5.3+t*.7));
  float x,i,f,hard;int b;vec3 c,s;
- if(sa<12&&(sb<12||bm<=.003)){x=clamp(scene(sa,p),0.,1.);if(bm>.003){float y=clamp(scene(sb,p),0.,1.);x=bx==0?mix(x,y,bm):bx==1?mix(x,abs(x-y),bm):bx==2?mix(x,x*y,bm):(y<bm?y:x);}c=worn(x,s);i=s.x;f=s.y;hard=s.z;b=int(mod(i+1.,6.));}
- else{int n=sa<12?0:tiles(sa,p);x=sa<12?clamp(scene(sa,p),0.,1.):float(n)/5.;c=sa<12?worn(x,s):dyed(sa,p);
-  if(bm>.003){float y=sb<12?clamp(scene(sb,p),0.,1.):float(tiles(sb,p))/5.;vec3 e=sb<12?worn(y,s):dyed(sb,p);c=bx==0?mix(c,e,bm):bx==1?mix(c,abs(c-e),bm):bx==2?mix(c,c*e,bm):(y<bm?e:c);}
-  i=floor(x*5.+.5);f=.5;hard=.4;b=int(mod(i+1.,6.));}
+#if SA<12&&SB<12
+ x=clamp(scene(SA,p),0.,1.);
+#if SB>=0
+ {float y=clamp(scene(SB,p),0.,1.);x=bx==0?mix(x,y,bm):bx==1?mix(x,abs(x-y),bm):bx==2?mix(x,x*y,bm):(y<bm?y:x);}
+#endif
+ c=worn(x,s);i=s.x;f=s.y;hard=s.z;b=int(mod(i+1.,6.));
+#else
+#if SA<12
+ x=clamp(scene(SA,p),0.,1.);c=worn(x,s);
+#else
+ x=float(tiles(SA,p))/5.;c=dyed(SA,p);
+#endif
+#if SB>=0
+ {float y;vec3 e;
+#if SB<12
+ y=clamp(scene(SB,p),0.,1.);e=worn(y,s);
+#else
+ y=float(tiles(SB,p))/5.;e=dyed(SB,p);
+#endif
+ c=bx==0?mix(c,e,bm):bx==1?mix(c,abs(c-e),bm):bx==2?mix(c,c*e,bm):(y<bm?e:c);}
+#endif
+ i=floor(x*5.+.5);f=.5;hard=.4;b=int(mod(i+1.,6.));
+#endif
  if(ion>.001){vec2 w=p*min(res.x,res.y)/res*.5+.5;float n=mod(i+step(.5,f),6.);vec3 m=imd<.5?mix(c,pic(w,vec2(0.)),step(mod(n,2.),.5)):imd<1.5?pic(w,vec2(h(vec2(n,1.3)),h(vec2(n,2.7)))*1.4-.7)*mix(.72,1.12,n/5.):pic(w,vec2(x-.5,.5-x)*.35);c=mix(c,m,ion);}
  if(fin==1)c+=(h(floor(v*res*.75)+floor(t*3.))-.5)*.34*fa;
  if(fin==2){float n=min(res.x,res.y)/mix(130.,46.,fa);vec2 g=fract(turn(v*res,.42)/n)-.5;float r=.2+.42*f;c=mix(c,C[b],smoothstep(r+.06,r-.06,length(g))*.75*(1.-hard*edge));c*=1.-.28*fa*smoothstep(.34,.5,length(g));}
  if(fin==3){float d=length(lp*vec2(1.,1.12));c*=mix(1.16,.42,smoothstep(.12,.62,d));c*=.93+.14*sin(atan(lp.y,lp.x)*3.+d*16.);}
  if(fin==4){float e=max(abs(lp.x),abs(lp.y));c*=.9+.2*h(floor((v*res)/min(res.x,res.y)*mix(120.,34.,fa)));c=mix(c,C[0]*.6,smoothstep(.41,.47,e));}
  o=vec4(clamp(c,0.,1.),al);}`;
+/* A program with only the patterns it is going to draw. All of them at once is more than some graphics cards can take in: it brought Chrome's graphics down. */
+function only(a, b) {
+  const keep = (src, open, end, last, rest) => { const i = src.indexOf(open), j = src.indexOf(end, i), body = src.slice(i, j), cut = body.split(/\n(?= if\(m==\d)/), tail = cut.pop(), k = tail.indexOf('\n' + last), head = cut.shift(), parts = [...cut, tail.slice(0, k)]; return src.slice(0, i) + head + '\n' + parts.filter(p => { const c = p.slice(0, p.indexOf(')') + 1); return [a, b].some(m => c.includes('m==' + m + ')') || c.includes('m==' + m + '|')); }).join('\n') + ([a, b].includes(rest) ? tail.slice(k) : rest === 11 ? '\n return 0.;}\n' : '\n return 0;\n}\n') + src.slice(j); };
+  let s = keep(FS, 'float scene(int m', '/* ---- the tiles', ' float s=0.;for(int i=0;i<5', 11); s = keep(s, 'int tiles(int m', 'vec3 dyed(', ' q=vec2(q.x,q.y*.62', 25); return s.replace('precision highp float;', `precision highp float;\n#define SA ${a}\n#define SB ${b}\n`);
+}
 const TS = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D a,b;uniform float k,z;void main(){vec3 c=texture(a,v).rgb;if(k>.001)c=mix(c,texture(b,(v-.5)*z+.5).rgb,k);o=vec4(c,1.);}`;
 
@@ -300,14 +324,15 @@ let G, fb = [], wtx; const wbuf = new Uint8Array(256 * 4);
 function prog(fs) { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u }; }
 const tex2 = (w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t; };
 const target = (w, h) => { const t = tex2(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; }, drop = x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); };
-function ready() { IT = null; G = { s: prog(FS), t: prog(TS) }; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); wtx = tex2(256, 1); fb = []; }
+function ready() { IT = null; G = { of: new Map(), t: prog(TS) }; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); wtx = tex2(256, 1); fb = []; }
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), hex = c => '#' + c.map(v => round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
 const V = { t: 20, rot: 0, cyc: 0, pp: 0, bp: 0, lev: 0, beat: .5, F: [.4, .5], bhz: 6, rl: 0 };
 function paint(c, tg, w, h, al, still) {
-  const { p, u } = G.s, f = (k, x) => gl.uniform1f(u[k], x), i = (k, x) => gl.uniform1i(u[k], x);
+  const two = c.bm / 100 > .003, key = c.a + '|' + (two ? c.b : -1); if (!G.of.has(key)) { if (G.of.size > 40) { const [k, o] = G.of.entries().next().value; gl.deleteProgram(o.p); G.of.delete(k); } G.of.set(key, prog(only(c.a, two ? c.b : -1))); }
+  const { p, u } = G.of.get(key), f = (k, x) => gl.uniform1f(u[k], x), i = (k, x) => gl.uniform1i(u[k], x);
   gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, tg); gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wtx); i('wav', 0);
   gl.uniform2f(u.res, w, h); gl.uniform2f(u.F, ...(still ? [.4, .5] : V.F)); gl.uniform2f(u.cen, c.cx / 100, c.cy / 100); gl.uniform3fv(u.C, ((!still && IM && IM.pal) || c.pal).flatMap(x => typeof x === 'string' ? rgb(x) : x));
-  imBind(); i('im', 6); f('ion', still ? 0 : imOn()); f('imd', IM ? IM.mode : 0); f('irp', IM ? IM.rep : 1); f('imv', IM ? (calm ? .2 : 1) * IM.move : 0); gl.uniform2f(u.icv, ...imCover(w / h)); i('sa', c.a); i('sb', c.b); i('bx', Object.keys(BLEND).indexOf(c.bx)); i('fin', Object.keys(FIN).indexOf(c.fin));
+  imBind(); i('im', 6); f('ion', still ? 0 : imOn()); f('imd', IM ? IM.mode : 0); f('irp', IM ? IM.rep : 1); f('imv', IM ? (calm ? .2 : 1) * IM.move : 0); gl.uniform2f(u.icv, ...imCover(w / h)); i('bx', Object.keys(BLEND).indexOf(c.bx)); i('fin', Object.keys(FIN).indexOf(c.fin));
   const re = still ? 0 : c.react / 50; f('t', still ? 20 : V.t); f('rot', still ? 0 : V.rot); f('cyc', still ? 0 : V.cyc % 6); f('den', c.den / 100); f('wt', c.wt / 100); f('warp', c.warp / 100); f('zoom', c.zoom / 100); f('sym', c.sym); f('edge', c.edge / 100); f('bm', c.bm / 100); f('fa', c.fa / 100);
   f('beat', still ? .5 : V.beat); f('pul', still ? 0 : c.pulse / 100 * (.5 - .5 * cos(V.pp * TAU))); f('lev', V.lev * re); f('brt', still ? 0 : P.mix.breath / 100 * (.5 - .5 * cos(V.bp * TAU))); f('al', al);
   if (al < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
@@ -343,6 +368,10 @@ function snap(c, w, h, still) { // draw one picture off screen and hand back a c
   const x = target(w, h), px = new Uint8Array(w * h * 4); paint(c, x.f, w, h, 1, still); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); drop(x); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   const k = document.createElement('canvas'); k.width = w; k.height = h; const im = new ImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; k.getContext('2d').putImageData(im, 0, 0); return k; }
 const TH = new Map(); function thumb(c) { const k = JSON.stringify([c.a, c.b, c.bx, c.bm, c.sym, c.pal, c.den, c.wt, c.warp, c.zoom, c.edge, c.cx, c.cy, c.fin, c.fa]); if (!TH.has(k)) { if (TH.size > 260) TH.clear(); TH.set(k, gl && !gl.isContextLost() ? snap(c, 128, 80, true) : document.createElement('canvas')); } return TH.get(k); }
+
+/* the little pictures of every pattern: each needs a program of its own, so they are made one by one, between frames */
+const line = new Map(); let drip = 0; const soon = c => { const k = JSON.stringify([c.a, c.pal, c.den, c.bm]), got = line.get(k); if (got?.src) return `src="${got.src}"`; if (!got) line.set(k, { c }); if (!drip) drip = setTimeout(one, 60); return `data-th="${esc(k)}"`; };
+function one() { drip = 0; const l = [...line].filter(([, x]) => !x.src), [k, x] = l.find(([q]) => [...document.querySelectorAll('img[data-th]')].some(m => m.dataset.th === q)) || []; if (!x) { for (const [q, y] of line) if (!y.src) line.delete(q); return; } x.src = thumb(x.c).toDataURL(); for (const m of document.querySelectorAll('img[data-th]')) if (m.dataset.th === k) { m.src = x.src; delete m.dataset.th; } if (line.size > 260) line.clear(); drip = setTimeout(one, 40); }
 
 /* ============ the timeline ============ */
 const LC = [['#b51f45', '#ffc24a'], ['#1c5f94', '#fff0ea'], ['#3d1a8a', '#ffb8a0'], ['#0c6b66', '#ffe0a3'], ['#ff7d5c', '#3a0716'], ['#d9a21b', '#5a1026'], ['#6fb7e8', '#2a0510'], ['#7a2a6b', '#ffd4e0']], XC = [['#2a0510', '#6fb7e8'], ['#12304a', '#ffb8a0'], ['#33200a', '#ffc24a'], ['#143a30', '#ffe0d6']];
@@ -392,7 +421,7 @@ function laneTab() {
   if (l.type === 'tone') h += of(s, 'tone', CT.tone) + of(s, 'beat', CT.beat) + of(s, 'vol', CT.vol);
   if (l.type === 'tex') h += of(s, 'vol', CT.vol) + of(s, 'bright', CT.bright) + (['bowls', 'drone'].includes(l.kind) ? of(s, 'pitch', CT.pitch) : '');
   if (l.type === 'pic') {
-    const T4 = (k, extra = {}) => [['Weaves', i => !TILES(i)], ['Tiles', TILES]].map(([name, is]) => `<h3>${name}</h3><div class="grid">${SCENES.map((n, i) => !is(i) ? '' : `<button data-b="${bind({ f: redraw(() => { s[k] = i; if (k === 'b' && !s.bm) s.bm = 50; }) })}" aria-pressed="${s[k] === i}"><img alt="" src="${thumb(pic({ a: i, pal: s.pal, den: [45, 35, 40, 25, 45, 40, 30, 40, 45, 50, 40, 45][i] ?? 25, ...extra })).toDataURL()}">${n}</button>`).join('')}</div>`).join(''), P1 = k => of(s, k, spec(PV[k]));
+    const T4 = (k, extra = {}) => [['Weaves', i => !TILES(i)], ['Tiles', TILES]].map(([name, is]) => `<h3>${name}</h3><div class="grid">${SCENES.map((n, i) => !is(i) ? '' : `<button data-b="${bind({ f: redraw(() => { s[k] = i; if (k === 'b' && !s.bm) s.bm = 50; }) })}" aria-pressed="${s[k] === i}"><img alt="" ${soon(pic({ a: i, pal: s.pal, den: [45, 35, 40, 25, 45, 40, 30, 40, 45, 50, 40, 45][i] ?? 25, ...extra }))}>${n}</button>`).join('')}</div>`).join(''), P1 = k => of(s, k, spec(PV[k]));
     h += T4('a') + ['den', 'wt', 'spd'].map(P1).join('') + `<div class="pal">${PALS.map((p, i) => `<button data-b="${bind({ f: redraw(() => s.pal = [...p]) })}" aria-label="Colour set ${i + 1}" aria-pressed="${p.join() === s.pal.join()}">${p.map(c => `<i style="background:${c}"></i>`).join('')}</button>`).join('')}</div>`
       + `<div class="inks">${s.pal.map((c, i) => `<input type="color" value="${c}" data-k="${bind({ set: v => s.pal[i] = v })}" id="ink${i}" aria-label="Ink ${i + 1}">`).join('')}</div>${btn('Shuffle colours', redraw(() => s.pal = [...s.pal].sort(() => Math.random() - .5)))}`
       + ['cyc', 'edge'].map(P1).join('')
