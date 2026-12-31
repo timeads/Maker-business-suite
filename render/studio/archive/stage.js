@@ -12,7 +12,7 @@ const colors = (o, of) => ({ key: 'pal', name: 'Color', swatch: true, options: O
 const tidy = (start, o) => Object.fromEntries(Object.entries(start).map(([k, v]) => [k, o && typeof o[k] === typeof v && (typeof v !== 'number' || Number.isFinite(o[k])) ? o[k] : v]));
 
 function archive(canvas, small, seed = roll()) {
-  const { LOOKS, THEMES, PALETTES } = Archive, a = new Archive(canvas, { seed, size: small ? 640 : 900 }); let own = [], db = null, shown = '', asked = 0, autoAt = 0;
+  const { LOOKS, THEMES, PALETTES } = Archive, kind = k => (Archive.COLLAGES.includes(k) ? 'cut' : 'film'), a = new Archive(canvas, { seed, size: small ? 640 : 900 }); let own = [], db = null, shown = '', asked = 0, autoAt = 0;
   const START = { look: 'collage', theme: 'mixed', pal: 'Night', seed: 7, words: true, auto: false, react: calm ? 20 : 55, speed: calm ? 25 : 50, dense: 100, natural: 50, grain: 50, tape: calm ? 0 : 35 };
   const store = (mode, f) => new Promise((ok, no) => { if (!db) return no(); const t = db.transaction('own', mode), r = f(t.objectStore('own')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = no; });
   const take = async (files, save) => { let n = 0; for (const f of files) try { own.push(await Archive.own(f, (f.name || '').replace(/\.\w+$/, '').slice(0, 80))); n++; if (save) store('readwrite', s => s.add(f)).catch(() => {}); } catch (e) {} own = own.slice(-24); return n; };
@@ -22,10 +22,10 @@ function archive(canvas, small, seed = roll()) {
     name: 'Archive', dye: 'archive', sets: PALETTES, canvas, ear: a.ear, credits: true,
     fix(o) { const s = tidy(START, o); if (!LOOKS[s.look]) s.look = 'collage'; if (!THEMES[s.theme] && s.theme !== 'own') s.theme = 'mixed'; if (!Dyes.known(PALETTES, 'archive', s.pal)) s.pal = LOOKS[s.look].palette; return s; },
     title: s => `${LOOKS[s.look].name}, ${(THEMES[s.theme] || 'your pictures').toLowerCase()}`, sound: s => LOOKS[s.look].sounds[0],
-    groups: () => [{ key: 'look', name: 'Look', options: named(LOOKS) }, { key: 'theme', name: 'Subject', options: [...Object.entries(THEMES), ...(own.length ? [['own', `Yours (${own.length})`]] : [])] }, colors(PALETTES, v => v)],
+    groups: s => [{ key: 'kind', name: 'Kind', now: kind(s.look), options: [['cut', 'Collages'], ['film', 'Film and glitch']] }, { key: 'look', name: kind(s.look) === 'cut' ? 'Collage' : 'Look', options: named(LOOKS).filter(([k]) => kind(k) === kind(s.look)) }, { key: 'theme', name: 'Subject', options: [...Object.entries(THEMES), ...(own.length ? [['own', `Yours (${own.length})`]] : [])] }, colors(PALETTES, v => v)],
     toggles: () => [['words', 'Words'], ['auto', 'Change by itself']], knobs: () => [['react', 'Follows sound'], ['speed', 'Speed'], ['dense', 'Layers'], ['natural', 'Real colors'], ['grain', 'Fine grain'], ['tape', 'Wear']],
     /* a new look brings its own colors with it */
-    set(s, k, v) { s[k] = v; if (k === 'look') s.pal = LOOKS[v].palette; if (k === 'theme') s.seed = roll(); }, shuffle(s) { s.seed = roll(); },
+    set(s, k, v) { if (k === 'kind') { if (v === kind(s.look)) return; k = 'look'; v = Object.keys(LOOKS).find(x => kind(x) === v); } s[k] = v; if (k === 'look') s.pal = LOOKS[v].palette; if (k === 'theme') s.seed = roll(); }, shuffle(s) { s.seed = roll(); },
     surprise(s) { s.look = any(Object.keys(LOOKS)); s.theme = any(Object.keys(THEMES)); s.pal = Math.random() < .6 ? LOOKS[s.look].palette : any(Object.keys(PALETTES)); s.seed = roll(); s.dense = some(55, 100); s.natural = some(25, 75); s.speed = calm ? 25 : some(35, 65); },
     async show(s) {
       a.react = s.react / 55; a.dense = .3 + .7 * s.dense / 100; a.speed = Math.max(.15, (s.speed / 50) ** 1.3); a.natural = s.natural / 100; a.grain = s.grain / 100; a.tape = s.tape / 100; this.words = s.words; this.s = s; if (a.pal !== s.pal) a.palette(a.pal = s.pal);
@@ -35,7 +35,7 @@ function archive(canvas, small, seed = roll()) {
     },
     resize(w, h, tall) { a.resize(w, h); a.at = tall ? -.45 : .04; }, hear: (...x) => a.hear(...x), bump: () => a.bump(), again() { a.said = null; },
     draw(dt, { live }) { a.words = this.words && live; a.draw(); }, due: s => a.time - autoAt > 13 && a.ear.since < .05,
-    next(s) { autoAt = a.time; s.look = any(Object.keys(LOOKS).filter(k => k !== s.look)); s.pal = LOOKS[s.look].palette; s.seed = roll(); },
+    next(s) { autoAt = a.time; s.look = any(Object.keys(LOOKS).filter(k => k !== s.look && kind(k) === kind(s.look))); s.pal = LOOKS[s.look].palette; s.seed = roll(); },
     async add(files) { await ready; return take([...files].slice(0, 24), true); }, mine: () => own.length, clear() { own = []; store('readwrite', s => s.clear()).catch(() => {}); },
   };
 }
