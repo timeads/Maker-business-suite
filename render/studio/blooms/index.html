@@ -23,7 +23,7 @@ button[aria-pressed=true],.hot{background:var(--ink);color:var(--bg)}
 #gate div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #bar{flex:none;border-top:2px solid var(--ink);background:var(--bg)}
 #shapes{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:2px solid var(--ink)}
-#shapes button{border:0;flex:1 0 auto;padding:0 12px}#shapes button:focus-visible{outline-offset:-4px}
+#shapes h4{flex:0 0 100%;margin:0;font-size:15px;font-weight:700}#shapes h4+button~h4{border-top:1px solid #3a3a40;padding-top:16px;margin-top:10px}#shapes button{border:0;flex:1 0 auto;padding:0 12px}#shapes button:focus-visible{outline-offset:-4px}
 #row{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;align-items:center}
 #row label{display:flex;align-items:center;gap:8px}#file{position:absolute;width:1px;height:1px;opacity:0}
 .b{border:2px solid var(--ink);min-height:44px;padding:0 14px;cursor:pointer}.b:focus-within{outline:3px solid;outline-offset:3px}
@@ -91,9 +91,9 @@ if (film) {
   $('gate').hidden = false;
 
   /* controls */
-  const face = () => { const [g, , , hi] = PALETTES[S.pal], s = document.documentElement.style; s.setProperty('--bg', g); s.setProperty('--ink', hi); hub?.tint?.('blooms', [g, hi, g]); for (const x of $('shapes').children) x.setAttribute('aria-pressed', x.dataset.k === b.shape); for (const [i, k] of [['auto', 'auto'], ['break', 'broke'], ['words', 'words']]) $(i).setAttribute('aria-pressed', S[k]); $('pal').value = S.pal; };
+  const face = () => { const [g, , , hi] = PALETTES[S.pal], s = document.documentElement.style; s.setProperty('--bg', g); s.setProperty('--ink', hi); hub?.tint?.('blooms', [g, hi, g]); for (const x of $('shapes').querySelectorAll('button')) x.setAttribute('aria-pressed', x.dataset.k === b.shape); for (const [i, k] of [['auto', 'auto'], ['break', 'broke'], ['words', 'words']]) $(i).setAttribute('aria-pressed', S[k]); $('pal').value = S.pal; };
   const shape = k => { S.shape = k; b.show(k); keep(); face(); $('shapes').querySelector(`[data-k=${k}]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); if (!S.auto) snd.fits(suits(k)); autoAt = b.time; };
-  for (const k of keys) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = SHAPES[k].name; x.onclick = () => shape(k); $('shapes').append(x); }
+  for (const f of [true, false]) { $('shapes').append(Object.assign(document.createElement('h4'), { textContent: f ? 'Flowers' : 'Forms' })); for (const k of keys.filter(k => !!SHAPES[k].flower === f)) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = SHAPES[k].name; x.onclick = () => shape(k); $('shapes').append(x); } }
   for (const k in PALETTES) { const o = document.createElement('option'); o.textContent = k; $('pal').append(o); } $('frame').value = S.frame = $('frame').querySelector(`[value="${S.frame}"]`) ? S.frame : 'fill'; $('frame').onchange = e => { rec.stop(); S.frame = e.target.value; keep(); q = 1; size(); }; $('pal').onchange = e => { S.pal = e.target.value; b.palette(S.pal); keep(); face(); };
   for (const [i, k] of [['auto', 'auto'], ['break', 'broke'], ['words', 'words']]) $(i).onclick = () => { S[k] = !S[k]; keep(); face(); };
   $('fold').onclick = e => { const on = b.want > 0; on ? b.fold() : b.open(); e.target.textContent = on ? 'Open up' : 'Fold up'; };
