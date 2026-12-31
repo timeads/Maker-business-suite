@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BillingBanner } from "@/components/shell/billing-banner";
 import { HubRail } from "@/components/shell/hub-rail";
 import { MenuPanel } from "@/components/shell/menu-panel";
+import { NewVersionNotice } from "@/components/shell/new-version-notice";
 import { NavProvider } from "@/components/shell/nav-context";
 import { isPlatformAdmin } from "@/lib/admin/platform";
 import { loadAttention } from "@/lib/attention";
@@ -209,6 +210,7 @@ export default async function WorkspaceLayout({
           id="workspace-column"
           className="flex min-w-0 flex-1 flex-col data-[full-window]:h-dvh data-[full-window]:overflow-hidden"
         >
+          <NewVersionNotice />
           <BillingBanner
             entitlements={entitlements}
             billingHref={`/w/${ctx.tenant.slug}/settings/billing`}

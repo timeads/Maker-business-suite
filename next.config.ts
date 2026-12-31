@@ -42,7 +42,18 @@ const helpCentreHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
+/**
+ * Which build this is, baked into pages and the server alike, so a page left
+ * open across an update can tell (`/api/version`, `NewVersionNotice`).
+ */
+const appVersion =
+  process.env.NEXT_PUBLIC_APP_VERSION ||
+  process.env.RAILWAY_GIT_COMMIT_SHA ||
+  process.env.RAILWAY_DEPLOYMENT_ID ||
+  `build-${Date.now()}`;
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   async headers() {
     return [{ source: "/help-centre/:path*", headers: helpCentreHeaders }];
   },
