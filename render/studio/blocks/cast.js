@@ -8,7 +8,7 @@
      { kind: 'film' | 'flat' | 'cut', image, w, h, cols, n, run, fps, levels, title }
    `run` is how many frames belong together: a long video is kept as a few short moments. */
 self.Cast = (() => {
-const THEMES = { mix: 'Film and cloth', films: 'Old films', cloth: 'Cloth and patterns', stones: 'Crystals and fossils', shells: 'Shells and coral', skies: 'Skies and seas', flowers: 'Wildflowers', wings: 'Wings', animals: 'Animals', birds: 'Birds', insects: 'Beetles and moths', eyes: 'Eyes', jewels: 'Jewels', purses: 'Beaded purses', machines: 'Machines on film' };
+const THEMES = { mix: 'Film and cloth', films: 'Old films', cloth: 'Cloth and patterns', heads: 'Heads and busts', rugs: 'Rugs and textiles', stones: 'Crystals and fossils', shells: 'Shells and coral', skies: 'Skies and seas', flowers: 'Wildflowers', wings: 'Wings', animals: 'Animals', birds: 'Birds', insects: 'Beetles and moths', eyes: 'Eyes', jewels: 'Jewels', purses: 'Beaded purses', machines: 'Machines on film' };
 const dice = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 const shuffle = (l, r) => { const d = [...l]; for (let i = d.length; i-- > 1;) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
@@ -21,7 +21,7 @@ const levels = c => { const t = make(48, 48), g = t.getContext('2d', { willReadF
 /* only what is in use is held on to: a sheet of film is big */
 const kept = new Map(), hold = (key, get, want) => { if (!kept.has(key)) kept.set(key, get()); const p = kept.get(key); kept.delete(key); kept.set(key, p); for (const k of kept.keys()) if (kept.size > 14 && !want.has(k)) kept.delete(k); return p.catch(e => { kept.delete(key); throw e; }); };
 const film = (c, small) => async () => { const s = shrink(await image(`${api.at}scenes/clips/${c.id}.webp`), small ? 2304 : 3456); return { kind: 'film', title: c.title, image: s, w: s.width / 8, h: s.height / 6, cols: 8, n: 48, run: 48, fps: 12, levels: levels(s) }; };
-const still = (p, small) => async () => { const i = await image(`${api.at}archive/pictures/${p.id}.webp`), s = shrink(i, small ? 640 : 900); return { kind: p.kind === 'cut' ? 'cut' : 'flat', title: p.title, image: s, w: s.width, h: s.height, cols: 1, n: 1, run: 1, fps: 1, levels: [0, 1] }; };
+const still = (p, small) => async () => { const i = p.pack ? await createImageBitmap(await self.ARCHIVE_PICTURES.packed(`${api.at}archive/pictures/`, p)) : await image(`${api.at}archive/pictures/${p.id}.webp`), s = shrink(i, small ? 640 : 900); return { kind: p.kind === 'cut' ? 'cut' : 'flat', title: p.title, image: s, w: s.width, h: s.height, cols: 1, n: 1, run: 1, fps: 1, levels: [0, 1] }; };
 
 /* ---------- a person's own ---------- */
 let own = [], db = null;
@@ -47,9 +47,9 @@ const api = {
   async add(files, tell) { await ready; let n = 0; for (const f of [...files].slice(0, MOST)) try { const o = await (/^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name) ? video(f, tell) : photo(f)); own.push(await wake(o)); n++; store('readwrite', s => s.add(o)).catch(() => {}); } catch (e) {} own = own.slice(-MOST); return n; },
   clear() { own = []; store('readwrite', s => s.clear()).catch(() => {}); },
   async deal(theme, seed, small) {
-    const r = dice(seed ^ 0x3c6e), F = self.SCENE_CLIPS, P = self.ARCHIVE_PICTURES, reel = (n, ok = () => true) => shuffle(F.filter(ok), r).slice(0, n).map(c => ['f' + c.id + small, film(c, small)]), pics = (n, ok) => shuffle(P.filter(ok), r).slice(0, n).map(p => ['p' + p.id + small, still(p, small)]), pattern = p => p.kind === 'pattern';
+    const r = dice(seed ^ 0x3c6e), F = self.SCENE_CLIPS, LATER = theme === 'heads' || theme === 'rugs', P = LATER ? self.ARCHIVE_PICTURES : self.ARCHIVE_PICTURES.first, reel = (n, ok = () => true) => shuffle(F.filter(ok), r).slice(0, n).map(c => ['f' + c.id + small, film(c, small)]), pics = (n, ok) => shuffle(P.filter(ok), r).slice(0, n).map(p => ['p' + p.id + small, still(p, small)]), pattern = p => p.kind === 'pattern';
     if (theme === 'own') { await ready; if (own.length) { const l = shuffle(own, r), f = l.filter(x => x.kind === 'film').slice(0, small ? 3 : 5), rest = l.filter(x => x.kind !== 'film').slice(0, 9); return shuffle([...f, ...rest], r); } theme = 'mix'; }
-    const want = theme === 'films' ? reel(small ? 3 : 4) : theme === 'machines' ? reel(small ? 3 : 4, c => c.kind === 'machine' || c.kind === 'stuff') : theme === 'cloth' ? pics(8, pattern) : theme === 'mix' ? [...reel(2), ...pics(4, pattern), ...pics(2, p => p.theme === 'stones' || p.theme === 'shells')] : [...pics(6, p => p.theme === theme && p.kind !== 'pattern'), ...pics(2, pattern)], names = new Set(want.map(x => x[0]));
+    const want = theme === 'films' ? reel(small ? 3 : 4) : theme === 'machines' ? reel(small ? 3 : 4, c => c.kind === 'machine' || c.kind === 'stuff') : theme === 'cloth' ? pics(8, pattern) : theme === 'rugs' ? [...pics(4, p => p.theme === 'rugs' && p.kind === 'cut'), ...pics(4, p => p.theme === 'rugs' && p.kind === 'pattern')] : theme === 'mix' ? [...reel(2), ...pics(4, pattern), ...pics(2, p => p.theme === 'stones' || p.theme === 'shells')] : [...pics(6, p => p.theme === theme && p.kind !== 'pattern'), ...pics(2, pattern)], names = new Set(want.map(x => x[0]));
     /* one that will not load is left out, unless none will */
     const got = await Promise.allSettled(want.map(([k, get]) => hold(k, get, names))), l = got.filter(x => x.status === 'fulfilled').map(x => x.value); if (!l.length) throw Error('no pictures'); return shuffle(l, r);
   },
