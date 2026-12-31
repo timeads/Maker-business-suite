@@ -61,7 +61,14 @@ describe("the sources", () => {
     const read = (file) => readFileSync(studioPath(file), "utf8");
     const holder = {};
     new Function("self", read("archive/scenes.js"))(holder);
-    const lead = { archive: "look", systems: "system", blooms: "shape", shaders: "piece" };
+    const lead = {
+      archive: "look",
+      systems: "system",
+      blooms: "shape",
+      shaders: "piece",
+      gradients: "piece",
+      cutout: "family",
+    };
     const signals = read("archive/signals.js");
     const tracks = read("archive/club.js") + read("archive/nights.js");
     const machines = guests();
@@ -70,6 +77,8 @@ describe("the sources", () => {
       systems: read("systems/engine.js"),
       blooms: read("blooms/engine.js"),
       shaders: read("shaders/engine.js"),
+      gradients: read("shaders/engine.js"),
+      cutout: read("cutout/engine.js"),
     };
     expect(holder.SCENES.length).toBeGreaterThan(5);
     expect(new Set(holder.SCENES.map((s) => s.id)).size).toBe(holder.SCENES.length);
@@ -89,6 +98,12 @@ describe("the sources", () => {
       }
       expect(engines[scene.engine], scene.id).toContain(`${scene.picture[lead[scene.engine]]}:`);
       expect(engines[scene.engine], scene.id).toMatch(new RegExp(`${scene.picture.pal}'?: \\[`));
+      /* the shader or gradient over the picture, when a scene has one */
+      if (scene.sx) {
+        expect(engines.shaders, scene.id).toContain(`${scene.sx.piece}: { name:`);
+        expect(engines.shaders, scene.id).toContain(`${scene.sx.how}: '`);
+        expect(engines.shaders, scene.id).toMatch(new RegExp(`${scene.sx.pal}'?: \\[`));
+      }
     }
   });
 
