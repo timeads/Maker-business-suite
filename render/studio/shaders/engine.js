@@ -42,8 +42,21 @@ const PALETTES = {
   Rust: ['#1a0f0a', '#a8401c', '#ebba74', '#f5dcb8', '#4f8f8a', '#fbeedd'],
   Candy: ['#2b0a2e', '#dd1068', '#ff9ac0', '#ffe3ee', '#0097b8', '#ffffff'],
   Ink: ['#060606', '#343434', '#858585', '#dadada', '#5a5a5a', '#ffffff'],
+  Sunrise: ['#ff2a4d', '#ff6a1f', '#ffb27a', '#ffe9d6', '#4a7dff', '#fff8f0'],
+  Periwinkle: ['#161d38', '#3a48a0', '#7d8cf0', '#cfdcff', '#5a4be0', '#f3f7ff'],
+  Orchid: ['#5b2a86', '#e04fd0', '#ff9ad5', '#ffe0f2', '#7fb6ff', '#fff9fd'],
+  Signal: ['#0a1cff', '#ff2f6d', '#ff5a24', '#ffd0dc', '#2aa8ff', '#fff2ee'],
+  Beach: ['#0a6cff', '#5aa0ff', '#ffb0de', '#ffd21a', '#ffb300', '#fff6d8'],
+  Teal: ['#03100f', '#06413d', '#12b39a', '#b9fff0', '#1f5cff', '#f2fffb'],
+  Sage: ['#4d5f4c', '#8ba086', '#bccbb6', '#e6ece1', '#a9b77c', '#fafcf7'],
+  Lava: ['#0b0606', '#7a1608', '#ff6a1c', '#ffd873', '#ff2f50', '#fffbe0'],
+  Chrome: ['#101214', '#5d666b', '#a9b1b3', '#e2e6e7', '#7f8f96', '#ffffff'],
+  Limeade: ['#0c2a2b', '#3f8f1d', '#9ae02a', '#dcefe6', '#a8c8e8', '#fbfff5'],
 };
 const FOLDS = { none: 'None', two: 'Left and right', four: 'Four ways', six: 'Kaleidoscope, 6', ten: 'Kaleidoscope, 10', turn: 'Kaleidoscope, turning' };
+
+/* how one sits on the picture under it */
+const HOWS = { bend: 'Bends it', color: 'Colors it', light: 'Lights it', screen: 'Glows over it', multiply: 'Inks over it', difference: 'Inverts it', darks: 'Fills its darks', lights: 'Fills its lights', cover: 'Covers it' };
 
 /* ---------- what every piece can use ---------- */
 const HEAD = `#version 300 es
@@ -69,6 +82,11 @@ return mix(mix(mix(V(0,0,0),V(1,0,0),f.x),mix(V(0,1,0),V(1,1,0),f.x),f.y),mix(mi
 /* the palette from dark to light, and the palette going round and round */
 vec3 tone(float x){x=clamp(x,0.,1.)*4.;vec3 c=mix(uPal[0],uPal[1],smoothstep(0.,1.,x));c=mix(c,uPal[2],smoothstep(1.,2.,x));c=mix(c,uPal[3],smoothstep(2.,3.,x));return mix(c,uPal[5],smoothstep(3.,4.,x));}
 vec3 ramp(float x){x=fract(x)*6.;int i=int(x);return mix(uPal[i],uPal[(i+1)%6],smoothstep(0.,1.,fract(x)));}
+/* colors mixed the way light mixes, so the middle of a gradient doesn't go muddy */
+vec3 melt2(vec3 a,vec3 b,float x){return sqrt(mix(a*a,b*b,clamp(x,0.,1.)));}
+vec3 soft(float x){x=clamp(x,0.,1.)*4.;vec3 c=melt2(uPal[0],uPal[1],smoothstep(0.,1.,x));c=melt2(c,uPal[2],smoothstep(1.,2.,x));c=melt2(c,uPal[3],smoothstep(2.,3.,x));return melt2(c,uPal[5],smoothstep(3.,4.,x));}
+/* the grain on every gradient: the same specks at any size, new ones twelve times a second */
+vec4 grain(vec3 c,vec2 p){float n=hash(p*330.+floor(T*9.)*vec2(17.,31.)+4000.)+hash(p*330.+floor(T*9.)*vec2(23.,-13.)+9000.)-1.;return vec4(clamp(c+n*K.z*K.z*.42*(.35+.65*sqrt(max(0.,1.-abs(dot(c,vec3(.33))*2.-1.)))),0.,1.),0);}
 float blend(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 `;
 
@@ -215,6 +233,49 @@ l*=(.45+.75*smoothstep(-.4,.5,r))*(.35+.65*smoothstep(-.5,.4,noise(vec2(x.x*.9-t
 /* hills */float hill=sea+.05*uHalf.y+.13*cloud(vec2(x.x*1.4+uAt.y,2.),4.);k=mix(k,uPal[0]*.45,smoothstep(uPx,-uPx,x.y-hill));if(wet>.5)k=mix(k*.62,uPal[1]*.5,.12);return vec4(k,0);}` },
 
   /* a photo or a film with its places moved in the same way as the marble's */
+  /* ---- gradients: soft color, meant to go over, under and through a picture ---- */
+  mesh: { name: 'Mesh', about: 'Six soft colors drifting into each other', gradient: 1, palette: 'Orchid', sounds: 'cloudline', scale: 1, knobs: { bend: ['Warp', 50], detail: ['Softness', 66], shine: ['Grain', 38], spread: ['Accent color', 45] }, code: `
+vec4 piece(vec2 p){vec2 x=p+mix(.05,.75,K.x)*vec2(noise(p*.9+uAt+T*.05),noise(p*.9-uAt.yx-T*.04));vec3 s=vec3(0);float w=0.,g=mix(9.,1.6,K.y);
+for(int i=0;i<6;i++){float j=float(i);vec2 c=vec2(sin(j*2.4+uAt.x+T*(.09+.013*j)),cos(j*1.7+uAt.y+T*(.075+.017*j)))*vec2(.3+.75*uHalf.x,.3+.75*uHalf.y)*(.62+.1*uSwell);float k=(i==4?.25+1.3*K.w:i==0?.8:1.)*exp(-dot(x-c,x-c)*g)+1e-5;s+=uPal[i]*uPal[i]*k;w+=k;}
+return grain(sqrt(s/w)*(1.+.08*uSwell),p);}` },
+  fan: { name: 'Pinched fan', about: 'Colors pulled to one point, sharp there and soft everywhere else', gradient: 1, palette: 'Signal', sounds: 'motorway', scale: 1, knobs: { bend: ['Curl', 55], detail: ['Softness', 42], shine: ['Grain', 38], spread: ['Blades', 35] }, code: `
+vec4 piece(vec2 p){vec2 c=vec2(sin(uAt.x*3.),cos(uAt.y*2.))*.42*uHalf+.1*vec2(sin(T*.21),cos(T*.17));vec2 d=p-c;float r=length(d)+1e-4,a=atan(d.y,d.x)/TAU+uAt.x+T*.012;a+=(K.x-.2)*.2*log(r+.1)+.05*sin(r*2.-T*.3);a+=.075*sin(TAU*a+uAt.y)+.035*sin(TAU*2.*a+uAt.x*2.);
+float n=floor(3.+K.w*5.5),x=a*n,i=floor(x),f=x-i,z=TAU*a;i=mod(i,n);float e=mix(.05,.75,K.y)*(.25+.9*smoothstep(0.,1.4,r));
+/* each blade starts with an edge and melts into the next */
+float A=hash(vec2(mod(i,n)+3.,floor(uAt.x*9.)+50.)),B=hash(vec2(mod(i+1.,n)+3.,floor(uAt.x*9.)+50.)),L=hash(vec2(mod(i-1.,n)+3.,floor(uAt.x*9.)+50.));A=fract(A*.3+mod(i,3.)*.33);B=fract(B*.3+mod(mod(i+1.,n),3.)*.33);L=fract(L*.3+mod(mod(i-1.,n),3.)*.33);
+vec3 k=melt2(soft(A*.95),soft(B*.7+.1),f*f);vec3 was=melt2(soft(L*.95),soft(A*.7+.1),1.);k=melt2(was,k,smoothstep(0.,e,f));k=melt2(k,uPal[4],.6*smoothstep(.55,1.,noise(vec2(cos(z),sin(z))*1.6+r*.8+uAt)+.5));k+=uPal[5]*.4*exp(-r*r*30.)*(.5+uSwell);return grain(k,p);}` },
+  cusp: { name: 'Cusps', about: 'Mirrored curves that meet in a point, lit along one side', gradient: 1, palette: 'Periwinkle', sounds: 'latebus', scale: 1, knobs: { bend: ['Curve', 50], detail: ['Glow', 50], shine: ['Grain', 38], spread: ['How many', 45] }, code: `
+vec4 piece(vec2 p){float x=abs(p.x+.06*sin(T*.13))/uHalf.x,y=p.y/uHalf.y;vec3 k=melt2(uPal[0],uPal[1],.35+.5*noise(vec2(x*1.2,y*1.1-T*.05)+uAt)+.15*uSwell);float n=floor(2.+K.w*3.4),w=mix(.05,.5,K.y);
+for(int i=0;i<5;i++){if(float(i)>=n)break;float j=float(i),s=mod(j,2.)<.5?1.:-1.,c=1.1-(j+.5)/n*2.2+.07*sin(T*.19+j*2.1+uAt.x),f=c+s*(mix(.35,1.35,K.x)*pow(x,.62)-.42*x*x)*(.8+.15*sin(T*.11+j)),d=(y-f)*s;
+float in1=smoothstep(-.012-.05*w,.012,d)*exp(-max(d,0.)/w*(1.1+.8*x)),h=exp(-abs(d)*40./(1.+6.*w));k=melt2(k,mix(uPal[2],uPal[3],.5+.5*in1),in1*.95);k=mix(k,uPal[5],h*.5);}
+return grain(k,p);}` },
+  horizon: { name: 'Horizon', about: 'Bands of light around the edge of a world', gradient: 1, palette: 'Sunrise', sounds: 'firstlight', scale: 1, knobs: { bend: ['Arc', 55], detail: ['Softness', 50], shine: ['Grain', 38], spread: ['Bands', 45] }, code: `
+vec4 piece(vec2 p){float R=mix(9.,.9,K.x),c=-uHalf.y*.15-R,l=length(p-vec2(.15*sin(T*.1),c))-R;l+=.05*noise(vec2(p.x*1.1+T*.06,p.y*.4)+uAt);float y=.5+l/(2.*uHalf.y)*(1.+K.w*1.6)+.03*uSwell+.03*sin(T*.16);
+float s=mix(.03,.4,K.y);vec3 k=uPal[0];k=melt2(k,uPal[1],smoothstep(.16-s*.4,.16+s,y));k=melt2(k,uPal[3],smoothstep(.36-s*.25,.36+s*.8,y));k=melt2(k,uPal[2],smoothstep(.5-s*.25,.52+s*.6,y));k=melt2(k,uPal[4],smoothstep(.66-s*.4,.7+s,y));k=melt2(k,uPal[5],.55*exp(-pow((y-.36)/(.05+s*.25),2.)));
+return grain(k,p);}` },
+  ribbon: { name: 'Ribbon', about: 'One band of color, hard on one side and glowing off the other', gradient: 1, palette: 'Beach', sounds: 'deckchair', scale: 1, knobs: { bend: ['Wave', 55], detail: ['Glow', 45], shine: ['Grain', 38], spread: ['Width', 45] }, code: `
+vec4 piece(vec2 p){float a=.5*sin(uAt.x)+.2;vec2 x=rot(a)*p;vec3 k=melt2(uPal[0],uPal[3],smoothstep(-1.2,1.2,x.y+.4*noise(p*.8+uAt+T*.04)));float m=mix(.05,.62,K.x);
+for(int i=0;i<2;i++){float j=float(i),c=(j-.5)*.75+m*sin(x.y*2.1+T*.22+j*2.4+uAt.y)+.35*m*sin(x.y*4.3-T*.17+j),d=x.x-c,w=mix(.05,.42,K.w)*(.55+.45*sin(x.y*1.7+j*2.+T*.13))+.03*uSwell,g=mix(.05,.7,K.y),v=smoothstep(-.012,.012,d)*mix(exp(-max(d-w,0.)/g*2.2),1.,step(d,w));vec3 q=melt2(i==0?uPal[2]:uPal[4],i==0?uPal[5]:uPal[1],clamp(d/(w+g),0.,1.));k=melt2(k,q,v);}
+return grain(k,p);}` },
+  slits: { name: 'Light slits', about: 'Beams that swell and pinch where they cross', gradient: 1, palette: 'Lava', sounds: 'halogen', scale: 1, knobs: { bend: ['Pinch', 60], detail: ['Glow', 45], shine: ['Grain', 38], spread: ['How many', 35] }, code: `
+vec4 piece(vec2 p){vec3 k=uPal[0];float n=floor(1.+K.w*3.99),g=mix(.02,.32,K.y);for(int v=0;v<2;v++){vec2 x=v==0?p:p.yx,h=v==0?uHalf:uHalf.yx;for(int i=0;i<4;i++){float j=float(i),N=v==0?n+1.:n;if(j>=N)break;float c=((j+.5)/N*2.-1.)*h.x+.11*sin(T*.15+j*2.+uAt.x+float(v)),y=x.y+T*.05*(mod(j,2.)<.5?1.:-1.),w=(.018+.09*pow(abs(sin(y*2.1+j*1.7+uAt.y)),mix(.3,4.,K.x)))*(1.+.5*uSwell),d=abs(x.x-c)-w,l=d<0.?1.:exp(-d/g*2.6)*.85;
+vec3 q=melt2(uPal[1],v==0?uPal[2]:uPal[4],l);q=melt2(q,uPal[3],smoothstep(.55,.95,l));q=melt2(q,uPal[5],smoothstep(0.,-.05,d));k=1.-(1.-k)*(1.-q*l*(v==0?1.:.92));}}return grain(k,p);}` },
+  halo: { name: 'Halo', about: 'A sun inside a ring inside a sky', gradient: 1, palette: 'Sunrise', sounds: 'saltwater', scale: 1, knobs: { bend: ['Stretch', 35], detail: ['Softness', 35], shine: ['Grain', 38], spread: ['Size', 50] }, code: `
+vec4 piece(vec2 p){vec2 x=p-vec2(.06*sin(T*.13),.1+.05*cos(T*.11));x.x/=mix(1.,1.9,K.x);x+=.03*vec2(sin(p.y*2.3+uAt.x+T*.3),sin(p.x*2.1+uAt.y-T*.26));float r=length(x)/mix(.45,1.15,K.w)/(1.+.06*uSwell),s=mix(.02,.3,K.y);
+vec3 k=melt2(uPal[0],uPal[1],smoothstep(1.,-1.,p.y/uHalf.y));k=melt2(uPal[2],k,smoothstep(1.02,1.05+s*1.6,r));k=melt2(uPal[3],k,smoothstep(.88-s,.92+s,r));vec3 sun=melt2(uPal[4],melt2(uPal[0],uPal[1],.7),smoothstep(-.35,.3,x.y/mix(.45,1.15,K.w)));k=melt2(sun,k,smoothstep(.4-s*.4,.42+s*.6,r));return grain(k,p);}` },
+  folds: { name: 'Folded light', about: 'Flat planes of light, each with one crisp edge', gradient: 1, palette: 'Sage', sounds: 'paperboats', scale: 1, knobs: { bend: ['Angle', 45], detail: ['Softness', 50], shine: ['Grain', 38], spread: ['Planes', 50] }, code: `
+vec4 piece(vec2 p){float v=.55;vec2 far=vec2(1.15*uHalf.x,.25*sin(uAt.x+T*.05));float n=floor(3.+K.w*5.);for(int i=0;i<8;i++){float j=float(i);if(j>=n)break;float a=(hash(vec2(j,floor(uAt.x*5.)+40.))-.5)*mix(.4,3.,K.x)+.09*sin(T*.12+j*1.9);vec2 o=mix(far,vec2(-far.x*.7,far.y*3.),step(.62,hash(vec2(j+9.,floor(uAt.y*5.)+40.)))),d=vec2(cos(a),sin(a));float e=dot(p-o,vec2(-d.y,d.x)),s=mod(j,2.)<.5?1.:-1.,g=mix(.12,1.3,K.y);v+=s*.34*smoothstep(-.006,.006,e)*exp(-max(e,0.)/g*1.6);}
+v+=.22*noise(p*.7+uAt+T*.04)+.06*uSwell;vec3 k=soft(v);return grain(melt2(k,uPal[4],.3*smoothstep(.1,.6,noise(p*.8-uAt))),p);}` },
+  tide: { name: 'Color field', about: 'Two fields of color with light where they touch', gradient: 1, palette: 'Beach', sounds: 'goodnerves', scale: 1, knobs: { bend: ['Wave', 50], detail: ['Softness', 45], shine: ['Grain', 38], spread: ['Light between', 55] }, code: `
+vec4 piece(vec2 p){float e=p.y+mix(.05,.95,K.x)*(.24*sin(p.x*2.1+uAt.x+T*.21)+.16*sin(p.x*3.7-uAt.y-T*.17)+.07*sin(p.x*6.1+uAt.x*2.+T*.13))+.05*uSwell,s=mix(.02,.42,K.y);vec3 a=melt2(uPal[0],uPal[1],smoothstep(1.3,-.1,e)*.7),b=melt2(uPal[3],uPal[4],smoothstep(-.1,-1.4,e));vec3 k=melt2(b,a,smoothstep(-s,s,e));float g=exp(-pow((e+.02)/(s*.9+.02+.12*K.w),2.));k=melt2(k,uPal[2],g*min(1.,K.w*1.7));k=melt2(k,uPal[5],pow(g,5.)*K.w*.5);return grain(k,p);}` },
+  petals: { name: 'Petals', about: 'Blots that swell, touch and let go', gradient: 1, palette: 'Limeade', sounds: 'elbow', scale: 1, knobs: { bend: ['Tangle', 50], detail: ['Softness', 45], shine: ['Grain', 38], spread: ['Fill', 50] }, code: `
+vec4 piece(vec2 p){vec2 x=p*1.15+mix(.1,1.2,K.x)*vec2(noise(p*.9+uAt+T*.07),noise(p*.9+uAt.yx+3.-T*.06));float f=noise(x*1.25+uAt+vec2(0,T*.05))+.18*noise(x*2.7-uAt)+(K.w-.5)*.55+.06*uSwell,s=mix(.015,.32,K.y),h=noise(x*.8-uAt+7.);
+vec3 k=melt2(uPal[3],uPal[5],.5+h);k=melt2(k,uPal[4],.55*smoothstep(-.4,-.02,f)*smoothstep(-.1,.5,h));k=melt2(k,uPal[2],smoothstep(-s*.7,s,f));k=melt2(k,uPal[1],smoothstep(.1,.1+s*1.6,f));k=melt2(k,uPal[0],smoothstep(.26,.36+s*1.6,f));return grain(k,p);}` },
+  plume: { name: 'Plume', about: 'A glow coming up through the dark', gradient: 1, palette: 'Teal', sounds: 'nightdrive', scale: 1, knobs: { bend: ['Curl', 50], detail: ['Spread', 50], shine: ['Grain', 42], spread: ['Brightness', 55] }, code: `
+vec4 piece(vec2 p){vec2 x=rot(.6*sin(uAt.x))*p;x+=mix(.1,.9,K.x)*vec2(noise(x*.9+uAt+T*.06),noise(x*.8-uAt-T*.05));float c=.42*sin(x.y*1.9+T*.14),d=x.x-c,s=mix(.07,.6,K.y),v=exp(-pow(d/s,2.)*(d>0.?.6:3.))*(.45+.55*smoothstep(1.1,-.5,x.y))*mix(.35,1.25,K.w)*(1.+.35*uSwell);v+=.3*K.w*exp(-pow((d+.75)/(s*1.6),2.))*smoothstep(-.6,.9,x.y);vec3 k=soft(v*.86);k=melt2(k,uPal[4],.45*smoothstep(.1,.5,v)*smoothstep(.75,.3,v)*smoothstep(-.3,.4,noise(p+uAt)));return grain(k,p);}` },
+  fluted: { name: 'Fluted glass', about: 'A mesh of color seen through ribbed glass', gradient: 1, palette: 'Signal', sounds: 'forklift', scale: 1, knobs: { bend: ['Warp', 50], detail: ['Softness', 40], shine: ['Grain', 22], spread: ['Ribs', 45] }, code: `
+vec3 field(vec2 p){vec2 x=p+mix(.05,.8,K.x)*vec2(noise(p*.8+uAt+T*.07),noise(p*.8-uAt-T*.06));float a=.5+.62*noise(x*.85+uAt.yx),b=noise(x*.8-uAt+9.);vec3 k=soft(a);return melt2(k,uPal[4],smoothstep(.0,.45,b)*.8);}
+vec4 piece(vec2 p){float n=floor(mix(4.,30.,K.w))/uHalf.x*.5,f=fract(p.x*n+.5)-.5,b=f*f*f*4.+f*.5,s=mix(.9,.05,K.y);vec2 x=vec2(p.x-f/n+b*(s*1.4+.6/n),p.y+f*f*s*.25);vec3 k=field(x*(1.+.03*uSwell));k*=1.+.16*(1.-K.y)*(-f*1.6);k+=uPal[5]*.12*(1.-K.y)*smoothstep(.06,0.,abs(f+.4));return grain(k,p);}` },
   melt: { name: 'Melted picture', about: 'Your photos and videos, or the studio’s, bent by the same noise', palette: 'Oil', sounds: 'worncarpet', pictures: 1, lit: 1, scale: 1, knobs: { bend: ['Melt', 34], detail: ['Fine folds', 40], shine: ['Relief', 30], spread: ['Palette', 0] }, code: `
 uniform sampler2D uPic;uniform vec4 uCell;uniform vec2 uFit,uLev;
 vec4 piece(vec2 p){float n=mix(2.,5.5,K.y),b=mix(0.,1.5,K.x*K.x)*(1.+.35*uSwell),t=T*.05;vec2 x=p*.8+uAt,q=vec2(cloud(x+t,3.),cloud(x*1.1+vec2(5.2,1.3)-t*.8,3.)),r=vec2(cloud(x*1.3+2.2*q+vec2(1.7,t),n),cloud(x*1.3+2.2*q+vec2(8.3,2.8-t),n));
@@ -237,10 +298,16 @@ o=piece((p-uTurn)/uZoom);
 }`;
 /* up to full size: the light from the side, the way over from the last piece, and a grain too fine to see that stops soft colors going in steps */
 const LAST = `#version 300 es
-precision highp float;in vec2 q;out vec4 o;uniform sampler2D uPicture,uWas;uniform vec2 uStep,uHalf;uniform float uLit,uFade,uPx;uniform vec3 uTop;
+precision highp float;in vec2 q;out vec4 o;uniform sampler2D uPicture,uWas;uniform vec2 uStep,uHalf;uniform float uLit,uFade,uPx,uMuch;uniform vec3 uTop;uniform sampler2D uUnder;uniform int uHow;
+float li(vec3 c){return dot(c,vec3(.3,.59,.11));}float at(vec2 x){return li(min(texture(uPicture,x).rgb,1.));}vec3 un(vec2 x){return texture(uUnder,vec2(x.x,1.-x.y)).rgb;}
 void main(){vec4 s=texture(uPicture,q);vec3 c=s.rgb;if(uLit>0.){vec2 g=vec2(texture(uPicture,q+vec2(uStep.x,0)).a-texture(uPicture,q-vec2(uStep.x,0)).a,texture(uPicture,q+vec2(0,uStep.y)).a-texture(uPicture,q-vec2(0,uStep.y)).a)/(2.*uPx);
 vec3 n=normalize(vec3(-g*3.2*uLit,1.)),l=normalize(vec3(-.55,.65,.75));float d=max(dot(n,l),0.)/l.z,h=pow(max(dot(n,normalize(l+vec3(0,0,1))),0.),46.);c*=mix(1.,.22+.78*min(d,1.45),min(1.,uLit*1.3));c+=uTop*h*uLit*.38*smoothstep(.02,.35,length(g));}
-vec2 v=(q-.5)*2.;c*=1.-.16*smoothstep(.5,2.,dot(v,v));c=c/(1.+max(max(c.r,max(c.g,c.b))-1.,0.)*.6);if(uFade>0.)c=mix(c,texture(uWas,q).rgb,uFade*uFade*(3.-2.*uFade));
+vec2 v=(q-.5)*2.;c*=1.-.16*smoothstep(.5,2.,dot(v,v));c=c/(1.+max(max(c.r,max(c.g,c.b))-1.,0.)*.6);
+/* laid over a picture: 1 bends it, 2 colors it, the rest as light, ink and masks */
+if(uHow>0){vec3 b=un(q),z=c;float l=li(b);c=clamp(c,0.,1.);
+if(uHow==1){vec2 a=.026/uHalf,e=.008/uHalf,g=vec2(at(q+vec2(a.x,0))-at(q-vec2(a.x,0)),at(q+vec2(0,a.y))-at(q-vec2(0,a.y)))+.6*vec2(at(q+vec2(e.x,0))-at(q-vec2(e.x,0)),at(q+vec2(0,e.y))-at(q-vec2(0,e.y)));g=g/(1.+.7*length(g));vec2 d=g*uMuch*.17/uHalf;z=vec3(un(q+d*.92).r,un(q+d).g,un(q+d*1.08).b)*(1.+(g.y-g.x)*.42*uMuch);}
+else{if(uHow==2){float k=l-li(c);z=clamp(c+k,0.,1.);z=mix(z,c*(.25+1.2*l),.35);}else if(uHow==3)z=mix(b*(b+2.*c*(1.-b)),mix(2.*b*c,1.-2.*(1.-b)*(1.-c),step(.5,b)),.5);else if(uHow==4)z=1.-(1.-b)*(1.-c);else if(uHow==5)z=b*c;else if(uHow==6)z=abs(b-c);else if(uHow==7)z=mix(b,c,1.-smoothstep(.22,.55,l));else if(uHow==8)z=mix(b,c,smoothstep(.42,.75,l));else z=c;z=mix(b,z,uMuch);}c=z;}
+if(uFade>0.)c=mix(c,texture(uWas,q).rgb,uFade*uFade*(3.-2.*uFade));
 float r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));o=vec4(c+(r-.5)/255.,1);}`;
 
 self.Shaders = class Shaders {
@@ -271,15 +338,17 @@ self.Shaders = class Shaders {
   cast(items) { const gl = this.gl; for (const i of this.items) gl.deleteTexture(i.tex); this.items = items.map(i => { const tex = this.tex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i.image); return { ...i, sw: i.image.width, sh: i.image.height, image: null, tex }; }); this.shot = null; this.next(); }
   next() { const n = this.items.length; if (!n) return; let i = Math.floor(this.dice() * n); if (this.shot && n > 1 && this.items[i] === this.shot.it) i = (i + 1) % n; const it = this.items[i]; this.shot = { it, at: this.time, off: Math.floor(this.dice() * it.n / it.run) * it.run }; }
   hear(L, R, rate, dt) { const e = this.ear; e.hear(L, R, rate, dt); this.time += dt; this.flow += dt * this.speed * (.75 + .8 * e.mid * this.react); this.spin += dt * this.speed * .06 * (1 + e.low * this.react); this.swell += (e.low * this.react - this.swell) * (1 - Math.exp(-dt * 3.2)); this.ring += dt; this.fade = Math.max(0, this.fade - dt / .7); }
-  draw() {
+  /** Over another picture: `under` is that picture, `how` one of HOWS, `much` 0 to 1. The melted one melts it. */
+  draw(under, how = '', much = 1) {
     const gl = this.gl, m = this.now, x = PIECES[this.name], e = this.ear, r = Math.min(1.6, this.react); if (!m) return; const u = m.u, deep = /uTurn/.test(x.code);
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.picture, 0); gl.viewport(0, 0, this.pw, this.ph); gl.useProgram(m.p);
     gl.uniform3fv(u.uPal, this.inks); gl.uniform4f(u.uK, this.k.bend, this.k.detail, this.k.shine, this.k.spread); gl.uniform1f(u.uT, this.flow); gl.uniform1f(u.uHit, e.hit * r); gl.uniform1f(u.uSwell, this.swell); gl.uniform3f(u.uEar, e.low * r, e.mid * r, e.high * r); gl.uniform2f(u.uHalf, this.W, this.H); gl.uniform2f(u.uAt, ...this.at); gl.uniform2f(u.uTurn, ...this.turn); const z = this.zoom * this.near; gl.uniform1f(u.uZoom, z); gl.uniform1f(u.uPx, 2 * this.W / this.pw / z); gl.uniform1i(u.uFold, Object.keys(FOLDS).indexOf(this.fold)); gl.uniform1f(u.uSpin, this.spin); gl.uniform1f(u.uRing, this.ring);
-    if (x.pictures) { const s = this.shot; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s ? s.it.tex : this.none); gl.uniform1i(u.uPic, 0); if (s) { const it = s.it, n = it.run * 2 - 2, i = Math.floor((this.time - s.at) * it.fps), y = n > 0 ? i % n : 0, f = it.n < 2 ? 0 : it.mine ? s.off + (y < it.run ? y : n - y) : i % it.n, S = it.w / it.h, A = this.W / this.H, cut = it.kind === 'cut'; gl.uniform4f(u.uCell, (f % it.cols) * it.w / it.sw, Math.floor(f / it.cols) * it.h / it.sh, it.w / it.sw, it.h / it.sh); gl.uniform2f(u.uFit, cut ? (A < S ? 1 : A / S) : (A < S ? A / S : 1), cut ? (A < S ? S / A : 1) : (A < S ? 1 : S / A)); gl.uniform2f(u.uLev, ...it.levels); } else { gl.uniform4f(u.uCell, 0, 0, 1, 1); gl.uniform2f(u.uFit, 1, 1); gl.uniform2f(u.uLev, 0, 1); } }
+    if (under) { this.below ||= this.tex(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.below); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, under); }
+    if (x.pictures) { const s = under ? { at: 0, off: 0, it: { tex: this.below, n: 1, run: 1, cols: 1, fps: 1, w: this.w, h: this.h, sw: this.w, sh: this.h, levels: [0, 1] } } : this.shot; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s ? s.it.tex : this.none); gl.uniform1i(u.uPic, 0); if (s) { const it = s.it, n = it.run * 2 - 2, i = Math.floor((this.time - s.at) * it.fps), y = n > 0 ? i % n : 0, f = it.n < 2 ? 0 : it.mine ? s.off + (y < it.run ? y : n - y) : i % it.n, S = it.w / it.h, A = this.W / this.H, cut = it.kind === 'cut'; gl.uniform4f(u.uCell, (f % it.cols) * it.w / it.sw, Math.floor(f / it.cols) * it.h / it.sh, it.w / it.sw, it.h / it.sh); gl.uniform2f(u.uFit, cut ? (A < S ? 1 : A / S) : (A < S ? A / S : 1), cut ? (A < S ? S / A : 1) : (A < S ? 1 : S / A)); gl.uniform2f(u.uLev, ...it.levels); } else { gl.uniform4f(u.uCell, 0, 0, 1, 1); gl.uniform2f(u.uFit, 1, 1); gl.uniform2f(u.uLev, 0, 1); } }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const l = this.last; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.useProgram(l.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.was); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.picture); gl.uniform1i(l.u.uPicture, 0); gl.uniform1i(l.u.uWas, 1); gl.uniform2f(l.u.uStep, 1 / this.pw, 1 / this.ph); gl.uniform1f(l.u.uPx, 2 * this.W / this.pw); gl.uniform1f(l.u.uLit, x.lit && this.soft ? this.k.shine * 1.25 : 0); gl.uniform1f(l.u.uFade, this.fade); gl.uniform3fv(l.u.uTop, this.inks.subarray(15, 18)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.drew = true;
+    const l = this.last; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.useProgram(l.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.was); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.picture); gl.uniform1i(l.u.uPicture, 0); gl.uniform1i(l.u.uWas, 1); gl.uniform1i(l.u.uUnder, 2); gl.uniform2f(l.u.uHalf, this.W, this.H); gl.uniform1i(l.u.uHow, under ? Object.keys(HOWS).indexOf(how) + 1 : 0); gl.uniform1f(l.u.uMuch, much); gl.uniform2f(l.u.uStep, 1 / this.pw, 1 / this.ph); gl.uniform1f(l.u.uPx, 2 * this.W / this.pw); gl.uniform1f(l.u.uLit, x.lit && this.soft ? this.k.shine * 1.25 : 0); gl.uniform1f(l.u.uFade, this.fade); gl.uniform3fv(l.u.uTop, this.inks.subarray(15, 18)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.drew = true;
   }
   free() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 };
-Object.assign(self.Shaders, { PALETTES, PIECES, FOLDS });
+Object.assign(self.Shaders, { PALETTES, PIECES, FOLDS, HOWS });
 }
