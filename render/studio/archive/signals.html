@@ -5,13 +5,13 @@
 <script>/* inside the studio, its bridge has to be in place before anything else runs; on its own there is none */
 try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="signals"><\/script>'); } catch (e) {}</script>
 <link rel="stylesheet" href="look.css">
-<style>:root{--bg:#ff6a2b;--ink:#1a0803}#pads button{flex:1 0 auto;font-weight:700}#about{margin:0;padding:8px 14px 0;font-weight:500}</style>
+<style>:root{--bg:#ff6a2b;--ink:#1a0803}#pads button{flex:1 0 auto;font-weight:700}#about{margin:0;padding:8px 14px 0;font-weight:500}#bar #shelf button{border:1px solid #4a4a50;background:none;border-radius:99px;color:#f4f4f5}#bar #shelf button[aria-pressed=true]{background:#f4f4f5;border-color:#f4f4f5;color:#111}#shelfname{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #3a3a40;padding-top:16px;margin:6px 0 0;font-size:15px;font-weight:700;color:#f4f4f5}#shelfname span{font-weight:500;font-size:13px;color:#a5a5ab}</style>
 <link rel="stylesheet" href="../studio/refine.css">
 <script src="../studio/touch.js"></script></head><body>
 <main id="stage"><canvas id="cv" aria-label="The sound as it plays: low notes on the left, high on the right, newest at the bottom."></canvas>
 <section id="gate"><h1>Unwell signals</h1><p id="gp">Beats, tunes, weather and machines that write themselves. Pick a kind, turn the knobs, drop in effects.</p><div id="gb"><button id="go" class="hot">Play</button></div></section>
 <p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
-<div id="bar"><div id="shelf" class="tabs" role="group" aria-label="Shelf of sounds"></div><div id="kinds" class="row" role="group" aria-label="Kind of sound"></div><p id="about"></p>
+<div id="bar"><div id="shelf" class="tabs" role="group" aria-label="Style of music or sound"></div><h4 id="shelfname"></h4><div id="kinds" class="row" role="group" aria-label="Kind of sound"></div><p id="about"></p>
 <div class="row" id="pads" role="group" aria-label="Effects"></div>
 <div class="knobs" id="more"></div>
 <div class="row"><button id="stop">Pause</button><button id="new">Write a new one</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide</button></div></div>
@@ -24,7 +24,7 @@ const S = { style: 'rumble', seed: 7, ...START }; try { const o = JSON.parse(loc
 const keep = () => { try { localStorage.setItem('unwell-signals', JSON.stringify(S)); } catch (e) {} }; let sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
 const P = Player(), cv = $('cv'), g = cv.getContext('2d'), knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100, chop: S.chop / 100 }), playing = () => !!P.engine && P.ac?.state === 'running';
 const begin = () => P.play(Signals({ style: S.style, seed: S.seed, rate: P.ac.sampleRate, knobs: knobs() })), rec = Recorder({ canvas: cv, button: $('rec'), sound: () => P.stream(), name: () => `unwell-signals-${S.style}`, say, hub });
-let shelf = STYLES[S.style].in; const face = () => { for (const x of $('shelf').children) x.setAttribute('aria-pressed', x.dataset.g === shelf); for (const x of $('kinds').children) { x.hidden = STYLES[x.dataset.k].in !== shelf; x.setAttribute('aria-pressed', x.dataset.k === S.style); } $('about').textContent = STYLES[S.style].about; };
+let shelf = STYLES[S.style].in; const face = () => { for (const x of $('shelf').children) x.setAttribute('aria-pressed', x.dataset.g === shelf); for (const x of $('kinds').children) { x.hidden = STYLES[x.dataset.k].in !== shelf; x.setAttribute('aria-pressed', x.dataset.k === S.style); } $('about').textContent = STYLES[S.style].about; const n = Object.values(STYLES).filter(x => x.in === shelf).length; $('shelfname').replaceChildren(SHELVES[shelf], Object.assign(document.createElement('span'), { textContent: `${n} ${n === 1 ? 'track' : 'tracks'}` })); };
 $('go').onclick = () => { $('gate').hidden = true; P.wake(); if (!P.engine) begin(); }; $('stop').onclick = () => { rec.stop(); P.ac?.suspend(); hold(false); $('gate').hidden = false; $('go').focus(); };
 $('new').onclick = () => { S.seed = 1 + Math.floor(Math.random() * 1e9); keep(); hold(false); if (P.engine) begin(); };
 for (const g in SHELVES) { const x = document.createElement('button'); x.dataset.g = g; x.textContent = SHELVES[g]; x.onclick = () => { shelf = g; face(); $('kinds').scrollLeft = 0; }; $('shelf').append(x); }
@@ -49,7 +49,7 @@ let due = 0; const loop = ms => {
   if (mode === 1) { tint.width = w; tint.height = h; const t = tint.getContext('2d'); t.imageSmoothingEnabled = false; t.drawImage(paper, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; lay(t, w, h, pic.on); g.drawImage(tint, 0, 0); } else if (mode !== 2) g.drawImage(paper, 0, 0, w, h);
 };
 requestAnimationFrame(loop); face(); document.addEventListener('visibilitychange', () => { if (!P.ac) return; if (document.hidden) { P._on = P.ac.state === 'running'; rec.stop(); P.ac.suspend(); } else if ($('gate').hidden) P.ac.resume(); });
-Refine.dock({ title: 'Signals', sections: [['Kind', ['shelf', 'kinds', 'about']], ['Drop in', ['pads']], ['Adjustments', ['more']]], foot: ['rec', 'stop', 'hide'], at: START }); $('bar').querySelector('.rs .rx').append($('new'));
+Refine.dock({ title: 'Signals', sections: [['Kind', ['shelf', 'shelfname', 'kinds', 'about']], ['Drop in', ['pads']], ['Adjustments', ['more']]], foot: ['rec', 'stop', 'hide'], at: START }); $('bar').querySelector('.rs .rx').append($('new'));
 self.signals = P;
 }
 </script></body></html>
