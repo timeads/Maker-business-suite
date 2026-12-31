@@ -394,14 +394,14 @@ Archive.own = async (file, title) => {
   return { kind, title, image: c };
 };
 Archive.PALETTES = PALETTES; Archive.LOOKS = LOOKS; Archive.MOST = N;
-Archive.THEMES = { mixed: 'A bit of everything', eyes: 'Eyes', flowers: 'Wildflowers', wings: 'Wings', birds: 'Birds', animals: 'Animals', insects: 'Beetles and moths', shells: 'Shells and coral', stones: 'Crystals and fossils', skies: 'Skies and seas', heads: 'Heads and busts', rugs: 'Rugs and textiles', hands: 'Hands', instruments: 'Instruments', glass: 'Glass and china', rooms: 'Chairs and lamps', jewels: 'Jewels', purses: 'Beaded purses', trinkets: 'Pocket things', cards: 'Old playing cards', keepsakes: 'Buttons and fans' };
+Archive.THEMES = { mixed: 'A bit of everything', eyes: 'Eyes', flowers: 'Wildflowers', wings: 'Wings', birds: 'Birds', animals: 'Animals', insects: 'Beetles and moths', shells: 'Shells and coral', stones: 'Crystals and fossils', skies: 'Skies and seas', ...self.ARCHIVE_PICTURES?.later, hands: 'Hands', instruments: 'Instruments', glass: 'Glass and china', rooms: 'Chairs and lamps', jewels: 'Jewels', purses: 'Beaded purses', trinkets: 'Pocket things', cards: 'Old playing cards', keepsakes: 'Buttons and fans' };
 /* One hand of pictures: up to 36 dealt from the library, a different set for every seed. Mostly the theme's own
    cut-outs, with patterns and a few whole pictures from all of them. A small theme borrows a few from its neighbors. */
 /* themes that came after the first library: they deal from all of it */
-const LATER = ['heads', 'rugs'];
+const LATER = self.ARCHIVE_PICTURES?.later || {};
 const LENDS = { hands: ['eyes', 'jewels'], skies: ['birds', 'insects', 'shells'] };
 Archive.of = (list, theme, seed = 1) => {
-  if (!LATER.includes(theme)) list = list.first || list;
+  if (!Object.hasOwn(LATER, theme)) list = list.first || list;
   const r = dice(seed), deal = (a, n) => { const d = [...a]; for (let i = d.length; i-- > 1; ) { const j = r.int(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d.slice(0, n); }, kind = k => list.filter(p => p.kind === k), cuts = kind('cut'), sky = theme === 'skies';
   let own = deal(theme === 'mixed' ? cuts : cuts.filter(p => p.theme === theme), 20); if (own.length < 12) own = [...own, ...deal(cuts.filter(p => LENDS[theme]?.includes(p.theme)), sky ? 14 : 4)];
   return [...own, ...deal(kind('pattern').filter(p => theme !== 'rugs' || p.theme === 'rugs'), sky ? 8 : theme === 'rugs' ? 16 : 12), ...deal(kind('whole'), sky ? 14 : 4)].slice(0, N);
