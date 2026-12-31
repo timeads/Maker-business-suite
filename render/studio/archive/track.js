@@ -7,7 +7,7 @@
    A sound from signals.js is written straight from its seed. Anything else was taken
    down while it played (`Track.tape`), and is read back from that. */
 self.Track = (() => {
-  const RATE = 48000, LEAD = 1, WINDOW = 4096, knobs = s => { const v = (k, or) => (Number.isFinite(s[k]) ? s[k] : or); return { speed: 2 ** ((v('speed', 50) - 50) / 50), density: v('density', 70) / 100, drive: v('drive', 30) / 100, dirt: v('dirt', 30) / 100, space: v('space', 25) / 100, tone: v('tone', 80) / 100 }; };
+  const RATE = 48000, LEAD = 1, WINDOW = 4096, knobs = s => { const v = (k, or) => (Number.isFinite(s[k]) ? s[k] : or); return { speed: 2 ** ((v('speed', 50) - 50) / 50), density: v('density', 70) / 100, drive: v('drive', 30) / 100, dirt: v('dirt', 30) / 100, space: v('space', 25) / 100, tone: v('tone', 80) / 100, chop: v('chop', 0) / 100 }; };
   const read = async blob => { const a = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await blob.arrayBuffer()); return [a.getChannelData(0), a.getChannelData(a.numberOfChannels > 1 ? 1 : 0)]; };
   async function make(film, { tape, step, stopped } = {}) {
     const secs = Takes.length(film), n = Math.round(secs * RATE), lead = LEAD * RATE, L = new Float32Array(lead + n), R = new Float32Array(lead + n), own = !tape && String(film.sound.src).startsWith('own:'), loops = film.loop && !film.end.on && own;

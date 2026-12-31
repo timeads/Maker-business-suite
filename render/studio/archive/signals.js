@@ -427,7 +427,7 @@ const FX = {
 
 self.Signals = ({ style = 'rumble', seed = 1, rate = 44100, knobs = {} } = {}) => {
   let r = seed >>> 0; const rnd = () => { r = (r + 0x6d2b79f5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const K = { speed: 1, density: .7, drive: .3, dirt: .3, space: .25, tone: .8, ...knobs }, live = []; let now = 0, i = 0, due = 0, S, nz = seed | 1, tape = 1, stopAt = -1, bedPh = [], hum = 0, hL = 0, hR = 0, lL = 0, lR = 0, held = null, crush = 0, cL = 0, cR = 0, dipAt = -1, dip = 1, dropping = false, bus = null;
+  const K = { speed: 1, density: .7, drive: .3, dirt: .3, space: .25, tone: .8, chop: 0, ...knobs }, live = []; let now = 0, i = 0, due = 0, S, nz = seed | 1, tape = 1, stopAt = -1, bedPh = [], hum = 0, hL = 0, hR = 0, lL = 0, lR = 0, held = null, crush = 0, cL = 0, cR = 0, dipAt = -1, dip = 1, dropping = false, bus = null;
   const m = { rate, rnd, knobs: K, stops: [], dips: [], duck(t = now) { this.dips.push(t); }, sixteenth: 0, int: n => Math.floor(rnd() * n), pick: a => a[Math.floor(rnd() * a.length)], maybe: p => rnd() < p * K.density * 1.43,
     cuts: [], moves: [], pump: .8, gap: 3,
     /* play `len` samples from `from` over and over, between t and end; or change one thing about the bus: gate, lp, hp, echo, hall, vol */

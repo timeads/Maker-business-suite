@@ -44,7 +44,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 @media(max-width:799px){body{grid-template:"art" auto "side" minmax(0,1fr)/minmax(0,1fr)}#side{border-left:0;border-top:2px solid var(--ink)}#hold{padding:10px;height:38vh;flex:none}#tools{padding:0 10px 10px;gap:6px;flex-wrap:nowrap}#tools button{flex:auto;padding:4px 8px;font-size:14px}#brush{padding:0 10px 8px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}#brush button,#dabs{flex:none}#brush>button{padding:4px 9px;font-size:14px}#dabs button{width:36px}
 #kinds{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#kinds button{flex:none}#sets{display:flex;align-items:flex-start;overflow-x:auto;scrollbar-width:none}#sets button{flex:none;width:84px}#bar{padding:10px 12px}}
 @media(max-height:480px) and (max-width:999px){body{grid-template:"art side" minmax(0,1fr)/minmax(0,1fr) minmax(300px,46%)}#side{border-top:0;border-left:2px solid var(--ink)}#hold{height:auto;flex:1;padding:8px}}
-</style></head><body>
+</style><script src="../studio/touch.js"></script></head><body>
 <main id="art"><div id="hold"><canvas id="cv" aria-label="Your picture"></canvas><div id="drop" hidden><p>Choose a photo or picture to work from. It stays on this device.</p><label class="btn">Choose a photo<input type="file" id="file1" accept="image/*"></label></div></div>
 <div id="brush" hidden><div id="dabs" role="group" aria-label="Paint color"></div><button id="each" aria-pressed="false">Every match</button><button id="clean">Clear</button></div>
 <div id="tools"><button id="roll" class="go">Surprise me</button><button id="paint" aria-pressed="false">Paint</button><button id="undo">Undo</button><button id="redo">Redo</button></div></main>

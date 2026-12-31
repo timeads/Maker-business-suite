@@ -7,7 +7,7 @@ try { if (parent !== self && parent.hub) document.write('<script src="../bridge.
 <link rel="stylesheet" href="look.css">
 <style>:root{--bg:#ff6a2b;--ink:#1a0803}#pads button{flex:1 0 auto;font-weight:700}#about{margin:0;padding:8px 14px 0;font-weight:500}</style>
 <link rel="stylesheet" href="../studio/refine.css">
-</head><body>
+<script src="../studio/touch.js"></script></head><body>
 <main id="stage"><canvas id="cv" aria-label="The sound as it plays: low notes on the left, high on the right, newest at the bottom."></canvas>
 <section id="gate"><h1>Unwell signals</h1><p id="gp">Beats, tunes, weather and machines that write themselves. Pick a kind, turn the knobs, drop in effects.</p><div id="gb"><button id="go" class="hot">Play</button></div></section>
 <p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
@@ -15,14 +15,14 @@ try { if (parent !== self && parent.hub) document.write('<script src="../bridge.
 <div class="row" id="pads" role="group" aria-label="Effects"></div>
 <div class="knobs" id="more"></div>
 <div class="row"><button id="stop">Pause</button><button id="new">Write a new one</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="hide">Hide</button></div></div>
-<script src="signals.js"></script><script src="club.js"></script><script src="player.js"></script>
+<script src="signals.js"></script><script src="club.js"></script><script src="nights.js"></script><script src="player.js"></script>
 <script src="../studio/icons.js"></script><script src="../studio/refine.js"></script>
 <script>
 {
-const $ = i => document.getElementById(i), { STYLES, FX, SHELVES } = Signals, hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), START = { speed: 50, density: 70, drive: 30, dirt: 30, space: 25, tone: 80 };
+const $ = i => document.getElementById(i), { STYLES, FX, SHELVES } = Signals, hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), START = { speed: 50, density: 70, drive: 30, dirt: 30, space: 25, tone: 80, chop: 0 };
 const S = { style: 'rumble', seed: 7, ...START }; try { const o = JSON.parse(localStorage.getItem('unwell-signals')); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (!STYLES[S.style]) S.style = 'rumble';
 const keep = () => { try { localStorage.setItem('unwell-signals', JSON.stringify(S)); } catch (e) {} }; let sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
-const P = Player(), cv = $('cv'), g = cv.getContext('2d'), knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100 }), playing = () => !!P.engine && P.ac?.state === 'running';
+const P = Player(), cv = $('cv'), g = cv.getContext('2d'), knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100, chop: S.chop / 100 }), playing = () => !!P.engine && P.ac?.state === 'running';
 const begin = () => P.play(Signals({ style: S.style, seed: S.seed, rate: P.ac.sampleRate, knobs: knobs() })), rec = Recorder({ canvas: cv, button: $('rec'), sound: () => P.stream(), name: () => `unwell-signals-${S.style}`, say, hub });
 let shelf = STYLES[S.style].in; const face = () => { for (const x of $('shelf').children) x.setAttribute('aria-pressed', x.dataset.g === shelf); for (const x of $('kinds').children) { x.hidden = STYLES[x.dataset.k].in !== shelf; x.setAttribute('aria-pressed', x.dataset.k === S.style); } $('about').textContent = STYLES[S.style].about; };
 $('go').onclick = () => { $('gate').hidden = true; P.wake(); if (!P.engine) begin(); }; $('stop').onclick = () => { rec.stop(); P.ac?.suspend(); hold(false); $('gate').hidden = false; $('go').focus(); };
@@ -31,7 +31,7 @@ for (const g in SHELVES) { const x = document.createElement('button'); x.dataset
 for (const k in STYLES) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = STYLES[k].name; x.onclick = () => { S.style = k; keep(); face(); P.engine?.style(k); }; $('kinds').append(x); }
 for (const k in FX) { const x = document.createElement('button'); x.textContent = FX[k].name; x.onclick = () => (playing() ? P.engine.fx(k) : say('Press Play first.')); $('pads').append(x); }
 const hb = document.createElement('button'); hb.textContent = 'Stutter'; hb.setAttribute('aria-pressed', false); const hold = on => { hb.setAttribute('aria-pressed', !!(on && P.engine)); P.engine?.hold(on); }; hb.onclick = () => hold(hb.getAttribute('aria-pressed') !== 'true'); $('pads').append(hb);
-for (const [k, t] of [['speed', 'Speed'], ['density', 'Busyness'], ['drive', 'Drive'], ['dirt', 'Dirt'], ['space', 'Room'], ['tone', 'Brightness']]) { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.id = 's-' + k; i.min = 0; i.max = 100; i.value = S[k]; i.oninput = () => { S[k] = +i.value; if (P.engine) Object.assign(P.engine.knobs, knobs()); keep(); }; i.ondblclick = () => { i.value = START[k]; i.oninput(); }; l.append(t, i); $('more').append(l); }
+for (const [k, t] of [['speed', 'Speed'], ['density', 'Busyness'], ['drive', 'Drive'], ['dirt', 'Dirt'], ['space', 'Room'], ['tone', 'Brightness'], ['chop', 'Chopping']]) { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.id = 's-' + k; i.min = 0; i.max = 100; i.value = S[k]; i.oninput = () => { S[k] = +i.value; if (P.engine) Object.assign(P.engine.knobs, knobs()); keep(); }; i.ondblclick = () => { i.value = START[k]; i.oninput(); }; l.append(t, i); $('more').append(l); }
 const bare = on => { document.body.classList.toggle('bare', on); $('bar').hidden = on; $('show').hidden = !on; (on ? $('show') : $('hide')).focus({ preventScroll: true }); if (on) setTimeout(() => $('show').style.opacity = .25, 1500); else $('show').style.opacity = 1; }; $('hide').onclick = () => bare(true); $('show').onclick = () => bare(false);
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|BUTTON/.test(e.target.tagName)) return; const f = Object.keys(FX)[+e.key - 1]; if (f && playing()) P.engine.fx(f); else if (e.key === ' ') { e.preventDefault(); playing() ? $('stop').click() : $('go').click(); } else if (e.key === 'Escape' || e.key === 'h') bare(!$('bar').hidden); });
 
