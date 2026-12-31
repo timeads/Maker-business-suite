@@ -9,7 +9,7 @@ self.Tab = ({ id, calm: held }) => {
   const el = (t, text, o = {}) => { const e = document.createElement(t); if (text !== undefined) e.textContent = text; return Object.assign(e, o); };
   const hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), small = Math.min(screen.width, screen.height) < 700, KEY = 'unwell-' + id, FRAMES = { tall: 9 / 16, portrait: 4 / 5, square: 1, wide: 16 / 9 };
   let sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
-  const cv = $('cv'), g = held ? cv.getContext('2d', { alpha: false }) : null; let p; Cast.at = '../'; try { p = Pictures[id](held ? document.createElement('canvas') : cv, small); } catch (e) { return say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
+  const cv = $('cv'), g = held ? cv.getContext('2d', { alpha: false }) : null; let p; Cast.at = '../'; try { p = Pictures[id](held ? document.createElement('canvas') : cv, small); } catch (e) { return say(NoPicture(e), 0); }
   let O = {}; try { O = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} let s = p.fix(O.picture), frame = FRAMES[O.frame] ? O.frame : 'fill', q = 1, live = false; const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ picture: s, frame })); } catch (e) {} };
   let preview = Signals({ style: p.sound(s), seed: 5 }), busy = 0; const more = p.panel?.({ get: () => s, put: () => put(), live: () => { keep(); p.show(s).catch(() => {}); }, fits: () => snd.fits(p.sound(s)) });
 

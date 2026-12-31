@@ -79,7 +79,7 @@ if (film) {
   const S = { shape: 'agapanthus', pal: 'Verdigris', frame: 'fill', auto: false, broke: false, words: true, points: small ? 45 : 70, react: calm ? 35 : 60, loose: 0, speed: 50, glow: 50, zoom: 50 }; try { const o = JSON.parse(localStorage.getItem('unwell-blooms')); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (!SHAPES[S.shape]) S.shape = 'agapanthus'; if (!PALETTES[S.pal]) S.pal = 'Verdigris';
   const keep = () => { try { localStorage.setItem('unwell-blooms', JSON.stringify(S)); } catch (e) {} };
   let b, sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
-  try { b = new Blooms($('cv'), { palette: S.pal, at: 0 }); b.show(S.shape, { now: true }); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
+  try { b = new Blooms($('cv'), { palette: S.pal, at: 0 }); b.show(S.shape, { now: true }); } catch (e) { say(self.NoPicture ? NoPicture(e) : 'This browser can’t draw the picture. Close all of its windows and open it again. If that doesn’t help, try another browser.', 0); }
   if (b) {
   const FRAMES = { tall: 9 / 16, square: 1 }; let q = 1, live = false, preview = Score({ style: 'garden', seed: 5, seconds: 900 }), autoAt = 0; const suits = k => (SHAPES[k].flower ? 'garden' : 'tones');
 
