@@ -47,7 +47,7 @@ if (film) {
   const S = { look: 'collage', theme: 'eyes', pal: 'Night', frame: 'fill', auto: false, words: true, react: calm ? 20 : 55, dense: 100, speed: calm ? 25 : 50, natural: 50, grain: 50, tape: calm ? 0 : 35 }; try { const o = JSON.parse(localStorage.getItem('unwell-archive')); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (!LOOKS[S.look]) S.look = 'collage'; if (!PALETTES[S.pal]) S.pal = LOOKS[S.look].palette;
   const keep = () => { try { localStorage.setItem('unwell-archive', JSON.stringify(S)); } catch (e) {} };
   let a, sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
-  try { a = new Archive($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9), size: small ? 640 : 900 }); a.look(S.look); letters().then(() => { a.said = null; }, () => {}); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
+  try { a = new Archive($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9), size: small ? 640 : 900 }); a.look(S.look); letters().then(() => { a.said = null; }, () => {}); } catch (e) { say(NoPicture(e), 0); }
   if (a) {
   const FRAMES = { tall: 9 / 16, square: 1 }; let q = 1, live = false, autoAt = 0, preview = Signals({ style: LOOKS[S.look].sounds[0], seed: 5 });
 

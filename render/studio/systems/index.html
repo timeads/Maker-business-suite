@@ -45,7 +45,7 @@ if (film) {
   /* what a person chose is kept for each system by itself */
   const mine = () => (S.own[S.system] ||= { pal: SYSTEMS[S.system].palette }), keep = () => { try { localStorage.setItem('unwell-systems', JSON.stringify(S)); } catch (e) {} };
   let a, sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
-  try { a = new Systems($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9) }); letters().catch(() => {}); } catch (e) { say('This browser can’t draw the picture. It needs WebGL 2: try a current Chrome, Edge, Firefox or Safari.', 0); }
+  try { a = new Systems($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9) }); letters().catch(() => {}); } catch (e) { say(NoPicture(e), 0); }
   if (a) {
   const FRAMES = { tall: 9 / 16, square: 1 }; let q = 1, live = false, preview = Signals({ style: SYSTEMS[S.system].sounds[0], seed: 5 });
 
