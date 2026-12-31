@@ -27,6 +27,7 @@ const CLOTH = {
   'Black and white': ['#ffffff', '#111111', '#ffffff', '#111111', '#ffffff', '#111111'], Shore: ['#10243f', '#1f5d8c', '#5fb0c9', '#d7f0ea', '#f6c66b', '#e8664a'], Dusk: ['#2b1a4a', '#6b2f8f', '#e0559a', '#ffb3a7', '#ffe9c9', '#3aa6a0'], Orchard: ['#1d2b1f', '#3f6b3a', '#a9b84a', '#f2e6b1', '#e2793a', '#7a2c1d'],
   Terracotta: ['#f7e7c4', '#e8a33d', '#c4502a', '#6d1f2c', '#264653', '#7fb7a6'], Neon: ['#0b0b12', '#ff3d6e', '#ffe14a', '#2ad1c4', '#3a4bff', '#f5f3ff'], Lilac: ['#e9e4f5', '#8c7ae6', '#40327a', '#f5a3c7', '#ffd27a', '#ffffff'], Lagoon: ['#001a1f', '#00545c', '#00a29a', '#9be8c9', '#fff6c7', '#ff8552'],
   Persimmon: ['#dce8d8', '#f2501e', '#f2a7bd', '#1a1a16', '#1f4a7a', '#1d3248'], Afterglow: ['#140329', '#b9ff2c', '#ff5fae', '#f4edff', '#8d45ff', '#c199ff'], Glacier: ['#e4f0f4', '#0b6db3', '#86c7d3', '#08202e', '#ff6f4d', '#84483e'], Rust: ['#1a0f0a', '#dd5c2b', '#4f8f8a', '#fbeedd', '#ebba74', '#f3d4a9'], Candy: ['#ffd3e2', '#dd1068', '#ffcb33', '#2b0a2e', '#0097b8', '#165173'],
+  Billboard: ['#0f0f10', '#f0392b', '#efe9dc', '#3a22f2', '#cdf34a', '#ec93c4'], Schoolroom: ['#f3ead7', '#e8482c', '#17324d', '#f2b632', '#2f8f7f', '#f3a6a0'],
 };
 const TWISTS = { none: 'None', mirror: 'Mirror', hole: 'Black hole', bowl: 'Fishbowl', spin: 'Spin', dots: 'Newsprint', wrong: 'Wrong colors', melt: 'Melting', clones: 'Clones', neg: 'Negative', slice: 'Paper jam', tape: 'Drunk tape' };
 const HARSH = ['slice', 'spin', 'hole', 'tape'], gentle = o => (calm ? Object.keys(o).filter(k => !HARSH.includes(k)) : Object.keys(o));
@@ -57,9 +58,9 @@ const MACHINES = {
     shuffle: s => { s.seed = roll(); }, surprise: s => { s.also = Math.random() < .3 ? any(Object.keys(MACHINES.critical.picks.world[1])) : 'none'; s.chaos = calm ? some(20, 45) : some(20, 85); s.fold = Math.random() < .2; s.dots = Math.random() < .15; s.words = Math.random() < .25; },
   },
   loom: {
-    name: 'Loom', dye: 'cloth', colors: CLOTH, sound: {}, fits: 'tones',
+    name: 'Loom', kinds: { cloth: ['Weaves', 'Weave'], tile: ['Tiles', 'Tile'] }, /* tiles want to be bigger than threads */ arrive: (s, v) => { s.den = v === 'tile' ? 26 : 45; }, kind: k => (k === '3' || +k > 11 ? 'tile' : 'cloth'), dye: 'cloth', colors: CLOTH, sound: {}, fits: 'tones',
     start: { a: '0', b: '1', bx: 'mix', sym: '1', fin: 'none', pal: 'Rosewood', auto: false, react: calm ? 20 : 55, spd: calm ? 15 : 35, bm: 0, den: 45, wt: 50, warp: 0, trail: 0, spin: 50, zoom: 50, cyc: 0 },
-    picks: { a: ['Weave', Object.fromEntries(['Weave', 'Rings', 'Waves', 'Tiles', 'Plate', 'Tunnel', 'Liquid', 'Seeds', 'Crystal', 'Voice', 'Knot', 'Contours'].map((n, i) => [i + '', n]))], b: ['Mixed with', null], bx: ['How they mix', { mix: 'Fade', diff: 'Clash', mult: 'Shade', cut: 'Cut out' }], sym: ['Folds', { 1: 'None', 2: '2', 3: '3', 4: '4', 6: '6', 8: '8', 12: '12' }], fin: ['Finish', { none: 'Clean', grain: 'Grain', dots: 'Halftone', tufted: 'Tufted', mosaic: 'Mosaic' }] },
+    picks: { a: ['Weave', Object.fromEntries(['Weave', 'Rings', 'Waves', 'Tiles', 'Plate', 'Tunnel', 'Liquid', 'Seeds', 'Crystal', 'Voice', 'Knot', 'Contours', 'Poster', 'Pipes', 'Quilt blocks', 'Leaning squares', 'Stars and crosses', 'Scales', 'Cubes', 'Hexagon flowers', 'Stripes', 'Petals', 'Broken tiles', 'Maze', 'Big and small', 'Lanterns'].map((n, i) => [i + '', n]))], b: ['Mixed with', null], bx: ['How they mix', { mix: 'Fade', diff: 'Clash', mult: 'Shade', cut: 'Cut out' }], sym: ['Folds', { 1: 'None', 2: '2', 3: '3', 4: '4', 6: '6', 8: '8', 12: '12' }], fin: ['Finish', { none: 'Clean', grain: 'Grain', dots: 'Halftone', tufted: 'Tufted', mosaic: 'Mosaic' }] },
     knobs: [['react', 'Follows sound'], ['spd', 'Speed'], ['bm', 'Second weave'], ['den', 'Density'], ['wt', 'Weight'], ['warp', 'Warp'], ['trail', 'Trails'], ['spin', 'Spin'], ['zoom', 'Size'], ['cyc', 'Color drift']], toggles: [],
     shuffle: s => { s.b = any(Object.keys(MACHINES.loom.picks.a[1])); s.bx = any(['mix', 'diff', 'mult', 'cut']); s.bm = Math.random() < .5 ? some(25, 80) : 0; s.den = some(15, 75); s.wt = some(30, 70); s.warp = Math.random() < .4 ? some(10, 45) : 0; s.sym = any(['1', '1', '1', '2', '4', '6', '8']); },
     surprise: s => { MACHINES.loom.shuffle(s); s.fin = any(['none', 'none', 'grain', 'dots', 'tufted', 'mosaic']); s.trail = Math.random() < .3 ? some(30, 80) : 0; s.spin = calm ? 50 : some(40, 60); s.cyc = Math.random() < .3 ? some(5, 30) : 0; },
@@ -84,16 +85,16 @@ function machine(id, canvas, small, seed) {
     name: M.name, dye: M.dye, sets: M.colors, ear: new Ear(), turns: true, get canvas() { return shown || canvas; }, get want() { return size; },
     fix(o) { const s = tidy(M.start, o); for (const k in M.picks) if (!Object.hasOwn(M.picks[k][1], s[k])) s[k] = M.start[k]; if (!Dyes.known(M.colors, M.dye, s.pal)) s.pal = M.start.pal; for (const [k] of M.knobs) s[k] = Math.min(100, Math.max(0, s[k])); return s; },
     title: s => `${M.name}, ${M.picks[lead][1][s[lead]].toLowerCase()}`, sound: s => M.sound[s[lead]] || M.fits,
-    groups: () => [...Object.entries(M.picks).map(([key, [name, of]]) => ({ key, name, options: Object.entries(of) })), { key: 'pal', name: 'Color', swatch: true, options: Object.entries(M.colors).map(([k, v]) => [k, k, v]) }],
+    groups: s => [...(M.kinds ? [{ key: 'kind', name: 'Kind', now: M.kind(s[lead]), options: Object.entries(M.kinds).map(([k, v]) => [k, v[0]]) }] : []), ...Object.entries(M.picks).map(([key, [name, of]]) => (M.kinds && key === lead ? { key, name: M.kinds[M.kind(s[lead])][1], options: Object.entries(of).filter(([k]) => M.kind(k) === M.kind(s[lead])) } : { key, name, options: Object.entries(of) })), { key: 'pal', name: 'Color', swatch: true, options: Object.entries(M.colors).map(([k, v]) => [k, k, v]) }],
     toggles: () => [...M.toggles, ['auto', 'Change by itself']], knobs: () => M.knobs,
-    set(s, k, v) { s[k] = v; if (k === lead && M.goes) s.pal = M.goes[v]; }, shuffle: s => M.shuffle(s),
+    set(s, k, v) { if (k === 'kind' && M.kinds) { if (v === M.kind(s[lead])) return; k = lead; M.arrive?.(s, v); v = names.find(x => M.kind(x) === v && x !== '3'); } s[k] = v; if (k === lead && M.goes) s.pal = M.goes[v]; }, shuffle: s => M.shuffle(s),
     surprise(s) { s[lead] = any(names); M.shuffle(s); M.surprise(s); s.pal = any(Object.keys(M.colors)); s.auto = false; },
     async show(s) { const me = ++asked; if (!guest) { try { guest = await (coming ||= open(self.STAGE_MACHINES[id], seed)); } catch (e) { coming = null; throw e; } fit(); } if (me !== asked) return; guest.show(M.pass ? { react: s.react, ...M.pass(s) } : { ...s, ink: M.colors[s.pal] }); this.s = s; },
     resize(w, h) { if (w === size[0] && h === size[1]) return; size = [w, h]; fit(); }, hear(...x) { this.ear.hear(...x); }, bump() { guest?.bump(); }, again() {},
     turn(x, y) { guest?.turn(x / innerWidth, y / innerHeight); }, grow() {}, free() { asked++; guest?.leave(); guest = null; coming = null; },
     lighter() { if (scale < .55) return false; scale *= .85; fit(); return true; },
     draw(dt) { since += dt; if (!guest?.s) return; guest.draw(dt, this.ear); shown = steady.pass(guest.canvas, dt); }, due() { return since > 14 && this.ear.since < .05; },
-    next(s) { since = 0; s[lead] = any(names.filter(k => k !== s[lead])); if (M.goes) s.pal = M.goes[s[lead]]; if ('seed' in s) s.seed = roll(); },
+    next(s) { since = 0; s[lead] = any(names.filter(k => k !== s[lead] && (!M.kinds || M.kind(k) === M.kind(s[lead])))); if (M.goes) s.pal = M.goes[s[lead]]; if ('seed' in s) s.seed = roll(); },
   };
 }
 for (const id in MACHINES) Pictures[id] = (canvas, small, seed) => machine(id, canvas, small, seed);

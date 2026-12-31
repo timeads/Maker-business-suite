@@ -68,6 +68,8 @@ describe("the sources", () => {
       shaders: "piece",
       gradients: "piece",
       cutout: "family",
+      papers: "way",
+      dataworld: "world",
     };
     const signals = read("archive/signals.js");
     const tracks = read("archive/club.js") + read("archive/nights.js");
@@ -79,7 +81,10 @@ describe("the sources", () => {
       shaders: read("shaders/engine.js"),
       gradients: read("shaders/engine.js"),
       cutout: read("cutout/engine.js"),
+      papers: read("papers/engine.js"),
+      dataworld: read("dataworld/engine.js"),
     };
+    const blocks = read("blockwork/engine.js");
     expect(holder.SCENES.length).toBeGreaterThan(5);
     expect(new Set(holder.SCENES.map((s) => s.id)).size).toBe(holder.SCENES.length);
     for (const scene of holder.SCENES) {
@@ -98,6 +103,12 @@ describe("the sources", () => {
       }
       expect(engines[scene.engine], scene.id).toContain(`${scene.picture[lead[scene.engine]]}:`);
       expect(engines[scene.engine], scene.id).toMatch(new RegExp(`${scene.picture.pal}'?: \\[`));
+      /* the blocks over the picture, and what lies on it */
+      if (scene.bx) {
+        expect(blocks, scene.id).toContain(`${scene.bx.paint}: '`);
+        expect(blocks, scene.id).toContain(`${scene.bx.cut}: '`);
+      }
+      if (scene.over) expect(Object.keys(engines), scene.id).toContain(scene.over.engine);
       /* the shader or gradient over the picture, when a scene has one */
       if (scene.sx) {
         expect(engines.shaders, scene.id).toContain(`${scene.sx.piece}: { name:`);
