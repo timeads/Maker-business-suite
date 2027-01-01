@@ -33,10 +33,10 @@ self.Tab = ({ id, calm: held }) => {
     for (const i of $('knobs').querySelectorAll('input')) i.value = s[i.dataset.k];
     $('flips').textContent = ''; for (const [k, t] of p.toggles(s)) { const b = el('button', t, { onclick: () => { s[k] = !s[k]; put(); } }); b.setAttribute('aria-pressed', s[k]); $('flips').append(b); }
     if (held) { const b = el('button', 'Full flashing', { onclick: () => { p.full = !p.full; face(); say(p.full ? 'Full flashing is on, on screen and in what you record. It can set off seizures in some people, so say so if you post it.' : 'Flashing is held back again.', 9000); } }); b.setAttribute('aria-pressed', p.full); $('flips').append(b); }
-    $('none').hidden = !p.mine(); $('frame').value = frame;
+    $('none').hidden = !hub?.openDesigns; $('frame').value = frame;
   }
-  $('add').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; say('Reading your files…', 0); const n = await p.add(f, t => say(t, 0)); if (n) { p.set(s, 'theme', 'own'); await put(); } say(n < f.length ? `${f.length - n === 1 ? 'One file' : f.length - n + ' files'} couldn’t be read here.${f.some(x => /^video/.test(x.type) || /\.mov$/i.test(x.name)) ? ' Some videos only play on the phone that made them: an MP4 works best.' : ''}` : n === 1 ? 'Added.' : `Added ${n}.`, 7000); };
-  $('none').onclick = () => { p.clear(); if (s.theme === 'own') p.set(s, 'theme', 'mix'); put(); };
+  $('add').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; say('Reading your files…', 0); const n = await p.add(f, t => say(t, 0), s.theme); if (n) { p.set(s, 'theme', Cast.lucky(s.theme)); await put(); } say(n < f.length ? `${f.length - n === 1 ? 'One file' : f.length - n + ' files'} couldn’t be read here.${f.some(x => /^video/.test(x.type) || /\.mov$/i.test(x.name)) ? ' Some videos only play on the phone that made them: an MP4 works best.' : ''}` : n === 1 ? 'Added.' : `Added ${n}.`, 7000); };
+  $('none').onclick = () => hub?.openDesigns(Cast.is(s.theme) ? s.theme.slice(4) : '');
   $('new').onclick = () => { p.shuffle(s); put(); }; $('sur').onclick = () => { p.surprise(s); put(); snd.fits(p.sound(s)); }; $('frame').onchange = e => { rec.stop(); frame = e.target.value; keep(); q = 1; size(); };
   
   const bare = on => { document.body.classList.toggle('bare', on); $('bar').hidden = on; $('show').hidden = !on; size(); (on ? $('show') : $('hide')).focus({ preventScroll: true }); if (on) setTimeout(() => $('show').style.opacity = .25, 1500); else $('show').style.opacity = 1; }; $('hide').onclick = () => bare(true); $('show').onclick = () => bare(false);
@@ -52,7 +52,7 @@ self.Tab = ({ id, calm: held }) => {
 
   /* a tall or square picture keeps its own size whatever the window is, so a recording comes out ready to post */
   function size() { if (rec.on) return; const r = $('stage').getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; const f = live && FRAMES[frame] || 0, w = f ? Math.min(r.width, r.height * f) : r.width, h = f ? w / f : r.height, k = f ? 1080 / Math.min(w, h) * q : Math.min(devicePixelRatio || 1, 2) * q, m = Math.min(1, Math.sqrt(2.6e6 / (w * h * k * k))), W = Math.round(w * k * m / 2) * 2, H = Math.round(h * k * m / 2) * 2; cv.style.width = w + 'px'; cv.style.height = h + 'px'; p.resize(W, H); if (g && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; } }
-  new ResizeObserver(size).observe($('stage')); size(); face(); show(); Cast.ready.then(() => { face(); if (s.theme === 'own') show(); });
+  new ResizeObserver(size).observe($('stage')); size(); face(); show(); let had = ''; const own = () => { const k = Designs.options().join() + Cast.sign(s.theme); if (k === had) return; had = k; face(); if (Cast.is(s.theme)) show(); }; Designs.ready.then(own); Designs.on(own);
 
   let prev = 0, slow = .016; const loop = ms => {
     requestAnimationFrame(loop); const raw = (ms - prev) / 1000, dt = clamp(raw, .001, .05); prev = ms; if (raw < .4) slow += (raw - slow) * .03; snd.follow();
