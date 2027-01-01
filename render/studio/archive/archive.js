@@ -478,6 +478,14 @@ Archive.own = async (file, title) => {
   if (kind === 'whole' && plain) { const gone = new Uint8Array(n), todo = rim.filter(i => off(i) < 66); for (const i of todo) gone[i] = 1; while (todo.length) { const i = todo.pop(), x = i % w; for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) if (j > 0 && j < n && !gone[j] && off(j) < 66) { gone[j] = 1; todo.push(j); } } let kept = 0; for (let i = 0; i < n; i++) if (!gone[i]) kept++; if (kept > n * .02 && kept < n * .92) { kind = 'cut'; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let i = 0; i < n; i++) if (gone[i]) d[i * 4 + 3] = 0; else { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } g.putImageData(im, 0, 0); const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, -x0, -y0); return { kind, title, image: o }; } }
   return { kind, title, image: c };
 };
+/* up to 24 from a person's own designs (designs/store.js), all of them or one folder's: the same ones for the same seed */
+const mine = new Map();
+Archive.mine = async (theme, seed = 1) => {
+  await self.Designs.ready; let L = self.Designs.of(theme); if (L.length > 24) { const r = dice(seed), d = [...L]; for (let i = d.length; i-- > 1; ) { const j = r.int(i + 1); [d[i], d[j]] = [d[j], d[i]]; } L = d.slice(0, 24); }
+  for (const id of mine.keys()) if (mine.size > 48 && !L.some(o => o.id === id)) mine.delete(id);
+  const one = async o => { const b = await self.Designs.file(o.id); let x = b; if (o.kind === 'svg') x = await self.Svg.draw(await b.text(), 900); else if (o.film) { const i = await createImageBitmap(b); x = Object.assign(document.createElement('canvas'), { width: o.w, height: o.h }); x.getContext('2d').drawImage(i, 0, 0, o.w, o.h, 0, 0, o.w, o.h); i.close?.(); } return Archive.own(x, o.name); };
+  const got = await Promise.allSettled(L.map(o => { if (!mine.has(o.id)) mine.set(o.id, one(o)); return mine.get(o.id).catch(e => { mine.delete(o.id); throw e; }); })); return got.filter(x => x.status === 'fulfilled').map(x => x.value);
+};
 Archive.PALETTES = PALETTES; Archive.LOOKS = LOOKS; Archive.COLLAGES = ['collage', 'peep', 'torn', 'pinned', 'shapes', 'corpse', 'rosette']; Archive.MOST = N;
 Archive.THEMES = { mixed: 'A bit of everything', eyes: 'Eyes', flowers: 'Wildflowers', wings: 'Wings', birds: 'Birds', animals: 'Animals', insects: 'Beetles and moths', shells: 'Shells and coral', stones: 'Crystals and fossils', skies: 'Skies and seas', ...self.ARCHIVE_PICTURES?.later, hands: 'Hands', instruments: 'Instruments', glass: 'Glass and china', rooms: 'Chairs and lamps', jewels: 'Jewels', purses: 'Beaded purses', trinkets: 'Pocket things', cards: 'Old playing cards', keepsakes: 'Buttons and fans' };
 /* One hand of pictures: up to 36 dealt from the library, a different set for every seed. Mostly the theme's own

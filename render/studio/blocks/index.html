@@ -6,11 +6,11 @@
 try { if (parent !== self && parent.hub) document.write('<script src="../bridge.js" data-app="blocks"><\/script>'); } catch (e) {}</script>
 <link rel="stylesheet" href="../archive/look.css">
 <link rel="stylesheet" href="../studio/refine.css">
-<script src="../studio/touch.js"></script></head><body>
+<script src="../studio/touch.js"></script><script src="../designs/svg.js"></script><script src="../designs/store.js"></script></head><body>
 <main id="stage"><canvas id="cv" aria-label="A block built from a moving picture, turning with the sound. Tap to cut to another picture, drag to turn it."></canvas>
 <section id="gate" hidden><h1>Unwell blocks</h1><p id="gp">Film, cloth and your own photos and videos, stacked frame behind frame into solid blocks, then cut open and turned.</p><div id="gb"><button id="go" class="hot">Play its own music</button></div></section>
 <p id="say" role="status" hidden></p><button id="show" hidden>Show controls</button></main>
-<div id="bar" hidden><div id="groups"></div><div id="knobs" class="knobs"></div><div id="flips"></div><div id="spot"><label class="b" id="addl">Add photos or videos<input type="file" id="add" accept="image/*,video/*" multiple></label><button id="none" hidden>Remove my files</button></div>
+<div id="bar" hidden><div id="groups"></div><div id="knobs" class="knobs"></div><div id="flips"></div><div id="spot"><label class="b" id="addl">Add photos or videos<input type="file" id="add" accept="image/*,video/*" multiple></label><button id="none" hidden>My designs</button></div>
 <label><span>Listen to</span><select id="from" aria-label="Listen to"></select></label><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label><div id="sound" class="sound"></div>
 <label><span>Frame</span><select id="frame" aria-label="Shape of the picture"><option value="fill">Fills the screen</option><option value="tall">Tall, 9:16</option><option value="portrait">Portrait, 4:5</option><option value="square">Square</option><option value="wide">Wide, 16:9</option></select></label><button id="cr">Credits</button>
 <button id="rec" class="hot" aria-pressed="false">Record</button><button id="sur">Surprise me</button><button id="new" hidden>Shuffle</button><button id="hide">Hide</button></div>
