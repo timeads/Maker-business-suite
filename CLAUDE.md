@@ -1346,9 +1346,12 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   `designs` list and files in the private bucket `studio-designs`, reached
   only through `/w/<slug>/social/studio/designs/…` and never served as
   anything a browser would open; never put anyone's designs in this
-  repository, which is public.
+  repository, which is public. A person can connect their Unwell account
+  (`unwell-account.ts`, on the page around the studio, never in it) and My
+  designs is then that account's, for them alone; its `read` must throw when
+  signed out, because an empty list tells the studio they were all removed.
   Keep `studio-files.test.ts`, `studio-designs.test.ts`,
-  `design-keeper.test.ts`, `desk.test.mjs`, `render/take.test.mjs`,
+  `design-keeper.test.ts`, `unwell-account.test.ts`, `desk.test.mjs`, `render/take.test.mjs`,
   `tests/db/social-studio-designs.test.ts` and
   `tests/db/social-studio-films.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
