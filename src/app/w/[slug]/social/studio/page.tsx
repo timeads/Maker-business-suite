@@ -83,6 +83,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
       </header>
       <StudioFrame
         slug={ctx.tenant.slug}
+        who={`${ctx.tenant.id}_${user.id}`}
         name={STUDIO_NAME}
         canSend={entitlements.canWrite}
         brand={{

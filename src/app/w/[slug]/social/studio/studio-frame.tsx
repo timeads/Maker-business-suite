@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
+import { designKeeper } from "@/lib/social/design-keeper";
 import { finishUpload, startUpload } from "../../(app)/social/actions";
 import { draftStudioFilm, keepStudioDoc, loadStudioKept, type KeptDoc } from "./actions";
 
@@ -18,6 +19,7 @@ type StudioHost = {
   ) => Promise<Drafted>;
   brand?: StudioBrand;
   use?: (name: string) => unknown;
+  designs?: ReturnType<typeof designKeeper>;
 };
 
 /** One recording to storage: a one-time link, then straight there. What arrived is checked after. */
@@ -118,11 +120,14 @@ function keeper(slug: string) {
 
 export function StudioFrame({
   slug,
+  who,
   name,
   canSend,
   brand,
 }: {
   slug: string;
+  /** This person in this workspace, as one word: what they add in the studio is kept under it. */
+  who: string;
   name: string;
   canSend: boolean;
   brand: { name: string; colors: string[] | null; logoUrl: string | null };
@@ -136,6 +141,7 @@ export function StudioFrame({
     const own: StudioBrand = { name: brandName, colors: inks ? inks.split(",") : null };
     if (logoUrl) void logoText(logoUrl).then((logo) => Object.assign(own, logo ? { logo } : {}));
     const store = keeper(slug);
+    const designs = canSend ? designKeeper(slug, who) : null;
     holder.studioHost = {
       ...(own.colors || logoUrl ? { brand: own } : {}),
       ...(canSend
@@ -153,14 +159,16 @@ export function StudioFrame({
                   });
             },
             use: (what) => (what === "db" ? store : what === "user" ? { id: () => "me" } : null),
+            designs: designs ?? undefined,
           }
         : {}),
     };
     if (frame.current && !frame.current.src) frame.current.src = `/w/${slug}/studio/index.html`;
     return () => {
       delete holder.studioHost;
+      designs?.stop();
     };
-  }, [slug, canSend, brandName, inks, logoUrl]);
+  }, [slug, who, canSend, brandName, inks, logoUrl]);
   return (
     <iframe
       ref={frame}

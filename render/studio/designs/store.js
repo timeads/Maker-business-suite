@@ -9,6 +9,7 @@
      Designs.on(f)                                   // f() each time the list is different
      const back = await Designs.remove(ids); back(); // into the Trash, and out again
      Designs.trash(), Designs.restore(ids), Designs.wipe(ids)   // what is in it; out of it; gone for good
+     const blob = await Designs.copy(ids)            // all of them (or these), with their folders, as one file `add` can read
 
    A design: { id, kind: 'svg' | 'pic' | 'film', name, folder, at, rev, w, h, clear, film, out }
    A folder: { id, kind: 'folder', name, at, rev }
@@ -18,9 +19,11 @@
    sees from then on, and thirty days later it is gone for good.
 
    `cloud`, for join: { who, list(f), put(id, data), drop(id), send(name, blob), get(name), bin(names) }.
-   account/account.js makes one (`designs`). The suite could give the same from its own storage. */
-self.DesignStore = () => {
-const LIST = 'unwell-designs', MOST = 2000, KEPT = 30 * 864e5, L = new Map(), ears = new Set(), flat = new Map(); let db = null, cloud = null, seen = false, gone = [], state = { saving: 0, trouble: false, joined: false }, chan = null;
+   account/account.js makes one (`designs`), and the suite gives the same from its own storage. `who`
+   is whoever's they are there. `key` keeps one person's or workspace's apart from another's in the
+   same browser. */
+self.DesignStore = ({ key = '' } = {}) => {
+const LIST = 'unwell-designs' + (key ? '-' + key : ''), MOVED = 'unwell-designs-moved', MOST = 2000, KEPT = 30 * 864e5, L = new Map(), ears = new Set(), flat = new Map(); let db = null, cloud = null, seen = false, gone = [], state = { saving: 0, trouble: false, joined: false }, chan = null;
 const idle = f => setTimeout(f, 0), text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : ''), now = () => Date.now();
 let told = 0; const changed = (far = true) => { if (far) try { chan?.postMessage(1); } catch (e) {} if (told) return; told = 1; idle(() => { told = 0; for (const f of ears) try { f(); } catch (e) {} }); };
 /* anything from outside is rebuilt field by field */
@@ -68,6 +71,7 @@ function folder(name, id) { name = text(name, 60); if (!name) return ''; const w
 async function add(files, { folder: into = '', tell } = {}) {
   await ready; files = [...files]; const ids = []; let n = 0, same = 0, bad = 0, full = false;
   for (const [i, f] of files.entries()) {
+    if (isCopy(f)) { try { const r = await uncopy(f, tell); n += r.n; same += r.same; bad += r.bad; full ||= r.full; ids.push(...r.ids); } catch (e) { bad++; } continue; }
     if (files.length > 3) tell?.(`Reading ${i + 1} of ${files.length}…`); if (own().length >= MOST) { full = true; break; }
     try {
       if (f.size > (isVideo(f) ? 2e9 : 60e6)) throw Error('too big'); const r = isSvg(f) ? await svg(await f.text()) : isVideo(f) ? await film(f, tell) : await pic(f); if (L.has(r.id)) { /* one that was thrown away is wanted again */ if (L.get(r.id).out) { change(r.id, { out: 0, ...(L.get(into)?.kind === 'folder' ? { folder: into } : f.into ? { folder: folder(f.into) } : {}) }); n++; } else same++; ids.push(r.id); continue; }
@@ -76,6 +80,28 @@ async function add(files, { folder: into = '', tell } = {}) {
     if (i % 4 === 3) await new Promise(idle);
   }
   changed(); return { n, same, bad, full, ids };
+}
+/* every design and its folder in one file: to put in another browser or the suite, or to keep safe */
+const isCopy = f => /json/.test(f.type) || /\.json$/i.test(f.name || ''), b64 = async b => { const u = new Uint8Array(await b.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); }, unb64 = (t, type) => new Blob([Uint8Array.from(atob(t), c => c.charCodeAt(0))], { type });
+async function copy(ids, tell) {
+  await ready; const L0 = own().sort(by).filter(o => !ids || ids.includes(o.id)), used = new Set(L0.map(o => o.folder)), F = folders().filter(f => !ids || used.has(f.id)), out = [`{"kind":"unwell-designs","v":1,"folders":${JSON.stringify(F.map(f => ({ id: f.id, name: f.name })))},"designs":[`]; let n = 0, lost = 0;
+  for (const o of L0) { try { const { up, rev, ...d } = o; const blob = await file(o.id); out.push((n++ ? ',' : '') + JSON.stringify({ ...d, ...(o.kind === 'svg' ? { svg: await blob.text() } : { type: blob.type || 'image/jpeg', data: await b64(blob) }) })); } catch (e) { lost++; } if (n % 20 === 0) { tell?.(`Getting ${n} of ${L0.length}…`); await new Promise(idle); } }
+  out.push(']}'); return Object.assign(new Blob(out, { type: 'application/json' }), { count: n, lost });
+}
+async function uncopy(f, tell) {
+  if (f.size > 400e6) throw Error('too big'); const o = JSON.parse(await f.text()); if (o?.kind !== 'unwell-designs' || !Array.isArray(o.designs)) throw Error('not a copy'); const into = new Map(), ids = []; let n = 0, same = 0, bad = 0, full = false;
+  /* here already; and one in the Trash is wanted again */
+  const had = id => { const d = L.get(id); if (!d) return false; if (d.out) { change(id, { out: 0 }); n++; } else same++; ids.push(id); return true; };
+  for (const x of Array.isArray(o.folders) ? o.folders : []) if (x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id)) into.set(x.id, text(x.name, 60));
+  for (const [i, x] of o.designs.entries()) {
+    if (own().length >= MOST) { full = true; break; } if (i % 10 === 0) tell?.(`Reading ${i + 1} of ${o.designs.length}…`);
+    try { let r, name = text(x.name, 80); if (had(x.id)) continue;
+      /* read again as any other file is: nothing in it is taken at its word */
+      if (x.kind === 'svg') r = await svg(x.svg); else { const d = tidy(x), blob = unb64(x.data, /^image\/(jpeg|png|webp)$/.test(x.type) ? x.type : 'image/jpeg'); if (!d || d.kind === 'folder') throw Error('unknown'); const im = await createImageBitmap(blob); r = { ...d, blob, thumb: await small(im, d.film ? im.width / d.film.cols : im.width, d.film ? im.height / d.film.rows : im.height) }; im.close?.(); }
+      if (had(r.id)) continue; const t = tick(), d = await put({ ...r, name: name || 'Design', folder: into.get(x.folder) ? folder(into.get(x.folder), x.folder) : '', at: +x.at > 0 && +x.at < t ? +x.at : t, rev: t }, r); ids.push(d.id); n++; if (n % 20 === 0) changed(false);
+    } catch (e) { bad++; } if (i % 4 === 3) await new Promise(idle);
+  }
+  return { n, same, bad, full, ids };
 }
 /* one change to a design or a folder */
 function change(ids, o) { const t = tick(); for (const id of [].concat(ids)) { const d = L.get(id); if (!d) continue; if (o.name !== undefined && text(o.name, 80)) d.name = text(o.name, 80); if (o.folder !== undefined && d.kind !== 'folder') d.folder = o.folder; if (o.out !== undefined && d.kind !== 'folder') { if (o.out) d.out = o.out; else delete d.out; } d.rev = t; save(d); push(id); } changed(); }
@@ -103,7 +129,9 @@ const todo = new Set(); let busy = false, again = 0;
 function push(id) { if (!cloud || !seen) return; todo.add(id); work(); }
 async function work() {
   if (busy || !cloud) return; busy = true; const C = cloud; clearTimeout(again);
-  try { while (todo.size && cloud === C) { const id = todo.values().next().value, d = L.get(id); state.saving = todo.size; changed(false); if (d && (!d.up || d.up === C.who)) { const rev = d.rev; if (d.kind !== 'folder' && d.up !== C.who) { await C.send(id, await bytes(id)); const t = await bytes(id + '.t').catch(() => null); if (t) await C.send(id + '.t', t); } const { up, ...data } = d; await C.put(id, { ...data }); if (L.get(id) === d) { d.up = C.who; save(d); if (d.rev !== rev) { continue; } } } todo.delete(id); } state.trouble = false; }
+  try { const one = async id => { const d = L.get(id); if (d && (!d.up || d.up === C.who)) { const rev = d.rev; if (d.kind !== 'folder' && d.up !== C.who) { const t = await bytes(id + '.t').catch(() => null); await C.send(id, await bytes(id)); if (t) await C.send(id + '.t', t); } const { up, ...data } = d; await C.put(id, { ...data }); if (L.get(id) === d) { d.up = C.who; save(d); if (d.rev !== rev) return; } } todo.delete(id); };
+    /* four at a time; if one can't be sent, the rest of its four still are */
+    while (todo.size && cloud === C) { state.saving = todo.size; changed(false); const r = await Promise.allSettled([...todo].slice(0, 4).map(one)), no = r.find(x => x.status === 'rejected'); if (no) throw no.reason; } state.trouble = false; }
   catch (e) { state.trouble = true; again = setTimeout(work, 20000); } finally { busy = false; state.saving = todo.size; changed(false); }
 }
 async function pull(ids) { for (const id of ids) try { await cloud.drop(id); if (!/^f/.test(id)) await cloud.bin([id, id + '.t']); gone = gone.filter(x => x !== id); } catch (e) { state.trouble = true; } bins(); }
@@ -123,7 +151,7 @@ addEventListener('online', () => { if (todo.size) work(); });
 
 /* ---------- what was added before there was one place for it: the Archive's pictures, photos and videos, and paper cuts ---------- */
 async function gather() {
-  await ready; const KEY = LIST + '-moved'; try { if (!db || localStorage.getItem(KEY)) return; } catch (e) { return; }
+  await ready; const KEY = MOVED; try { if (!db || localStorage.getItem(KEY)) return; } catch (e) { return; }
   const from = async name => { const d = await open(name, 1, x => x.createObjectStore('own', { autoIncrement: true })); if (!d) return []; return new Promise(ok => { try { const r = d.transaction('own').objectStore('own').getAll(); r.onsuccess = () => { ok(r.result || []); d.close(); }; r.onerror = () => ok([]); } catch (e) { ok([]); } }); };
   const keep = async (r, name, into) => { const t = tick(); await put({ ...r, name: plain(name), folder: into, at: t, rev: t }, r); };
   for (const f of await from('unwell-archive')) try { await keep(isSvg(f) ? await svg(await f.text()) : await pic(f), f.name, ''); } catch (e) {}
@@ -141,7 +169,7 @@ async function cuts(C, D) {
   for (const [i, g] of D.entries()) { const l = (g?.layers || []).filter(good), paper = /^#[0-9a-f]{6}$/i.test(g?.background?.color) && g.background.shape !== 'none' ? `<rect width="${+g.W}" height="${+g.H}" fill="${g.background.color}"/>` : ''; if (l.length && +g.W > 0 && +g.H > 0) { const all = (p, L) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+g.W} ${+g.H}">${p}${L.map(x => `<path fill="${C6(x.color)}" d="${d(same(x.pts))}"/>`).join('')}</svg>`; await one(all(paper, l), text(g.name, 80) || `Design ${i + 1}`, 'b', 'Paper cut designs', paper || l.length > 40 ? all('', l.slice(0, 40)) : ''); } }
   changed(); return n;
 }
-return { ready, on(f) { ears.add(f); return () => ears.delete(f); }, get state() { return { ...state }; }, get size() { return own().length; }, get: id => L.get(id), list: () => own().sort(by), folders, count: t => part(t).length, is, of, sign, options, add, folder, change, remove, file, thumb, trash, restore, wipe, cuts, gather, join, leave };
+return { ready, copy, on(f) { ears.add(f); return () => ears.delete(f); }, get state() { return { ...state }; }, get size() { return own().length; }, get: id => L.get(id), list: () => own().sort(by), folders, count: t => part(t).length, is, of, sign, options, add, folder, change, remove, file, thumb, trash, restore, wipe, cuts, gather, join, leave };
 };
 /* inside the studio every page shares the one the studio has */
-{ let hub = null; try { hub = parent !== self && parent.hub || null; } catch (e) {} self.Designs = hub?.designs || self.DesignStore(); if (!hub?.designs) self.Designs.gather(); }
+{ let hub = null; try { hub = parent !== self && parent.hub || null; } catch (e) {} let who = ''; try { who = parent !== self && parent.studioHost?.designs?.who || ''; } catch (e) {} self.Designs = hub?.designs || self.DesignStore({ key: String(who).replace(/[^\w-]/g, '_').slice(0, 90) }); if (!hub?.designs) self.Designs.gather(); }

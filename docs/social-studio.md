@@ -94,6 +94,19 @@ emails → Videos from apps).
   own, read by nobody else, written only by `keep_social_studio_doc`. Finished
   takes, and the sound taped from a sound machine or a file, stay in the browser
   they were made in. Nothing is shared with the artifact's.
+- **My designs.** A person's own SVG files, photos and videos, in folders, for
+  every engine that takes pictures (`designs/store.js`, `studioHost.designs`).
+  They are each person's own: what they are called and where they are is the
+  `designs` list of `social_studio_kept` (up to 5,000, never dropped to make
+  room), and the files are in the private bucket `studio-designs`, under the
+  workspace and the person. Only `/w/<workspace>/social/studio/designs/…` reads
+  or writes them (`studio-designs.ts`, `design-keeper.ts`): it takes SVG, JPEG,
+  PNG and WebP by their first bytes, up to 12 MB, and hands one back as a plain
+  download, so an SVG can never open as a page of ours. A removed design's files
+  leave storage after ten minutes (`private.studio_design_removals`, the
+  worker), unless it came back. "Save a copy of all" makes one file that "Add
+  files" reads in any other studio. This repository is public: a person's
+  designs are never put in it.
 
 `apps/mp4-muxer.js` (MIT) and `loom/lame.min.js` (lamejs, LGPL-3.0) are other
 people's, unchanged, with their licences beside them.
