@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** A person's own designs in the studio: the private bucket their files are in. */
 export const DESIGNS_BUCKET = "studio-designs";
-/** The bucket's own limit as well (20270423000100_social_studio_designs.sql). */
+/** The bucket's own limit as well (20270424000100_social_studio_designs.sql). */
 export const DESIGN_MOST_BYTES = 12 * 1024 * 1024;
 
 /** A design's file, or with `.t` its small picture, as the studio names them (`designs/store.js`). */
