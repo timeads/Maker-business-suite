@@ -156,6 +156,7 @@ function face() {
   /* a person's own: added from here into My designs, and sorted there */
   if (p.empty?.()) T.prepend(el('p', p.empty(), { className: 'fine' }));
   if (p.add) { const own = () => state()[p.key || 'theme'], l = el('label', p.addWord || (p.files ? 'Add photos or videos' : 'Add your own'), { className: 'b' }), f = el('input', undefined, { type: 'file', accept: p.files || 'image/*', multiple: true }); f.onchange = async () => { if (!f.files.length) return; const many = f.files.length; say(p.files ? 'Reading your files…' : 'Cutting out your pictures…', 0); const n = await p.add(f.files, t => say(t, 0), own()); if (n) { p.set(state(), 'theme', Designs.is(own()) ? own() : 'own'); put(); } say(n < many ? `${many - n === 1 ? 'One file' : many - n + ' files'} couldn’t be read${p.addWord ? '' : ' as a picture'}.` : p.mine() < 3 ? 'Added. A few more will make it richer.' : 'Added.'); }; l.append(f); T.append(l); if (hub?.openDesigns) T.append(el('button', 'My designs', { onclick: () => hub.openDesigns(Designs.is(own()) ? own().slice(4) : '') })); }
+  if (p.alone?.(s)) T.append(el('button', 'Remove this one', { onclick: async () => { const o = Designs.get(P().showing); if (!o || o.out) return; const back = await Designs.remove(o.id); say(`${o.name} is in the Trash.`, 12000, back); } }));
   if (p.credits) T.append(el('button', 'Credits', { onclick: credits })); marks();
 }
 /* feedback: the last frame let back into the next (feedback.js), and its part of the panel (wires.js) */

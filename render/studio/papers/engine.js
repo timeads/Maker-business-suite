@@ -74,13 +74,15 @@ class Papers {
   count(s) { const n = (WAYS[s.way] || WAYS.stack).n; return Math.max(1, Math.round(n[0] * (n[1] / n[0]) ** s.many)); }
   lay() {
     this.on = true; const s = this.s, r = (this.r = dice(s.seed * 7 + 11)), W = WAYS[s.way] || WAYS.stack; this.made = 0; this.kept.clear(); this.beat = this.ear.count; this.at = this.time; this.hits = 0; this.pages = [];
-    this.w0 = null; if (!this.mine.cuts.length) { this.P = []; this.color(); return; } if (W.mine && this.mine.designs.length) { this.page = r.int(this.mine.designs.length); this.P = this.design(this.page); this.color(); return; }
+    this.w0 = null; if (!this.mine.cuts.length) { this.P = []; this.color(); return; } if (W.mine && this.mine.designs.length) { const n = this.mine.designs.length, p = r.int(n); this.page = this.stay === undefined ? p : this.stay % n; this.stay = undefined; this.P = this.design(this.page); this.color(); return; }
     const w = W.mine ? WAYS.stack : W, n = Math.max(1, Math.round(w.n[0] * (w.n[1] / w.n[0]) ** s.many)), places = w.place(this, r, n), twins = new Map(); this.w0 = w;
     this.P = places.map((o, i) => { let c = o.twin && twins.get(o.twin); if (!c) { c = this.cut(r); if (o.twin) twins.set(o.twin, c); } return { ...o, i, c, was: null, born: this.time - 9, spin: 0, from: 0, ph: o.ph ?? r.in(0, TAU), z: r() }; }); this.color();
   }
   /* a whole design, laid out as it was made */
   design(i) { const d = this.mine.designs[i % this.mine.designs.length], k = Math.min(2 * this.W * .9 / d.W, 2 * this.H * .9 / d.H); return d.layers.map((l, j) => { const b = box(l.pts), s = Math.max(b.w, b.h) || 1, p = even(l.pts); return { x: (b.x + b.w / 2 - d.W / 2) * k, y: (b.y + b.h / 2 - d.H / 2) * k, s: s * k, rot: 0, i: j, c: { full: p, color: l.color, id: `d${i}.${j}`, seed: j * 31 + 7 }, was: null, born: this.time - 9, spin: 0, from: 0, ph: j, z: .5, keep: true }; }); }
   color() { const s = this.s, r = dice(s.seed * 3 + 5), I = this.ink, over = s.ground === 'clear' || this.over, can = over ? I : I.slice(1), twins = new Map(); let last = ''; this.back = I[0]; this.P.forEach((p, i) => { const t = p.twin && twins.get(p.twin); if (t) { Object.assign(p, t); return; } const under = p.tile ? (p.under = r.pick(I)) : s.ground === 'sheet' ? I[0] : ''; let l = can.filter(c => c !== last && (!under || apart(c, under) > 1.35)); if (!l.length) l = can; p.ink = last = s.own && p.c.color ? p.c.color : r.pick(l); p.second = r.pick(I.filter(c => c !== p.ink && apart(c, p.ink) > 1.4)) || I[0]; p.print = r() < s.prints ? 1 + r.int(5) : 0; if (p.twin) twins.set(p.twin, { ink: p.ink, second: p.second, print: p.print }); }); this.bands = Array.from({ length: 9 }, () => r.pick(I)); if (this.w0?.holes) this.sheet = r.pick(can.filter(c => apart(c, I[0]) > 1.4)) || I[1]; }
+  /** Which of a person's designs is up, whole. */
+  get showing() { const D = this.mine.designs; return WAYS[this.s.way]?.mine && this.P.length && D.length ? D[this.page % D.length].id : ''; }
   hear(L, R, sr, dt) { this.time += dt; this.ear.hear(L, R, sr, dt); }
   bump() { this.ear.count++; this.ear.power = this.ear.hit = 1; }
   /* on a hit: some pieces are cut again, some turn a notch */
