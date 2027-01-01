@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState, useTransition } from "react";
-import { Film, Folder as FolderIcon, Paintbrush, Upload } from "lucide-react";
+import { Film, Folder as FolderIcon, Paintbrush, Trash2, Upload } from "lucide-react";
 import { DesignDialog } from "@/components/slides/DesignDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,14 +15,17 @@ import type { SlideDesign } from "@/lib/design/slide-design";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils";
 import {
+  deleteAssets,
   finishUpload,
   importProductPhotos,
   listDesignPhotos,
   loadAssetDesign,
   removeFolder,
+  restoreAssets,
   saveFolder,
   sortAssets,
   startUpload,
+  trashAssets,
 } from "../actions";
 import { designTitle, saveDesignAsPictures } from "../designed";
 
@@ -33,6 +36,8 @@ export type Asset = {
   tags: string[];
   video: boolean;
   bytes: number;
+  /** Said under it in the Trash: how long it has left, or why it is kept. */
+  note?: string;
 };
 export type FolderOption = { id: string; name: string; count: number };
 
@@ -302,6 +307,8 @@ export function AssetGrid({
   openId,
   hrefFor,
   putAway,
+  trash,
+  canDelete,
 }: {
   slug: string;
   assets: Asset[];
@@ -311,13 +318,49 @@ export function AssetGrid({
   /** Link that opens one asset, keeping the current filters. */
   hrefFor: Record<string, string>;
   putAway: boolean;
+  trash: boolean;
+  /** Owners and admins, who can delete for good. */
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [moveTo, setMoveTo] = useState("");
   const [tags, setTags] = useState("");
   const [error, setError] = useState("");
+  const [note, setNote] = useState<{ text: string; undo?: string[] } | null>(null);
   const [pending, start] = useTransition();
+  const finish = (next: typeof note) => {
+    setError("");
+    setPicked(new Set());
+    setNote(next);
+    router.refresh();
+  };
+  const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+  const toTrash = () =>
+    start(async () => {
+      const ids = [...picked];
+      let result = await trashAssets(slug, ids);
+      if (result.ask) {
+        if (!window.confirm(result.ask)) return;
+        result = await trashAssets(slug, ids, true);
+      }
+      if (result.error) return setError(result.error);
+      finish({ text: `${files(result.changed ?? 0)} moved to the Trash.`, undo: ids });
+    });
+  const putBack = (ids: string[]) =>
+    start(async () => {
+      const result = await restoreAssets(slug, ids);
+      if (result.error) return setError(result.error);
+      finish({ text: `${files(result.changed ?? 0)} back in your library.` });
+    });
+  const deleteForGood = () => {
+    if (!window.confirm(`Delete ${files(picked.size)} for good? This can't be undone.`)) return;
+    start(async () => {
+      const result = await deleteAssets(slug, [...picked]);
+      if (result.error) return setError(result.error);
+      finish({ text: result.note ?? "" });
+    });
+  };
   const toggle = (id: string) =>
     setPicked((current) => {
       const next = new Set(current);
@@ -343,54 +386,85 @@ export function AssetGrid({
           className="bg-note sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm"
         >
           <strong className="px-1">{picked.size} selected</strong>
-          <Select
-            value={moveTo}
-            onChange={(e) => setMoveTo(e.target.value)}
-            aria-label="Move to folder"
-            className="w-44"
-          >
-            <option value="">Move to…</option>
-            <option value="none">No folder</option>
-            {folders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.name}
-              </option>
-            ))}
-          </Select>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pending || !moveTo}
-            onClick={() => run({ moveTo: moveTo === "none" ? null : moveTo })}
-          >
-            Move
-          </Button>
-          <Input
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            placeholder="Add tags"
-            aria-label="Tags to add"
-            className="w-36"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pending || !tags.trim()}
-            onClick={() => run({ tags })}
-          >
-            Tag
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            onClick={() => run({ hidden: !putAway })}
-          >
-            {putAway ? "Bring back" : "Put away"}
-          </Button>
+          {trash && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => putBack([...picked])}
+              >
+                Put back
+              </Button>
+              {canDelete && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={pending}
+                  onClick={deleteForGood}
+                >
+                  Delete for good
+                </Button>
+              )}
+            </>
+          )}
+          {!trash && (
+            <>
+              <Select
+                value={moveTo}
+                onChange={(e) => setMoveTo(e.target.value)}
+                aria-label="Move to folder"
+                className="w-44"
+              >
+                <option value="">Move to…</option>
+                <option value="none">No folder</option>
+                {folders.map((folder) => (
+                  <option key={folder.id} value={folder.id}>
+                    {folder.name}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending || !moveTo}
+                onClick={() => run({ moveTo: moveTo === "none" ? null : moveTo })}
+              >
+                Move
+              </Button>
+              <Input
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+                placeholder="Add tags"
+                aria-label="Tags to add"
+                className="w-36"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending || !tags.trim()}
+                onClick={() => run({ tags })}
+              >
+                Tag
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => run({ hidden: !putAway })}
+              >
+                {putAway ? "Bring back" : "Put away"}
+              </Button>
+              <Button type="button" variant="danger" size="sm" disabled={pending} onClick={toTrash}>
+                <Trash2 aria-hidden /> Move to Trash
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -413,11 +487,28 @@ export function AssetGrid({
         </div>
       )}
       <FormMessage>{error}</FormMessage>
+      {note && !error && (
+        <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+          {note.text}
+          {note.undo && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => putBack(note.undo ?? [])}
+            >
+              Undo
+            </Button>
+          )}
+        </div>
+      )}
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
         {assets.map((asset) => (
           <li key={asset.id} className="relative">
             <Link
-              href={hrefFor[asset.id]}
+              href={trash ? asset.url : hrefFor[asset.id]}
+              target={trash ? "_blank" : undefined}
               scroll={false}
               className={cn(
                 "bg-sunken relative block overflow-hidden rounded-md border-2",
@@ -466,9 +557,54 @@ export function AssetGrid({
                 className="absolute top-1.5 left-1.5 size-4 cursor-pointer"
               />
             )}
+            {asset.note && <p className="text-text-2 mt-1 text-xs">{asset.note}</p>}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Moves the one file that is open to the Trash, and closes it. */
+export function TrashButton({
+  slug,
+  assetId,
+  libraryHref,
+}: {
+  slug: string;
+  assetId: string;
+  libraryHref: string;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  return (
+    <div className="flex flex-col gap-2 border-t pt-4">
+      <Button
+        type="button"
+        variant="danger"
+        size="sm"
+        className="w-fit"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            let result = await trashAssets(slug, [assetId]);
+            if (result.ask) {
+              if (!window.confirm(result.ask)) return;
+              result = await trashAssets(slug, [assetId], true);
+            }
+            if (result.error) return setError(result.error);
+            router.replace(libraryHref, { scroll: false });
+            router.refresh();
+          })
+        }
+      >
+        <Trash2 aria-hidden /> Move to Trash
+      </Button>
+      <p className="text-muted-foreground text-xs">
+        You can put it back for 30 days. Find it under Trash.
+      </p>
+      <FormMessage>{error}</FormMessage>
     </div>
   );
 }

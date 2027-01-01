@@ -70,6 +70,7 @@ import {
   removeQueuedFiles,
   removeQueuedHelpPictures,
 } from "../src/lib/helpdesk/keep-files";
+import { purgeSocialTrash, removeQueuedAssets } from "../src/lib/social/trash";
 import { bodyOf, outgoingFrom, refusalCode, sendPayloadSchema } from "../src/lib/helpdesk/outbox";
 import { sendOutbound } from "../src/lib/helpdesk/outbound";
 import { DESK_SETTINGS_KEY, parseDeskSettings } from "../src/lib/helpdesk/settings";
@@ -1486,6 +1487,7 @@ async function main() {
       (await attempt(() => removeQueuedFiles(getAdminClient()), 0)) +
       (await attempt(() => removeQueuedHelpPictures(getAdminClient()), 0)) +
       (await attempt(() => removeQueuedDesigns(getAdminClient()), 0)) +
+      (await attempt(() => removeQueuedAssets(getAdminClient()), 0)) +
       (await attempt(drainSocialPosts, 0)) +
       (await attempt(applyListEvents, 0)) +
       (await attempt(() => drainEmailCampaigns(getAdminClient()), 0)) +
@@ -1542,6 +1544,7 @@ async function main() {
     if (Date.now() - lastPurge > PURGE_EVERY_MS) {
       lastPurge = Date.now();
       await attempt(purgeExpiredTenants, undefined);
+      await attempt(() => purgeSocialTrash(getAdminClient()), 0);
     }
     if (handled === 0) await sleep(POLL_MS);
   }

@@ -1030,6 +1030,17 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   The composer picks a brand first, then its accounts; the calendar and
   review queue filter by `brand` / `account` in the address. Another network
   is a further `network` value.
+  Assets has a Trash (`20270423000100_social_assets_trash.sql`,
+  `lib/social/trash.ts`; a library of its own, apart from the studio's My
+  designs): `trashed_at` on a file that is also `hidden`, so every picker
+  leaves it out and a scheduled post still finds it; showing it again, any way,
+  takes it out (a trigger). `private.delete_trashed_social_assets` is the ONLY
+  thing that deletes an asset: from the Trash, and never while a post, an email
+  or a config names its id or its storage path (`private.social_assets_used`;
+  a new table that can show an asset is added there). The worker does it after
+  30 days, owners and admins sooner; files leave storage through
+  `private.social_file_removals`. Keep `tests/db/social-assets-trash.test.ts`
+  passing.
   TikTok and LinkedIn (docs/tiktok-linkedin.md) are providers `tiktok` /
   `linkedin`, offered only where their keys are set, ALL their HTTP through
   `lib/tiktok/client.ts` / `lib/linkedin/client.ts` (reads retried, writes
