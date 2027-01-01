@@ -14,37 +14,36 @@ async function asPicture(file: Blob): Promise<Blob> {
   return new Blob([file], { type });
 }
 
-/**
- * Where the studio keeps a person's own designs (`designs/store.js` there says what it asks for):
- * a list of what they are, and a private file for each. Only ever this person's, in this workspace.
- */
-export function designKeeper(slug: string, who: string) {
-  const at = `/w/${slug}/social/studio/designs`;
+/** How one place keeps designs. `read` throws unless it is sure: an empty list means none are left. */
+export type DesignPlace = {
+  who: string;
+  read: () => Promise<DesignDoc[]>;
+  write: (id: string, body: Record<string, unknown> | null) => Promise<void>;
+  send: (name: string, file: Blob) => Promise<void>;
+  get: (name: string) => Promise<Blob>;
+  bin: (names: string[]) => Promise<void>;
+  /** How long after a read coming back to the window reads again. */
+  rest: number;
+};
+
+/** What the studio asks for (`cloud` in `designs/store.js` there), from one place that keeps designs. */
+export function keepDesigns(place: DesignPlace) {
   let writes = 0;
   let busy = 0;
   let again: (() => void) | null = null;
   const over = new AbortController();
-  const ask = async (path: string, init?: RequestInit) => {
-    const answer = await fetch(at + path, { ...init, credentials: "same-origin" });
-    if (!answer.ok) throw new Error(`designs ${answer.status}`);
-    return answer;
-  };
   const say = async (id: string, body: Record<string, unknown> | null) => {
     writes += 1;
     busy += 1;
     try {
-      await ask("", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, body }),
-      });
+      await place.write(id, body);
     } finally {
       busy -= 1;
       if (!busy) again?.();
     }
   };
   return {
-    who,
+    who: place.who,
     list(tell: (docs: DesignDoc[]) => void) {
       let reading = false;
       let owed = false;
@@ -61,7 +60,7 @@ export function designKeeper(slug: string, who: string) {
         last = Date.now();
         const before = writes;
         try {
-          const { designs } = (await (await ask("")).json()) as { designs: DesignDoc[] };
+          const designs = await place.read();
           if (over.signal.aborted) return;
           if (writes === before) tell(designs);
           else owed = true;
@@ -78,7 +77,7 @@ export function designKeeper(slug: string, who: string) {
       document.addEventListener(
         "visibilitychange",
         () => {
-          if (document.visibilityState === "visible" && Date.now() - last > 60_000) void read();
+          if (document.visibilityState === "visible" && Date.now() - last > place.rest) void read();
         },
         { signal: over.signal },
       );
@@ -86,13 +85,43 @@ export function designKeeper(slug: string, who: string) {
     },
     put: (id: string, data: Record<string, unknown>) => say(id, data),
     drop: (id: string) => say(id, null),
-    send: async (name: string, file: Blob) => {
-      await ask(`/${name}`, { method: "PUT", body: file });
-    },
-    get: async (name: string) => asPicture(await (await ask(`/${name}`)).blob()),
-    // The files go by themselves once the design is off the list.
-    bin: async () => {},
+    send: place.send,
+    get: place.get,
+    bin: place.bin,
     /** The studio's page is gone: nobody is left to tell. */
     stop: () => over.abort(),
   };
+}
+
+export type DesignKeeper = ReturnType<typeof keepDesigns>;
+
+/**
+ * Where the studio keeps a person's own designs unless they connect an Unwell account: a list of
+ * what they are, and a private file for each. Only ever this person's, in this workspace.
+ */
+export function designKeeper(slug: string, who: string): DesignKeeper {
+  const at = `/w/${slug}/social/studio/designs`;
+  const ask = async (path: string, init?: RequestInit) => {
+    const answer = await fetch(at + path, { ...init, credentials: "same-origin" });
+    if (!answer.ok) throw new Error(`designs ${answer.status}`);
+    return answer;
+  };
+  return keepDesigns({
+    who,
+    rest: 60_000,
+    read: async () => ((await (await ask("")).json()) as { designs: DesignDoc[] }).designs,
+    write: async (id, body) => {
+      await ask("", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, body }),
+      });
+    },
+    send: async (name, file) => {
+      await ask(`/${name}`, { method: "PUT", body: file });
+    },
+    get: async (name) => asPicture(await (await ask(`/${name}`)).blob()),
+    // The files go by themselves once the design is off the list.
+    bin: async () => {},
+  });
 }

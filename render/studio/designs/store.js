@@ -19,7 +19,9 @@
    sees from then on, and thirty days later it is gone for good.
 
    `cloud`, for join: { who, list(f), put(id, data), drop(id), send(name, blob), get(name), bin(names) }.
-   account/account.js makes one (`designs`), and the suite gives the same from its own storage. `who`
+   account/account.js makes one (`designs`), and the suite gives the same, from its own storage or from
+   the person's Unwell account. A `list` that can't be sure it read the account says nothing: one that
+   comes back empty means they were all removed. `who`
    is whoever's they are there. `key` keeps one person's or workspace's apart from another's in the
    same browser. */
 self.DesignStore = ({ key = '' } = {}) => {

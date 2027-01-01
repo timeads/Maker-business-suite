@@ -110,3 +110,14 @@ emails → Videos from apps).
 
 `apps/mp4-muxer.js` (MIT) and `loom/lame.min.js` (lamejs, LGPL-3.0) are other
 people's, unchanged, with their licences beside them.
+
+- **The person's Unwell account.** Unwell is also a site of its own, and My
+  designs there is kept with the person's account on it. "Use my Unwell account"
+  in My designs signs in to it with a code from an email, and from then on the
+  list is that account's: the same here, there and on their phone. The sign-in
+  is on the page around the studio (`unwell-account.ts`, handed over as
+  `studioHost.account`), kept in this browser under the workspace and the
+  person; our server never sees it, and the studio still talks to nobody. It
+  never makes an account. What they kept here before is offered to the account
+  by a button, never sent by itself, and is untouched if they disconnect.
+  Scenes and films stay in `social_studio_kept`.

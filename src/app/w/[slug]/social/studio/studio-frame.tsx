@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
-import { designKeeper } from "@/lib/social/design-keeper";
+import { designKeeper, type DesignKeeper } from "@/lib/social/design-keeper";
+import { openDesigns, type UnwellLink } from "@/lib/social/unwell-account";
 import { finishUpload, startUpload } from "../../(app)/social/actions";
 import { draftStudioFilm, keepStudioDoc, loadStudioKept, type KeptDoc } from "./actions";
 
@@ -19,7 +20,9 @@ type StudioHost = {
   ) => Promise<Drafted>;
   brand?: StudioBrand;
   use?: (name: string) => unknown;
-  designs?: ReturnType<typeof designKeeper>;
+  designs?: DesignKeeper;
+  /** The person's own Unwell account, for My designs only: signed in to here, never in the studio. */
+  account?: UnwellLink;
 };
 
 /** One recording to storage: a one-time link, then straight there. What arrived is checked after. */
@@ -133,6 +136,9 @@ export function StudioFrame({
   brand: { name: string; colors: string[] | null; logoUrl: string | null };
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // Connecting an Unwell account, or leaving one, opens the studio again with the other list.
+  const [turn, setTurn] = useState(0);
+  const opened = useRef(-1);
   const { name: brandName, colors, logoUrl } = brand;
   const inks = colors?.join();
   useEffect(() => {
@@ -141,8 +147,7 @@ export function StudioFrame({
     const own: StudioBrand = { name: brandName, colors: inks ? inks.split(",") : null };
     if (logoUrl) void logoText(logoUrl).then((logo) => Object.assign(own, logo ? { logo } : {}));
     const store = keeper(slug);
-    const designs = canSend ? designKeeper(slug, who) : null;
-    holder.studioHost = {
+    const host: StudioHost = {
       ...(own.colors || logoUrl ? { brand: own } : {}),
       ...(canSend
         ? {
@@ -159,16 +164,41 @@ export function StudioFrame({
                   });
             },
             use: (what) => (what === "db" ? store : what === "user" ? { id: () => "me" } : null),
-            designs: designs ?? undefined,
           }
         : {}),
     };
-    if (frame.current && !frame.current.src) frame.current.src = `/w/${slug}/studio/index.html`;
-    return () => {
-      delete holder.studioHost;
-      designs?.stop();
+    let over = false;
+    let stop: (() => void) | null = null;
+    const open = () => {
+      holder.studioHost = host;
+      // Only for that: anything else changing around it must not stop what someone is making.
+      if (!frame.current || opened.current === turn) return;
+      opened.current = turn;
+      frame.current.src = `/w/${slug}/studio/index.html`;
     };
-  }, [slug, who, canSend, brandName, inks, logoUrl]);
+    if (canSend) {
+      const kept = designKeeper(slug, who);
+      void openDesigns(who, kept, () => setTurn((n) => n + 1)).then(
+        (got) => {
+          if (over) return got.stop();
+          stop = got.stop;
+          Object.assign(host, { designs: got.designs, account: got.account });
+          open();
+        },
+        () => {
+          if (over) return kept.stop();
+          stop = kept.stop;
+          Object.assign(host, { designs: kept });
+          open();
+        },
+      );
+    } else open();
+    return () => {
+      over = true;
+      delete holder.studioHost;
+      stop?.();
+    };
+  }, [slug, who, canSend, brandName, inks, logoUrl, turn]);
   return (
     <iframe
       ref={frame}
