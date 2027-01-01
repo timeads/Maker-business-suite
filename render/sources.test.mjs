@@ -70,6 +70,7 @@ describe("the sources", () => {
       cutout: "family",
       papers: "way",
       dataworld: "world",
+      blocks: "shape",
     };
     const signals = read("archive/signals.js");
     const tracks = read("archive/club.js") + read("archive/nights.js");
@@ -83,6 +84,7 @@ describe("the sources", () => {
       cutout: read("cutout/engine.js"),
       papers: read("papers/engine.js"),
       dataworld: read("dataworld/engine.js"),
+      blocks: read("blocks/engine.js"),
     };
     const blocks = read("blockwork/engine.js");
     expect(holder.SCENES.length).toBeGreaterThan(5);

@@ -79,6 +79,8 @@ function faces(s) {
     case 'cylinder': return push(F, oval(1)); case 'tube': return push(F, oval(1), [oval(.55)]); case 'holebox': { const r = Math.min(A, B) * .28; return push(F, [[0, 0], [A, 0], [A, B], [0, B]], [ring(A / 2, B / 2, r, r)]); }
     case 'arch': return push(F, archway(A, B)); case 'halfcyl': return push(F, flip(ring(A / 2, 0, A / 2, B, 0, Math.PI, SEG / 2, false), s.turn & 2)); case 'quarter': return push(F, flip([[0, 0], ...ring(0, 0, A, B, 0, Math.PI / 2, SEG / 4, false)], s.turn));
     case 'cone': return lathe(F, [[1, 0], [0, T]]); case 'dome': return lathe(F, Array.from({ length: 9 }, (_, i) => [i === 8 ? 0 : Math.cos(i / 16 * Math.PI), T * Math.sin(i / 16 * Math.PI)])); case 'sphere': return lathe(F, Array.from({ length: 17 }, (_, i) => [i % 16 ? Math.sin(i / 16 * Math.PI) : 0, T / 2 * (1 - Math.cos(i / 16 * Math.PI))]));
+    /* three more for the pieces of blocks/rolling.js: a slope, a block with a round top, and one with a quarter round taken out */
+    case 'wedge': return push(F, [[0, 0], [A, 0], [0, B]]); case 'tomb': return push(F, [[0, 0], [A, 0], ...ring(A / 2, B - A / 2, A / 2, A / 2, 0, Math.PI, SEG / 2, false)]); case 'cove': return push(F, [[0, 0], [A, 0], ...ring(A, B, A * .82, B * .82, -Math.PI / 2, -Math.PI, SEG / 4, false), [0, B]]);
     case 'pyramid': { const c = [[0, 0, 0], [A, 0, 0], [A, B, 0], [0, B, 0]], n = [[0, -T, B / 2], [T, 0, A / 2], [0, T, B / 2], [-T, 0, A / 2]]; return [{ v: c.map(F.map), n: [0, 0, -1] }, ...c.map((p, i) => ({ v: [p, c[(i + 1) % 4], [A / 2, B / 2, T]].map(F.map), n: unit(n[i]) }))]; }
     default: return push(F, [[0, 0], [A, 0], [A, B], [0, B]]);
   }
