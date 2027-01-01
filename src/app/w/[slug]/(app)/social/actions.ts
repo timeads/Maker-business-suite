@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { parseClock, zonedTimeToUtc } from "@/lib/bookings/slots";
+import { deletedNote, trashQuestion, type AssetUse } from "@/lib/social/trash";
 import { getEntitlements } from "@/lib/entitlements";
 import { loadBrands } from "@/lib/brand/brands";
 import { BANNER_TAG, MAX_DESIGN_SLIDES, ownDesign } from "@/lib/brand/slides";
@@ -1860,6 +1861,85 @@ export async function sortAssets(
   if (error) return { error: OOPS };
   done(slug);
   return { changed: Number(data ?? 0) };
+}
+
+// ---------------------------------------------------------------------------
+// The Trash
+// ---------------------------------------------------------------------------
+
+const pickedAssets = (ids: string[]) => ids.filter((id) => UUID.test(id)).slice(0, 400);
+
+/**
+ * Moves files to the Trash. When something still shows one of them it only
+ * says so (`ask`), and does it once the person has said yes.
+ */
+export async function trashAssets(
+  slug: string,
+  ids: string[],
+  sure = false,
+): Promise<{ error?: string; ask?: string; changed?: number }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const assets = pickedAssets(ids);
+  if (assets.length === 0) return { error: "Pick some files first." };
+  const where = { p_tenant_id: ctx.tenant.id, p_asset_ids: assets };
+  if (!sure) {
+    const [{ data: uses, error }, { data: logos }] = await Promise.all([
+      ctx.supabase.rpc("social_asset_uses", where),
+      ctx.supabase
+        .from("social_assets")
+        .select("id")
+        .eq("tenant_id", ctx.tenant.id)
+        .eq("hidden", false)
+        .in("id", assets)
+        .overlaps("tags", ["logo", "logo-light"]),
+    ]);
+    if (error) return { error: OOPS };
+    const ask = trashQuestion((uses ?? []) as AssetUse[], (logos ?? []).length);
+    if (ask) return { ask };
+  }
+  const { data, error } = await ctx.supabase.rpc("trash_social_assets", where);
+  if (error) return { error: OOPS };
+  done(slug);
+  return { changed: Number(data ?? 0) };
+}
+
+/** Takes files out of the Trash, back into the library and the folder they were in. */
+export async function restoreAssets(
+  slug: string,
+  ids: string[],
+): Promise<{ error?: string; changed?: number }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const { data, error } = await ctx.supabase.rpc("restore_social_assets", {
+    p_tenant_id: ctx.tenant.id,
+    p_asset_ids: pickedAssets(ids),
+  });
+  if (error) return { error: OOPS };
+  done(slug);
+  return { changed: Number(data ?? 0) };
+}
+
+/** Deletes files in the Trash for good (owners and admins); what is still in use is kept. */
+export async function deleteAssets(
+  slug: string,
+  ids: string[],
+): Promise<{ error?: string; note?: string }> {
+  const ctx = await context(slug);
+  if ("error" in ctx) return { error: ctx.error };
+  const assets = pickedAssets(ids);
+  if (assets.length === 0) return { error: "Pick some files first." };
+  const { data, error } = await ctx.supabase.rpc("delete_social_assets", {
+    p_tenant_id: ctx.tenant.id,
+    p_asset_ids: assets,
+  });
+  if (error) {
+    return {
+      error: error.code === "42501" ? "Only owners and admins can delete files for good." : OOPS,
+    };
+  }
+  done(slug);
+  return { note: deletedNote(assets.length, Number(data ?? 0)) };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,11 +1,12 @@
 /* Unwell papers: cut paper, laid in layers and moved by sound. Everything round the
    pieces is clear, so it can lie over any picture.
 
-   The ways of working paper (blending two cuts, slicing, biting, folding), the ways of
+   The pieces are a person's own, from My designs: there are none here. The ways of working paper (blending two cuts, slicing, biting, folding), the ways of
    arranging it (stacked, scattered, mirrored) and the torn or rounded edges are the ones
    in Tim's quilt pattern generator, src/cuts/geometry.js and compose.js.
 
      const p = new Papers(canvas, { seed });
+     p.mine = await OwnCuts.of('own', seed);          // what there is to lay out (papers/stage.js)
      p.set({ way, shapes, ground, … }); p.palette(name);
      p.hear(L, R, rate, dt); p.draw(over)   // over: true when it lies on another picture
 
@@ -34,33 +35,6 @@ const WORK = {
 /* below 0 the edge is torn, above it is rounded off */
 const edged = (p, amount, seed) => { const n = 240; let q = along(p, n); if (amount > .02) { const a = Math.abs(inside(q)); for (let k = Math.round(amount * amount * 260); k--;) q = q.map(([x, y], i) => { const u = q[(i + n - 1) % n], v = q[(i + 1) % n]; return [x * .5 + (u[0] + v[0]) * .25, y * .5 + (u[1] + v[1]) * .25]; }); const s = Math.sqrt(a / (Math.abs(inside(q)) || a)); q = q.map(([x, y]) => [x * s, y * s]); } else if (amount < -.02) { const r = dice(seed), N = Array.from({ length: n }, () => r() * 2 - 1), W = N.map((_, i) => (N[(i + n - 2) % n] + N[(i + n - 1) % n] + N[i] + N[(i + 1) % n] + N[(i + 2) % n]) * .5), s = inside(q) > 0 ? 1 : -1; q = q.map(([x, y], i) => { const u = q[(i + n - 1) % n], v = q[(i + 1) % n], dx = v[0] - u[0], dy = v[1] - u[1], l = Math.hypot(dx, dy) || 1, d = (.5 * N[i] + .5 * W[i]) * .024 * -amount * s; return [x + dy / l * d, y - dx / l * d]; }); } return q; };
 
-/* ---------- a drawer of cuts, each made a little differently every time ---------- */
-const polar = (n, f) => Array.from({ length: n }, (_, i) => { const v = (i / n) * TAU, r = f(v, i); return [Math.cos(v) * r, Math.sin(v) * r]; });
-/* a strip along a path, w(t) wide on each side */
-const strip = (n, path, w) => { const l = [], r = []; for (let i = 0; i <= n; i++) { const t = i / n, [x, y] = path(t), [u, v] = path(Math.min(1, t + .01)), [a, b] = path(Math.max(0, t - .01)), d = Math.hypot(u - a, v - b) || 1, k = w(t); l.push([x - (v - b) / d * k, y + (u - a) / d * k]); r.push([x + (v - b) / d * k, y - (u - a) / d * k]); } return [...l, ...r.reverse()]; };
-const CUTS = {
-  leaf: r => { const b = r.in(-.3, .3), w = r.in(.14, .28), s = r.in(.8, 1.5); return strip(16, t => [Math.sin(t * Math.PI) * b, t - .5], t => w * Math.sin(Math.PI * t ** s) + .004); },
-  frond: r => { const n = 3 + r.int(3), b = r.in(-.16, .16), o = [], L = [], R = []; for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = Math.sin(t * Math.PI) * b, l = r.in(.24, .42) * (1 - t * .45), h = .5 / n; for (const [S, list] of [[-1, L], [1, R]]) { const k = l * r.in(.8, 1.15); list.push([x + S * .055, .5 - (t - h * .72)], [x + S * k * .72, .5 - (t - h * .35 + .04)], [x + S * k, .5 - (t + .1)], [x + S * k * .9, .5 - (t + .15)], [x + S * k * .5, .5 - (t + h * .55)], [x + S * .06, .5 - (t + h * .62)]); } } o.push([-.05, .56], ...L, [b * .1 - .05, -.5], [b * .1, -.62], [b * .1 + .05, -.5], ...R.reverse(), [.05, .56]); return round(o, 1); },
-  weed: r => { const n = 5 + r.int(4), p = r.in(0, 6), d = r.in(.55, .8), s = r.in(.7, 1); return polar(n * 12, v => { const c = Math.cos(v * n + p); return (.5 - d * .32) + d * .3 * Math.sign(c) * Math.abs(c) ** s * (1 + .25 * Math.sin(v * 2 + p)); }); },
-  pebble: r => { const a = r.in(0, 6), b = r.in(0, 6), w = r.in(.6, 1); return polar(26, v => .42 + .05 * Math.sin(v * 2 + a) + .045 * Math.sin(v * 3 + b)).map(([x, y]) => [x * w, y]); },
-  arch: r => { const w = r.in(.42, .5), i = w * r.in(.35, .62), h = r.in(.1, .5), o = []; for (let k = 0; k <= 16; k++) { const v = Math.PI + k / 16 * Math.PI; o.push([Math.cos(v) * w, Math.sin(v) * w]); } o.push([w, h], [i, h]); for (let k = 0; k <= 12; k++) { const v = -k / 12 * Math.PI; o.push([Math.cos(v) * i, Math.sin(v) * i]); } o.push([-i, h], [-w, h]); return o; },
-  moon: r => { const v0 = r.in(-.12, .12), o = Array.from({ length: 18 }, (_, i) => { const v = Math.PI + i / 17 * Math.PI; return [Math.cos(v) * .5, Math.sin(v) * .5]; }); o.push([.5, v0]); if (r() < .4) for (let i = 12; i--;) { const v = Math.PI + (i + .5) / 12 * Math.PI; o.push([Math.cos(v) * .38, Math.sin(v) * .22]); } return o; },
-  vase: r => { const n = r.in(.07, .14), b = r.in(.24, .36), m = r.in(.5, .68), l = r.in(.1, .2); return strip(18, t => [0, t - .5], t => (t < .08 ? n + .05 : t < .26 ? n + .02 : mix(n, b, both((t - .26) / (m - .26)))) * (t > m ? mix(1, l / b, both((t - m) / (1 - m))) : 1)); },
-  wave: r => { const n = r.in(1.2, 2.4), a = r.in(.08, .16), w = r.in(.05, .1), p = r.in(0, 6); return strip(30, t => [t - .5, Math.sin(t * n * TAU + p) * a], t => w); },
-  zigzag: r => { const n = 4 + r.int(3), a = r.in(.1, .17), w = r.in(.09, .14), l = Array.from({ length: n + 1 }, (_, i) => [i / n - .5, (i % 2 ? a : -a)]); return [...l.map(([x, y]) => [x, y - w]), ...l.reverse().map(([x, y]) => [x, y + w])]; },
-  comb: r => { const n = 4 + r.int(3), d = r.in(.35, .6), o = [[-.5, -.32], [.5, -.32]]; for (let i = n; i--;) { const x0 = (i + .86) / n - .5, x1 = (i + .14) / n - .5, y = -.32 + .24 + d * r.in(.75, 1); o.push([x0, -.1], [x0 - .01, y], [x1 + .01, y], [x1, -.1]); } return o; },
-  offcut: r => polar(4 + r.int(3), (v, i) => r.in(.34, .52)),
-  bloom: r => { const n = 5 + r.int(4), d = r.in(.16, .3); return polar(n * 10, v => .5 - d + d * Math.abs(Math.cos(v * n / 2)) ** .6); },
-  tulip: r => { const w = r.in(.3, .4), d = r.in(.14, .26); return round([[-w, -.5], [-w * .5, -.5 + d], [0, -.52], [w * .5, -.5 + d], [w, -.5], [w * 1.02, .05], [w * .7, .36], [w * .2, .5], [-w * .2, .5], [-w * .7, .36], [-w * 1.02, .05]], .4); },
-  bird: r => { const f = r.in(-.05, .06); return round([[-.5, -.08], [-.36, -.2], [-.24, -.22], [-.12, -.12], [.02, -.34 + f], [.2, -.46 + f], [.16, -.18], [.3, -.04], [.5, -.06], [.42, .06], [.5, .2], [.26, .12], [.02, .2], [-.2, .14], [-.32, 0]], .5); },
-  fish: r => { const h = r.in(.15, .24); return round([[-.5, 0], [-.32, -h * .8], [-.08, -h], [.16, -h * .7], [.3, -.05], [.5, -.22], [.44, 0], [.5, .22], [.3, .05], [.16, h * .7], [-.08, h], [-.32, h * .8]], .6); },
-  tri: r => { const v = r.in(-.3, .3); return [[v, -.45], [.48, .4], [-.48, .42]]; },
-  drop: r => strip(18, t => [Math.sin(t * 3) * r.in(0, 0), t - .5], t => .3 * Math.sin(Math.PI * t ** 1.9) + .003),
-};
-/* rounds the corners of a few straight snips, by k of the way */
-function round(p, k) { let q = p; for (let n = 2; n--;) q = q.flatMap((a, i) => { const b = q[(i + 1) % q.length], u = .25 * k; return [[mix(a[0], b[0], u), mix(a[1], b[1], u)], [mix(a[0], b[0], 1 - u), mix(a[1], b[1], 1 - u)]]; }); return q; }
-const SHAPES = { mix: ['A bit of everything', Object.keys(CUTS)], leaves: ['Leaves and fronds', ['leaf', 'frond', 'weed', 'tulip', 'bloom', 'leaf', 'frond']], pebbles: ['Pebbles and moons', ['pebble', 'moon', 'drop', 'arch', 'pebble']], scraps: ['Offcuts', ['offcut', 'tri', 'comb', 'zigzag', 'moon', 'offcut']], blooms: ['Flowers and pots', ['bloom', 'tulip', 'vase', 'leaf', 'weed']], beasts: ['Birds and fish', ['bird', 'fish', 'leaf', 'weed', 'wave']], bold: ['Arches and waves', ['arch', 'moon', 'wave', 'zigzag', 'pebble']] };
-
 const PALETTES = {
   Cutouts: ['#f3eee4', '#1d4ed8', '#e8442e', '#f2b01e', '#14213d'], Garden: ['#f6ead2', '#1f7a4d', '#ef5b8c', '#f29f05', '#1b3a57'], Citrus: ['#ffd84d', '#ef4123', '#0f8b8d', '#fff4dc', '#26215c'], Midnight: ['#14142b', '#ff5d73', '#ffd166', '#3ec1d3', '#f7f3e9'], Coral: ['#ffb5a7', '#c1121f', '#003049', '#fdf0d5', '#f77f00'], Kelp: ['#0b3b3c', '#f4e285', '#f4a259', '#5bb98c', '#fbf5e6'], Orchid: ['#efe3f7', '#7b2cbf', '#ff6d00', '#2ec4b6', '#240046'], Slate: ['#dfe3e6', '#30475e', '#f05454', '#e8b04b', '#121212'],
   /* from the quilt pattern generator */
@@ -79,7 +53,7 @@ const WAYS = {
   blocks: { name: 'One to a block', n: [6, 40], tiles: true, place(p, r, n) { const s = Math.sqrt(4 * p.W * p.H / n), c = Math.max(2, Math.round(2 * p.W / s)), w = 2 * p.W / c, m = Math.ceil(2 * p.H / w), o = []; for (let i = 0; i < c * m; i++) o.push({ x: -p.W + (i % c + .5) * w, y: (Math.floor(i / c) + .5 - m / 2) * w, s: w * .8, rot: r.int(4) * Math.PI / 2, tile: w }); return o; } },
   fall: { name: 'Falling', n: [8, 44], place(p, r, n) { const o = []; for (let i = 0; i < n; i++) { const near = i / n; o.push({ x: r.in(-1.05, 1.05) * p.W, y: 0, at: (i * .618) % 1, s: mix(.13, .4, near) * r.in(.8, 1.2), rot: r.in(0, TAU), turn: r.in(-.7, .7), fast: mix(.05, .13, near), swing: r.in(.02, .1), ph: r.in(0, TAU) }); } return o; } },
   window: { name: 'Windows', n: [1, 24], holes: true, place(p, r, n) { if (n < 2) return [{ x: 0, y: 0, s: Math.min(2 * p.W, 2 * p.H) * .86, rot: 0 }]; return WAYS.scatter.place(p, r, n).map(o => ({ ...o, s: o.s * 1.02 })); } },
-  kept: { name: 'Designs you kept', n: [1, 1], mine: true, place: () => [] },
+  kept: { name: 'As you made them', n: [1, 1], mine: true, place: () => [] },
 };
 
 /* paper has a tooth: specks a little lighter and darker, the same every time */
@@ -88,30 +62,32 @@ const tooth = () => { const c = Object.assign(document.createElement('canvas'), 
 const light = h => { const n = parseInt(h.slice(1), 16), f = v => ((v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * f(n >> 16) + .7152 * f((n >> 8) & 255) + .0722 * f(n & 255); }, apart = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 
 class Papers {
-  constructor(canvas, { seed = 1 } = {}) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.ear = new self.Ear(); this.time = 0; this.seed = seed; this.react = 1; this.speed = 1; this.near = 1; this.P = []; this.kept = new Map(); this.mine = { cuts: [], designs: [] }; this.s = { way: 'stack', shapes: 'mix', ground: 'sheet', many: .5, size: 1, edge: 0, lift: .5, prints: .3, seed, own: false }; this.palette('Cutouts'); this.resize(canvas.width, canvas.height); }
+  constructor(canvas, { seed = 1 } = {}) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.ear = new self.Ear(); this.time = 0; this.seed = seed; this.react = 1; this.speed = 1; this.near = 1; this.P = []; this.kept = new Map(); this.mine = { cuts: [], designs: [] }; this.s = { way: 'stack', shapes: 'own', ground: 'sheet', many: .5, size: 1, edge: 0, lift: .5, prints: 0, seed, own: true, work: false }; this.palette('Cutouts'); this.resize(canvas.width, canvas.height); }
   palette(k) { this.pal = k; this.ink = PALETTES[k] || (Array.isArray(k) ? k : PALETTES.Cutouts); if (this.P.length) this.color(); }
   resize(w, h) { if (this.w === w && this.h === h) return; this.w = this.canvas.width = Math.max(2, w); this.h = this.canvas.height = Math.max(2, h); const u = Math.min(this.w, this.h), W = this.w / u / 2, H = this.h / u / 2, moved = W !== this.W || H !== this.H; this.u = u; this.W = W; this.H = H; this.rough = null; if (moved && this.on) this.lay(); }
   /** What it is made of. Changing how it looks keeps the pieces; changing what it is deals them again. */
-  set(s) { const was = this.s; this.s = { ...was, ...s }; const again = ['way', 'shapes', 'seed', 'mineAt'].some(k => was[k] !== this.s[k]) || this.count(was) !== this.count(this.s); if (again || !this.on) this.lay(); else if (was.ground !== this.s.ground || was.own !== this.s.own || was.prints !== this.s.prints) this.color(); if (was.edge !== this.s.edge) this.kept.clear(); }
-  /* one cut out of the drawer, sometimes worked on a little more */
-  cut(r, kind) { const own = this.s.shapes === 'own' && this.mine.cuts.length ? this.mine.cuts : null, one = () => { if (own) { const c = r.pick(own); return { p: even(c.pts), color: c.color }; } return { p: even(CUTS[kind || r.pick((SHAPES[this.s.shapes] || SHAPES.mix)[1])](r)), color: '' }; }; const a = one(); let p = null; const w = r(); if (w < (own ? .18 : .1)) p = WORK.blend(r, a.p, one().p); else if (w < .2) p = WORK.slice(r, a.p); else if (w < .27) p = WORK.bite(r, a.p); else if (w < .35) p = WORK.fold(r, a.p); if (!p || p.length < 3 || Math.abs(inside(p)) < .02) p = a.p; p = even(p); return { full: p, color: a.color, id: `${this.s.seed}.${this.made = (this.made || 0) + 1}`, seed: r.int(1e6) }; }
+  set(s) { const was = this.s; this.s = { ...was, ...s }; const again = ['way', 'shapes', 'seed', 'mineAt', 'work'].some(k => was[k] !== this.s[k]) || this.count(was) !== this.count(this.s); if (again || !this.on) this.lay(); else if (was.ground !== this.s.ground || was.own !== this.s.own || was.prints !== this.s.prints) this.color(); if (was.edge !== this.s.edge) this.kept.clear(); }
+  /* one of their cuts, as it is; or, when they want that, sometimes worked on a little more */
+  cut(r) { const one = () => { const c = r.pick(r.pick(this.mine.cuts)); return { p: even(c.pts), color: c.color }; }; const a = one(); let p = null; const w = this.s.work ? r() : 1; if (w < .22) p = WORK.blend(r, a.p, one().p); else if (w < .42) p = WORK.slice(r, a.p); else if (w < .58) p = WORK.bite(r, a.p); else if (w < .74) p = WORK.fold(r, a.p); if (!p || p.length < 3 || Math.abs(inside(p)) < .02) p = a.p; p = even(p); return { full: p, color: a.color, id: `${this.s.seed}.${this.made = (this.made || 0) + 1}`, seed: r.int(1e6) }; }
   /* its edge, torn or rounded, worked out once */
-  edge(c) { const e = this.s.edge; if (!this.kept.has(c.id)) { if (this.kept.size > 160) this.kept.delete(this.kept.keys().next().value); this.kept.set(c.id, Math.abs(e) < .03 ? c.full : edged(c.full, e, c.seed)); } return this.kept.get(c.id); }
+  edge(c) { const e = this.s.edge; if (!this.kept.has(c.id)) { if (this.kept.size > 900) this.kept.delete(this.kept.keys().next().value); this.kept.set(c.id, Math.abs(e) < .03 ? c.full : edged(c.full, e, c.seed)); } return this.kept.get(c.id); }
   count(s) { const n = (WAYS[s.way] || WAYS.stack).n; return Math.max(1, Math.round(n[0] * (n[1] / n[0]) ** s.many)); }
   lay() {
     this.on = true; const s = this.s, r = (this.r = dice(s.seed * 7 + 11)), W = WAYS[s.way] || WAYS.stack; this.made = 0; this.kept.clear(); this.beat = this.ear.count; this.at = this.time; this.hits = 0; this.pages = [];
-    if (W.mine && this.mine.designs.length) { this.page = r.int(this.mine.designs.length); this.P = this.design(this.page); this.color(); return; }
+    this.w0 = null; if (!this.mine.cuts.length) { this.P = []; this.color(); return; } if (W.mine && this.mine.designs.length) { const n = this.mine.designs.length, p = r.int(n); this.page = this.stay === undefined ? p : this.stay % n; this.stay = undefined; this.P = this.design(this.page); this.color(); return; }
     const w = W.mine ? WAYS.stack : W, n = Math.max(1, Math.round(w.n[0] * (w.n[1] / w.n[0]) ** s.many)), places = w.place(this, r, n), twins = new Map(); this.w0 = w;
-    this.P = places.map((o, i) => { let c = o.twin && twins.get(o.twin); if (!c) { c = this.cut(r, o.root && r() < .6 && s.shapes === 'mix' ? r.pick(['leaf', 'frond', 'tulip', 'weed', 'bloom']) : 0); if (o.twin) twins.set(o.twin, c); } return { ...o, i, c, was: null, born: this.time - 9, spin: 0, from: 0, ph: o.ph ?? r.in(0, TAU), z: r() }; }); this.color();
+    this.P = places.map((o, i) => { let c = o.twin && twins.get(o.twin); if (!c) { c = this.cut(r); if (o.twin) twins.set(o.twin, c); } return { ...o, i, c, was: null, born: this.time - 9, spin: 0, from: 0, ph: o.ph ?? r.in(0, TAU), z: r() }; }); this.color();
   }
-  /* a design kept in the quilt generator, laid out as it was */
+  /* a whole design, laid out as it was made */
   design(i) { const d = this.mine.designs[i % this.mine.designs.length], k = Math.min(2 * this.W * .9 / d.W, 2 * this.H * .9 / d.H); return d.layers.map((l, j) => { const b = box(l.pts), s = Math.max(b.w, b.h) || 1, p = even(l.pts); return { x: (b.x + b.w / 2 - d.W / 2) * k, y: (b.y + b.h / 2 - d.H / 2) * k, s: s * k, rot: 0, i: j, c: { full: p, color: l.color, id: `d${i}.${j}`, seed: j * 31 + 7 }, was: null, born: this.time - 9, spin: 0, from: 0, ph: j, z: .5, keep: true }; }); }
   color() { const s = this.s, r = dice(s.seed * 3 + 5), I = this.ink, over = s.ground === 'clear' || this.over, can = over ? I : I.slice(1), twins = new Map(); let last = ''; this.back = I[0]; this.P.forEach((p, i) => { const t = p.twin && twins.get(p.twin); if (t) { Object.assign(p, t); return; } const under = p.tile ? (p.under = r.pick(I)) : s.ground === 'sheet' ? I[0] : ''; let l = can.filter(c => c !== last && (!under || apart(c, under) > 1.35)); if (!l.length) l = can; p.ink = last = s.own && p.c.color ? p.c.color : r.pick(l); p.second = r.pick(I.filter(c => c !== p.ink && apart(c, p.ink) > 1.4)) || I[0]; p.print = r() < s.prints ? 1 + r.int(5) : 0; if (p.twin) twins.set(p.twin, { ink: p.ink, second: p.second, print: p.print }); }); this.bands = Array.from({ length: 9 }, () => r.pick(I)); if (this.w0?.holes) this.sheet = r.pick(can.filter(c => apart(c, I[0]) > 1.4)) || I[1]; }
+  /** Which of a person's designs is up, whole. */
+  get showing() { const D = this.mine.designs; return WAYS[this.s.way]?.mine && this.P.length && D.length ? D[this.page % D.length].id : ''; }
   hear(L, R, sr, dt) { this.time += dt; this.ear.hear(L, R, sr, dt); }
   bump() { this.ear.count++; this.ear.power = this.ear.hit = 1; }
   /* on a hit: some pieces are cut again, some turn a notch */
   step() { const e = this.ear, s = this.s, long = this.time - this.at; if (!((e.count !== this.beat && long > .24 / this.speed) || long > 1.6 / this.speed)) { this.beat = e.count; return; } this.beat = e.count; this.at = this.time; this.hits++; const r = this.r, P = this.P;
-    if (WAYS[s.way]?.mine && this.mine.designs.length) { if (this.hits % 6 === 0 && this.mine.designs.length > 1) { const old = P; this.page++; this.P = this.design(this.page); this.color(); this.P.forEach((p, i) => { const q = old[i % old.length]; p.was = q.c; p.born = this.time; p.from0 = { x: q.x, y: q.y, s: q.s, ink: q.ink }; }); } else { const p = P[r.int(P.length)]; if (p) { p.from = this.twist(p); p.spin += r.in(-.12, .12); p.turned = this.time; } } return; }
+    if (WAYS[s.way]?.mine && this.mine.designs.length) { if (this.hits % 6 === 0 && this.mine.designs.length > 1) { const old = P; this.page++; this.P = this.design(this.page); this.color(); this.P.forEach((p, i) => { const q = old[i % old.length]; p.was = q.c; p.born = this.time; p.from0 = { x: q.x, y: q.y, s: q.s, ink: q.ink }; }); } else { const p = P[r.int(P.length)]; if (p) { p.from = this.twist(p); /* out of place, and back again the next time */ p.spin = p.spin ? 0 : r.in(-.1, .1); p.turned = this.time; } } return; }
     const many = Math.max(1, Math.round(P.length * .12 * (.5 + e.power))), done = new Set(); for (let k = 0; k < many; k++) { const p = P[r.int(P.length)]; if (!p || this.time - p.born < .7 || done.has(p.twin || p)) continue; done.add(p.twin || p); const group = p.twin ? P.filter(q => q.twin === p.twin) : [p]; if (r() < .5) { const c = this.cut(r); for (const q of group) { q.was = q.c; q.c = c; q.born = this.time; } } else { const step = p.ring !== undefined ? p.way * TAU / p.m : p.tile ? Math.PI / 2 * r.sign() : p.root ? 0 : r.pick([-1, 1]) * r.in(.25, .8); for (const q of group) { q.from = this.twist(q); q.spin += q.flip ? -step : step; q.turned = this.time; } } } }
   twist(p) { return mix(p.from, p.spin, ease((this.time - (p.turned ?? -9)) / .34)); }
   path(g, q) { g.beginPath(); for (let i = 0; i < q.length; i++) i ? g.lineTo(q[i][0], q[i][1]) : g.moveTo(q[i][0], q[i][1]); g.closePath(); }
@@ -119,7 +95,7 @@ class Papers {
   /* where a piece is right now */
   spot(p) { const e = this.ear, t = this.time * this.speed, k = this.react, w = this.twist(p); let { x, y, s, rot } = p; const t1 = p.from0 ? both((this.time - p.born) / .4) : 1; if (t1 < 1) { x = mix(p.from0.x, x, t1); y = mix(p.from0.y, y, t1); s = mix(p.from0.s, s, t1); }
     s *= this.s.size * (1 + .07 * e.hit * k * (p.i % 3 === this.hits % 3)); if (p.ring !== undefined) { const a = p.a + w + t * .03 * p.way, d = p.d * (1 + .05 * e.low * k); return { x: Math.sin(a) * d, y: -Math.cos(a) * d, s, rot: a + p.rot }; } if (p.fast) { const f = (p.at + t * p.fast) % 1; return { x: x + Math.sin(t * .8 + p.ph) * p.swing, y: -this.H - s + f * (2 * this.H + 2 * s), s, rot: rot + w + p.turn * t }; }
-    if (p.root) { const a = rot + (.05 + .1 * e.mid * k) * Math.sin(t * .9 + p.x * 3 + p.ph * .2); return { x: x + Math.sin(a) * s * .46, y: y + s * .46 - Math.cos(a) * s * .46, s, rot: a, ph: p.ph }; } const still = p.tile ? .15 : 1; return { x: x + .012 * still * Math.sin(t * .6 + p.ph), y: y + .012 * still * Math.cos(t * .5 + p.ph * 2) - .02 * e.low * k * (p.z - .3) * still, s, rot: rot + w + .02 * still * Math.sin(t * .7 + p.ph) }; }
+    if (p.root) { const a = rot + (.05 + .1 * e.mid * k) * Math.sin(t * .9 + p.x * 3 + p.ph * .2); return { x: x + Math.sin(a) * s * .46, y: y + s * .46 - Math.cos(a) * s * .46, s, rot: a, ph: p.ph }; } const still = p.tile ? .15 : p.keep ? .25 : 1; return { x: x + .012 * still * Math.sin(t * .6 + p.ph), y: y + .012 * still * Math.cos(t * .5 + p.ph * 2) - .02 * e.low * k * (p.z - .3) * still, s, rot: rot + w + .02 * still * Math.sin(t * .7 + p.ph) }; }
   pose(g, o, p) { const u = this.u * this.near, c = Math.cos(o.rot) * o.s * u, n = Math.sin(o.rot) * o.s * u, f = p.flip ? -1 : 1; g.setTransform(c * f, n * f, -n, c, this.w / 2 + o.x * u, this.h / 2 + o.y * u); }
   print(g, p) { const k = p.print; g.fillStyle = g.strokeStyle = p.second; if (k === 1) { for (let i = -6; i < 7; i++) g.fillRect(i * .13 - .03, -.8, .055, 1.6); } else if (k === 2) { g.beginPath(); for (let i = -4; i < 5; i++) for (let j = -4; j < 5; j++) { const x = i * .15 + (j & 1) * .075, y = j * .13; g.moveTo(x + .032, y); g.arc(x, y, .032, 0, TAU); } g.fill(); } else if (k === 3) { g.lineWidth = .03; g.beginPath(); for (let j = -4; j < 5; j++) for (let i = -10; i <= 10; i++) { const x = i * .06, y = j * .15 + (i & 1 ? .035 : -.035); i === -10 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); } else if (k === 4) { g.save(); g.scale(.55, .55); return true; } else { g.beginPath(); for (let j = 0; j < 26; j++) { const x = ((j * .618) % 1 - .5) * 1.05, y = ((j * .755) % 1 - .5) * 1.05, v = j * 2.4; g.moveTo(x, y); g.lineTo(x + Math.cos(v) * .09, y + Math.sin(v) * .09); g.lineTo(x + Math.cos(v + .5) * .07, y + Math.sin(v + .5) * .07); } g.fill(); } return false; }
   draw(over = false) {
@@ -136,5 +112,5 @@ class Papers {
   }
   free() { this.kept.clear(); this.P = []; }
 }
-return Object.assign(Papers, { PALETTES, SHAPES, WAYS, GROUNDS, even, along, box });
+return Object.assign(Papers, { PALETTES, WAYS, GROUNDS, even, along, box });
 })();
