@@ -87,6 +87,7 @@ import { moduleOpen } from "../src/lib/module-access";
 import { trackWithUps } from "../src/lib/shipping/label-access";
 import { SourceError } from "../src/lib/shipping/sources/types";
 import type { UpsTracking } from "../src/lib/shipping/sources/ups";
+import { removeQueuedDesigns } from "../src/lib/social/studio-designs";
 import { publishPost } from "../src/lib/social/publish";
 import { createLinkedInSender } from "../src/lib/social/send/linkedin";
 import { createTikTokSender } from "../src/lib/social/send/tiktok";
@@ -1484,6 +1485,7 @@ async function main() {
       (await attempt(drainOutbound, 0)) +
       (await attempt(() => removeQueuedFiles(getAdminClient()), 0)) +
       (await attempt(() => removeQueuedHelpPictures(getAdminClient()), 0)) +
+      (await attempt(() => removeQueuedDesigns(getAdminClient()), 0)) +
       (await attempt(drainSocialPosts, 0)) +
       (await attempt(applyListEvents, 0)) +
       (await attempt(() => drainEmailCampaigns(getAdminClient()), 0)) +

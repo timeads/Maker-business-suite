@@ -7,21 +7,27 @@
      Designs.is(theme), Designs.of(theme), Designs.sign(theme)   // is it one of those; what is in it; different whenever that is
      const blob = await Designs.file(id), url = await Designs.thumb(id);
      Designs.on(f)                                   // f() each time the list is different
+     const back = await Designs.remove(ids); back(); // into the Trash, and out again
+     Designs.trash(), Designs.restore(ids), Designs.wipe(ids)   // what is in it; out of it; gone for good
+     const blob = await Designs.copy(ids)            // all of them (or these), with their folders, as one file `add` can read
 
-   A design: { id, kind: 'svg' | 'pic' | 'film', name, folder, at, rev, w, h, clear, film }
+   A design: { id, kind: 'svg' | 'pic' | 'film', name, folder, at, rev, w, h, clear, film, out }
    A folder: { id, kind: 'folder', name, at, rev }
    An id is made from what is in the file, so the same file added on two devices is one design.
    `clear`: it has a clear background, so its own edge is its outline. `film` says how a video's
-   frames are laid out on its sheet.
+   frames are laid out on its sheet. `out`: when it went in the Trash. It is in no list an engine
+   sees from then on, and thirty days later it is gone for good.
 
    `cloud`, for join: { who, list(f), put(id, data), drop(id), send(name, blob), get(name), bin(names) }.
-   account/account.js makes one (`designs`). The suite could give the same from its own storage. */
-self.DesignStore = () => {
-const LIST = 'unwell-designs', MOST = 2000, L = new Map(), ears = new Set(), flat = new Map(); let db = null, cloud = null, seen = false, gone = [], state = { saving: 0, trouble: false, joined: false }, chan = null;
+   account/account.js makes one (`designs`), and the suite gives the same from its own storage. `who`
+   is whoever's they are there. `key` keeps one person's or workspace's apart from another's in the
+   same browser. */
+self.DesignStore = ({ key = '' } = {}) => {
+const LIST = 'unwell-designs' + (key ? '-' + key : ''), MOVED = 'unwell-designs-moved', MOST = 2000, KEPT = 30 * 864e5, L = new Map(), ears = new Set(), flat = new Map(); let db = null, cloud = null, seen = false, gone = [], state = { saving: 0, trouble: false, joined: false }, chan = null;
 const idle = f => setTimeout(f, 0), text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : ''), now = () => Date.now();
 let told = 0; const changed = (far = true) => { if (far) try { chan?.postMessage(1); } catch (e) {} if (told) return; told = 1; idle(() => { told = 0; for (const f of ears) try { f(); } catch (e) {} }); };
 /* anything from outside is rebuilt field by field */
-const tidy = o => { if (!o || typeof o.id !== 'string' || !/^[\w-]{1,64}$/.test(o.id) || !['svg', 'pic', 'film', 'folder'].includes(o.kind)) return null; const r = { id: o.id, kind: o.kind, name: text(o.name, 80) || (o.kind === 'folder' ? 'Folder' : 'Design'), at: +o.at || 0, rev: +o.rev || 0 }; if (o.kind === 'folder') return r; const F = o.film; Object.assign(r, { folder: text(o.folder, 64), w: +o.w || 1, h: +o.h || 1, clear: !!o.clear }); if (o.kind === 'film') { if (!F || !(F.cols > 0 && F.rows > 0 && F.n > 0 && F.run > 0 && F.fps > 0)) return null; r.film = { cols: +F.cols, rows: +F.rows, n: +F.n, run: +F.run, fps: +F.fps }; } return r; };
+const tidy = o => { if (!o || typeof o.id !== 'string' || !/^[\w-]{1,64}$/.test(o.id) || !['svg', 'pic', 'film', 'folder'].includes(o.kind)) return null; const r = { id: o.id, kind: o.kind, name: text(o.name, 80) || (o.kind === 'folder' ? 'Folder' : 'Design'), at: +o.at || 0, rev: +o.rev || 0 }; if (o.kind === 'folder') return r; const F = o.film; Object.assign(r, { folder: text(o.folder, 64), w: +o.w || 1, h: +o.h || 1, clear: !!o.clear }); if (+o.out > 0) r.out = +o.out; if (o.kind === 'film') { if (!F || !(F.cols > 0 && F.rows > 0 && F.n > 0 && F.run > 0 && F.fps > 0)) return null; r.film = { cols: +F.cols, rows: +F.rows, n: +F.n, run: +F.run, fps: +F.fps }; } return r; };
 
 /* ---------- this browser ---------- */
 const run = (names, mode, f) => new Promise((ok, no) => { if (!db) return no(Error('no store')); const t = db.transaction(names, mode), r = f(t); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error || Error('full')); });
@@ -58,28 +64,56 @@ const isVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.
 const plain = n => text(String(n || '').replace(/^.*[\\/]/, '').replace(/\.\w{2,5}$/, '').replace(/[_]+/g, ' '), 80);
 
 /* ---------- putting things in ---------- */
-const own = () => [...L.values()].filter(o => o.kind !== 'folder'), by = (a, b) => a.at - b.at || (a.id < b.id ? -1 : 1), folders = () => [...L.values()].filter(o => o.kind === 'folder').sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+const own = () => [...L.values()].filter(o => o.kind !== 'folder' && !o.out), trash = () => [...L.values()].filter(o => o.out).sort((a, b) => b.out - a.out || (a.id < b.id ? -1 : 1)), by = (a, b) => a.at - b.at || (a.id < b.id ? -1 : 1), folders = () => [...L.values()].filter(o => o.kind === 'folder').sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 async function put(o, r) { const was = L.get(o.id); if (was) return was; const d = Object.assign(tidy(o), { up: '' }); gone = gone.filter(x => x !== d.id); bins(); await hold(d.id, r.blob); if (r.thumb) await hold(d.id + '.t', r.thumb); await save(d); L.set(d.id, d); push(d.id); return d; }
 let last = 0; const tick = () => (last = Math.max(now(), last + 1));
 function folder(name, id) { name = text(name, 60); if (!name) return ''; const was = (id && L.get(id)) || folders().find(f => f.name.toLowerCase() === name.toLowerCase()); if (was) return was.id; const t = tick(), f = { id: id || 'f' + t.toString(36) + Math.random().toString(36).slice(2, 5), kind: 'folder', name, at: t, rev: t, up: '' }; L.set(f.id, f); gone = gone.filter(x => x !== f.id); bins(); save(f); push(f.id); changed(); return f.id; }
 async function add(files, { folder: into = '', tell } = {}) {
   await ready; files = [...files]; const ids = []; let n = 0, same = 0, bad = 0, full = false;
   for (const [i, f] of files.entries()) {
+    if (isCopy(f)) { try { const r = await uncopy(f, tell); n += r.n; same += r.same; bad += r.bad; full ||= r.full; ids.push(...r.ids); } catch (e) { bad++; } continue; }
     if (files.length > 3) tell?.(`Reading ${i + 1} of ${files.length}…`); if (own().length >= MOST) { full = true; break; }
     try {
-      if (f.size > (isVideo(f) ? 2e9 : 60e6)) throw Error('too big'); const r = isSvg(f) ? await svg(await f.text()) : isVideo(f) ? await film(f, tell) : await pic(f); if (L.has(r.id)) { same++; ids.push(r.id); continue; }
+      if (f.size > (isVideo(f) ? 2e9 : 60e6)) throw Error('too big'); const r = isSvg(f) ? await svg(await f.text()) : isVideo(f) ? await film(f, tell) : await pic(f); if (L.has(r.id)) { /* one that was thrown away is wanted again */ if (L.get(r.id).out) { change(r.id, { out: 0, ...(L.get(into)?.kind === 'folder' ? { folder: into } : f.into ? { folder: folder(f.into) } : {}) }); n++; } else same++; ids.push(r.id); continue; }
       const t = tick(), d = await put({ ...r, name: plain(f.name), folder: L.get(into)?.kind === 'folder' ? into : f.into ? folder(f.into) : '', at: t, rev: t }, r); ids.push(d.id); n++; if (n % 8 === 0) changed(false);
     } catch (e) { bad++; }
     if (i % 4 === 3) await new Promise(idle);
   }
   changed(); return { n, same, bad, full, ids };
 }
+/* every design and its folder in one file: to put in another browser or the suite, or to keep safe */
+const isCopy = f => /json/.test(f.type) || /\.json$/i.test(f.name || ''), b64 = async b => { const u = new Uint8Array(await b.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); }, unb64 = (t, type) => new Blob([Uint8Array.from(atob(t), c => c.charCodeAt(0))], { type });
+async function copy(ids, tell) {
+  await ready; const L0 = own().sort(by).filter(o => !ids || ids.includes(o.id)), used = new Set(L0.map(o => o.folder)), F = folders().filter(f => !ids || used.has(f.id)), out = [`{"kind":"unwell-designs","v":1,"folders":${JSON.stringify(F.map(f => ({ id: f.id, name: f.name })))},"designs":[`]; let n = 0, lost = 0;
+  for (const o of L0) { try { const { up, rev, ...d } = o; const blob = await file(o.id); out.push((n++ ? ',' : '') + JSON.stringify({ ...d, ...(o.kind === 'svg' ? { svg: await blob.text() } : { type: blob.type || 'image/jpeg', data: await b64(blob) }) })); } catch (e) { lost++; } if (n % 20 === 0) { tell?.(`Getting ${n} of ${L0.length}…`); await new Promise(idle); } }
+  out.push(']}'); return Object.assign(new Blob(out, { type: 'application/json' }), { count: n, lost });
+}
+async function uncopy(f, tell) {
+  if (f.size > 400e6) throw Error('too big'); const o = JSON.parse(await f.text()); if (o?.kind !== 'unwell-designs' || !Array.isArray(o.designs)) throw Error('not a copy'); const into = new Map(), ids = []; let n = 0, same = 0, bad = 0, full = false;
+  /* here already; and one in the Trash is wanted again */
+  const had = id => { const d = L.get(id); if (!d) return false; if (d.out) { change(id, { out: 0 }); n++; } else same++; ids.push(id); return true; };
+  for (const x of Array.isArray(o.folders) ? o.folders : []) if (x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id)) into.set(x.id, text(x.name, 60));
+  for (const [i, x] of o.designs.entries()) {
+    if (own().length >= MOST) { full = true; break; } if (i % 10 === 0) tell?.(`Reading ${i + 1} of ${o.designs.length}…`);
+    try { let r, name = text(x.name, 80); if (had(x.id)) continue;
+      /* read again as any other file is: nothing in it is taken at its word */
+      if (x.kind === 'svg') r = await svg(x.svg); else { const d = tidy(x), blob = unb64(x.data, /^image\/(jpeg|png|webp)$/.test(x.type) ? x.type : 'image/jpeg'); if (!d || d.kind === 'folder') throw Error('unknown'); const im = await createImageBitmap(blob); r = { ...d, blob, thumb: await small(im, d.film ? im.width / d.film.cols : im.width, d.film ? im.height / d.film.rows : im.height) }; im.close?.(); }
+      if (had(r.id)) continue; const t = tick(), d = await put({ ...r, name: name || 'Design', folder: into.get(x.folder) ? folder(into.get(x.folder), x.folder) : '', at: +x.at > 0 && +x.at < t ? +x.at : t, rev: t }, r); ids.push(d.id); n++; if (n % 20 === 0) changed(false);
+    } catch (e) { bad++; } if (i % 4 === 3) await new Promise(idle);
+  }
+  return { n, same, bad, full, ids };
+}
 /* one change to a design or a folder */
-function change(ids, o) { const t = tick(); for (const id of [].concat(ids)) { const d = L.get(id); if (!d) continue; if (o.name !== undefined && text(o.name, 80)) d.name = text(o.name, 80); if (o.folder !== undefined && d.kind !== 'folder') d.folder = o.folder; d.rev = t; save(d); push(id); } changed(); }
-/* gone, and how to have them back. What was in a folder stays, in no folder */
-async function remove(ids) { ids = [].concat(ids).filter(id => L.has(id)); const was = []; for (const id of ids) { const d = L.get(id); if (d.kind === 'folder') { const inside = own().filter(o => o.folder === id).map(o => o.id); was.push({ d: { ...d }, inside }); if (inside.length) change(inside, { folder: '' }); } else was.push({ d: { ...d }, blob: await file(id).catch(() => null), thumb: await bytes(id + '.t').catch(() => null) }); }
-  for (const id of ids) { L.delete(id); flat.delete(id); flat.delete(id + '.t'); gone.push(id); } bins(); await forget(ids); if (cloud) pull(ids); changed();
-  return async () => { const t = tick(); for (const { d, inside, blob, thumb } of was) { if (d.kind === 'folder') { const f = { ...d, rev: t, up: '' }; L.set(f.id, f); gone = gone.filter(x => x !== f.id); bins(); save(f); push(f.id); change(inside.filter(x => L.has(x)), { folder: f.id }); } else if (blob) await put({ ...d, rev: t }, { blob, thumb }); } changed(); };
+function change(ids, o) { const t = tick(); for (const id of [].concat(ids)) { const d = L.get(id); if (!d) continue; if (o.name !== undefined && text(o.name, 80)) d.name = text(o.name, 80); if (o.folder !== undefined && d.kind !== 'folder') d.folder = o.folder; if (o.out !== undefined && d.kind !== 'folder') { if (o.out) d.out = o.out; else delete d.out; } d.rev = t; save(d); push(id); } changed(); }
+/* into the Trash, and how to have them back. A folder goes at once, and what was in it stays, in no folder */
+async function remove(ids) { ids = [].concat(ids).filter(id => L.has(id)); const designs = ids.filter(id => L.get(id).kind !== 'folder' && !L.get(id).out), rest = ids.filter(id => L.get(id).kind === 'folder'); if (designs.length) change(designs, { out: now() }); const back = rest.length ? await unfold(rest) : null; return async () => { await back?.(); restore(designs); }; }
+const restore = ids => change([].concat(ids).filter(id => L.get(id)?.out), { out: 0 });
+/* for good, here and in the account. Only from the Trash */
+async function wipe(ids) { ids = [].concat(ids).filter(id => L.get(id)?.out); if (!ids.length) return 0; for (const id of ids) { L.delete(id); todo.delete(id); flat.delete(id); flat.delete(id + '.t'); if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } gone.push(id); } bins(); await forget(ids); if (cloud) pull(ids); changed(); return ids.length; }
+const sweep = ok => wipe(trash().filter(o => o.out < now() - KEPT && ok(o)).map(o => o.id));
+async function unfold(ids) { const was = []; for (const id of ids) { const inside = own().filter(o => o.folder === id).map(o => o.id); was.push({ d: { ...L.get(id) }, inside }); if (inside.length) change(inside, { folder: '' }); }
+  for (const id of ids) { L.delete(id); gone.push(id); } bins(); await forget(ids); if (cloud) pull(ids); changed();
+  return async () => { const t = tick(); for (const { d, inside } of was) { const f = { ...d, rev: t, up: '' }; L.set(f.id, f); gone = gone.filter(x => x !== f.id); bins(); save(f); push(f.id); change(inside.filter(x => L.has(x)), { folder: f.id }); } changed(); };
 }
 
 /* ---------- getting them out ---------- */
@@ -95,25 +129,29 @@ const todo = new Set(); let busy = false, again = 0;
 function push(id) { if (!cloud || !seen) return; todo.add(id); work(); }
 async function work() {
   if (busy || !cloud) return; busy = true; const C = cloud; clearTimeout(again);
-  try { while (todo.size && cloud === C) { const id = todo.values().next().value, d = L.get(id); state.saving = todo.size; changed(false); if (d && (!d.up || d.up === C.who)) { const rev = d.rev; if (d.kind !== 'folder' && d.up !== C.who) { await C.send(id, await bytes(id)); const t = await bytes(id + '.t').catch(() => null); if (t) await C.send(id + '.t', t); } const { up, ...data } = d; await C.put(id, { ...data }); if (L.get(id) === d) { d.up = C.who; save(d); if (d.rev !== rev) { continue; } } } todo.delete(id); } state.trouble = false; }
+  try { const one = async id => { const d = L.get(id); if (d && (!d.up || d.up === C.who)) { const rev = d.rev; if (d.kind !== 'folder' && d.up !== C.who) { const t = await bytes(id + '.t').catch(() => null); await C.send(id, await bytes(id)); if (t) await C.send(id + '.t', t); } const { up, ...data } = d; await C.put(id, { ...data }); if (L.get(id) === d) { d.up = C.who; save(d); if (d.rev !== rev) return; } } todo.delete(id); };
+    /* four at a time; if one can't be sent, the rest of its four still are */
+    while (todo.size && cloud === C) { state.saving = todo.size; changed(false); const r = await Promise.allSettled([...todo].slice(0, 4).map(one)), no = r.find(x => x.status === 'rejected'); if (no) throw no.reason; } state.trouble = false; }
   catch (e) { state.trouble = true; again = setTimeout(work, 20000); } finally { busy = false; state.saving = todo.size; changed(false); }
 }
 async function pull(ids) { for (const id of ids) try { await cloud.drop(id); if (!/^f/.test(id)) await cloud.bin([id, id + '.t']); gone = gone.filter(x => x !== id); } catch (e) { state.trouble = true; } bins(); }
 /* what the account holds, against what is here */
 function meet(docs) {
   seen = true; state.joined = true; state.trouble = false; const me = cloud.who, there = new Map(docs.map(d => [d.id, tidy({ ...d.data, id: d.id })]).filter(x => x[1])); let any = false; const lost = [];
-  for (const [id, r] of there) { if (gone.includes(id)) continue; const d = L.get(id); if (!d) { const n = Object.assign(r, { up: me }); L.set(id, n); save(n); any = true; } else if (r.rev > d.rev) { Object.assign(d, { name: r.name, rev: r.rev, up: me }); if (r.kind !== 'folder') d.folder = r.folder; save(d); any = true; } else if (d.rev > r.rev) { d.up = me; todo.add(id); } else if (d.up !== me) { d.up = me; save(d); } }
+  for (const [id, r] of there) { if (gone.includes(id)) continue; const d = L.get(id); if (!d) { const n = Object.assign(r, { up: me }); L.set(id, n); save(n); any = true; } else if (r.rev > d.rev) { Object.assign(d, { name: r.name, rev: r.rev, up: me }); if (r.kind !== 'folder') { d.folder = r.folder; if (r.out) d.out = r.out; else delete d.out; } save(d); any = true; } else if (d.rev > r.rev) { d.up = me; todo.add(id); } else if (d.up !== me) { d.up = me; save(d); } }
   /* one the account had and has no longer was removed on another device */
   for (const d of [...L.values()]) if (!there.has(d.id)) { if (d.up === me && !todo.has(d.id)) { L.delete(d.id); lost.push(d.id); any = true; } else if (!d.up) todo.add(d.id); }
-  if (lost.length) forget(lost); const bin = gone.filter(id => there.has(id)); gone = bin; bins(); if (bin.length) pull(bin); work(); changed(any);
+  if (lost.length) forget(lost); const bin = gone.filter(id => there.has(id)); gone = bin; bins(); if (bin.length) pull(bin); work(); changed(any); sweep(o => o.up === me);
 }
+/* with no account, this browser clears its own */
+setTimeout(() => ready.then(() => { if (!cloud) sweep(o => !o.up); }), 30000);
 async function join(c) { await ready; cloud = c; seen = false; state.trouble = false; c.list(docs => { if (cloud === c) meet(docs); }); }
 function leave() { cloud = null; seen = false; state = { saving: 0, trouble: false, joined: false }; todo.clear(); changed(false); }
 addEventListener('online', () => { if (todo.size) work(); });
 
 /* ---------- what was added before there was one place for it: the Archive's pictures, photos and videos, and paper cuts ---------- */
 async function gather() {
-  await ready; const KEY = LIST + '-moved'; try { if (!db || localStorage.getItem(KEY)) return; } catch (e) { return; }
+  await ready; const KEY = MOVED; try { if (!db || localStorage.getItem(KEY)) return; } catch (e) { return; }
   const from = async name => { const d = await open(name, 1, x => x.createObjectStore('own', { autoIncrement: true })); if (!d) return []; return new Promise(ok => { try { const r = d.transaction('own').objectStore('own').getAll(); r.onsuccess = () => { ok(r.result || []); d.close(); }; r.onerror = () => ok([]); } catch (e) { ok([]); } }); };
   const keep = async (r, name, into) => { const t = tick(); await put({ ...r, name: plain(name), folder: into, at: t, rev: t }, r); };
   for (const f of await from('unwell-archive')) try { await keep(isSvg(f) ? await svg(await f.text()) : await pic(f), f.name, ''); } catch (e) {}
@@ -131,7 +169,7 @@ async function cuts(C, D) {
   for (const [i, g] of D.entries()) { const l = (g?.layers || []).filter(good), paper = /^#[0-9a-f]{6}$/i.test(g?.background?.color) && g.background.shape !== 'none' ? `<rect width="${+g.W}" height="${+g.H}" fill="${g.background.color}"/>` : ''; if (l.length && +g.W > 0 && +g.H > 0) { const all = (p, L) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+g.W} ${+g.H}">${p}${L.map(x => `<path fill="${C6(x.color)}" d="${d(same(x.pts))}"/>`).join('')}</svg>`; await one(all(paper, l), text(g.name, 80) || `Design ${i + 1}`, 'b', 'Paper cut designs', paper || l.length > 40 ? all('', l.slice(0, 40)) : ''); } }
   changed(); return n;
 }
-return { ready, on(f) { ears.add(f); return () => ears.delete(f); }, get state() { return { ...state }; }, get size() { return own().length; }, get: id => L.get(id), list: () => own().sort(by), folders, count: t => part(t).length, is, of, sign, options, add, folder, change, remove, file, thumb, cuts, gather, join, leave };
+return { ready, copy, on(f) { ears.add(f); return () => ears.delete(f); }, get state() { return { ...state }; }, get size() { return own().length; }, get: id => L.get(id), list: () => own().sort(by), folders, count: t => part(t).length, is, of, sign, options, add, folder, change, remove, file, thumb, trash, restore, wipe, cuts, gather, join, leave };
 };
 /* inside the studio every page shares the one the studio has */
-{ let hub = null; try { hub = parent !== self && parent.hub || null; } catch (e) {} self.Designs = hub?.designs || self.DesignStore(); if (!hub?.designs) self.Designs.gather(); }
+{ let hub = null; try { hub = parent !== self && parent.hub || null; } catch (e) {} let who = ''; try { who = parent !== self && parent.studioHost?.designs?.who || ''; } catch (e) {} self.Designs = hub?.designs || self.DesignStore({ key: String(who).replace(/[^\w-]/g, '_').slice(0, 90) }); if (!hub?.designs) self.Designs.gather(); }

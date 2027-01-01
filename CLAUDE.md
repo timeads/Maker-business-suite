@@ -1331,8 +1331,14 @@ provider, more social networks, video, SMS). See docs/build-plan.md.
   (`make.js`), never by the render service; "Send to Social as a draft" files
   one draft through `file_social_studio_draft` with its cover
   (`social_assets.cover_ms`), never scheduled. What a person keeps there is
-  `social_studio_kept`, theirs alone.
-  Keep `studio-files.test.ts`, `desk.test.mjs`, `render/take.test.mjs` and
+  `social_studio_kept`, theirs alone. Their own designs (My designs) are its
+  `designs` list and files in the private bucket `studio-designs`, reached
+  only through `/w/<slug>/social/studio/designs/…` and never served as
+  anything a browser would open; never put anyone's designs in this
+  repository, which is public.
+  Keep `studio-files.test.ts`, `studio-designs.test.ts`,
+  `design-keeper.test.ts`, `desk.test.mjs`, `render/take.test.mjs`,
+  `tests/db/social-studio-designs.test.ts` and
   `tests/db/social-studio-films.test.ts` passing.
 - Stock: `stock_items` mirror the shop's variants and are written only by
   the sync (`upsert_stock_items`), which leaves the workspace's own planning

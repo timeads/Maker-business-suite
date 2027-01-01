@@ -184,7 +184,7 @@ $('list').addEventListener('pause', () => { if (![...$('list').querySelectorAll(
 
 /* ---------- signing in, on a site of its own ---------- */
 /* my designs (designs/panel.js): the same list for every tab */
-let person = mine ? 'out' : 'here'; const designs = DesignsPanel({ box: $('designs'), account: () => person, signIn: () => meUp(true), quilt: mine ? QuiltGenerator : null, shut: () => { mineUp(false); $('dg').focus(); } });
+let person = mine ? 'out' : 'here'; const designs = DesignsPanel({ box: $('designs'), account: () => person, signIn: () => meUp(true), quilt: mine ? QuiltGenerator : null, shut: () => { mineUp(false); $('dg').focus(); }, keep: async (blob, name) => (await dl() || disk).save({ filename: name, data: blob }) });
 function mineUp(on, folder) { if (!on && $('designs').hidden) return; if (on) { drawer(false); shelf(false); meUp(false); designs.open(folder); } else designs.close(); $('dg').setAttribute('aria-expanded', on); }
 $('dg').onclick = () => mineUp($('designs').hidden);
 if (host?.designs) { person = 'in'; Designs.join(host.designs); } mine?.then(a => a.designs(c => { person = c ? 'in' : 'out'; if (c) Designs.join(c); else Designs.leave(); designs.face(); }), () => {});
