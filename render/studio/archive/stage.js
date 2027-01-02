@@ -95,17 +95,17 @@ function words(canvas, small, seed = roll()) {
 }
 
 function scenes(canvas, small, seed = roll()) {
-  const { MIXES, PLACES, PALETTES } = Scenes, { THEMES } = Archive, a = new Scenes(canvas, { seed }), START = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', seed: 7, auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 };
+  const { MIXES, PLACES, PALETTES } = Scenes, { THEMES } = Archive, a = new Scenes(canvas, { seed }), START = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', seed: 7, auto: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 };
   let hand = '', film = '', asked = 0, autoAt = 0; Scenes.at = '../scenes/'; Scenes.rest = true;
   return {
     name: 'Film scenes', dye: 'scenes', sets: PALETTES, canvas, ear: a.ear, credits: true, film: SCENE_CLIPS,
     fix(o) { const s = tidy(START, o); if (!MIXES[s.mix]) s.mix = 'all'; if (!PLACES[s.place]) s.place = 'any'; if (!THEMES[s.theme]) s.theme = 'mixed'; if (!Dyes.known(PALETTES, 'scenes', s.pal)) s.pal = 'Changing'; return s; },
     title: s => `${MIXES[s.mix]}, ${PLACES[s.place].toLowerCase()}`, sound: () => 'tide',
     groups: () => [{ key: 'mix', name: 'Kind of scene', options: Object.entries(MIXES) }, { key: 'place', name: 'Place', options: Object.entries(PLACES) }, { key: 'theme', name: 'Things', options: Object.entries(THEMES) }, colors(PALETTES, v => v)],
-    toggles: () => [['people', 'People'], ['auto', 'Change by itself']], knobs: () => [['react', 'Follows sound'], ['hold', 'How long'], ['size', 'Size of things'], ['move', 'Movement']],
+    toggles: () => [['auto', 'Change by itself']], knobs: () => [['react', 'Follows sound'], ['hold', 'How long'], ['size', 'Size of things'], ['move', 'Movement']],
     set(s, k, v) { s[k] = v; if (k === 'theme' || k === 'place') s.seed = roll(); }, shuffle(s) { s.seed = roll(); }, surprise(s) { s.mix = Math.random() < .5 ? 'all' : any(Object.keys(MIXES)); s.place = any(Object.keys(PLACES)); s.theme = any(Object.keys(THEMES)); s.pal = Math.random() < .4 ? 'Changing' : any(Object.keys(PALETTES)); s.seed = roll(); },
     async show(s) {
-      if (a.pal !== s.pal) a.palette(s.pal); if (a.mix !== s.mix) { a.mix = s.mix; a.bump(); } a.people = s.people; a.react = s.react / 55; a.hold = 1.8 + 7 * s.hold / 100; a.move = s.move / 50; a.size = .6 + .8 * s.size / 100;
+      if (a.pal !== s.pal) a.palette(s.pal); if (a.mix !== s.mix) { a.mix = s.mix; a.bump(); } a.react = s.react / 55; a.hold = 1.8 + 7 * s.hold / 100; a.move = s.move / 50; a.size = .6 + .8 * s.size / 100;
       const f = s.place + s.seed, h = s.theme + s.seed; if (hand === h && film === f) return; const me = ++asked, [c, l] = await Promise.all([Scenes.load(Scenes.of(SCENE_CLIPS, s.place, s.seed, 4)), Archive.load(Archive.of(ARCHIVE_PICTURES, s.theme, s.seed))]); if (me !== asked) return; const first = !hand; hand = h; film = f; if (first) a.again(s.seed); a.clips(c); a.pictures(l); autoAt = a.time;
     },
     resize(w, h) { a.resize(w, h); }, hear: (...x) => a.hear(...x), bump: () => a.bump(), again() {}, draw() { a.draw(); }, due: () => a.time - autoAt > 40, next(s) { autoAt = a.time; s.seed = roll(); },
