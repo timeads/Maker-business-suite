@@ -160,8 +160,7 @@ Made here: old film of a real place, with one thing in it the wrong size.
 - `engine.js` draws on an ordinary 2D sheet. `WORLDS` is the list of ways to put
   a scene together: which mixes it is in, what it needs (things, a second loop),
   what it picks when dealt, how it is drawn. A new kind of scene is one entry
-  there; a new small person is one entry in `FIGURES`. People are always drawn,
-  never lifted from the film.
+  there. It draws no small people: Tim asked for none.
 - The film's greys become a palette's three colors as it is drawn. A loop is
   kept as brightness only, a quarter of what the browser would hold, and a hand
   is six loops live and ten or eleven in a film.

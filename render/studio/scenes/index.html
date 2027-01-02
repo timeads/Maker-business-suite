@@ -16,7 +16,7 @@ try { if (parent !== self && parent.hub) document.write('<script src="../bridge.
 <div class="row"><button id="any">Next scene</button><label><span>Place</span><select id="place" aria-label="Place"></select></label><label><span>Things</span><select id="theme" aria-label="Things"></select></label><label><span>Listen to</span><select id="from" aria-label="Listen to"></select></label><label class="b">Open a sound file<input type="file" id="file" accept="audio/*,video/mp4,video/webm"></label><button id="snd" aria-controls="sound">Sound</button>
 <div id="colr"><label><span>Color</span><select id="pal" aria-label="Color"></select></label></div>
 <label><span>Frame</span><select id="frame" aria-label="Shape of the picture"><option value="fill">Fills the screen</option><option value="tall">Tall, 9:16</option><option value="square">Square</option></select></label>
-<button id="new">Shuffle</button><button id="auto" aria-pressed="true">Change by itself</button><button id="people" aria-pressed="true">People</button><button id="adj" aria-expanded="false" aria-controls="more">Adjust</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="who">Credits</button><button id="hide">Hide</button></div>
+<button id="new">Shuffle</button><button id="auto" aria-pressed="true">Change by itself</button><button id="adj" aria-expanded="false" aria-controls="more">Adjust</button><button id="rec" class="hot" aria-pressed="false">Record</button><button id="who">Credits</button><button id="hide">Hide</button></div>
 <div id="sound" class="sound" hidden></div><div id="more" class="knobs" hidden></div></div>
 <script src="../archive/pictures.js"></script><script src="../archive/ear.js"></script><script src="../archive/archive.js"></script><script src="clips.js"></script><script src="engine.js"></script><script src="../archive/signals.js"></script><script src="../archive/club.js"></script><script src="../archive/nights.js"></script><script src="../archive/player.js"></script><script src="../archive/sound.js"></script>
 <script src="../studio/icons.js"></script><script src="../studio/refine.js"></script>
@@ -40,7 +40,7 @@ if (film) {
 } else {
   /* ---------- the live page ---------- */
   const hub = (() => { try { return parent !== self && parent.hub || null; } catch (e) { return null; } })(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const S = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', frame: 'fill', auto: true, people: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 }; try { const o = JSON.parse(localStorage.getItem('unwell-scenes')); if (o) for (const k in S) if (typeof o[k] === typeof S[k] && o[k] !== '') S[k] = o[k]; } catch (e) {} if (!MIXES[S.mix]) S.mix = 'all'; if (!PLACES[S.place]) S.place = 'any'; if (!Archive.THEMES[S.theme]) S.theme = 'mixed'; if (!PALETTES[S.pal]) S.pal = 'Changing'; Scenes.rest = true;
+  const S = { mix: 'all', place: 'any', theme: 'mixed', pal: 'Changing', frame: 'fill', auto: true, react: calm ? 20 : 55, hold: 45, size: 50, move: calm ? 15 : 50 }; try { const o = JSON.parse(localStorage.getItem('unwell-scenes')); if (o) for (const k in S) if (typeof o[k] === typeof S[k] && o[k] !== '') S[k] = o[k]; } catch (e) {} if (!MIXES[S.mix]) S.mix = 'all'; if (!PLACES[S.place]) S.place = 'any'; if (!Archive.THEMES[S.theme]) S.theme = 'mixed'; if (!PALETTES[S.pal]) S.pal = 'Changing'; Scenes.rest = true;
   const keep = () => { try { localStorage.setItem('unwell-scenes', JSON.stringify(S)); } catch (e) {} };
   let sayT; const say = (t, ms = 5000) => { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => $('say').hidden = true, ms); };
   const a = new Scenes($('cv'), { seed: 1 + Math.floor(Math.random() * 1e9) }), FRAMES = { tall: 9 / 16, square: 1 }; let q = 1, live = false, preview = Signals({ style: 'tide', seed: 5 }), busy = 0, fresh = 0; const any = () => 1 + Math.floor(Math.random() * 1e9);
@@ -53,12 +53,12 @@ if (film) {
 
   /* ---------- controls ---------- */
   const option = (to, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; to.append(o); }, KNOBS = [['hold', 'How long'], ['size', 'Size of things'], ['move', 'Movement'], ['react', 'Reaction']];
-  const face = () => { const p = PALETTES[S.pal === 'Changing' ? 'Faded' : S.pal], s = document.documentElement.style; s.setProperty('--bg', p[0]); s.setProperty('--ink', p[2]); hub?.tint?.('scenes', [p[0], p[2], p[0]]); for (const x of $('looks').children) x.setAttribute('aria-pressed', x.dataset.k === S.mix); $('auto').setAttribute('aria-pressed', S.auto); $('pal').value = S.pal; $('people').setAttribute('aria-pressed', S.people); $('place').value = S.place; $('theme').value = S.theme; for (const x of $('more').querySelectorAll('input')) x.value = S[x.dataset.k];
-    a.people = S.people; a.hold = 1.8 + 7 * S.hold / 100; a.react = S.react / 55; a.move = S.move / 50; a.size = .6 + .8 * S.size / 100; if (a.mix !== S.mix) { a.mix = S.mix; a.bump(); } if (a.pal !== S.pal) a.palette(S.pal); keep(); };
+  const face = () => { const p = PALETTES[S.pal === 'Changing' ? 'Faded' : S.pal], s = document.documentElement.style; s.setProperty('--bg', p[0]); s.setProperty('--ink', p[2]); hub?.tint?.('scenes', [p[0], p[2], p[0]]); for (const x of $('looks').children) x.setAttribute('aria-pressed', x.dataset.k === S.mix); $('auto').setAttribute('aria-pressed', S.auto); $('pal').value = S.pal; $('place').value = S.place; $('theme').value = S.theme; for (const x of $('more').querySelectorAll('input')) x.value = S[x.dataset.k];
+    a.hold = 1.8 + 7 * S.hold / 100; a.react = S.react / 55; a.move = S.move / 50; a.size = .6 + .8 * S.size / 100; if (a.mix !== S.mix) { a.mix = S.mix; a.bump(); } if (a.pal !== S.pal) a.palette(S.pal); keep(); };
   for (const [k, t] of KNOBS) { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.min = 0; i.max = 100; i.dataset.k = k; i.oninput = () => { S[k] = +i.value; face(); }; l.append(t, i); $('more').append(l); }
   for (const k in MIXES) { const x = document.createElement('button'); x.dataset.k = k; x.textContent = MIXES[k]; x.onclick = () => { S.mix = k; face(); }; $('looks').append(x); }
   for (const k in PALETTES) option($('pal'), k, k); for (const [k, t] of Object.entries(PLACES)) option($('place'), k, t); $('place').onchange = e => { S.place = e.target.value; keep(); pictures(); }; $('pal').onchange = e => { S.pal = e.target.value; face(); }; for (const [k, t] of Object.entries(Archive.THEMES)) option($('theme'), k, t); $('theme').onchange = e => { S.theme = e.target.value; keep(); pictures(false); };
-  $('any').onclick = () => a.bump(); $('people').onclick = () => { S.people = !S.people; face(); };
+  $('any').onclick = () => a.bump();
   for (const c of SCENE_CLIPS) { const li = document.createElement('li'), l = document.createElement('a'); l.textContent = c.title; l.target = '_blank'; l.rel = 'noopener'; if (/^https:/.test(c.record)) l.href = c.record; li.append(l, document.createElement('br'), [c.by, c.year, c.kept, c.rights].filter(Boolean).join(', ')); $('cl').append(li); }
   $('who').onclick = () => { $('credits').hidden = false; $('cx').focus(); }; $('cx').onclick = () => { $('credits').hidden = true; $('who').focus(); };
   $('frame').value = S.frame = FRAMES[S.frame] ? S.frame : 'fill'; $('frame').onchange = e => { rec.stop(); S.frame = e.target.value; keep(); q = 1; size(); };
@@ -82,7 +82,7 @@ if (film) {
   requestAnimationFrame(loop);
   self.scenes = a;
   /* the same panel as every tab (studio/refine.js) */
-  Refine.swatches($('pal'), k => (k === 'Changing' ? null : PALETTES[k])); Refine.dock({ sections: [['Scene', ['looks', 'place', 'theme']], ['Color', ['colr']], ['Adjustments', ['more']], ['Options', [], { switches: ['auto', 'people'] }], ['Sound', ['from', $('file').closest('label'), 'sound']], ['Output', ['frame', 'who']]], foot: ['rec', 'any', 'hide'], at: { react: 55, hold: 45, size: 50, move: 50 } }); $('new').hidden = true;
+  Refine.swatches($('pal'), k => (k === 'Changing' ? null : PALETTES[k])); Refine.dock({ sections: [['Scene', ['looks', 'place', 'theme']], ['Color', ['colr']], ['Adjustments', ['more']], ['Options', [], { switches: ['auto'] }], ['Sound', ['from', $('file').closest('label'), 'sound']], ['Output', ['frame', 'who']]], foot: ['rec', 'any', 'hide'], at: { react: 55, hold: 45, size: 50, move: 50 } }); $('new').hidden = true;
 }
 }
 </script></body></html>
