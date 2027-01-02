@@ -431,7 +431,22 @@ describe("library, projects and posts with several photos", () => {
     // A video goes out on its own, never beside photos.
     await expect(full(alice, tenantA, [clip, still])).rejects.toThrow(/video_alone/);
     await expect(full(alice, tenantA, [still, clip])).rejects.toThrow(/video_alone/);
-    expect(await full(alice, tenantA, [clip])).toMatch(/^[0-9a-f-]{36}$/);
+    const post = await full(alice, tenantA, [clip]);
+    expect(post).toMatch(/^[0-9a-f-]{36}$/);
+    // One video can take another's place in a single save, and so can photos.
+    const other = await photo(tenantA, "clip-2");
+    await db.query("update public.social_assets set mime_type = 'video/mp4' where id = $1", [
+      other,
+    ]);
+    for (const assets of [[other], [still], [clip]]) {
+      await full(alice, tenantA, assets, { id: post });
+      const { rows: now } = await db.query<{ asset_id: string; asset_ids: string[] }>(
+        "select asset_id, asset_ids from public.social_posts where id = $1",
+        [post],
+      );
+      expect(now[0]).toEqual({ asset_id: assets[0], asset_ids: assets });
+    }
+    await expect(full(alice, tenantA, [other, still], { id: post })).rejects.toThrow(/video_alone/);
 
     // Removing a folder keeps what was in it.
     await as(alice, "select public.remove_social_folder($1, $2)", [tenantA, folder]);

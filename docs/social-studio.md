@@ -67,6 +67,14 @@ emails → Videos from apps).
   says and never waits on the render service. Flashing is held down by the same
   `Steady` as everything else. `reel.js` is the panel. A browser that can't
   make H.264 with AAC says so and doesn't offer the draft.
+- **Ask Claude for a clip.** Sound → Ask Claude takes a description and
+  `studioHost.compose` (`composeStudioClips`, `clip-writer.ts`) has Claude write
+  three tracks, or one that is playing changed. Each is a recipe: words and
+  numbers, never code, with no melody or break from an existing recording. The
+  answer is checked here and read again by the studio (`archive/recipe.js`),
+  which plays only the sounds it has; `clip-writer.test.ts` holds the two lists
+  equal. It counts toward the AI allowance. Clips a person keeps are in the
+  `kept` document of their scenes, and a scene or film carries its own recipe.
 - **Your recording, then your changes.** A take keeps the recording itself
   (`clip.seen`: which one and where in it, the file in this browser's own store
   beside the sound), so "Change this take" opens and plays exactly what was

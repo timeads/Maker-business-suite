@@ -2,6 +2,8 @@
 
 import { requireUser } from "@/lib/auth";
 import { getEntitlements } from "@/lib/entitlements";
+import { MAX_ASK, MAX_RECIPE, writeClips } from "@/lib/social/clip-writer";
+import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenants";
 import { finishUpload } from "../../(app)/social/actions";
@@ -20,6 +22,7 @@ async function member(slug: string) {
     tenant: ctx.tenant,
     user,
     canWrite: entitlements.canWrite,
+    allowance: entitlements.limit("ai_credits"),
     supabase: await createClient(),
   };
 }
@@ -102,4 +105,60 @@ export async function draftStudioFilm(
     };
   }
   return { ok: true, url: `/w/${ctx.tenant.slug}/social/${data as string}` };
+}
+
+/**
+ * "Ask Claude" under Sound in the studio: three tracks from a description, or one that is playing
+ * changed. They come back as recipes (words and numbers) for the studio to play; nothing is kept
+ * here and nothing is posted. Counts toward the workspace's AI allowance.
+ */
+export async function composeStudioClips(
+  slug: string,
+  wanted: { ask: string; from?: string },
+): Promise<{ clips: string[] } | { error: string }> {
+  const ctx = await member(slug);
+  if (!ctx?.canWrite) return { error: "You can't ask Claude for a clip in this workspace." };
+  if (!process.env.ANTHROPIC_API_KEY || !process.env.SUPABASE_SECRET_KEY) {
+    return { error: "Claude isn't switched on for this environment yet." };
+  }
+  const ask = String(wanted?.ask ?? "")
+    .trim()
+    .slice(0, MAX_ASK);
+  if (ask.length < 3) return { error: "Say in a few words what you'd like to hear." };
+  const from = wanted?.from === undefined ? undefined : String(wanted.from);
+  if (from !== undefined && (from.length < 2 || from.length > MAX_RECIPE)) {
+    return { error: "That clip can't be changed. Ask for a new one instead." };
+  }
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const { data: usage, error: unread } = await ctx.supabase
+    .from("usage_events")
+    .select("quantity")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("type", "ai_tokens")
+    .gte("occurred_at", monthStart.toISOString());
+  if (unread) return { error: "That didn't work just now. Please try again." };
+  const used = (usage ?? []).reduce((sum, row) => sum + Number(row.quantity), 0);
+  if (used >= ctx.allowance) {
+    return {
+      error:
+        "You've used this month's AI allowance. It resets next month, or you can upgrade your plan for more.",
+    };
+  }
+  try {
+    const got = await writeClips({ ask, ...(from ? { from } : {}) });
+    // Metered whether or not a track came back: the tokens were spent.
+    const { error: uncounted } = await getAdminClient().rpc("record_usage", {
+      p_tenant_id: ctx.tenant.id,
+      p_type: "ai_tokens",
+      p_quantity: got.tokens,
+    });
+    if (uncounted) console.error(`Could not record AI usage: ${uncounted.message}`);
+    if (!got.ok) return { error: "Claude couldn't write that one. Try describing it another way." };
+    return { clips: got.clips };
+  } catch (err) {
+    console.error("Studio clips failed", err instanceof Error ? err.message : err);
+    return { error: "Claude didn't answer just now. Please try again." };
+  }
 }

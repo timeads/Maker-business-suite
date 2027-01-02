@@ -425,14 +425,16 @@ const FX = {
   stop: { name: 'Tape stop', play(m, t) { m.stops.push(t); } },
 };
 
-self.Signals = ({ style = 'rumble', seed = 1, rate = 44100, knobs = {} } = {}) => {
+self.Signals = ({ style = 'rumble', seed = 1, rate = 44100, knobs = {}, bar = 0 } = {}) => {
   let r = seed >>> 0; const rnd = () => { r = (r + 0x6d2b79f5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const K = { speed: 1, density: .7, drive: .3, dirt: .3, space: .25, tone: .8, chop: 0, ...knobs }, live = []; let now = 0, i = 0, due = 0, S, nz = seed | 1, tape = 1, stopAt = -1, bedPh = [], hum = 0, hL = 0, hR = 0, lL = 0, lR = 0, held = null, crush = 0, cL = 0, cR = 0, dipAt = -1, dip = 1, dropping = false, bus = null;
+  const K = { speed: 1, density: .7, drive: .3, dirt: .3, space: .25, tone: .8, chop: 0, ...knobs }, live = []; let now = 0, i = 0, due = 0, S, nz = seed | 1, tape = 1, stopAt = -1, bedPh = [], hum = 0, hL = 0, hR = 0, lL = 0, lR = 0, held = null, marks = [], crush = 0, cL = 0, cR = 0, dipAt = -1, dip = 1, dropping = false, bus = null;
   const m = { rate, rnd, knobs: K, stops: [], dips: [], duck(t = now) { this.dips.push(t); }, sixteenth: 0, int: n => Math.floor(rnd() * n), pick: a => a[Math.floor(rnd() * a.length)], maybe: p => rnd() < p * K.density * 1.43,
     cuts: [], moves: [], pump: .8, gap: 3,
     /* play `len` samples from `from` over and over, between t and end; or change one thing about the bus: gate, lp, hp, echo, hall, vol */
     cut(t, end, from, len, o = {}) { this.cuts.push({ t: Math.round(t), end: Math.round(end), from: Math.round(from), len: Math.max(64, Math.round(len)), back: 0, pitch: 1, fade: 1, ...o }); }, move(t, k, v) { this.moves.push([t, k, v]); },
-    add(o) { if (live.length > 340) return; if (S.gain && !dropping) o.a *= S.gain; const t0 = Math.max(now, Math.round(o.t)); live.push({ quick: S.bus && !o.way && !o.path, attack: .003, fall: 0, pan: 0, slide: 0, bend: 0, noise: 0, ph: 0, lp: 0, shake: 0, now: o.f, k: 0, left: o.steps ? o.steps[0] : 0, ...o, t0, t1: t0 + Math.max(8, Math.round(o.len * rate)) }); },
+    add(o) { if (live.length > 340) return; if (o.a > .012) this.mark(o.noise ? 'air' : o.f < 130 ? 'low' : o.f < 700 ? 'mid' : 'high', o.t, o.a, o.noise ? 0 : o.f); if (S.gain && !dropping) o.a *= S.gain; const t0 = Math.max(now, Math.round(o.t)); live.push({ quick: S.bus && !o.way && !o.path, attack: .003, fall: 0, pan: 0, slide: 0, bend: 0, noise: 0, ph: 0, lp: 0, shake: 0, now: o.f, k: 0, left: o.steps ? o.steps[0] : 0, ...o, t0, t1: t0 + Math.max(8, Math.round(o.len * rate)) }); },
+    /* writes down what is heard when, for whoever shows it: a drum, a part, or just how high a note is */
+    mark(k, t, v = 1, f = 0, n = 1) { marks.push({ k, t: Math.round(t), v, f, n }); if (marks.length > 3000) marks.splice(0, 1500); },
     fx(id, a = 1, t = now) { dropping = true; FX[id]?.play(m, t, a); dropping = false; } };
   const start = id => { S = STYLES[id] || STYLES.rumble; m.dips = []; dipAt = -1; dip = 1; m.cuts = []; m.moves = []; m.pump = .8; m.gap = 3; if (bus) { bus.until = now + rate * 3; bus.reset(); } if (S.bus) bus ||= Bus(); S.start(m); i = 0; due = now; bedPh = []; for (const v of live) v.t1 = Math.min(v.t1, Math.max(v.t0, now) + Math.round(rate * .25)); };
   const comb = (ms, fb) => ({ b: new Float32Array(Math.round((ms * rate) / 1000)), i: 0, fb, l: 0 }), rooms = [[comb(37.3, .8), comb(43.7, .78), comb(53.9, .76), comb(61.3, .74)], [comb(39.1, .8), comb(45.7, .78), comb(51.1, .76), comb(63.7, .74)]];
@@ -485,13 +487,15 @@ self.Signals = ({ style = 'rumble', seed = 1, rate = 44100, knobs = {} } = {}) =
           let sum = 0; for (let k = 0; k < 8; k++) { const c = tank[k]; v[k] = c.b[c.i]; sum += v[k]; } sum *= .25; for (let k = 0; k < 8; k++) { const c = tank[k]; c.l += (v[k] - sum - c.l) * .55; c.b[c.i] = c.l * .86 + (k & 1 ? w : -w) * .5; if (++c.i >= c.b.length) c.i = 0; } const hall = room * (low ? 1 - .45 * low[j] : 1);
           L[j] += x + a + (v[0] + v[2] - v[4] - v[6]) * hall * .5; R[j] += y + b + (v[1] + v[3] - v[5] - v[7]) * hall * .5; } } }; me.reset(); return me; };
 
-  const KEEP = Math.round(rate * 2), ring = [new Float32Array(KEEP), new Float32Array(KEEP)]; start(style);
+  const KEEP = Math.round(rate * 2), ring = [new Float32Array(KEEP), new Float32Array(KEEP)]; start(style); i = Math.max(0, Math.round(bar)) * 16;
   return { knobs: K, get beat() { return i >> 2; }, get bpm() { return S.bpm * K.speed; }, style: start, fx: (id, a) => m.fx(id, a),
     /* hold: the last eighth note over and over */
     hold(on) { held = on ? { at: now, len: Math.min(KEEP - 1, Math.round(m.sixteenth * 2)) } : null; },
+    /** Everything written down since this was last asked, and how far it has got. */
+    get at() { return now; }, get name() { return Object.keys(STYLES).find(k => STYLES[k] === S); }, drain() { const l = marks; marks = []; return l; },
     next(n) {
       const L = new Float32Array(n), R = new Float32Array(n), end = now + n;
-      while (due < end) { m.sixteenth = (rate * 60) / S.bpm / 4 / K.speed; S.step(m, i, Math.round(due)); i++; due += m.sixteenth; }
+      while (due < end) { m.sixteenth = (rate * 60) / S.bpm / 4 / K.speed; m.mark('', due, i); S.step(m, i, Math.round(due)); i++; due += m.sixteenth; }
       /* the motor: down to nothing in half a second, and back */
       const motor = new Float32Array(n); for (let j = 0; j < n; j++) { const at = now + j; while (m.stops.length && m.stops[0] <= at) stopAt = m.stops.shift(); const s = stopAt < 0 ? 9 : (at - stopAt) / rate; tape = s < .6 ? Math.max(.02, 1 - (s / .6) ** 1.5) : s < .95 ? Math.min(1, .02 + ((s - .6) / .35) ** 2) : 1; motor[j] = tape; }
       const low = S.ducks ? new Float32Array(n) : null; if (low) for (let j = 0; j < n; j++) { const at = now + j; while (m.dips.length && m.dips[0] <= at) dipAt = m.dips.shift(); dip += ((dipAt < 0 ? 0 : Math.exp((-(at - dipAt) / rate) * S.ducks)) - dip) * .012; low[j] = dip; }
@@ -515,6 +519,13 @@ self.Signals = ({ style = 'rumble', seed = 1, rate = 44100, knobs = {} } = {}) =
       now = end; return [L, R];
     } };
 };
+/* What is being heard just now, for a picture that shows the music itself (code/stage.js): `tape` is everything
+   written down lately, in order, and `at` the sample that is sounding. Whoever plays an engine keeps one of these. */
+self.Signals.Notes = (rate = 44100, keep = 30) => { const tape = []; return { rate, tape, style: '', at: 0,
+  take(e, off = 0) { this.style = e.name || this.style; for (const o of e.drain()) { o.t += off; let i = tape.length; while (i && tape[i - 1].t > o.t) i--; tape.splice(i, 0, o); } if (keep) { const old = tape.length && tape[tape.length - 1].t - keep * rate; let n = 0; while (n < tape.length && tape[n].t < old) n++; if (n > 400) tape.splice(0, n); } },
+  /** From here on, this is what is heard. */
+  now(at) { this.at = at; self.Signals.heard = this; return this; }, clear() { tape.length = 0; this.at = 0; } }; };
+self.Signals.heard = null;
 self.Signals.STYLES = STYLES; self.Signals.SHELVES = SHELVES; self.Signals.FX = FX;
 self.Signals.KIT = { st, note, MINOR, DORIAN, MAJOR, FIVE, BRIGHT, MOUTH, euclid, tune, hiss, snare, clap, hat, shaker, rim, pluck, bell, mallet, keys, pad, sing };
 }

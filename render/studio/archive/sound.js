@@ -16,8 +16,10 @@ const el = (tag, text, more) => Object.assign(document.createElement(tag), text 
 const choppy = id => { const s = Signals.STYLES[id]; return !!s?.bus && s.in !== 'stutter'; };
 
 self.Sounds = ({ from, file, button, panel, hub, say, stop, started, first, faced }) => {
-  const { STYLES, FX, SHELVES } = Signals, onShelf = g => Object.keys(STYLES).filter(k => STYLES[k].in === g), P = Player(), S = { chosen: '', seed: 7, ...START }, machines = () => hub?.sounds || []; let src = 'own:' + first, live = false, tap = null, node = null, buf = null, name = '', still = 0, paused = false;
-  const recall = () => { try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} if (S.chosen && !STYLES[S.chosen]) S.chosen = ''; if (S.chosen) src = 'own:' + S.chosen; }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }; recall();
+  const { STYLES, FX, SHELVES } = Signals, onShelf = g => Object.keys(STYLES).filter(k => STYLES[k].in === g), P = Player(), S = { chosen: '', recipe: '', seed: 7, ...START }, machines = () => hub?.sounds || []; let src = 'own:' + first, live = false, tap = null, node = null, buf = null, name = '', still = 0, paused = false;
+  /* a clip that was written for someone isn't on any shelf to begin with: it comes along as its recipe */
+  const learn = r => (r && self.Recipe ? Recipe.learn(r) : ''), written = id => (STYLES[id]?.in === 'clips' ? STYLES[id].recipe : '');
+  const recall = () => { try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch (e) {} learn(S.recipe); if (S.chosen && !STYLES[S.chosen]) S.chosen = ''; if (S.chosen) src = 'own:' + S.chosen; }, keep = () => { S.recipe = written(S.chosen); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }; recall();
   const knobs = () => ({ speed: 2 ** ((S.speed - 50) / 50), density: S.density / 100, drive: S.drive / 100, dirt: S.dirt / 100, space: S.space / 100, tone: S.tone / 100, chop: S.chop / 100 }), turn = () => { if (P.engine) Object.assign(P.engine.knobs, knobs()); if (P.out) P.out.gain.value = S.volume / 100; if (src.startsWith('m:')) hub?.level?.(src.slice(2), S.volume / 100); }, own = () => src.startsWith('own:'), machine = () => machines().find(m => 'm:' + m.id === src);
   const hush = () => { P.stop(); if (node) { try { node.stop(); } catch (e) {} node = null; } hold(false); }, begin = () => { P.play(Signals({ style: src.slice(4), seed: S.seed, rate: P.ac.sampleRate, knobs: knobs() })); turn(); };
 
@@ -46,16 +48,16 @@ self.Sounds = ({ from, file, button, panel, hub, say, stop, started, first, face
     },
     /** The sound this look goes with, unless a person has picked one. */
     fits(style) { if (S.chosen || !own() || src === 'own:' + style) return; if (live) api.listen('own:' + style); else { src = 'own:' + style; face(); } },
-    read(L, R) { const sr = (tap || P).read(L, R); if (!sr) { L.fill(0); R.fill(0); } return sr || 44100; },
+    read(L, R) { const sr = (tap || P).read(L, R); if (tap || !own()) Signals.heard = null; else P.tell(); if (!sr) { L.fill(0); R.fill(0); } return sr || 44100; },
     stream: () => (tap ? tap.stream() : P.stream()),
     /** Holds everything where it is, and picks it up again. */
     get paused() { return paused; },
     pause(on) { if (!live || on === paused) return; if (!on && src.startsWith('m:')) return api.listen(src); paused = on; if (on) { hold(false); if (tap) { tap = null; hub.listen(null); } P.ac?.suspend(); } else P.ac?.resume(); },
     /** The whole sound as a few numbers, to keep with a picture and bring back. How loud it is stays the person's own; a file can't be kept. */
-    get state() { const { chosen, volume, ...o } = S; const m = machine(), tune = m && tap && hub.kept ? hub.kept(m.id) : ''; return { ...o, src: src === 'file' ? 'own:' + (S.chosen || first) : src, ...(tune && tune.length < 30000 ? { tune } : {}) }; },
-    set state(o) { let id = String(o.src); if (!(id.startsWith('own:') ? STYLES[id.slice(4)] : machines().some(m => 'm:' + m.id === id))) id = 'own:' + first; const same = id === src && o.seed === S.seed; if (!('chop' in o)) S.chop = 0; for (const k in S) if (k !== 'chosen' && k !== 'volume' && Number.isFinite(o[k])) S[k] = o[k]; if (id.startsWith('own:')) S.chosen = id.slice(4); keep(); const tune = id.startsWith('m:') && typeof o.tune === 'string' ? o.tune : ''; if (!live) { src = id; face(); if (tune) api.listen(id, true, tune); } else if (same && !paused) { if (tune) hub.keep?.(id.slice(2), tune); turn(); face(); } else api.listen(id, true, tune); },
+    get state() { const { chosen, volume, recipe, ...o } = S; const m = machine(), tune = m && tap && hub.kept ? hub.kept(m.id) : ''; return { ...o, src: src === 'file' ? 'own:' + (S.chosen || first) : src, ...(written(own() ? src.slice(4) : S.chosen) ? { recipe: written(own() ? src.slice(4) : S.chosen) } : {}), ...(tune && tune.length < 30000 ? { tune } : {}) }; },
+    set state(o) { let id = String(o.src); const clip = learn(o.recipe); if (clip) id = 'own:' + clip; if (!(id.startsWith('own:') ? STYLES[id.slice(4)] : machines().some(m => 'm:' + m.id === id))) id = 'own:' + first; const same = id === src && o.seed === S.seed; if (!('chop' in o)) S.chop = 0; for (const k in S) if (k !== 'chosen' && k !== 'recipe' && k !== 'volume' && Number.isFinite(o[k])) S[k] = o[k]; if (id.startsWith('own:')) S.chosen = id.slice(4); keep(); const tune = id.startsWith('m:') && typeof o.tune === 'string' ? o.tune : ''; if (!live) { src = id; face(); if (tune) api.listen(id, true, tune); } else if (same && !paused) { if (tune) hub.keep?.(id.slice(2), tune); turn(); face(); } else api.listen(id, true, tune); },
     get kinds() { return [...Object.keys(SHELVES).flatMap(g => onShelf(g).map(k => ['own:' + k, STYLES[k].name, g])), ...machines().map(m => ['m:' + m.id, m.name]), ...(buf ? [['file', name]] : [])]; },
-    pick(id) { from.value = id; from.onchange(); },
+    pick(id) { from.value = id; if (from.value !== id) { face(); from.value = id; } from.onchange(); },
     /** Says so when a sound machine has gone quiet. */
     watch(dt, quiet) { if (!tap) return; still = quiet > 1 ? still + dt : 0; if (still > 3) { still = -12; say(`${api.name} is quiet right now. Open its tab and press play there.`); } },
     /** The studio may already be listening to a machine the person came from. */
