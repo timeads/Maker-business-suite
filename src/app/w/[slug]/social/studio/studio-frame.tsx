@@ -6,7 +6,13 @@ import { getBrowserClient } from "@/lib/supabase/browser";
 import { designKeeper, type DesignKeeper } from "@/lib/social/design-keeper";
 import { openDesigns, type UnwellLink } from "@/lib/social/unwell-account";
 import { finishUpload, startUpload } from "../../(app)/social/actions";
-import { draftStudioFilm, keepStudioDoc, loadStudioKept, type KeptDoc } from "./actions";
+import {
+  composeStudioClips,
+  draftStudioFilm,
+  keepStudioDoc,
+  loadStudioKept,
+  type KeptDoc,
+} from "./actions";
 
 type Sent = { ok: true } | { error: string };
 type Drafted = { ok: true; url: string } | { error: string };
@@ -19,6 +25,11 @@ type StudioHost = {
     film: Blob,
     about: { title: string; caption: string; cover: number },
   ) => Promise<Drafted>;
+  /** "Ask Claude" under Sound: tracks written from a description, as recipes the studio plays. */
+  compose?: (wanted: {
+    ask: string;
+    from?: string;
+  }) => Promise<{ clips: string[] } | { error: string }>;
   brand?: StudioBrand;
   use?: (name: string) => unknown;
   designs?: DesignKeeper;
@@ -30,15 +41,15 @@ type StudioHost = {
  * What to say when a send stops before it has an answer. A page left open across an update can
  * be too old for the server to understand, and that isn't the person's connection.
  */
-async function orSay<T>(send: () => Promise<T>): Promise<T | { error: string }> {
+async function orSay<T>(
+  send: () => Promise<T>,
+  old = "The app was updated while this page was open. Your film is kept in Takes: reload the page, then send it from there.",
+  lost = "That didn't send. Your film is kept in Takes. Check your connection and try again.",
+): Promise<T | { error: string }> {
   try {
     return await send();
   } catch (error) {
-    return {
-      error: isOldPage(error)
-        ? "The app was updated while this page was open. Your film is kept in Takes: reload the page, then send it from there."
-        : "That didn't send. Your film is kept in Takes. Check your connection and try again.",
-    };
+    return { error: isOldPage(error) ? old : lost };
   }
 }
 
@@ -181,6 +192,17 @@ export function StudioFrame({
                       cover: about.cover,
                     });
               }),
+            compose: (wanted) =>
+              orSay(
+                // A plain copy: what the studio hands over belongs to its own window.
+                () =>
+                  composeStudioClips(slug, {
+                    ask: String(wanted.ask),
+                    ...(wanted.from ? { from: String(wanted.from) } : {}),
+                  }),
+                "The app was updated while this page was open. Reload the page, then ask again.",
+                "That didn't work. Check your connection and try again.",
+              ),
             use: (what) => (what === "db" ? store : what === "user" ? { id: () => "me" } : null),
           }
         : {}),
