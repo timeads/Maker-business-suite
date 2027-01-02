@@ -1,4 +1,6 @@
+import { actionsKey } from "./src/lib/app-version/actions-key";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 /** Where uploaded pictures are served from: the one other origin a public help page may load from. */
 function storageOrigin(): string {
@@ -81,4 +83,15 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * A page calls the server by names Next makes from a key. Left to itself it makes a new key for
+ * every build, so a page left open across an update could no longer send or save anything. Only
+ * while building: the server that runs then reads the key its own build used.
+ */
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const key = process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY || actionsKey(process.env);
+    if (key) process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY = key;
+  }
+  return nextConfig;
+}

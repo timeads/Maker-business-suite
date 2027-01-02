@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_isUnrecognizedActionError as isOldPage } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { designKeeper, type DesignKeeper } from "@/lib/social/design-keeper";
@@ -24,6 +25,22 @@ type StudioHost = {
   /** The person's own Unwell account, for My designs only: signed in to here, never in the studio. */
   account?: UnwellLink;
 };
+
+/**
+ * What to say when a send stops before it has an answer. A page left open across an update can
+ * be too old for the server to understand, and that isn't the person's connection.
+ */
+async function orSay<T>(send: () => Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await send();
+  } catch (error) {
+    return {
+      error: isOldPage(error)
+        ? "The app was updated while this page was open. Your film is kept in Takes: reload the page, then send it from there."
+        : "That didn't send. Your film is kept in Takes. Check your connection and try again.",
+    };
+  }
+}
 
 /** One recording to storage: a one-time link, then straight there. What arrived is checked after. */
 async function upload(slug: string, film: Blob): Promise<{ path: string } | { error: string }> {
@@ -151,18 +168,19 @@ export function StudioFrame({
       ...(own.colors || logoUrl ? { brand: own } : {}),
       ...(canSend
         ? {
-            send: (film, title) => sendToAssets(slug, film, title),
-            draft: async (film, about) => {
-              const sent = await upload(slug, film);
-              return "error" in sent
-                ? sent
-                : draftStudioFilm(slug, {
-                    path: sent.path,
-                    title: about.title,
-                    caption: about.caption,
-                    cover: about.cover,
-                  });
-            },
+            send: (film, title) => orSay(() => sendToAssets(slug, film, title)),
+            draft: (film, about) =>
+              orSay(async () => {
+                const sent = await upload(slug, film);
+                return "error" in sent
+                  ? sent
+                  : await draftStudioFilm(slug, {
+                      path: sent.path,
+                      title: about.title,
+                      caption: about.caption,
+                      cover: about.cover,
+                    });
+              }),
             use: (what) => (what === "db" ? store : what === "user" ? { id: () => "me" } : null),
           }
         : {}),
